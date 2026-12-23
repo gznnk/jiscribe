@@ -111,18 +111,33 @@ const type = (text: string): void => {
 	});
 };
 
-/** Presses a key in the field, and hands back the event to see what was done with it. */
-const press = (key: string, isComposing = false): KeyboardEvent => {
+/** Presses a key in the input, or on the button given, and hands back the event to see what was done with it. */
+const press = (
+	key: string,
+	{
+		target = inputOf(),
+		...eventInit
+	}: KeyboardEventInit & { target?: Element } = {},
+): KeyboardEvent => {
 	const event = new KeyboardEvent("keydown", {
 		key,
-		isComposing,
 		bubbles: true,
 		cancelable: true,
+		...eventInit,
 	});
 	act(() => {
-		inputOf().dispatchEvent(event);
+		target.dispatchEvent(event);
 	});
 	return event;
+};
+
+/** The keys that reach the canvas root around the field, which listens natively (useKeyboardShortcuts). */
+const recordCanvasKeys = (): string[] => {
+	const keys: string[] = [];
+	container?.addEventListener("keydown", ({ key, ctrlKey, metaKey }) => {
+		keys.push(`${ctrlKey ? "Ctrl+" : ""}${metaKey ? "Cmd+" : ""}${key}`);
+	});
+	return keys;
 };
 
 const blur = (): void => {
@@ -273,28 +288,17 @@ describe("LinkField", () => {
 		});
 	});
 
-	it("Escape drops what is typed and gives the focus up, reaching nothing else", () => {
+	it("Escape drops what is typed and gives the focus up, not reaching the canvas", () => {
 		const onStyleIntent = vi.fn();
-		const onKeyDown = vi.fn();
 		const onClose = vi.fn();
-		render(
-			<div onKeyDown={onKeyDown}>
-				<Field
-					link={linkOf(URL)}
-					onStyleIntent={onStyleIntent}
-					onClose={onClose}
-				/>
-			</div>,
-		);
-		act(() => {
-			inputOf().focus();
-		});
+		renderFocused({ link: linkOf(URL), onStyleIntent, onClose });
+		const canvasKeys = recordCanvasKeys();
 		type("example.org");
 		const event = press("Escape");
 		expect(inputOf().value).toBe(URL);
 		expect(document.activeElement).not.toBe(inputOf());
 		expect(onStyleIntent).not.toHaveBeenCalled();
-		expect(onKeyDown).not.toHaveBeenCalled();
+		expect(canvasKeys).toEqual([]);
 		expect(event.defaultPrevented).toBe(true);
 		expect(onClose).toHaveBeenCalledTimes(1);
 	});
@@ -306,7 +310,7 @@ describe("LinkField", () => {
 			const onClose = vi.fn();
 			renderFocused({ link: linkOf(undefined), onStyleIntent, onClose });
 			type("example.com");
-			const event = press(key, true);
+			const event = press(key, { isComposing: true });
 			expect(event.defaultPrevented).toBe(false);
 			expect(inputOf().value).toBe("example.com");
 			expect(document.activeElement).toBe(inputOf());
@@ -431,6 +435,64 @@ describe("LinkField", () => {
 			click(openAnchor()!);
 			expect(onStyleIntent).not.toHaveBeenCalled();
 			expect(inputOf().value).toBe("example.org");
+		});
+	});
+
+	describe.each<[string, () => HTMLElement | null]>([
+		["Open", openAnchor],
+		["Remove", removeButton],
+	])("a key pressed on %s", (_name, findButton) => {
+		/** The field over linked text, the focus moved on to the button. */
+		const renderOnButton = (props: Omit<FieldProps, "link">): HTMLElement => {
+			renderFocused({ link: linkOf(URL), ...props });
+			const button = findButton();
+			if (button === null) {
+				throw new Error("the field did not render the button");
+			}
+			act(() => {
+				button.focus();
+			});
+			expect(document.activeElement).toBe(button);
+			return button;
+		};
+
+		it.each<[string, (() => void) | undefined]>([
+			["the floating menu, closing it", vi.fn()],
+			["the sidebar", undefined],
+		])(
+			"gives the focus up on Escape in %s, not reaching the canvas",
+			(_case, onClose) => {
+				const onStyleIntent = vi.fn();
+				const button = renderOnButton({ onStyleIntent, onClose });
+				const canvasKeys = recordCanvasKeys();
+				const event = press("Escape", { target: button });
+				expect(event.defaultPrevented).toBe(true);
+				expect(canvasKeys).toEqual([]);
+				expect(document.activeElement).toBe(document.body);
+				expect(onStyleIntent).not.toHaveBeenCalled();
+				if (onClose !== undefined) {
+					expect(onClose).toHaveBeenCalledTimes(1);
+				}
+			},
+		);
+
+		it("is the browser's for Enter and Tab, and the canvas's for a shortcut", () => {
+			const onClose = vi.fn();
+			const button = renderOnButton({ onClose });
+			const canvasKeys = recordCanvasKeys();
+			const pressed = [
+				press("Enter", { target: button }),
+				press("Tab", { target: button }),
+				press("Tab", { target: button, shiftKey: true }),
+				// Commits the text being edited (CommitTextEditCommand).
+				press("Enter", { target: button, ctrlKey: true }),
+				press("Enter", { target: button, metaKey: true }),
+				press("Delete", { target: button }),
+			];
+			expect(pressed.some((event) => event.defaultPrevented)).toBe(false);
+			expect(canvasKeys).toEqual(["Ctrl+Enter", "Cmd+Enter", "Delete"]);
+			expect(document.activeElement).toBe(button);
+			expect(onClose).not.toHaveBeenCalled();
 		});
 	});
 

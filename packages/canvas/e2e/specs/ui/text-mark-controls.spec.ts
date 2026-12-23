@@ -154,6 +154,28 @@ const openLink = (page: Page) => page.getByRole("link", { name: "Open link" });
 const removeLink = (page: Page) =>
 	page.getByRole("button", { name: "Remove link" });
 
+/**
+ * Opens the link with `press` and closes the tab it came up in. Its address is
+ * answered from here, so the test does not reach the network.
+ */
+const expectLinkOpenedBy = async (
+	page: Page,
+	press: () => Promise<void>,
+): Promise<void> => {
+	await page
+		.context()
+		.route(LINK, (route) =>
+			route.fulfill({ contentType: "text/html", body: "opened" }),
+		);
+	const [openedPage] = await Promise.all([
+		page.context().waitForEvent("page"),
+		press(),
+	]);
+	await expect.poll(() => openedPage.url()).toBe(LINK);
+	await openedPage.close();
+	await page.bringToFront();
+};
+
 /** An object's text, or a connector's label, as the canvas would save it. */
 const savedText = async (
 	canvas: CanvasDriver,
@@ -331,27 +353,58 @@ test.describe("linking from the ObjectMenu", () => {
 		expect(await savedText(canvas)).toBe("docs");
 	});
 
+	test("Escape on the field's buttons closes the field alone too", async ({
+		canvas,
+		page,
+	}) => {
+		await loadDoc(page, [{ text: "docs", link: LINK }]);
+		await selectShape(canvas, SHAPE_ID);
+		await openLinkField(page);
+		await page.keyboard.press("Tab");
+		await expect(openLink(page)).toBeFocused();
+		await page.keyboard.press("Escape");
+		await expect(page.locator(selectors.linkField)).toHaveCount(0);
+		expect(await canvas.selectedObjectIds()).toEqual([SHAPE_ID]);
+
+		await editStretch(canvas, 0, 4);
+		await openLinkField(page);
+		await page.keyboard.press("Tab");
+		await page.keyboard.press("Tab");
+		await expect(removeLink(page)).toBeFocused();
+		await page.keyboard.press("Escape");
+		await expect(page.locator(selectors.linkField)).toHaveCount(0);
+		await expectEditorHolds(canvas, 0, 4);
+	});
+
 	test("Open shows the link in a new tab, from the editor too", async ({
 		canvas,
 		page,
 	}) => {
-		// Answered from here, so the test does not reach the network.
-		await page
-			.context()
-			.route("https://example.com/**", (route) =>
-				route.fulfill({ contentType: "text/html", body: "opened" }),
-			);
 		await loadDoc(page, [{ text: "docs", link: LINK }]);
 		await editStretch(canvas, 1, 1);
 		await openLinkField(page, pressLinkButton(page));
-		const [openedPage] = await Promise.all([
-			page.context().waitForEvent("page"),
+		await expectLinkOpenedBy(page, () =>
 			openLink(page).click({ delay: PRESS_MS }),
-		]);
-		await expect.poll(() => openedPage.url()).toBe(LINK);
-		await openedPage.close();
-		await page.bringToFront();
+		);
 		await expect(page.locator(selectors.textEditor)).toBeVisible();
+	});
+
+	test("Enter presses Open and Remove, not opening the selected shape's editor", async ({
+		canvas,
+		page,
+	}) => {
+		await loadDoc(page, [{ text: "docs", link: LINK }]);
+		await selectShape(canvas, SHAPE_ID);
+		await openLinkField(page);
+		await page.keyboard.press("Tab");
+		await expectLinkOpenedBy(page, () => page.keyboard.press("Enter"));
+		await expect(openLink(page)).toBeFocused();
+
+		await page.keyboard.press("Tab");
+		await page.keyboard.press("Enter");
+		await expect(page.locator(selectors.linkField)).toHaveCount(0);
+		await expect.poll(() => savedText(canvas)).toBe("docs");
+		await expect(page.locator(selectors.textEditor)).toHaveCount(0);
 	});
 });
 

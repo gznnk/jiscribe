@@ -9,6 +9,7 @@ import {
 	LinkFieldRefusal,
 	LinkFieldRoot,
 } from "./LinkFieldStyled";
+import { useNativeKeyDown } from "./useNativeKeyDown";
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";
 import type { CanvasSelection } from "../../../../selection/CanvasSelection";
 import { readSelectionKey } from "../../../../selection/readers/readSelectionKey";
@@ -128,30 +129,50 @@ const LinkFieldControl: React.FC<LinkFieldControlProps> = ({
 
 	/** Gives up the focus before the field goes, so the open text editor takes it back (TextEditor). */
 	const leave = (): void => {
-		inputRef.current?.blur();
+		const focused = document.activeElement;
+		if (focused instanceof HTMLElement && rootRef.current?.contains(focused)) {
+			focused.blur();
+		}
 		onClose?.();
 	};
 
-	const handleKeyDown = (
-		event: React.KeyboardEvent<HTMLInputElement>,
-	): void => {
-		// Mid composition both keys belong to the IME.
-		if (
-			(event.key !== "Enter" && event.key !== "Escape") ||
-			event.nativeEvent.isComposing
-		) {
+	const handleKeyDown = (event: KeyboardEvent): void => {
+		// Mid composition every key belongs to the IME.
+		if (event.isComposing) {
+			return;
+		}
+		if (event.key === "Escape") {
+			event.preventDefault();
+			event.stopPropagation();
+			changeTyped(null);
+			leave();
+			return;
+		}
+		if (event.target !== inputRef.current) {
+			// The browser's own, to press the button or move on to the next; the canvas
+			// would open the text editor, or step to the next text slot. A chord stays
+			// the canvas's: Ctrl/Cmd+Enter commits the text being edited.
+			if (
+				(event.key === "Enter" || event.key === "Tab") &&
+				!event.ctrlKey &&
+				!event.metaKey
+			) {
+				event.stopPropagation();
+			}
+			return;
+		}
+		if (event.key !== "Enter") {
 			return;
 		}
 		event.preventDefault();
 		event.stopPropagation();
-		if (event.key === "Escape") {
-			changeTyped(null);
-		} else if (!commitTyped()) {
+		if (commitTyped()) {
+			leave();
+		} else {
 			setIsRefused(true);
-			return;
 		}
-		leave();
 	};
+	useNativeKeyDown(rootRef, handleKeyDown);
 
 	const handleRemove = (): void => {
 		changeTyped(null);
@@ -183,7 +204,6 @@ const LinkFieldControl: React.FC<LinkFieldControlProps> = ({
 						data-testid="link-field"
 						onChange={(event) => changeTyped(event.target.value)}
 						onBlur={commitOrDiscardTyped}
-						onKeyDown={handleKeyDown}
 					/>
 				</LinkFieldInputBox>
 				{linkedUrls.length === 1 && isTextLinkUrl(linkedUrls[0]) && (
@@ -242,8 +262,9 @@ type LinkFieldProps = LinkFieldControlProps & {
  * Nothing is written while typing. Enter commits what is typed, completed into a
  * URL (completeTextLinkUrl), as one edit, and so does leaving the field — a blur,
  * or a press outside it that moves no focus. Text that makes no URL is never
- * written: Enter refuses it and says why, and leaving drops it. Escape drops it
- * too. Either key hands the focus on, to the text editor when one is open.
+ * written: Enter refuses it and says why, and leaving drops it. Escape, on a button
+ * too, drops it and leaves the field. Both keys hand the focus on, to the text editor
+ * when one is open; on a button Enter presses it instead.
  *
  * Reads the selection's link itself (useSelectionStyle), so it is rendered inside
  * the ObjectMenu or the properties sidebar.
