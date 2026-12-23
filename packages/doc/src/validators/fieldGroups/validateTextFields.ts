@@ -6,10 +6,20 @@ import { isTextAlign } from "../../model/objects/types/text/TextAlign";
 import type { TextBaseStyle } from "../../model/objects/types/text/TextBaseStyle";
 import { FONT_SIZE_MIN } from "../../model/objects/types/text/TextBaseStyle";
 import type { TextEmphasisStyle } from "../../model/objects/types/text/TextEmphasisStyle";
+import {
+	hasTextLinkUrlForm,
+	isTextLinkUrl,
+	TEXT_LINK_URL_REQUIREMENT,
+} from "../../model/objects/types/text/TextLinkUrl";
+import type {
+	TextRunMarks,
+	TextRunStyle,
+} from "../../model/objects/types/text/TextRunMarks";
 import type { TextSlotStyle } from "../../model/objects/types/text/TextSlot";
 import type { TextStyleKeyOf } from "../../model/objects/types/text/TextType";
 import { isTextVerticalBasis } from "../../model/objects/types/text/TextVerticalBasis";
 import { isVerticalAlign } from "../../model/objects/types/text/VerticalAlign";
+import { AUTO_COLOR, isAutoColor } from "../../model/objects/utils/autoColor";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import {
 	colorValidator,
@@ -35,13 +45,63 @@ const textEmphasisStyleValidators = {
 } as const satisfies Record<keyof TextEmphasisStyle, DocFieldValidator>;
 
 /**
- * The inline typography, in the order of `TEXT_INLINE_STYLE_KEYS`. Applied to a
- * slot and to every run of its text alike, a run being inlined into the same CSS.
+ * The inline typography, in the order of `TEXT_INLINE_STYLE_KEYS`: a slot's, and the
+ * half of a run's style it overrides.
  */
 const inlineTextStyleValidators = {
 	...textBaseStyleValidators,
 	...textEmphasisStyleValidators,
 } as const satisfies Record<keyof InlineTextStyle, DocFieldValidator>;
+
+/**
+ * A run's link. The parser strips a URL it does not open before this runs, so what
+ * refuses one is a document built or edited in memory.
+ */
+const textLinkValidator: DocFieldValidator = (value, path) => {
+	if (!isString(value)) {
+		return [{ path, message: "must be a string", severity: "error" }];
+	}
+	if (isTextLinkUrl(value)) {
+		return [];
+	}
+	return [
+		{
+			path,
+			message: TEXT_LINK_URL_REQUIREMENT,
+			severity: "error",
+			// The schema states the form, and leaves what only a URL parser finds.
+			...(hasTextLinkUrlForm(value) ? { beyondSchema: true } : {}),
+		},
+	];
+};
+
+/** A run's highlight: a color as the text's own is, but for `"auto"`, which names no color to paint. */
+const highlightValidator: DocFieldValidator = (value, path) =>
+	isAutoColor(value)
+		? [
+				{
+					path,
+					message: `must be a CSS color other than "${AUTO_COLOR}"`,
+					severity: "error",
+				},
+			]
+		: colorValidator(value, path);
+
+/** The marks, in the order of `TEXT_RUN_MARK_KEYS`. */
+const textRunMarkValidators = {
+	link: textLinkValidator,
+	highlight: highlightValidator,
+	code: enumValidator(
+		(value) => value === true,
+		"must be true (a run that is not code leaves it out)",
+	),
+} as const satisfies Record<keyof TextRunMarks, DocFieldValidator>;
+
+/** Everything a run carries beside its characters, in the order of `TEXT_RUN_STYLE_KEYS`. */
+const textRunStyleValidators = {
+	...inlineTextStyleValidators,
+	...textRunMarkValidators,
+} as const satisfies Record<keyof TextRunStyle, DocFieldValidator>;
 
 /** The alignment fields, which place the whole block and so have no per-run counterpart. */
 const textBlockStyleValidators = {
@@ -111,25 +171,26 @@ export function validateTextSlotStyleFields(
 }
 
 /**
- * Validate the styling fields that a stretch of characters can carry on its own —
- * everything a slot's typography has except the alignment, which places the whole
- * block. Both a slot and one of its runs (RichText) validate them through here.
+ * Validate the style fields of one run: the typography it overrides and its marks
+ * (TextRunMarks) — `link` as a URL that may be opened (isTextLinkUrl), `highlight`
+ * as a safe CSS color other than `"auto"`, `code` as `true`.
  *
- * @param o - The object carrying the styling: a text slot, a single-body doc, or one run
+ * @param o - The run, or a style about to be put on one; its `text` is not looked at
  * @param path - Diagnostic path of `o`, which each field name is appended to
- * @returns One diagnostic per malformed field; empty when every field is absent or valid
+ * @returns One diagnostic per malformed field, the typography before the marks;
+ *   empty when every field is absent or valid
  */
-export function validateInlineTextStyleFields(
+export function validateTextRunStyleFields(
 	o: Record<string, unknown>,
 	path: string,
 ): SemanticDiagnostic[] {
-	return validateFields(o, path, inlineTextStyleValidators);
+	return validateFields(o, path, textRunStyleValidators);
 }
 
 /**
  * Validate one body of text (RichText): the plain string it usually is, or the
- * runs it is written as when parts of it are styled on their own. A run's own
- * styling is validated like a slot's, minus the alignment it cannot carry.
+ * runs it is written as when parts of it are styled or marked on their own, each
+ * checked by {@link validateTextRunStyleFields}.
  *
  * An empty run list is rejected rather than read as an empty text: the type guard
  * lets `[]` through, but the canvas writes an empty body as `""`, so a document
@@ -186,7 +247,7 @@ export function validateRichTextContent(
 							severity: "error" as const,
 						},
 					]),
-			...validateInlineTextStyleFields(run, runPath),
+			...validateTextRunStyleFields(run, runPath),
 		];
 	});
 }

@@ -52,11 +52,10 @@ export const hasValidInlineTextStyle = (
 	return true;
 };
 
-/** Whether any inline style field is set, i.e. whether the run differs from the slot at all. */
-export const hasInlineTextStyle = (style: InlineTextStyle): boolean =>
-	TEXT_INLINE_STYLE_KEYS.some((key) => style[key] !== undefined);
-
-/** Whether two runs are drawn identically, and so may be merged into one. */
+/**
+ * Whether two styles set the same inline typography. Two runs are compared with
+ * their marks through isSameTextRunStyle instead.
+ */
 export const isSameInlineTextStyle = (
 	a: InlineTextStyle,
 	b: InlineTextStyle,

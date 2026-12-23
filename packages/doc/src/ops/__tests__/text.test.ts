@@ -19,6 +19,7 @@ import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import { createDocOps } from "../createDocOps";
 import { DocOperationError, TextKeptInOwnFieldsError } from "../errors";
+import type { SetInlineTextStyleEntry } from "../text";
 
 describe("setText", () => {
 	it("rewrites a single-body shape's text", () => {
@@ -637,6 +638,136 @@ describe("setInlineTextStyles", () => {
 	});
 });
 
+describe("setInlineTextStyles: the marks", () => {
+	const labelledRect = (): CanvasDoc => {
+		const doc = emptyDoc();
+		docOps.addObject(doc, "rect", { x: 0, y: 0, text: "see docs" });
+		return doc;
+	};
+
+	it("sets each mark on the stretch, and null takes it off", () => {
+		const doc = labelledRect();
+
+		docOps.setInlineTextStyle(doc, "rect-1", {
+			match: "docs",
+			link: "https://example.com",
+			highlight: "yellow",
+			code: true,
+		});
+		expect(readObject(doc, "rect-1").text).toEqual([
+			{ text: "see " },
+			{
+				text: "docs",
+				link: "https://example.com",
+				highlight: "yellow",
+				code: true,
+			},
+		]);
+		expectValid(doc);
+
+		docOps.setInlineTextStyle(doc, "rect-1", {
+			match: "docs",
+			link: null,
+			code: null,
+		});
+		expect(readObject(doc, "rect-1").text).toEqual([
+			{ text: "see " },
+			{ text: "docs", highlight: "yellow" },
+		]);
+
+		docOps.setInlineTextStyle(doc, "rect-1", {
+			match: "docs",
+			highlight: null,
+		});
+		expect(readObject(doc, "rect-1").text).toBe("see docs");
+		expectValid(doc);
+	});
+
+	it("keeps the marks when the whole text is styled afterwards", () => {
+		const doc = labelledRect();
+		docOps.setInlineTextStyle(doc, "rect-1", {
+			match: "docs",
+			link: "https://example.com",
+			fontWeight: "bold",
+		});
+
+		docOps.setStyle(doc, ["rect-1"], { fontWeight: "normal" });
+
+		expect(readObject(doc, "rect-1").text).toEqual([
+			{ text: "see " },
+			{ text: "docs", link: "https://example.com" },
+		]);
+	});
+
+	it.each([
+		["a link that may not be opened", { link: "javascript:alert(1)" }, "link"],
+		["an auto highlight", { highlight: "auto" }, "highlight"],
+		["code: false", { code: false }, "code"],
+		["an unsafe color", { fontColor: "red; } body {" }, "fontColor"],
+	])(
+		"refuses %s before anything is written, naming the entry",
+		(_label, style, field) => {
+			const doc = labelledRect();
+			const before = JSON.stringify(doc);
+
+			expect(() =>
+				docOps.setInlineTextStyles(doc, [
+					{ id: "rect-1", match: "see", fontWeight: "bold" },
+					{ id: "rect-1", match: "docs", ...style } as SetInlineTextStyleEntry,
+				]),
+			).toThrow(`entries[1] (rect-1): ${field}: must be `);
+			expect(JSON.stringify(doc)).toBe(before);
+		},
+	);
+});
+
+describe("setInlineTextStyle on a slot of rows", () => {
+	const cardOps = createDocOps({
+		plugins: [{ id: "card-plugin", objects: { "slot-card": cardDefinition } }],
+	});
+	const rowsDoc = (): CanvasDoc => ({
+		version: 1,
+		root: [
+			{
+				id: "card-1",
+				type: "slot-card",
+				x: 0,
+				y: 0,
+				width: 180,
+				height: 90,
+				text: { rows: { text: ["id", "name"] } },
+			} as unknown as ObjectDoc,
+		],
+	});
+
+	it.each([
+		[
+			"the typography to setStyle",
+			{ fontWeight: "bold" },
+			"so use setStyle to style the whole of it",
+		],
+		[
+			"a mark to the row's own runs",
+			{ link: "https://example.com" },
+			"so write link on the runs of the row's own text in the document",
+		],
+		[
+			"both, each its own way",
+			{ fontWeight: "bold", link: null, code: true as const },
+			"so use setStyle to style the whole of it, and write link / code on the runs of the row's own text in the document",
+		],
+	])("sends %s", (_label, style, route) => {
+		expect(() =>
+			cardOps.setInlineTextStyle(rowsDoc(), "card-1", {
+				match: "id",
+				...style,
+			}),
+		).toThrow(
+			`card-1 ("slot-card") holds rows in that slot, which take no styling on part of one, ${route}`,
+		);
+	});
+});
+
 describe("a slotted type keeping its text outside `text`", () => {
 	const gridOps = createDocOps({
 		plugins: [
@@ -769,6 +900,17 @@ describe("a source-text type's body", () => {
 			'source-card-1 ("source-card") holds its text as a plain string that takes no styling on part of it, so use setStyle to style the whole of it',
 		);
 		expect(readObject(doc, "source-card-1").text).toBe("# title");
+	});
+
+	it("sends a mark to the text itself, setStyle having no place for one", () => {
+		expect(() =>
+			sourceOps.setInlineTextStyle(sourceDoc(), "source-card-1", {
+				match: "title",
+				link: "https://example.com",
+			}),
+		).toThrow(
+			'source-card-1 ("source-card") holds its text as a plain string that takes no styling on part of it, so write link into the text itself with setText, where its syntax has a form for it',
+		);
 	});
 
 	it("is listed as a single text, which setText writes with no slot named", () => {

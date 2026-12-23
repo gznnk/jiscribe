@@ -136,9 +136,10 @@ The two severities are the two outcomes a host has:
 - **error** — the document does not open. A field missing or of the wrong type, a
   broken value, a rule between objects.
 - **warning** — the document opens without the reported field. An unknown property,
-  an unknown enum value, an object of a type this build does not ship (that one is
-  kept as it is, undrawn). The `doc` handed back is already without them, so the
-  field is gone from the file on the next save.
+  an unknown enum value, a link to a URL the canvas does not open, an object of a
+  type this build does not ship (that one is kept as it is, undrawn). The `doc`
+  handed back is already without them, so the field is gone from the file on the
+  next save.
 
 ## Measurement in Node
 

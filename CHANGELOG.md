@@ -15,6 +15,30 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **Part of a text can carry a link, a highlight and inline code.** A run
+  (`TextRun`) takes three more fields: `link`, an absolute `http:` / `https:` /
+  `mailto:` URL; `highlight`, a CSS color painted behind the characters (not
+  `"auto"`); and `code: true`, drawn and measured in the monospace family unless
+  the run sets a `fontFamily`. They exist on a run alone, so a shape or a slot
+  has none, and styling the whole shape leaves them. The format stays at
+  `version: 1`, and an older build opens such a file and draws the text without
+  them. A `link` to any other URL (a relative path, `javascript:`) is dropped
+  with a warning and the file opens; any other malformed mark is an error.
+  Rewriting a text keeps a link on the characters that stay, and gives it to new
+  ones only inside the link or in place of part of it.
+- **`docOps.setInlineTextStyle(s)` set the marks, and `null` takes one off**
+  (`jiscribe op … set_text_styles` and `table_set_text_style` too). A value the
+  document could not hold is refused before anything is written, the typography
+  included, where an unsafe `fontColor` used to be written.
+- **`@jiscribe/doc` exports the run style**: `TextRunMarks`, `TextRunStyle`,
+  `TextRunStyleChange`, `TEXT_RUN_MARK_KEYS`, `TEXT_RUN_STYLE_KEYS`,
+  `hasValidTextRunStyle`, `isSameTextRunStyle`, `pickDefinedTextRunStyle`,
+  `resolveRunFontFamily` (the family a run is drawn in), `isTextLinkUrl` with
+  `TEXT_LINK_URL_PATTERN` / `TEXT_LINK_URL_MAX_LENGTH`, and
+  `findTextRunStyleProblem` (why a style may not be written on a run).
+  `validateTextRunStyleFields` takes the place of `validateInlineTextStyleFields`
+  and checks the marks along with the typography. `@jiscribe/ai-tools-sdk` exports
+  `textRunMarkSchema` for a plugin tool decorating part of a text.
 - **`ObjectFeatures.transform` takes an object form, one flag per part
   (`@jiscribe/doc`).** `{ turnAndFlip?: boolean; aspectLock?: boolean }`:
   `turnAndFlip` gives the type's doc `rotation` / `flipX` / `flipY` and its

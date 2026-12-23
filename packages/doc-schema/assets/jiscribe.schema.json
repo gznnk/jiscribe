@@ -4776,7 +4776,7 @@
 			}
 		},
 		"TextRun": {
-			"description": "One stretch of a text and the typography it alone is drawn with. Every field left out is drawn with the shape's (or the slot's) own typography, so a run carries the difference and not the whole style. There is no alignment here: it places the whole text, not part of it.",
+			"description": "One stretch of a text, the typography it alone is drawn with, and its marks (link, highlight, code). Every typography field left out is drawn with the shape's (or the slot's) own typography, so a run carries the difference and not the whole style. The marks exist only here: to mark a whole text, write it as one run. There is no alignment here: it places the whole text, not part of it.",
 			"type": "object",
 			"required": ["text"],
 			"additionalProperties": false,
@@ -4802,6 +4802,24 @@
 				},
 				"textDecoration": {
 					"$ref": "#/$defs/TextStyle/properties/textDecoration"
+				},
+				"link": {
+					"description": "URL this stretch opens: absolute, with the scheme http:, https: or mailto:, and no whitespace. Any other URL (a relative path, a #fragment) is ignored with a warning when the file is opened, and dropped on save. Drawn underlined.",
+					"type": "string",
+					"pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?://[^/?#\\\\\\s\\u0000-\\u001f\\u007f-\\u009f]|[Mm][Aa][Ii][Ll][Tt][Oo]:[^?#\\s\\u0000-\\u001f\\u007f-\\u009f])[^\\s\\u0000-\\u001f\\u007f-\\u009f]*$",
+					"maxLength": 2048
+				},
+				"highlight": {
+					"description": "Color painted behind this stretch, any CSS color. \"auto\" is not allowed: leave the field out for no highlight.",
+					"type": "string",
+					"not": {
+						"const": "auto"
+					}
+				},
+				"code": {
+					"description": "Inline code: drawn in the monospace font (unless this run sets fontFamily) on a faint background. Only true is allowed; leave the field out otherwise.",
+					"type": "boolean",
+					"const": true
 				}
 			}
 		},

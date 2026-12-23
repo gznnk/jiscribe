@@ -35,7 +35,7 @@ export const tableSetCellStyleTool = defineObjectAiTool({
 	description: [
 		"Style a rectangle of cells: each gets the background and typography given and keeps the rest.",
 		"A table has no shape-wide typography: set_style reaches only its fill and outline, and every cell carries its own.",
-		"The typography covers a cell's whole text, replacing what table_set_text_style set on part of it.",
+		"The typography covers a cell's whole text, replacing the same typography table_set_text_style set on part of it.",
 		TABLE_ADDRESSING_NOTE,
 	].join(" "),
 	objectType: "table",

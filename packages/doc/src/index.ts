@@ -162,6 +162,31 @@ export type { TextEmphasisStyle } from "./model/objects/types/text/TextEmphasisS
 export { TEXT_EMPHASIS_STYLE_KEYS } from "./model/objects/types/text/TextEmphasisStyle";
 export type { InlineTextStyle } from "./model/objects/types/text/InlineTextStyle";
 export { TEXT_INLINE_STYLE_KEYS } from "./model/objects/types/text/InlineTextStyle";
+// What only a run carries beside that typography — its marks, a slot having no
+// counterpart of them — and the two together, which is a run's whole style.
+export type {
+	TextRunMarks,
+	TextRunStyle,
+	TextRunStyleChange,
+} from "./model/objects/types/text/TextRunMarks";
+export {
+	hasValidTextRunStyle,
+	isSameTextRunStyle,
+	TEXT_RUN_MARK_KEYS,
+	TEXT_RUN_STYLE_KEYS,
+} from "./model/objects/types/text/TextRunMarks";
+export { pickDefinedTextRunStyle } from "./rules/text/style/pickDefinedTextRunStyle";
+export { resolveRunFontFamily } from "./rules/text/style/resolveRunFontFamily";
+// Which URL a link may open: the check a drawing side asks again before it makes an
+// anchor of one, and the form of it a JSON schema can state.
+export {
+	isTextLinkUrl,
+	TEXT_LINK_URL_MAX_LENGTH,
+	TEXT_LINK_URL_PATTERN,
+} from "./model/objects/types/text/TextLinkUrl";
+// Asked before a style is written onto part of a text, by the rules the parser
+// judges the document by.
+export { findTextRunStyleProblem } from "./validators/fieldGroups/findTextRunStyleProblem";
 // One body of a slot's text: the plain string it is until part of it is styled on
 // its own, and the runs it is written as once it is.
 export type { RichText, TextRun } from "./model/objects/types/text/RichText";
@@ -382,9 +407,9 @@ export {
 	// same six fields the single-body form has, checked by the same rules.
 	validateTextSlotStyleFields,
 	// A slot whose content is one body of text validates it with these: the runs
-	// it may be styled in, and the styling one run can carry.
-	validateInlineTextStyleFields,
+	// it may be styled in, and the styling and marks one run can carry.
 	validateRichTextContent,
+	validateTextRunStyleFields,
 } from "./validators/fieldGroups/validateTextFields";
 
 // The type table the parser checks a document against, for a host that has to

@@ -23,7 +23,8 @@ import { createDocValidatorRegistry } from "../registries/ObjectDocValidatorRegi
  *
  * `ok.warnings` lists what {@link migrateDoc} rewrote (a field written in a form
  * the format no longer uses), what {@link stripUnknownContent} removed (unknown
- * pure-enum values, and the rare unknown-type object it cannot keep), every object
+ * pure-enum values, run links this build does not open, and the rare unknown-type
+ * object it cannot keep), every object
  * of an unknown type it kept as it is, every field a type does not hold that the
  * registry found on an object of it, and every group {@link settleGroupTree} dropped
  * or dissolved for holding fewer than two members. Empty for a document written
@@ -100,9 +101,9 @@ const parseDocText = (
 			registry,
 		);
 
-		// Unknown object types and unknown pure-enum values are not errors: the objects are
-		// kept as opaque ones and the values stripped here, so the rest of the document still
-		// loads, and both are reported as ok.warnings. Everything past this point sees the
+		// Unknown object types, unknown pure-enum values and run links this build does not
+		// open are not errors: the objects are kept as opaque ones and the values stripped
+		// here, so the rest of the document still loads, and all are reported as ok.warnings. Everything past this point sees the
 		// stripped doc.
 		const { data: strippedData, warnings } = stripUnknownContent(
 			migratedData,

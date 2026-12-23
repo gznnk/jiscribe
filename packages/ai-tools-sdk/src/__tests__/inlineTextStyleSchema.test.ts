@@ -1,10 +1,11 @@
-import { TEXT_INLINE_STYLE_KEYS } from "@jiscribe/doc";
+import { TEXT_INLINE_STYLE_KEYS, TEXT_RUN_MARK_KEYS } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import {
 	inlineTextStyleSchema,
 	textMatchSchema,
+	textRunMarkSchema,
 } from "../inlineTextStyleSchema";
 
 describe("inlineTextStyleSchema", () => {
@@ -12,6 +13,37 @@ describe("inlineTextStyleSchema", () => {
 		expect(Object.keys(inlineTextStyleSchema).sort()).toEqual(
 			[...TEXT_INLINE_STYLE_KEYS].sort(),
 		);
+	});
+});
+
+describe("textRunMarkSchema", () => {
+	const markArgs = z.object(textRunMarkSchema).strict();
+
+	it("declares every mark a run of characters carries, and nothing else", () => {
+		expect(Object.keys(textRunMarkSchema).sort()).toEqual(
+			[...TEXT_RUN_MARK_KEYS].sort(),
+		);
+	});
+
+	it("takes a value to set each mark, null to take it off, and nothing to leave it", () => {
+		expect(
+			markArgs.safeParse({
+				link: "https://example.com",
+				highlight: "yellow",
+				code: true,
+			}).success,
+		).toBe(true);
+		expect(
+			markArgs.safeParse({ link: null, highlight: null, code: null }).success,
+		).toBe(true);
+		expect(markArgs.safeParse({}).success).toBe(true);
+	});
+
+	it("says how to take code off where false is given", () => {
+		const parsed = markArgs.safeParse({ code: false });
+		expect(parsed.error?.issues.map(({ message }) => message)).toEqual([
+			"must be true, or null to take it off",
+		]);
 	});
 });
 
