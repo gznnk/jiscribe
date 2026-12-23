@@ -5,8 +5,8 @@ import { isSemanticWarning, type SemanticDiagnostic } from "@jiscribe/doc";
  * from opening, as a warning where the file opens and only loses what it names.
  *
  * @param diagnostic - One of those listReportedDiagnostics returns
- * @returns The name of the member of `vscode.DiagnosticSeverity`, a value of which
- *   only code running in VSCode can name
+ * @returns The member name of `vscode.DiagnosticSeverity`, not its value: the
+ *   `vscode` module exists only inside VSCode
  */
 export const resolveReportedSeverity = (
 	diagnostic: SemanticDiagnostic,
