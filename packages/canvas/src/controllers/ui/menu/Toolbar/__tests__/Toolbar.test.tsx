@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { basicStencilCategory } from "../../../objects/StencilCategory";
 import { Toolbar } from "../Toolbar";
 import { ToolbarCommandStateContext } from "../ToolbarCommandStateContext";
 import {
@@ -29,7 +30,13 @@ afterEach(() => {
  * command state context answers null for every command, which the buttons
  * read as runnable.
  */
-const renderCollapsed = (sections: ToolbarSection[]): HTMLElement => {
+const renderCollapsed = (
+	sections: ToolbarSection[],
+	{
+		openCategoryId = null,
+		isCanvasEntered = false,
+	}: { openCategoryId?: string | null; isCanvasEntered?: boolean } = {},
+): HTMLElement => {
 	const container = document.createElement("div");
 	const root = createRoot(container);
 	roots.push(root);
@@ -38,13 +45,13 @@ const renderCollapsed = (sections: ToolbarSection[]): HTMLElement => {
 			<ToolbarCommandStateContext value={() => null}>
 				<Toolbar
 					activePresetId={null}
-					openCategoryId={null}
+					openCategoryId={openCategoryId}
 					zoom={1}
 					sections={sections}
 					isStencilLibraryPanelShown={false}
 					isPropertyPanelShown={false}
 					isChromeExpanded={false}
-					isCanvasEntered={false}
+					isCanvasEntered={isCanvasEntered}
 				/>
 			</ToolbarCommandStateContext>,
 		);
@@ -80,6 +87,54 @@ describe("Toolbar while the chrome is collapsed", () => {
 		]);
 		expect(countPills(container, "start")).toBe(0);
 		expect(countPills(container, "end")).toBe(1);
+	});
+});
+
+describe("Toolbar's canvas presets", () => {
+	const sections: ToolbarSection[] = [
+		{
+			id: "tools",
+			items: [
+				{ type: "stencilPreset", presetId: "canvas" },
+				{ type: "stencilCategory", category: basicStencilCategory },
+				{
+					type: "stencilCategory",
+					category: {
+						...basicStencilCategory,
+						id: "frames",
+						presetIds: ["canvas"],
+					},
+				},
+			],
+		},
+	];
+
+	const actionsOf = (container: HTMLElement): (string | null)[] =>
+		[...container.querySelectorAll("[data-action]")].map((element) =>
+			element.getAttribute("data-action"),
+		);
+
+	it("are drawn pinned and in a flyout outside a canvas object, and nowhere inside one", () => {
+		const drawnPresets = ["rect", "ellipse", "polyline", "polygon", "text"].map(
+			(presetId) => `item:${presetId}`,
+		);
+		expect(
+			actionsOf(renderCollapsed(sections, { openCategoryId: "basic" })),
+		).toEqual([
+			"item:canvas",
+			"toggle:basic",
+			...drawnPresets,
+			"item:canvas",
+			"toggle:frames",
+		]);
+		expect(
+			actionsOf(
+				renderCollapsed(sections, {
+					openCategoryId: "basic",
+					isCanvasEntered: true,
+				}),
+			),
+		).toEqual(["toggle:basic", ...drawnPresets]);
 	});
 });
 

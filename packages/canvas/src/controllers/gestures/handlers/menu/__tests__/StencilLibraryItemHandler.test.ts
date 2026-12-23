@@ -1,12 +1,17 @@
+import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
+import type { NestedCanvasState } from "../../../../../states/objects/primitives/canvas/NestedCanvasState";
 import { clickPlacedPlugin } from "../../../../__tests__/support/clickPlacedPlugin";
 import {
 	createTestPathDrawMode,
 	createTestPathPreview,
 } from "../../../../__tests__/support/createTestPathDraw";
-import type { CanvasControllerState } from "../../../../CanvasTypes";
+import type {
+	CanvasControllerState,
+	CanvasDrag,
+} from "../../../../CanvasTypes";
 import { createCanvasRegistries } from "../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../../../selection/__tests__/support/textSlotPartSelection";
@@ -32,12 +37,13 @@ const makeState = (): CanvasControllerState =>
 		drag: null,
 		objectMenuOpenId: null,
 		contextMenuPosition: { x: 1, y: 1 },
+		enteredCanvas: null,
 		commitVersion: 0,
 		viewport: { minX: 0, minY: 0, width: 800, height: 600, zoom: 1 },
 	}) as unknown as CanvasControllerState;
 
 const makeEvent = (
-	type: "pressed" | "click",
+	type: "pressed" | "click" | "dragStart" | "dragEnd",
 	targetAction: string | undefined,
 	targetKind = "menu",
 	targetId = "stencil-library",
@@ -51,6 +57,15 @@ const makeEvent = (
 		last: { x: 100, y: 100 },
 		mods: { shift: false, alt: false, ctrl: false, meta: false },
 	}) as unknown as CanvasEvent;
+
+/** The drag as handleGesture opens it, before the handler claims it. */
+const openedDrag = {
+	kind: "inert",
+	startSnapshot: { objects: {}, snapCandidates: null },
+	snapFeedback: null,
+	axisLockFeedback: null,
+	edgeScrollEnabled: false,
+} as unknown as CanvasDrag;
 
 describe("StencilLibraryItemHandler", () => {
 	describe("supports", () => {
@@ -194,6 +209,85 @@ describe("StencilLibraryItemHandler", () => {
 		expect(next.mode.kind).toBe("normal");
 	});
 
+	describe("a canvas item", () => {
+		/** Drags the item from the library onto the canvas and lets go. */
+		const dragCanvasOut = (
+			state: CanvasControllerState,
+		): CanvasControllerState =>
+			(["dragStart", "dragEnd"] as const).reduce<CanvasControllerState>(
+				(current, type) =>
+					StencilLibraryItemHandler.handle(
+						current,
+						makeEvent(type, "item:canvas"),
+						registries,
+					),
+				{ ...state, drag: openedDrag },
+			);
+
+		const nestedDocsOf = ({
+			rootIds,
+			objects,
+		}: CanvasControllerState): CanvasDoc[] =>
+			rootIds.map((id) => (objects[id] as NestedCanvasState).doc);
+
+		it("arms drawing on a click, and dragged out places an empty frame", () => {
+			const armed = StencilLibraryItemHandler.handle(
+				makeState(),
+				makeEvent("click", "item:canvas"),
+				registries,
+			);
+			expect(armed.mode).toMatchObject({
+				kind: "draw",
+				preset: { id: "canvas" },
+			});
+
+			const placed = dragCanvasOut(makeState());
+			expect(placed.rootIds).toHaveLength(1);
+			expect(placed.objects[placed.rootIds[0]]).toMatchObject({
+				type: "canvas",
+				cx: 100,
+				cy: 100,
+				width: 320,
+				height: 200,
+				doc: { version: 1, root: [] },
+			});
+			expect(placed.commitVersion).toBe(1);
+		});
+
+		it("gives each frame placed a document and a root of its own", () => {
+			const once = dragCanvasOut(makeState());
+			const [first, second] = nestedDocsOf(dragCanvasOut(once));
+			expect(second).toEqual(first);
+			expect(second).not.toBe(first);
+			expect(second.root).not.toBe(first.root);
+		});
+
+		it("neither arms nor places anything once the person is inside a canvas object", () => {
+			const inside = {
+				...makeState(),
+				enteredCanvas: {},
+			} as CanvasControllerState;
+			const clicked = StencilLibraryItemHandler.handle(
+				inside,
+				makeEvent("click", "item:canvas"),
+				registries,
+			);
+			expect(clicked.mode.kind).toBe("normal");
+
+			const dragged = dragCanvasOut(inside);
+			expect(dragged.drag?.kind).toBe("inert");
+			expect(dragged.rootIds).toEqual([]);
+			expect(dragged.commitVersion).toBe(0);
+
+			const rectArmed = StencilLibraryItemHandler.handle(
+				inside,
+				makeEvent("click", "item:rect"),
+				registries,
+			);
+			expect(rectArmed.mode.kind).toBe("draw");
+		});
+	});
+
 	describe("closes an open category flyout and the Other shapes popover when the item is used", () => {
 		const openState = (): CanvasControllerState =>
 			({
@@ -318,16 +412,7 @@ describe("StencilLibraryItemHandler", () => {
 		});
 
 		it("on drag start, into the drag's snapshot as well", () => {
-			const state = {
-				...drawingPathState(),
-				drag: {
-					kind: "inert",
-					startSnapshot: { objects: {}, snapCandidates: null },
-					snapFeedback: null,
-					axisLockFeedback: null,
-					edgeScrollEnabled: false,
-				},
-			} as unknown as CanvasControllerState;
+			const state = { ...drawingPathState(), drag: openedDrag };
 			const next = StencilLibraryItemHandler.handle(
 				state,
 				{

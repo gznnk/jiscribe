@@ -14,9 +14,9 @@ you changed is lost, because what you draw is a **plain object** in your code
 and **plain JSON** (`.jis`) on disk — the canvas is one way to edit it, and an
 agent's tools are another.
 
-Most of what you need to draw is already in the box. The core carries eight
+Most of what you need to draw is already in the box. The core carries ten
 primitive types (`rect` / `ellipse` / `text` / `polyline` / `polygon` / `group` /
-`connector` / `svg`), and the richer shape sets — flowchart, UML, ER diagrams,
+`connector` / `svg` / `image` / `canvas`), and the richer shape sets — flowchart, UML, ER diagrams,
 tables, sticky, markdown, container, annotation, general pictograms, Lucide
 icons, AWS, Azure and Google Cloud architecture — ship as plugins. More sets are on the way.
 
@@ -47,7 +47,7 @@ write and a person can move by hand.
   you have, so what you placed by hand stays where you put it, and `undo` takes
   back only the agent's own moves.
 - **When starting from nothing, it writes the file.** The format is small and
-  explicit — eight primitives, named properties, coordinates in the open — so
+  explicit — ten primitives, named properties, coordinates in the open — so
   an agent can write a `.jis` directly, or generate one from a script
   when a 200-node graph or an isometric lattice is easier to compute than to
   place. Both ways are documented: the drawing guide for the tools, the

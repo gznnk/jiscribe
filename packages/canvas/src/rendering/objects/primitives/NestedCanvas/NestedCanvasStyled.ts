@@ -2,10 +2,15 @@ import styled from "@emotion/styled";
 
 import { theme } from "../../../../foundation/theme/themeTokens";
 
-/** The frame's thin outline, drawn on screen only (excluded from image export). */
+/**
+ * The frame's thin outline, drawn on screen only (excluded from image export).
+ * An empty frame shows nothing else, and its drag ghost is drawn at half
+ * opacity, so the gray has to read on the page: `border` nearly matches a dark
+ * one.
+ */
 export const NestedCanvasOutline = styled.rect`
 	fill: none;
-	stroke: ${theme.border};
+	stroke: ${theme.sliderTrack};
 	stroke-width: 1;
 	vector-effect: non-scaling-stroke;
 	pointer-events: none;

@@ -195,6 +195,19 @@ describe("canvasReducer (integration)", () => {
 			expect(applyActions(inside, [enter("frame-2")])).toBe(inside);
 		});
 
+		it("disarms the drawing tool, so a canvas armed outside draws none inside", () => {
+			const preset = testReducerRegistries.stencil.get("canvas");
+			if (!preset) {
+				throw new Error("no canvas preset");
+			}
+			const inside = applyActions(
+				openedOn(outerDoc(), { mode: { kind: "draw", preset } }),
+				[enter()],
+			);
+			expect(inside.enteredCanvas?.frameId).toBe("frame-1");
+			expect(inside.mode).toEqual({ kind: "normal" });
+		});
+
 		it("keeps the committed outer document aside, not a preview still pending", () => {
 			const committed = openedOn(outerDoc());
 			const previewing = applyActions(committed, [

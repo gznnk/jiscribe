@@ -118,7 +118,9 @@ toolbar's back button ([Command System](./05-command-system.md)).
   is read from its `view` and content, mapped inside, with the nested content added
   (`readScrollWall`). The nested document's own `view` decides neither that nor the starting
   camera: `view.open` is not applied inside (`useInitialViewOpen`).
-- **No canvas is pasted into a canvas.** `PASTE` refuses a payload holding one while inside.
+- **No canvas goes into a canvas.** While inside, `createPlaceableStencils` answers for no
+  preset of a type holding a document, so nothing offers one and pressing one places nothing,
+  and `PASTE` refuses a payload holding a canvas.
 - **Some swaps discard instead.** Loading another document, and a sync or a history restore
   whose document lacks the canvas object, put the person outside without committing anything.
 

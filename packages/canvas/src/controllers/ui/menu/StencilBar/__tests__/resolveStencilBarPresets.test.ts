@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { createCanvasRegistries } from "../../../../registries/createCanvasRegistries";
+import { createPlaceableStencils } from "../../../../utils/createPlaceableStencils";
 import { DEFAULT_STENCIL_BAR_PRESET_IDS } from "../stencilBarPresets";
 import { resolveStencilBarPresets } from "../utils/resolveStencilBarPresets";
 
-const { stencil } = createCanvasRegistries();
+const registries = createCanvasRegistries();
+const { stencil } = registries;
 
 const presetIdsOf = (
 	resolved: ReturnType<typeof resolveStencilBarPresets>,
@@ -50,6 +52,22 @@ describe("resolveStencilBarPresets", () => {
 				resolveStencilBarPresets(
 					{ presetIds: ["rect", "no-such-preset"] },
 					stencil,
+				),
+			),
+		).toEqual(["rect"]);
+	});
+
+	it("draws a canvas the host pinned, except inside a canvas object", () => {
+		const options = { presetIds: ["rect", "canvas"] };
+		expect(presetIdsOf(resolveStencilBarPresets(options, stencil))).toEqual([
+			"rect",
+			"canvas",
+		]);
+		expect(
+			presetIdsOf(
+				resolveStencilBarPresets(
+					options,
+					createPlaceableStencils(registries, true),
 				),
 			),
 		).toEqual(["rect"]);

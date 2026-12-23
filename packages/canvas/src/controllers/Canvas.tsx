@@ -110,6 +110,7 @@ import { ExportDialog } from "./ui/modal/ExportDialog";
 import { ShortcutHelpModal } from "./ui/modal/ShortcutHelp/ShortcutHelpModal";
 import type { StencilCategory } from "./ui/objects/StencilCategory";
 import { collectDocFontRequests } from "./utils/collectDocFontRequests";
+import { createPlaceableStencils } from "./utils/createPlaceableStencils";
 import { buildOuterDocumentTransform } from "./utils/enteredCanvas/buildOuterDocumentTransform";
 import { mapViewportOutOfFrameUnclamped } from "./utils/enteredCanvas/mapViewportThroughFit";
 import { resolveRenderedObjectIds } from "./utils/resolveRenderedObjectIds";
@@ -338,7 +339,9 @@ type CanvasProps = {
 	 * The shape library sidebar. Omit for the default library: one section,
 	 * headed by `messages.stencilLibraryAllShapes`, listing the first few
 	 * dozen registered presets in registration order and reaching every other
-	 * one through the sidebar's search.
+	 * one through the sidebar's search. Whichever library it is, a preset of a
+	 * type holding a document is left out while the person is inside a `canvas`
+	 * object.
 	 */
 	stencilLibrary?: {
 		/**
@@ -485,6 +488,7 @@ const CanvasComponent = ({
 	// nested document of no surface of its own shows it, as its frame does from
 	// outside (NestedCanvas).
 	const { enteredCanvas } = state;
+	const isCanvasEntered = enteredCanvas !== null;
 	const pageBackground =
 		enteredCanvas === null ? state.background : enteredCanvas.outer.background;
 	const pageSurface = useMemo(
@@ -557,11 +561,7 @@ const CanvasComponent = ({
 
 	useNotifySelectionChange(state.selection.objectIds, onSelectionChange);
 
-	useNotifyViewportChange(
-		state.viewport,
-		enteredCanvas !== null,
-		onViewportChange,
-	);
+	useNotifyViewportChange(state.viewport, isCanvasEntered, onViewportChange);
 
 	useNotifySidebarsChange(
 		state.isChromeExpanded,
@@ -623,9 +623,13 @@ const CanvasComponent = ({
 	// becoming a page scroll (browsers ignore touch-action on inner SVG elements).
 	useCooperativeTouchClaim(rootRef, gestureHandling);
 
+	const placeableStencils = useMemo(
+		() => createPlaceableStencils(registries, isCanvasEntered),
+		[registries, isCanvasEntered],
+	);
 	const { librarySections, resolveLibraryPreset } = useResolvedStencilLibrary(
 		stencilLibrary?.sections,
-		registries,
+		placeableStencils,
 		mergedMessages,
 		locale,
 	);
@@ -869,7 +873,7 @@ const CanvasComponent = ({
 					isStencilLibraryPanelShown={isStencilLibraryPanelShown(state)}
 					isPropertyPanelShown={isPropertyPanelShown(state)}
 					isChromeExpanded={isChromeExpanded}
-					isCanvasEntered={enteredCanvas !== null}
+					isCanvasEntered={isCanvasEntered}
 				/>
 			</ToolbarCommandStateContext>
 		) : null;
@@ -877,8 +881,8 @@ const CanvasComponent = ({
 	// null while the host hid the bar. Memoized so StencilBar keeps its memo:
 	// the canvas re-renders on nearly every dispatch.
 	const stencilBarPresets = useMemo(
-		() => resolveStencilBarPresets(stencilBar, registries.stencil),
-		[stencilBar, registries],
+		() => resolveStencilBarPresets(stencilBar, placeableStencils),
+		[stencilBar, placeableStencils],
 	);
 
 	return (

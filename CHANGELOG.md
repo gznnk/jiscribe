@@ -47,6 +47,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   document is checked in full against the canvas's shape set and the paste
   refused if it fails. The fonts and images the nested document draws are loaded
   with the page's own.
+  An empty frame is placed from the shape library like any shape, drawn over an
+  area or dragged onto the canvas: the type registers a `canvas` stencil, and the
+  exported `basicStencilCategory` now lists it, so every host spreading that
+  category gains it (the standard set's library does, and with it the CLI's
+  `preview` page), as does a host left on the default library. Neither bar pins
+  it by default. While the user is inside a `canvas` object it is offered nowhere,
+  on a bar that does pin it included, since canvases nest one level deep.
 - **Canvas: a `canvas` object's document is edited in place.** Double-click
   the object, or select it and press Enter, and its document becomes the one
   being edited: nothing moves on screen, and the page around the frame dims and

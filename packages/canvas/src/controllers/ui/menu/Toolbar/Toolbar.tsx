@@ -27,6 +27,7 @@ import { TogglePreviewCommand } from "../../../commands/view/TogglePreviewComman
 import { ToggleSidebarsCommand } from "../../../commands/view/ToggleSidebarsCommand";
 import { commandAction } from "../../../gestures/handlers/menu/utils/menuActions";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
+import { createPlaceableStencils } from "../../../utils/createPlaceableStencils";
 import { LeaveCanvasIcon } from "../../icons/LeaveCanvasIcon";
 import { PreviewIcon } from "../../icons/PreviewIcon";
 import { SidebarIcon } from "../../icons/SidebarIcon";
@@ -63,7 +64,8 @@ type ToolbarProps = {
 	isChromeExpanded: boolean;
 	/**
 	 * Whether the person is editing inside a `canvas` object, which puts the
-	 * `leaveCanvas` item on the bar
+	 * `leaveCanvas` item on the bar and takes off it the presets that cannot be
+	 * placed there (createPlaceableStencils)
 	 */
 	isCanvasEntered: boolean;
 };
@@ -120,15 +122,19 @@ const ToolbarComponent: React.FC<ToolbarProps> = ({
 	isCanvasEntered,
 }) => {
 	const messages = useCanvasMessages();
-	const { stencil, command } = useCanvasRegistries();
+	const registries = useCanvasRegistries();
 
 	// Resolved once per (sections, registries, isCanvasEntered) tuple, not inline in the render
 	// map: the bar re-renders on every zoom step, and a per-render `presets`
 	// array would defeat StencilCategoryMenu's memo.
 	const resolvedSections = useMemo(
 		() =>
-			resolveToolbarSections(sections, { stencil, command, isCanvasEntered }),
-		[sections, stencil, command, isCanvasEntered],
+			resolveToolbarSections(sections, {
+				stencil: createPlaceableStencils(registries, isCanvasEntered),
+				command: registries.command,
+				isCanvasEntered,
+			}),
+		[sections, registries, isCanvasEntered],
 	);
 
 	const pills = useMemo(

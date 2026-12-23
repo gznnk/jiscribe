@@ -5,6 +5,7 @@ import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
 import type { Stencil } from "../../../ui/objects/Stencil";
+import { createPlaceableStencils } from "../../../utils/createPlaceableStencils";
 import { finishPathDraw } from "../../../utils/finishPathDraw";
 import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
 import { EMPTY_SELECTION } from "../../../utils/uiState/emptySelection";
@@ -109,7 +110,10 @@ export const StencilLibraryItemHandler: GestureHandler = {
 		}
 
 		const presetId = parsePresetId(event.targetAction);
-		const preset = registries.stencil.get(presetId);
+		const preset = createPlaceableStencils(
+			registries,
+			state.enteredCanvas !== null,
+		).get(presetId);
 		if (!preset) {
 			return nextState;
 		}

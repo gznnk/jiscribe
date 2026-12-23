@@ -58,7 +58,7 @@ const frameDoc = {
 
 /**
  * Load a document holding a `canvas` object of id "frame" through the harness's
- * doc hook, since the canvas offers no tool that places one.
+ * doc hook: drawn by hand, a frame is empty and of an id nobody chose.
  *
  * @param canvas - The canvas under test
  * @param doc - The whole outer document

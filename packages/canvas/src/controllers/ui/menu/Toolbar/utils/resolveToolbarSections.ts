@@ -3,8 +3,8 @@ import { isPreviewToggleRegistered } from "./isPreviewToggleRegistered";
 import type { CommandRegistry } from "../../../../commands/CommandRegistry";
 import { LeaveCanvasCommand } from "../../../../commands/view/LeaveCanvasCommand";
 import { ToggleSidebarsCommand } from "../../../../commands/view/ToggleSidebarsCommand";
+import type { PlaceableStencils } from "../../../../utils/createPlaceableStencils";
 import type { Stencil } from "../../../objects/Stencil";
-import type { StencilRegistry } from "../../../objects/StencilRegistry";
 import {
 	resolveStencilCategory,
 	type ResolvedStencilCategory,
@@ -40,8 +40,8 @@ export type ResolvedToolbarSection = {
 
 /** What the declared items are looked up against. */
 export type ToolbarResolutionContext = {
-	/** Registry answering "what presets exist" for this canvas. */
-	stencil: StencilRegistry;
+	/** The presets on offer (see createPlaceableStencils). */
+	stencil: PlaceableStencils;
 	/**
 	 * Registry the `command` items are looked up in; an unknown id is dropped,
 	 * and so is a `sidebarsToggle` while `toggleSidebars` is missing, a

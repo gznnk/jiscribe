@@ -42,7 +42,7 @@ import { SearchIcon } from "../../icons/SearchIcon";
 import type { Stencil } from "../../objects/Stencil";
 
 type StencilLibraryBodyProps = {
-	/** Sections in display order, each already resolved against the registry. */
+	/** Sections in display order, each already resolved to the presets on offer. */
 	sections: readonly ResolvedStencilCategory[];
 	/** Ids of the collapsed sections; anything not listed is expanded. */
 	collapsedSectionIds: readonly string[];

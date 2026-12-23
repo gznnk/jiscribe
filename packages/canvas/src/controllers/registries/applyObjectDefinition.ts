@@ -141,6 +141,7 @@ import { appendPropertyPanelItems } from "../ui/menu/PropertyPanel/utils/appendP
 import { createDefaultPropertyPanel } from "../ui/menu/PropertyPanel/utils/createDefaultPropertyPanel";
 import { derivePropertyPanel } from "../ui/menu/PropertyPanel/utils/derivePropertyPanel";
 import { EllipseStencils } from "../ui/objects/primitives/EllipseStencils";
+import { NestedCanvasStencils } from "../ui/objects/primitives/NestedCanvasStencils";
 import { PolygonStencils } from "../ui/objects/primitives/PolygonStencils";
 import { PolylineStencils } from "../ui/objects/primitives/PolylineStencils";
 import { RectStencils } from "../ui/objects/primitives/RectStencils";
@@ -448,14 +449,13 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		behavior: createFrameBehavior<ImageState>(),
 	}),
 
-	// No stencils, so the canvas offers no tool for it, while the factory lets the
-	// doc ops create one.
 	canvas: defineObject({
 		...builtinObjectDocDefinitions.canvas,
 		mapper: { toDoc: nestedCanvasToDoc, toState: nestedCanvasToState },
 		stateValidator: isValidNestedCanvasState,
 		component: NestedCanvas,
 		behavior: createFrameBehavior<NestedCanvasState>(),
+		stencils: NestedCanvasStencils,
 	}),
 };
 

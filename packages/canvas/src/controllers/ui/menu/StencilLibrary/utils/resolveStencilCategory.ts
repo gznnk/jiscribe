@@ -1,9 +1,9 @@
+import type { PlaceableStencils } from "../../../../utils/createPlaceableStencils";
 import type { Stencil } from "../../../objects/Stencil";
 import type {
 	StencilCategory,
 	StencilCategoryBrowseGroup,
 } from "../../../objects/StencilCategory";
-import type { StencilRegistry } from "../../../objects/StencilRegistry";
 
 /** One of a category's `browseGroups` paired with the presets its ids resolved to. */
 export type ResolvedStencilCategoryBrowseGroup = {
@@ -25,7 +25,7 @@ export type ResolvedStencilCategory = {
 };
 
 /**
- * Resolves one category's `presetIds` against the registry, in the declared order.
+ * Resolves one category's `presetIds` against the presets on offer, in the declared order.
  *
  * An id naming no registered preset (a plugin the host did not apply) is
  * silently skipped, so a category can name more than the host installed.
@@ -35,7 +35,7 @@ export type ResolvedStencilCategory = {
  *
  * @param category Group whose `presetIds` are looked up; `label` / `icon` / `id`
  * are carried through untouched.
- * @param stencil Registry answering "what presets exist" for this canvas.
+ * @param stencil The presets on offer (see createPlaceableStencils).
  * @returns The category with its resolved presets, or null when not one id of
  * `presetIds` resolved — the caller drops the whole group rather than drawing
  * it empty.
@@ -47,7 +47,7 @@ export type ResolvedStencilCategory = {
  */
 export const resolveStencilCategory = (
 	category: StencilCategory,
-	stencil: StencilRegistry,
+	stencil: PlaceableStencils,
 ): ResolvedStencilCategory | null => {
 	const seenPresetIds = new Set<string>();
 	for (const presetId of category.presetIds) {
@@ -69,7 +69,7 @@ export const resolveStencilCategory = (
 /** The category's `browseGroups` resolved and left non-empty; throws on a repeated id. */
 const resolveBrowseGroups = (
 	category: StencilCategory,
-	stencil: StencilRegistry,
+	stencil: PlaceableStencils,
 ): ResolvedStencilCategoryBrowseGroup[] => {
 	const seenGroupIds = new Set<string>();
 	const resolvedGroups: ResolvedStencilCategoryBrowseGroup[] = [];
@@ -104,7 +104,7 @@ const resolveBrowseGroups = (
  *
  * @param categories Groups in display order (the sidebar's sections, or the
  * `stencilCategory` items of a toolbar section).
- * @param stencil Registry answering "what presets exist" for this canvas.
+ * @param stencil The presets on offer (see createPlaceableStencils).
  * @returns The resolvable groups in the given order; empty when none resolves.
  * @throws When two groups share an `id`, or one of them repeats a preset id
  *   (see {@link resolveStencilCategory}). The id keys the rendered section, its
@@ -113,7 +113,7 @@ const resolveBrowseGroups = (
  */
 export const resolveStencilCategories = (
 	categories: readonly StencilCategory[],
-	stencil: StencilRegistry,
+	stencil: PlaceableStencils,
 ): ResolvedStencilCategory[] => {
 	const seenCategoryIds = new Set<string>();
 	for (const category of categories) {

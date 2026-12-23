@@ -14,10 +14,13 @@ import { DEFAULT_STENCIL_BAR_PRESET_IDS } from "../StencilBar/stencilBarPresets"
  * `ObjectMenuItem`.
  *
  * - `stencilPreset`: a shape button pinned directly on the bar. An id naming no
- *   registered preset (a plugin the host did not apply) is silently dropped.
+ *   registered preset (a plugin the host did not apply) is silently dropped, as
+ *   is, while the person is inside a `canvas` object, one of a type holding a
+ *   document.
  * - `stencilCategory`: a category button opening a flyout that lists the category's
- *   `presetIds` in order. The category stays nested rather than flattened so the
- *   same {@link StencilCategory} object can also be passed to
+ *   `presetIds` in order, less those a `stencilPreset` would be dropped for; with
+ *   none left the button goes too. The category stays nested rather than flattened
+ *   so the same {@link StencilCategory} object can also be passed to
  *   `stencilLibrary.sections`.
  * - `command`: a button running a registered command through the command system
  *   (`data-action="command:{id}"` → ToolbarHandler → handleCommand), disabled from

@@ -13,7 +13,7 @@ import { CloseIcon } from "../../icons/CloseIcon";
 import type { Stencil } from "../../objects/Stencil";
 
 type StencilLibraryPanelProps = {
-	/** Sections in display order, each already resolved against the registry. */
+	/** Sections in display order, each already resolved to the presets on offer. */
 	sections: readonly ResolvedStencilCategory[];
 	/** Ids of the collapsed sections; anything not listed is expanded. */
 	collapsedSectionIds: readonly string[];

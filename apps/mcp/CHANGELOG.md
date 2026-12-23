@@ -90,6 +90,8 @@ covers that.
   to. A file write leaves the user inside. `get_interaction_status` also tells the
   AI to leave the whole object alone while a text is open, a drag is under way or
   vertices are being placed inside it, since the merge takes it as one object.
+- **The viewer's shape library offers a `canvas` object**, so the user can place
+  an empty one, not only the AI.
 
 ### Changed
 

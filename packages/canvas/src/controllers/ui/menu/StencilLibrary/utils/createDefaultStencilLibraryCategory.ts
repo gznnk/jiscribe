@@ -1,7 +1,7 @@
+import type { PlaceableStencils } from "../../../../utils/createPlaceableStencils";
 import { RectIcon } from "../../../objects/primitives/RectIcon";
 import type { Stencil } from "../../../objects/Stencil";
 import type { StencilCategory } from "../../../objects/StencilCategory";
-import type { StencilRegistry } from "../../../objects/StencilRegistry";
 import { STENCIL_LIBRARY_PANEL_GRID_COLUMNS } from "../StencilLibraryPanelStyled";
 
 /**
@@ -31,17 +31,17 @@ export const DEFAULT_STENCIL_LIBRARY_SEARCH_CAP = 96;
 
 /**
  * The shape library a host gets by declaring none: one section listing the
- * first {@link DEFAULT_STENCIL_LIBRARY_LISTED_COUNT} registered presets in
- * registration order, with a `search` that reaches every registered preset by
- * its display label.
+ * first {@link DEFAULT_STENCIL_LIBRARY_LISTED_COUNT} presets on offer in
+ * registration order, with a `search` that reaches every one of them by its
+ * display label.
  *
  * A preset id registered more than once counts once, at its first position
  * (`StencilRegistry.get` answers with the last registration, which is the one
  * drawn); listing it twice would make the section throw on resolution.
  *
- * @param stencil Registry answering "what presets exist" for this canvas; read
- * at call time, so an empty registry gives a section with no presets, which
- * resolution then drops.
+ * @param stencil The presets on offer (see createPlaceableStencils), the search's
+ * included; read at call time, so an empty registry gives a section with no
+ * presets, which resolution then drops.
  * @param label The section heading, already resolved for the locale
  * (`CanvasMessages.stencilLibraryAllShapes`); a host's
  * `messages.stencilCategoryLabels[DEFAULT_STENCIL_LIBRARY_CATEGORY_ID]` still
@@ -50,7 +50,7 @@ export const DEFAULT_STENCIL_LIBRARY_SEARCH_CAP = 96;
  * the search matches the query against (case-insensitively, as a substring).
  */
 export const createDefaultStencilLibraryCategory = (
-	stencil: StencilRegistry,
+	stencil: PlaceableStencils,
 	label: string,
 	resolvePresetLabel: (preset: Stencil) => string,
 ): StencilCategory => {
