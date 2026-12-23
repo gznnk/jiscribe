@@ -532,43 +532,43 @@ describe("calcAutoShapeHeight on the frame basis", () => {
 			AUTO_HEIGHT_COMFORT_PADDING_EM,
 		);
 
-	it("derives one height either way where the region sits on the box's centre", () => {
-		// A constant inset on top and bottom alike: the whole box and a symmetric
-		// band both centre the region, so centring the block on the frame puts it
-		// exactly where the region basis already had it.
-		const symmetricRegion: ObjectDocTextRegionCalculator = ({
-			width,
-			height,
-		}) => ({
-			x: -width / 2,
-			y: -height / 2 + height * 0.15,
-			width,
-			height: height * 0.7,
-		});
+	/** A diamond's band: the same inset top and bottom, so the region sits on the box's centre. */
+	const centredBandRegion: ObjectDocTextRegionCalculator = ({
+		width,
+		height,
+	}) => ({
+		x: -width / 2,
+		y: -height / 2 + height * 0.15,
+		width,
+		height: height * 0.7,
+	});
+
+	it("derives one height either way where the region takes the box's whole height", () => {
 		expect(heightOnBasis(calcFullBoxTextRegion, "frame")).toBe(
 			heightOnBasis(calcFullBoxTextRegion, undefined),
-		);
-		expect(heightOnBasis(symmetricRegion, "frame")).toBe(
-			heightOnBasis(symmetricRegion, undefined),
 		);
 	});
 
 	it.each([
 		{ name: "a band deeper at the top (db)", textRegion: bandedRegion },
 		{ name: "a corner cut off the top (card)", textRegion: cornerCutRegion },
+		{
+			name: "a band centred on the box (diamond)",
+			textRegion: centredBandRegion,
+		},
 	])(
-		"derives a taller box where the region sits off it: $name",
+		"derives a shorter box where the region gives up part of the height: $name",
 		({ textRegion }) => {
 			const onFrame = heightOnBasis(textRegion, "frame");
 			const onRegion = heightOnBasis(textRegion, undefined);
-			expect(onRegion).not.toBeNull();
-			expect(onFrame).toBeGreaterThan(onRegion!);
+			expect(onFrame).not.toBeNull();
+			expect(onRegion).toBeGreaterThan(onFrame!);
 		},
 	);
 
-	it("leaves the centred block inside the region with its room, and nothing shorter does", () => {
-		const text = "aaaa bbbb cccc dddd";
-		const width = widthFor(20);
+	it("makes room for the text and its padding alone, whatever height the region keeps", () => {
+		const text = "aaaa bbbb cccc dddd eeee ffff gggg hhhh";
+		const width = widthFor(12);
 		const height = calcAutoShapeHeight(
 			{ width, height: 0 },
 			text,
@@ -578,21 +578,11 @@ describe("calcAutoShapeHeight on the frame basis", () => {
 			AUTO_HEIGHT_COMFORT_PADDING_EM,
 		);
 		expect(height).not.toBeNull();
-		// The block is centred on the whole height and must clear the declared
-		// region's own content box by the comfort padding on both sides.
-		const clearsRegionAt = (shapeHeight: number): boolean => {
-			const region = bandedRegion({ width, height: shapeHeight }, "body")!;
-			const regionBox = calcTextContentBox(region);
-			const textHeight = heightOfTextAt(shapeHeight, text, bandedRegion, width);
-			const blockTop = -textHeight / 2;
-			return (
-				blockTop - COMFORT_PADDING / 2 >= regionBox.y &&
-				blockTop + textHeight + COMFORT_PADDING / 2 <=
-					regionBox.y + regionBox.height
-			);
-		};
-		expect(clearsRegionAt(height!)).toBe(true);
-		expect(clearsRegionAt(height! - 1)).toBe(false);
+		expect(height).toBe(
+			heightOfTextAt(height!, text, bandedRegion, width) +
+				VERTICAL_PADDING +
+				COMFORT_PADDING,
+		);
 	});
 });
 

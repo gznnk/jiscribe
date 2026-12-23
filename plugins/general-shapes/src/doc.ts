@@ -252,7 +252,7 @@ export const shieldDocDefinition: ObjectDocDefinition = createFrameObjectDoc({
 	defaults: SHIELD_DOC_DEFAULTS,
 	outline: shieldOutline,
 	textRegion: calcShieldTextRegion,
-	description: `Shield shape, typically used for security boundaries and trust zones. ${RECT_GEOMETRY_NOTE} Text is laid out in the straight-sided upper part only, since the lower part tapers to a point — keep it short, or give the shape more height. Prefer "lock" for a single protected resource.`,
+	description: `Shield shape, typically used for security boundaries and trust zones. ${RECT_GEOMETRY_NOTE} Text is laid out in the upper 70% of the box, clear of the tip the lower part tapers to, and about three quarters of its width — keep it short, or make the shape larger. Prefer "lock" for a single protected resource.`,
 	summary: "security boundary, trust zone",
 });
 

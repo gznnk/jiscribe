@@ -1,5 +1,4 @@
 import type { Poly } from "@jiscribe/doc";
-import { readTransformedFrame } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
 import {
 	calcVectorAngleRad,
@@ -12,6 +11,7 @@ import { updateSingleGroupBounds } from "./updateSingleGroupBounds";
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../../../states/objects/primitives/group/GroupState";
 import { isPolyGeometryState } from "../../../../../../states/objects/utils/isPolyGeometryState";
+import { readTransformedFrame } from "../../../../../../states/objects/utils/readTransformedFrame";
 import { rotateChildren } from "../../../../../behaviors/base/GroupChildrenTransform";
 import { rotatePolyAboutCenter } from "../../../../../behaviors/base/PolyTransform";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";

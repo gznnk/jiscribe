@@ -62,6 +62,7 @@ import {
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
 import { listEdgeAnchoredEnds } from "../rules/connector/listEdgeAnchoredEnds";
 import { isLayoutRouteWritten } from "../rules/connector/routingAfterReroute";
+import { unionBounds } from "../rules/geometry/objectBounds";
 import { sortEdgesByEndOrder } from "../rules/stacking/sortEdgesByEndOrder";
 
 export type { LayoutDirection } from "@jiscribe/layout";
@@ -517,13 +518,12 @@ export const layoutObjects = (
 		...laidOut.nodes,
 		...laidOut.containers.filter(({ id }) => containerShapeIds.has(id)),
 	].map(({ bounds }) => bounds);
+	// Neither list is empty: the layout was refused above for fewer than 2 nodes.
+	const beforeBounds = unionBounds(beforeBoxes) as Rect;
+	const laidOutBounds = unionBounds(laidOutBoxes) as Rect;
 	const origin = {
-		x:
-			Math.min(...beforeBoxes.map((bounds) => bounds.x)) -
-			Math.min(...laidOutBoxes.map((bounds) => bounds.x)),
-		y:
-			Math.min(...beforeBoxes.map((bounds) => bounds.y)) -
-			Math.min(...laidOutBoxes.map((bounds) => bounds.y)),
+		x: beforeBounds.x - laidOutBounds.x,
+		y: beforeBounds.y - laidOutBounds.y,
 	};
 	// The routes' ends are resolved before any write (see writeRoutes), and come first
 	// so a failure leaves the nodes where they were as well.

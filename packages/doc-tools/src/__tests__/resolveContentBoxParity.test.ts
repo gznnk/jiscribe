@@ -128,7 +128,9 @@ const LEGACY_INSET_BY_TYPE: Readonly<Record<string, ContentInsetCalculator>> = {
 		top: Math.min(width * 0.3, height * 0.28) + 0.06 * height,
 		bottom: 0.06 * height,
 	}),
-	shield: byRatio({ left: 0.07, right: 0.07, top: 0.07, bottom: 0.55 }),
+	// Changed on purpose after the migration: the table had the region stop at
+	// the shoulders (bottom 0.55, sides 0.07), short of the box's centre.
+	shield: byRatio({ left: 0.12, right: 0.12, top: 0.07, bottom: 0.3 }),
 	smartphone: byRatio({ left: 0.14, right: 0.14, top: 0.13, bottom: 0.15 }),
 	laptop: byRatio({ left: 0.17, right: 0.17, top: 0.05, bottom: 0.33 }),
 

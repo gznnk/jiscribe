@@ -5,6 +5,7 @@ import {
 	collectObjectIds,
 	type ObjectLocation,
 	rejectIds,
+	replaceSiblingRange,
 	requireGroup,
 	requireObject,
 	requireObjects,
@@ -144,7 +145,7 @@ export const dissolveGroup = (
 	definitions: DocDefinitions,
 ): string[] => {
 	const { siblings, index, children } = requireGroup(doc, id, definitions);
-	siblings.splice(index, 1, ...children);
+	replaceSiblingRange(siblings, index, 1, children);
 	return children.map((child) => child.id);
 };
 
@@ -248,7 +249,9 @@ export const addObjectsToGroup = (
 	for (const { object, siblings } of locations) {
 		siblings.splice(siblings.indexOf(object), 1);
 	}
-	group.children.push(...locations.map(({ object }) => object));
+	for (const { object } of locations) {
+		group.children.push(object);
+	}
 	return settleGroupStructure(doc, definitions);
 };
 
@@ -322,10 +325,11 @@ export const removeObjectsFromGroup = (
 		for (const object of leaving) {
 			children.splice(children.indexOf(object), 1);
 		}
-		holder.siblings.splice(
+		replaceSiblingRange(
+			holder.siblings,
 			holder.siblings.indexOf(holder.object) + 1,
 			0,
-			...leaving,
+			leaving,
 		);
 	}
 	return {

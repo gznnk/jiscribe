@@ -52,7 +52,9 @@ function validateOwnedEndpointRef(
 		}
 	}
 
-	errors.push(...validateNonFreeAnchor(r.anchor, path));
+	for (const error of validateNonFreeAnchor(r.anchor, path)) {
+		errors.push(error);
+	}
 	return errors;
 }
 
@@ -129,7 +131,9 @@ function validateEdgeAnchor(
 			severity: "error",
 		});
 	}
-	errors.push(...numberRangeValidator(0, 1)(a.t, `${path}.anchor.t`));
+	for (const error of numberRangeValidator(0, 1)(a.t, `${path}.anchor.t`)) {
+		errors.push(error);
+	}
 	return errors;
 }
 
@@ -167,10 +171,15 @@ function validateFreeAnchor(
 		});
 	} else {
 		const p = a.point as Record<string, unknown>;
-		errors.push(
-			...validateRequiredNumber(p, `${path}.anchor.point`, "x"),
-			...validateRequiredNumber(p, `${path}.anchor.point`, "y"),
-		);
+		for (const axis of ["x", "y"]) {
+			for (const error of validateRequiredNumber(
+				p,
+				`${path}.anchor.point`,
+				axis,
+			)) {
+				errors.push(error);
+			}
+		}
 	}
 	return errors;
 }

@@ -3,6 +3,7 @@ import type {
 	CenterAnchorSpec,
 	ConnectPointAnchorSpec,
 	EdgeAnchorSpec,
+	GeometryType,
 } from "@jiscribe/doc";
 import {
 	ConnectPointIds,
@@ -10,7 +11,6 @@ import {
 	calcEdgeAnchorPoint,
 	calcExtraConnectPoint,
 	PRECISION,
-	readTransformedFrame,
 } from "@jiscribe/doc";
 import {
 	calcEuclideanDistance,
@@ -25,6 +25,7 @@ import {
 import { calcEdgeAnchorFromPoint } from "../../../../../../rendering/objects/connector/geometry/calcEdgeAnchorFromPoint";
 import type { ConnectionAnchors } from "../../../../../../rendering/objects/registry/ObjectConnectionAnchorsRegistry";
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
+import { readTransformedFrame } from "../../../../../../states/objects/utils/readTransformedFrame";
 
 /**
  * How near the cursor has to be to a named anchor — the center, an edge midpoint
@@ -139,6 +140,7 @@ const isBetterNamedAnchor = (
  */
 const calcNearestNamedAnchor = (
 	frame: TransformedFrame,
+	geometry: GeometryType | undefined,
 	cursorX: number,
 	cursorY: number,
 	exclude: AnchorExclusion | undefined,
@@ -165,6 +167,7 @@ const calcNearestNamedAnchor = (
 		const point = calcConnectPoint(
 			frame,
 			connectPointId,
+			geometry,
 			context.outline,
 			context.anchorRegion,
 		);
@@ -270,7 +273,7 @@ const isCursorInsideFrame = (
  * Objects without a frame have no anchors to choose between and return center.
  *
  * @param obj - The shape being connected to; anything but a frame yields center.
- *   Its `features.geometry`, when stamped, is what lands an edge position on an
+ *   Its `features.geometry`, when stamped, is what lands an anchor on an
  *   ellipse's arc rather than on its box
  * @param cursorX - Cursor position in world coordinates
  * @param cursorY - Cursor position in world coordinates
@@ -303,8 +306,10 @@ export function calcNearestAnchor(
 			? snapContext.zoom
 			: 1;
 
+	const geometry = obj.features?.geometry;
 	const nearestNamed = calcNearestNamedAnchor(
 		frame,
+		geometry,
 		cursorX,
 		cursorY,
 		exclude,
@@ -330,6 +335,7 @@ export function calcNearestAnchor(
 		const landing = calcEdgeAnchorPoint(
 			frame,
 			edgeAnchor,
+			geometry,
 			snapContext.outline,
 			snapContext.anchorRegion,
 		);

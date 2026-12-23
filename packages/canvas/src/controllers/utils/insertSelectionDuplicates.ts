@@ -123,13 +123,17 @@ export const insertSelectionDuplicates = (
 
 		// Insert the new objects into the holding parent's childIds (right after the last selected position)
 		const holdingParent = mergedObjects[targetParentId] as ParentState;
-		const childIds = [...holdingParent.childIds];
+		const srcChildIds = holdingParent.childIds;
 		const selectedSet = new Set(selectedIds);
-		const lastSelectedIndex = childIds.reduce(
+		const lastSelectedIndex = srcChildIds.reduce(
 			(max, id, i) => (selectedSet.has(id) ? i : max),
 			-1,
 		);
-		childIds.splice(lastSelectedIndex + 1, 0, ...newObjectIds);
+		const childIds = [
+			...srcChildIds.slice(0, lastSelectedIndex + 1),
+			...newObjectIds,
+			...srcChildIds.slice(lastSelectedIndex + 1),
+		];
 		mergedObjects[targetParentId] = {
 			...holdingParent,
 			childIds,

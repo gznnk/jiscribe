@@ -267,7 +267,7 @@ export class ConnectionAnchorEventHandler extends ControlStrategy {
 		// The same object stays a candidate, so a self-loop can land back on its own shape.
 		const hoveredTarget = findConnectableTargetAt({
 			point: event.last,
-			bboxes: snapshot.bboxes,
+			bboxEntries: snapshot.bboxEntries,
 			objects: state.objects,
 			rootIds: state.rootIds,
 			registries,

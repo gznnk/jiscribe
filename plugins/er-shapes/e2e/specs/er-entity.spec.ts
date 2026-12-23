@@ -1387,6 +1387,42 @@ test.describe("erEntity widening to fit its texts", () => {
 	});
 });
 
+test.describe("erEntity text alignment from the properties sidebar", () => {
+	test("moves a picked slot to the top of a row its neighbour made taller, that slot alone", async ({
+		canvas,
+	}) => {
+		await canvas.openPropertyPanel();
+		const id = await canvas.placeShapeFromFlyout(CATEGORY, PRESET);
+		await canvas.clickAt(await slotCenter(canvas, id, "col:2:type"));
+		const fontSize = canvas.page.locator(
+			selectors.propertyPanelField("fontSize"),
+		);
+		await fontSize.fill("40");
+		await fontSize.press("Enter");
+		await expect
+			.poll(async () => (await slotRect(canvas, id, "col:2:name")).height)
+			.toBeGreaterThan(50);
+
+		await canvas.clickAt(await slotCenter(canvas, id, "col:2:name"));
+		const drawnName = canvas.page
+			.locator("foreignObject")
+			.getByText("created_at", { exact: true });
+		const drawnTop = async () => (await drawnName.boundingBox())?.y ?? NaN;
+		const centeredTop = await drawnTop();
+		await canvas.page.click(selectors.propertyPanelSet("verticalAlign", "top"));
+
+		await expect.poll(drawnTop).toBeLessThan(centeredTop - 10);
+		const { name, columns } = (await savedObject(canvas, id)) as {
+			name: unknown;
+			columns: { name: unknown }[];
+		};
+		expect(columns[2].name).toMatchObject({ verticalAlign: "top" });
+		expect(
+			JSON.stringify([name, columns]).match(/"verticalAlign"/g),
+		).toHaveLength(1);
+	});
+});
+
 test.describe("erEntity column insert from the properties sidebar", () => {
 	/** The ids of the entity insertions the sidebar offers, in the order it draws them. */
 	async function offeredInsertCommandIds(

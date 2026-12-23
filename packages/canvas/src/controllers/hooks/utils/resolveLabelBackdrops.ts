@@ -2,7 +2,6 @@ import {
 	BODY_TEXT_SLOT_ID,
 	hasLabelFill,
 	readTextMeasurementGeneration,
-	readTransformedFrame,
 	isEmptyRichText,
 	readTextSlotContent,
 } from "@jiscribe/doc";
@@ -52,6 +51,7 @@ import {
 	type ConnectorState,
 } from "../../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
+import { readTransformedFrame } from "../../../states/objects/utils/readTransformedFrame";
 import { calcTransformedRectBounds } from "../../utils/extent/calcTransformedRectBounds";
 import type { ConnectorRouteRegistries } from "../../utils/extent/VisualExtentRegistries";
 

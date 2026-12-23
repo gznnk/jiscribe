@@ -55,7 +55,7 @@ export const endpointOf = (
 	frame: TransformedFrame,
 	face: Face,
 ): OrthogonalConnectorEndpoint => ({
-	point: calcConnectPoint(frame, FACE_KEY[face]),
+	point: calcConnectPoint(frame, FACE_KEY[face], "rect"),
 	direction: calcConnectPointDirection(frame, FACE_KEY[face]),
 	box: calcFrameBoxFeatures(frame),
 });
