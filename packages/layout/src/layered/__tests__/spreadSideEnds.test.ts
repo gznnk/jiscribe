@@ -74,4 +74,58 @@ describe("spreadSideEnds", () => {
 		);
 		expect(positions).toEqual([0.45, 0.5]);
 	});
+
+	it("opens the others away from a fixed end, those clear of it left alone", () => {
+		expect(
+			spreadSideEnds(
+				[
+					{ t: 0.5, heading: 0.4 },
+					{ t: 0.5, heading: 0.5, isFixed: true },
+					{ t: 0.45, heading: 0.6 },
+					{ t: 0.9, heading: 0.9 },
+				],
+				100,
+				12,
+			),
+		).toEqual([0.38, 0.5, 0.62, 0.9]);
+	});
+
+	it("narrows the gaps on the side of a fixed end that has no room for them", () => {
+		const positions = spreadSideEnds(
+			[
+				{ t: 0.5, heading: 0.4 },
+				{ t: 0.5, heading: 0.5, isFixed: true },
+				{ t: 0.5, heading: 0.6 },
+				{ t: 0.5, heading: 0.7 },
+			],
+			100,
+			12,
+			{ min: 0.2, max: 0.6 },
+		);
+		expect(positions[0]).toBeCloseTo(0.38, 6);
+		expect(positions[1]).toBe(0.5);
+		expect(positions[2]).toBeCloseTo(0.55, 6);
+		expect(positions[3]).toBe(0.6);
+	});
+
+	it("leaves what stands between two fixed ends, and opens the rest away from the two", () => {
+		const positions = spreadSideEnds(
+			[
+				{ t: 0.4, heading: 0.1 },
+				{ t: 0.4, heading: 0.4, isFixed: true },
+				{ t: 0.45, heading: 0.5 },
+				{ t: 0.6, heading: 0.6, isFixed: true },
+				{ t: 0.6, heading: 0.9 },
+			],
+			100,
+			12,
+		);
+		expect(positions).toEqual([
+			expect.closeTo(0.28, 6),
+			0.4,
+			0.45,
+			0.6,
+			expect.closeTo(0.72, 6),
+		]);
+	});
 });

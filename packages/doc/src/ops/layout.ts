@@ -431,7 +431,8 @@ const redrawContainerConnectors = (
 /**
  * Arrange objects as a layered graph, mutating `doc` in place: the connectors between
  * them decide the ranks (a source sits above, or left of, its targets), nodes of one rank
- * are ordered to reduce crossings, and every connector between two placed objects is
+ * are ordered to reduce crossings, the flow's longest way is put on one line across the
+ * ranks, and every connector between two placed objects is
  * re-anchored onto the sides that now face each other (an edge anchor, placed toward where
  * the connector goes so several on one side fan out, and kept where the owner's outline
  * reaches along the side), with a right-angled route around the
@@ -455,7 +456,7 @@ const redrawContainerConnectors = (
  *   connector with an end on a container shape is no edge of the graph, but is redrawn
  *   between the facing sides afterwards. An end on a connect point the owner's type
  *   declares (an ER entity's column) stays there, and that connector's route is left to
- *   the engine, as is a self loop's
+ *   the engine, as is a self loop's; no straight line is sought along it
  * @param params - Direction and gaps; see {@link LayoutObjectsParams}
  * @param definitions - Type table `features.geometry`, `layoutContainer` (and the title band
  *   it answers for each object), the offered connect points and the `outline` /

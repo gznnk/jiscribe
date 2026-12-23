@@ -673,6 +673,37 @@ describe("layoutObjects with container shapes and declared connect points", () =
 		expect("points" in readObject(doc, "connector-1")).toBe(false);
 	});
 
+	it("draws no main line along a connector with an end on a declared connect point", () => {
+		/** Whether the flow's second and third boxes stand level, the line into the third ending at `targetAnchor`. */
+		const isFlowLevel = (targetAnchor: string): boolean => {
+			const doc = emptyDoc();
+			for (const type of ["rect", "rect", "rect", "column-card", "rect"]) {
+				regionDocOps.addObject(doc, type, { x: 0, y: 0 });
+			}
+			const connect = (sourceId: string, targetId: string): void => {
+				regionDocOps.connect(doc, {
+					sourceId,
+					targetId,
+					...(targetId === "column-card-1" ? { targetAnchor } : {}),
+				});
+			};
+			connect("rect-1", "rect-2");
+			connect("rect-2", "rect-3");
+			connect("rect-2", "column-card-1");
+			connect("column-card-1", "rect-4");
+
+			regionDocOps.layoutObjects(doc, undefined, { direction: "LR" });
+
+			const [from, to] = [box(doc, "rect-2"), box(doc, "column-card-1")];
+			return (
+				Math.abs(from.y + from.height / 2 - (to.y + to.height / 2)) < 0.001
+			);
+		};
+
+		expect(isFlowLevel("leftCenter")).toBe(true);
+		expect(isFlowLevel("col:1:left")).toBe(false);
+	});
+
 	it("reroutes a self loop without touching its ends", () => {
 		const doc = emptyDoc();
 		regionDocOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 50 });

@@ -14,7 +14,10 @@ import {
 	ConnectorFeatures,
 	type ConnectorDoc,
 } from "../../model/objects/connector/ConnectorDoc";
-import type { OwnedEndpointRef } from "../../model/objects/types/EndpointRef";
+import {
+	isOnDeclaredConnectPoint,
+	type OwnedEndpointRef,
+} from "../../model/objects/types/EndpointRef";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import type { EdgeAnchorOutlineShape } from "../../rules/connector/calcEdgeAnchorOutlineRange";
 import { toAnchorRegionSidePosition } from "../../rules/connector/convertEdgeAnchorRatio";
@@ -33,6 +36,10 @@ export const buildConnectorGraphEdge = (
 		sourceId: readOwnerId(connector.source) as string,
 		targetId: readOwnerId(connector.target) as string,
 		...(label !== undefined ? { label } : {}),
+		...(isOnDeclaredConnectPoint(connector.source) ||
+		isOnDeclaredConnectPoint(connector.target)
+			? { hasKeptEnd: true }
+			: {}),
 	};
 };
 

@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.13.0+9570129c -->
+<!-- jiscribe guide 0.13.0+8a4c8ee7 -->
 
 # Jiscribe AI Authoring Guide
 
@@ -378,8 +378,11 @@ entity-relationship model is arranged by `layout_objects`, not by hand:
    the layout: on an ordinary connector it sets both, replacing any you gave.
 3. Call `layout_objects` with the flow direction (`TB` for a process read top to bottom,
    `LR` for a pipeline or an architecture). It layers the nodes along the connectors,
-   orders each layer to reduce crossings, re-attaches every connector to the sides that
-   face each other, routes it around the objects in between and seats its label.
+   orders each layer to reduce crossings, draws the flow's main line (its longest way)
+   straight with the branches beside it, re-attaches every connector to the sides that
+   face each other, routes it around the objects in between and seats its label. Of two
+   branches as long as each other that meet again, the main line takes the one whose node
+   you added first, so add the usual case first.
    Omit `ids` for a canvas that is the diagram alone; on a canvas that also holds things
    that are not part of it (a legend, a note, a sticky), name the diagram's ids, a
    container together with its contents.

@@ -3,6 +3,8 @@ import type { Point, Rect } from "@jiscribe/geometry";
 import { type OwnMarginLengths, calcLabelPosition } from "./calcLabelPosition";
 import { calcOrthogonalPath } from "./calcOrthogonalPath";
 import { chooseEdgeAnchors } from "./chooseEdgeAnchors";
+import { straightenMainLines } from "./mainLines/straightenMainLines";
+import { pinToOrigin } from "./pinToOrigin";
 import { reserveTitleBands } from "./reserveTitleBands";
 import { createRowIndex, dropBorderPoints } from "./RowIndex";
 import { runDagre } from "./runDagre";
@@ -62,11 +64,13 @@ const toPositionAlongWholePath = (
  * (0, 0); the caller decides where it goes.
  *
  * The stages, in order: dagre places the boxes and routes each edge as a polyline
- * (runDagre); each edge's ends are chosen on the facing sides (chooseEdgeAnchors); the
- * polyline becomes a right-angled route (calcOrthogonalPath); routes crossing one gap
- * take lanes, and a gap too narrow for them is widened (spreadGapLanes); every
- * container's title band is kept clear (reserveTitleBands); each label is placed on
- * its route (calcLabelPosition).
+ * (runDagre); the boxes and points of the flow's main line are put on one line
+ * (straightenMainLines) and the whole is moved to the origin (pinToOrigin); each edge's
+ * ends are chosen on the facing sides (chooseEdgeAnchors); the polyline becomes a
+ * right-angled route (calcOrthogonalPath); routes crossing one gap take lanes, and a
+ * gap too narrow for them is widened (spreadGapLanes); every container's title band is
+ * kept clear (reserveTitleBands); each label is placed on its route
+ * (calcLabelPosition).
  *
  * @param nodes - The boxes to place, each with the size it keeps; ids must be distinct.
  *   A node's `anchorRanges` keeps every edge end on it inside the stretch it gives,
@@ -95,7 +99,14 @@ export const computeLayeredLayout = (
 	const resolvedOptions = { ...LAYERED_LAYOUT_DEFAULTS, ...options };
 	const axis = createLayoutAxis(resolvedOptions.direction);
 
-	const placed = runDagre(nodes, edges, resolvedOptions, containers);
+	const placed = pinToOrigin(
+		straightenMainLines(
+			runDagre(nodes, edges, resolvedOptions, containers),
+			nodes,
+			resolvedOptions.nodeSpacing,
+			axis,
+		),
+	);
 	const rows = createRowIndex(placed.nodes, placed.containers, axis);
 	const boundsById = new Map(
 		placed.nodes.map(({ id, bounds }) => [id, bounds] as const),
@@ -112,7 +123,11 @@ export const computeLayeredLayout = (
 		targetAnchorBodyRanges: nodeById.get(dagreEdge.edge.targetId)
 			?.anchorBodyRanges,
 		points: dropBorderPoints(dagreEdge.points, rows, axis),
-		labelPoint: dagreEdge.labelPoint,
+		labelPoint:
+			dagreEdge.labelIndex === undefined
+				? undefined
+				: { ...dagreEdge.points[dagreEdge.labelIndex] },
+		isOnMainLine: dagreEdge.isOnMainLine,
 	}));
 
 	const anchors = chooseEdgeAnchors(routes, rows, axis);
@@ -152,11 +167,6 @@ export const computeLayeredLayout = (
 		marginBoxes,
 	);
 
-	const titleHeightById = new Map(
-		containers.map(
-			(container) => [container.id, container.titleHeight ?? 0] as const,
-		),
-	);
 	const movablePoints = new Set<Point>();
 	for (const path of paths) {
 		for (const point of path) {
@@ -168,14 +178,7 @@ export const computeLayeredLayout = (
 			movablePoints.add(labelPoint);
 		}
 	}
-	reserveTitleBands(
-		placed.containers.map((container) => ({
-			...container,
-			titleHeight: titleHeightById.get(container.id) as number,
-		})),
-		movablePoints,
-		everyBox,
-	);
+	reserveTitleBands(placed.containers, movablePoints, everyBox);
 
 	// A bundle decided where its labels go, on the route as if its own-margin
 	// stretches were not there; any other label is placed from its route.
@@ -246,6 +249,6 @@ export const computeLayeredLayout = (
 	return {
 		nodes: placed.nodes,
 		edges: laidOutEdges,
-		containers: placed.containers,
+		containers: placed.containers.map(({ id, bounds }) => ({ id, bounds })),
 	};
 };

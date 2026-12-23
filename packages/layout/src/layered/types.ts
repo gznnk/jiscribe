@@ -38,7 +38,8 @@ export type LayoutGraphNode = {
 	 * The stretch of each side the node's body covers (a loop limit's sides below the
 	 * cut corners): the layout centres a side's only end on it and fans several out
 	 * over it, as it would over a whole side, before {@link LayoutGraphNode.anchorRanges}
-	 * moves any of them back onto the outline. Need not lie within `anchorRanges`. A
+	 * moves any of them back onto the outline. An end of the flow's main line is not among
+	 * these: it goes by the middle of the side itself. Need not lie within `anchorRanges`. A
 	 * side left out, or the field left out, spans the whole side (0..1).
 	 */
 	anchorBodyRanges?: LayoutSideAnchorRanges;
@@ -67,6 +68,13 @@ export type LayoutGraphEdge = {
 	targetId: string;
 	/** Size of the label box drawn on the edge, in px; the layout keeps that much room free for it. */
 	label?: { width: number; height: number };
+	/**
+	 * True for an edge one end of which the caller leaves where it is instead of moving it
+	 * to the anchor the layout gives (one tied to a row of a table). Its line is not the
+	 * layout's to draw straight, so no main line follows it; it takes part in everything
+	 * else as any other edge. Defaults to false.
+	 */
+	hasKeptEnd?: boolean;
 };
 
 export type LayeredLayoutOptions = {
@@ -97,8 +105,9 @@ export type LaidOutEdge = {
 	id: string;
 	/**
 	 * Where the edge leaves the source box, on the side facing the target along the rank
-	 * axis. `t` lies within `EDGE_ANCHOR_STRAIGHT_RANGE` when that lets the edge leave in
-	 * a straight line, otherwise at the middle of the side's
+	 * axis. `t` is 0.5, the side's middle, on the flow's main line where both sides can be
+	 * met there; for any other edge it lies within `EDGE_ANCHOR_STRAIGHT_RANGE` when that
+	 * lets the edge leave in a straight line, otherwise at the middle of the side's
 	 * {@link LayoutGraphNode.anchorBodyRanges} for the only edge on its side and within
 	 * `EDGE_ANCHOR_FAN_RANGE` of that body for one of several, each brought back inside
 	 * {@link LayoutGraphNode.anchorRanges} when it falls outside them (see

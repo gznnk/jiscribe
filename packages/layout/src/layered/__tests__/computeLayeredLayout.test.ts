@@ -611,6 +611,83 @@ describe("computeLayeredLayout", () => {
 	});
 });
 
+describe("computeLayeredLayout along a main line", () => {
+	/** Edges written "a>b", which is also their id. */
+	const link = (edges: string) =>
+		edges.split(" ").map((id) => {
+			const [sourceId, targetId] = id.split(">");
+			return { id, sourceId, targetId };
+		});
+	/** The ids of the edges drawn as one straight line from side to side, each at its middle. */
+	const listStraight = (edges: readonly LaidOutEdge[]): string[] =>
+		edges
+			.filter(
+				({ source, target, points }) =>
+					points.length === 0 && source.t === 0.5 && target.t === 0.5,
+			)
+			.map(({ id }) => id);
+
+	it.each(["TB", "BT", "LR", "RL"] as const)(
+		"draws the flow's main line without a corner between its branches, %s",
+		(direction) => {
+			const { edges } = computeLayeredLayout(
+				["start", "check", "no", "work", "log", "done", "end"].map(box),
+				link(
+					"start>check check>no check>work work>log work>done done>end no>end",
+				),
+				{ direction },
+			);
+
+			expect(listStraight(edges)).toEqual([
+				"start>check",
+				"check>work",
+				"work>done",
+				"done>end",
+			]);
+		},
+	);
+
+	it("draws none along an edge that keeps an end where the caller has it", () => {
+		const nodes = ["a", "b", "x", "c", "y", "d", "e"].map(box);
+		const edges = link("a>b b>x b>c c>y c>d d>e");
+		const straight = listStraight(computeLayeredLayout(nodes, edges).edges);
+		const straightWithKept = listStraight(
+			computeLayeredLayout(
+				nodes,
+				edges.map((edge) =>
+					edge.id === "b>c" ? { ...edge, hasKeptEnd: true } : edge,
+				),
+			).edges,
+		);
+
+		expect(straight).toEqual(["a>b", "b>c", "c>d", "d>e"]);
+		expect(straightWithKept).not.toContain("b>c");
+		expect(straightWithKept).toEqual(expect.arrayContaining(["c>d", "d>e"]));
+	});
+
+	it.each(["LR", "RL"] as const)(
+		"makes room for a container's title band once, beside a taller box, %s",
+		(direction) => {
+			const { nodes, containers, edges } = computeLayeredLayout(
+				[
+					{ ...box("a"), height: 300 },
+					{ ...box("b"), parentId: "frame" },
+					{ ...box("c"), parentId: "frame" },
+					box("d"),
+				],
+				link("a>b b>c c>d"),
+				{ direction },
+				[{ id: "frame", titleHeight: 30 }],
+			);
+
+			expect(listStraight(edges)).toEqual(["a>b", "b>c", "c>d"]);
+			// Under the band the frame keeps the mean of the node gap, 80, and 20.
+			expect(nodes[1].bounds.y - containers[0].bounds.y).toBe(30 + 50);
+			expect(containers[0].bounds.height).toBe(30 + 50 + 80 + 50);
+		},
+	);
+});
+
 describe("computeLayeredLayout with visual margins", () => {
 	/** A 64px icon with a caption hung below it, 40px tall and 184px wide. */
 	const captioned = (id: string, parentId?: string) => ({

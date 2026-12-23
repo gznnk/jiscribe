@@ -18,6 +18,13 @@ export const EDGE_ANCHOR_FAN_RANGE = { min: 0.1, max: 0.9 } as const;
 export const EDGE_END_SPACING = 20;
 
 /**
+ * Distance in px a layered layout keeps between two routes passing the same rank, or
+ * between a route and a side of a container there; one beside a box keeps the mean of
+ * this and the node spacing. Dagre's edgesep, which straightenMainLines goes by too.
+ */
+export const EDGE_SLOT_SPACING = 20;
+
+/**
  * Preferred distance in px between two routes running side by side: through one gap
  * between ranks in a layered layout (see spreadGapLanes), or around boxes that stay
  * put (see nudgeRoutes).

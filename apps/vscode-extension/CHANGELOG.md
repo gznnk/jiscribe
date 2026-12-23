@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and zoom, with no toolbar or menus. Files in your workspace, including
   virtual workspaces, open for editing as before.
 
+### Changed
+
+- **Auto layout draws a flow's main line straight.** **Downward** and
+  **Rightward** put the shapes along the longest way through the flow on one
+  line with the branches beside them, where the line used to step aside at
+  every branch.
+
 ### Fixed
 
 - **An image whose file is not a picture draws its placeholder.** An image

@@ -199,4 +199,140 @@ describe("chooseEdgeAnchors", () => {
 		expect(columnOf(l0[1], l0r0.source.t)).toBeCloseTo(296, 6);
 		expect(columnOf(r0[1], l0r0.target.t)).toBeCloseTo(296, 6);
 	});
+
+	describe("along a main line", () => {
+		// Two boxes level with each other, a main line's edge between them.
+		const from = ["from", at(0, 0)] as const;
+		const to = ["to", at(200, 0)] as const;
+		const mainLineEdge = { ...link("main", from, to), isOnMainLine: true };
+
+		it("meets both sides at their middle, the other ends giving way", () => {
+			const [main, upper, lower, into] = chooseEdgeAnchors(
+				[
+					mainLineEdge,
+					link("upper", from, ["u", at(200, -70)]),
+					link("lower", from, ["l", at(200, 70)]),
+					link("into", ["i", at(0, 40)], to),
+				],
+				rows,
+				axis,
+			);
+
+			expect(main.source).toEqual({ side: "right", t: 0.5 });
+			expect(main.target).toEqual({ side: "left", t: 0.5 });
+			const leastRatio = 20 / 64;
+			expect(upper.source.t).toBeLessThanOrEqual(0.5 - leastRatio);
+			expect(lower.source.t).toBeGreaterThanOrEqual(0.5 + leastRatio);
+			expect(into.target.t).toBeGreaterThanOrEqual(0.5 + leastRatio);
+		});
+
+		it("narrows the gaps beside it alike where a side has no room for them", () => {
+			const [main, ...others] = chooseEdgeAnchors(
+				[
+					mainLineEdge,
+					link("first", from, ["f", at(200, 100)]),
+					link("second", from, ["s", at(200, 200)]),
+					link("third", from, ["t", at(200, 300)]),
+				],
+				rows,
+				axis,
+			);
+
+			expect(main.source.t).toBe(0.5);
+			expect(others.map(({ source }) => source.t)).toEqual([
+				expect.closeTo(4 / 6, 6),
+				expect.closeTo(5 / 6, 6),
+				1,
+			]);
+		});
+
+		it("keeps another edge off a column the end at the middle would push it from", () => {
+			// Two low boxes right beneath each other, the main line running to the lower.
+			const upper = ["upper", at(200, -8, 30)] as const;
+			const lower = ["lower", at(200, 22, 20)] as const;
+			const [, beside] = chooseEdgeAnchors(
+				[
+					{ ...link("main", from, lower), isOnMainLine: true },
+					link("beside", from, upper),
+					link("into", ["i", at(0, -160)], upper),
+				],
+				rows,
+				axis,
+			);
+
+			// The column would be 15px off the middle: the end stays level with upper's centre.
+			expect(columnOf(from[1], beside.source.t)).toBeCloseTo(7, 6);
+		});
+
+		it("goes by the rules for any edge where a side cannot be met at its middle", () => {
+			const [main] = chooseEdgeAnchors(
+				[
+					{
+						...mainLineEdge,
+						targetAnchorRanges: { left: { min: 0.6, max: 1 } },
+					},
+				],
+				rows,
+				axis,
+			);
+
+			expect(main.target.t).toBeGreaterThanOrEqual(0.6);
+			expect(columnOf(from[1], main.source.t)).toBeCloseTo(
+				columnOf(to[1], main.target.t),
+				6,
+			);
+		});
+
+		it("centres the edges bundled with it on both sides, straight, whatever else ends there", () => {
+			const [main, back, lower, into] = chooseEdgeAnchors(
+				[
+					mainLineEdge,
+					link("back", to, from),
+					link("lower", from, ["l", at(200, 70)]),
+					link("into", ["i", at(0, -40)], to),
+				],
+				rows,
+				axis,
+			);
+
+			// 20px apart, 10px off the middle either way.
+			for (const [fromEnd, toEnd, column] of [
+				[main.source, main.target, 32 - 10],
+				[back.target, back.source, 32 + 10],
+			] as const) {
+				expect(columnOf(from[1], fromEnd.t)).toBeCloseTo(column, 6);
+				expect(columnOf(to[1], toEnd.t)).toBeCloseTo(column, 6);
+			}
+			expect(columnOf(from[1], lower.source.t)).toBeGreaterThanOrEqual(62);
+			expect(columnOf(to[1], into.target.t)).toBeLessThanOrEqual(2);
+		});
+
+		it("keeps such a bundle where both sides can be met", () => {
+			const label = { width: 40, height: 40 };
+			const anchors = chooseEdgeAnchors(
+				[
+					{
+						...mainLineEdge,
+						edge: { ...mainLineEdge.edge, label },
+						targetAnchorRanges: { left: { min: 0.3, max: 0.7 } },
+					},
+					{
+						...link("twin", from, to),
+						edge: { id: "twin", sourceId: "from", targetId: "to", label },
+						targetAnchorRanges: { left: { min: 0.3, max: 0.7 } },
+					},
+				],
+				rows,
+				axis,
+			);
+
+			// The labels want 50px between the two, the stretch has 0.4 of 64.
+			expect(anchors.map(({ source, target }) => [source.t, target.t])).toEqual(
+				[
+					[expect.closeTo(0.3, 6), expect.closeTo(0.3, 6)],
+					[expect.closeTo(0.7, 6), expect.closeTo(0.7, 6)],
+				],
+			);
+		});
+	});
 });

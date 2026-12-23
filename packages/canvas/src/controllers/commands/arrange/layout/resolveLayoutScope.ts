@@ -1,4 +1,4 @@
-import { sortEdgesByEndOrder } from "@jiscribe/doc";
+import { isOnDeclaredConnectPoint, sortEdgesByEndOrder } from "@jiscribe/doc";
 import {
 	type LayoutGraphEdge,
 	type PlacementCandidate,
@@ -218,6 +218,10 @@ const collectEdges = (
 			sourceId,
 			targetId,
 			...(label !== undefined ? { label } : {}),
+			...(isOnDeclaredConnectPoint(connector.source) ||
+			isOnDeclaredConnectPoint(connector.target)
+				? { hasKeptEnd: true }
+				: {}),
 		});
 	}
 	return { edges, selfLoops };

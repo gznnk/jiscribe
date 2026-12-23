@@ -83,6 +83,10 @@ covers that.
 
 ### Changed
 
+- **`layout_objects` draws a flow's main line straight.** The shapes along the
+  longest way through the flow stand on one line with the branches beside them,
+  where the line used to step aside at every branch. The arguments are as
+  before (which way it takes is in the engine's changelog).
 - **A screen tool call on a large file is faster.** Before each call the server
   checks that the file on display is not caught half written, and it ran the
   whole document parser to find that out. It now checks the JSON syntax alone:
