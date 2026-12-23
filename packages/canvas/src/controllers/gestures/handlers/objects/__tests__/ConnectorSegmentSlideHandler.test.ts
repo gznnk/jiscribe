@@ -98,6 +98,7 @@ const stateWith = (
 				objects,
 				keyPoints: {},
 				bboxes: {},
+				bboxEntries: [],
 				snapCandidates,
 				selectedIds: [],
 				selectedIdsWithDescendants: new Set(),

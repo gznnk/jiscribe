@@ -49,9 +49,14 @@ export function validateViewDoc(
 		} else {
 			const padding = v.padding as Record<string, unknown>;
 			VIEW_PADDING_KEYS.forEach((side) => {
-				errors.push(
-					...validateOptionalNumber(padding, `${path}.padding`, side, 0),
-				);
+				for (const error of validateOptionalNumber(
+					padding,
+					`${path}.padding`,
+					side,
+					0,
+				)) {
+					errors.push(error);
+				}
 			});
 		}
 	}

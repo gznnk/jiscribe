@@ -105,7 +105,9 @@ export const migrateDoc = (
 					return migrated;
 				}
 				const migratedNested = migrateDoc(nested.doc, registry, nested.place);
-				warnings.push(...migratedNested.warnings);
+				for (const warning of migratedNested.warnings) {
+					warnings.push(warning);
+				}
 				return migratedNested.data === nested.doc
 					? migrated
 					: { ...migrated, doc: migratedNested.data };

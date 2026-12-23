@@ -7,7 +7,6 @@ import {
 	resolveConnectorEnds,
 	resolveStoredConnectorWaypoints,
 	resolveCurvedConnectorPath,
-	readTransformedFrame,
 } from "@jiscribe/doc";
 import {
 	isFrame,
@@ -19,6 +18,7 @@ import {
 import { readCachedObjectOutline } from "./readCachedObjectOutline";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { ConnectorState } from "../../../../../states/objects/connector/ConnectorState";
+import { readTransformedFrame } from "../../../../../states/objects/utils/readTransformedFrame";
 import type { ObjectAnchorRegionRegistry } from "../../../registry/ObjectAnchorRegionRegistry";
 import type { ObjectExtraConnectPointsRegistry } from "../../../registry/ObjectExtraConnectPointsRegistry";
 import type { ObjectOutlineRegistry } from "../../../registry/ObjectOutlineRegistry";
@@ -92,15 +92,16 @@ const resolveExtraConnectPoints = (
  * readCachedObjectOutline) for the doc-side resolution to take as values.
  *
  * @param obj - The owner shape; null/undefined for a free endpoint or a missing owner, which reads every declaration as absent
- * @param ownerFrame - `obj` already read by readTransformedFrame, handed to the doc-side resolution as the
- *   owner so it is not copied again there; null for a non-frame owner, which then goes over as `obj`
+ * @param ownerFrame - `obj` already read by readTransformedFrame, so a caller reading it for the route too
+ *   copies it once; null for a free endpoint, a missing owner and an owner that is not a frame, none of which
+ *   the doc-side resolution can place an owned end on
  * @param outlineRegistry - Per-canvas ObjectOutlineRegistry; omitted = the outline the owner's geometry implies
  * @param anchorRegionRegistry - Per-canvas ObjectAnchorRegionRegistry; omitted = the full bounding box
  * @param extraConnectPointsRegistry - Per-canvas ObjectExtraConnectPointsRegistry; omitted = the four edge anchors only
  */
 export const readEndpointOwnerShape = (
 	obj: ObjectState | null | undefined,
-	ownerFrame: (ObjectState & TransformedFrame) | null,
+	ownerFrame: TransformedFrame | null,
 	outlineRegistry?: Pick<ObjectOutlineRegistry, "get"> | null,
 	anchorRegionRegistry?: Pick<ObjectAnchorRegionRegistry, "get"> | null,
 	extraConnectPointsRegistry?: Pick<
@@ -108,7 +109,8 @@ export const readEndpointOwnerShape = (
 		"get"
 	> | null,
 ): EndpointOwnerShape => ({
-	owner: ownerFrame ?? obj,
+	frame: ownerFrame,
+	geometry: obj?.features?.geometry,
 	outline: resolveOutline(obj, outlineRegistry),
 	anchorRegion: resolveAnchorRegion(obj, anchorRegionRegistry),
 	extraConnectPoints: resolveExtraConnectPoints(

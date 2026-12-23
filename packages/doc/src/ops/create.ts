@@ -705,6 +705,8 @@ export const addObjects = (
 		staged.push(created);
 	});
 
-	target.doc.root.push(...staged);
+	for (const created of staged) {
+		target.doc.root.push(created);
+	}
 	return staged.map((created) => created.id);
 };

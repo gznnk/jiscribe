@@ -1,6 +1,6 @@
-import { readTransformedFrame } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
 
+import { readTransformedFrame } from "./readTransformedFrame";
 import type { AspectLockState, ResizeFloorState } from "../base/TransformState";
 
 /** The frame a resize starts from: the frame it is turned by, its aspect lock and its floors. */

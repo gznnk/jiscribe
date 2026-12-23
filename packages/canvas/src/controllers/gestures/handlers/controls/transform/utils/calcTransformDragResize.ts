@@ -1,7 +1,6 @@
-import { readTransformedFrame } from "@jiscribe/doc";
-
 import { RESIZE_ANCHOR_GEOMETRIES } from "./calcAnchorResize";
 import { DEFAULT_LOCK_ASPECT_RATIO } from "../../../../../../states/objects/base/TransformState";
+import { readTransformedFrame } from "../../../../../../states/objects/utils/readTransformedFrame";
 import type {
 	ResizedAxes,
 	ResizeHeldEdge,

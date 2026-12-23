@@ -6,7 +6,6 @@ import {
 	TEXT_BOX_PADDING_X,
 	TEXT_BOX_PADDING_Y,
 	layoutVisualLines,
-	readTransformedFrame,
 } from "@jiscribe/doc";
 import { convertBoundingBoxToRect, isFrame } from "@jiscribe/geometry";
 import type { Dimensions, Rect } from "@jiscribe/geometry";
@@ -25,6 +24,7 @@ import {
 } from "../../../states/objects/base/TextStyleState";
 import { resolveTextObjectFont } from "../../../states/objects/primitives/text/resolveTextObjectFont";
 import { readRichTextSlot } from "../../../states/objects/types/TextSlots";
+import { readTransformedFrame } from "../../../states/objects/utils/readTransformedFrame";
 import { calcTransformedRectBounds } from "../../utils/extent/calcTransformedRectBounds";
 
 /**

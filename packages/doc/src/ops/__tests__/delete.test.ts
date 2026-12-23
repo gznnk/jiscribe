@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { OVER_ARGUMENT_LIMIT } from "./support/overArgumentLimit";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
+import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import { DocOperationError } from "../errors";
 import {
 	docOps,
@@ -191,4 +193,25 @@ describe("an object of a type this instance does not know", () => {
 		]);
 		expectValid(doc);
 	});
+});
+
+describe("deleteObjects emptying many groups", () => {
+	it("drops more groups than a call can take as arguments", () => {
+		const doc = emptyDoc();
+		const memberIds: string[] = [];
+		for (let index = 0; index < OVER_ARGUMENT_LIMIT; index += 1) {
+			memberIds.push(`rect-${index}`);
+			doc.root.push({
+				id: `group-${index}`,
+				type: "group",
+				children: [{ id: `rect-${index}`, type: "rect" }],
+			} as ObjectDoc);
+		}
+
+		const { cascadedIds } = docOps.deleteObjects(doc, memberIds);
+
+		expect(doc.root).toHaveLength(0);
+		expect(cascadedIds).toHaveLength(OVER_ARGUMENT_LIMIT);
+		expect(cascadedIds[0]).toBe(`group-${OVER_ARGUMENT_LIMIT - 1}`);
+	}, 20_000);
 });

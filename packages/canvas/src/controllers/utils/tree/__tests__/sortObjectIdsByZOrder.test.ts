@@ -99,4 +99,55 @@ describe("sortObjectIdsByZOrder", () => {
 		sortObjectIdsByZOrder(input, objects, rootIds);
 		expect(input).toEqual(copy);
 	});
+
+	describe("few ids among many roots", () => {
+		// 40 roots: rect4 and group1 sit among 38 fillers, far apart and in the
+		// opposite order to the tree above.
+		const fillerIds = Array.from(
+			{ length: 38 },
+			(_, index) => `filler${index}`,
+		);
+		const manyObjects: Record<string, ObjectState> = { ...objects };
+		for (const id of fillerIds) {
+			manyObjects[id] = { id, parentId: undefined } as ObjectState;
+		}
+		const manyRootIds = [
+			...fillerIds.slice(0, 5),
+			"rect4",
+			...fillerIds.slice(5, 30),
+			"group1",
+			...fillerIds.slice(30),
+		];
+
+		it("orders them by where their roots sit", () => {
+			expect(
+				sortObjectIdsByZOrder(
+					["rect3", "filler37", "rect4", "filler0", "rect1"],
+					manyObjects,
+					manyRootIds,
+				),
+			).toEqual(["filler0", "rect4", "rect1", "rect3", "filler37"]);
+		});
+
+		it("gives the same order as sorting every root and keeping those ids", () => {
+			const ids = ["filler20", "rect2", "filler3", "rect4", "group3"];
+			const allIds = Object.keys(manyObjects);
+
+			expect(sortObjectIdsByZOrder(ids, manyObjects, manyRootIds)).toEqual(
+				sortObjectIdsByZOrder(allIds, manyObjects, manyRootIds).filter((id) =>
+					ids.includes(id),
+				),
+			);
+		});
+
+		it("puts an id whose root is not listed behind the others", () => {
+			expect(
+				sortObjectIdsByZOrder(
+					["filler9", "rect1"],
+					manyObjects,
+					manyRootIds.filter((id) => id !== "group1"),
+				),
+			).toEqual(["rect1", "filler9"]);
+		});
+	});
 });

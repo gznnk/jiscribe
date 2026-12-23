@@ -1,4 +1,3 @@
-import { readTransformedFrame } from "@jiscribe/doc";
 import {
 	calcFrameBoxFeatures,
 	type BoundingBox,
@@ -7,6 +6,7 @@ import {
 
 import { DEFAULT_CONNECTOR_MARGIN } from "./routingConstants";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
+import { readTransformedFrame } from "../../../../../states/objects/utils/readTransformedFrame";
 
 /**
  * Slack past the margin for the crossover channel, which elbowCandidates rounds

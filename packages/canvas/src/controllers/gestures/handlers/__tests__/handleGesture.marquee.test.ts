@@ -8,6 +8,7 @@ import { createInitialControllerState } from "../../../reducer/createInitialCont
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { MULTI_SELECT_GROUP } from "../../../selection/readers/createMultiSelectGroup";
 import { calcObjectBoundingBox } from "../../../utils/extent/calcObjectBoundingBox";
+import { listObjectBBoxEntries } from "../../../utils/extent/listObjectBBoxEntries";
 import type { Gesture } from "../../recognizer/GestureRecognizerTypes";
 import { handleGesture } from "../handleGesture";
 
@@ -108,6 +109,24 @@ describe("handleGesture - area selection (marquee)", () => {
 		expect(state.multiSelectGroup?.cy).toBeCloseTo(100);
 		expect(state.multiSelectGroup?.width).toBeCloseTo(140); // 170-30
 		expect(state.multiSelectGroup?.height).toBeCloseTo(140);
+	});
+
+	it("lists the same boxes in bboxEntries at dragStart", () => {
+		const state = handleGesture(
+			stateWithRects(),
+			dragGesture("dragStart", 0, 0, 0, 0),
+			registries,
+		);
+
+		const snapshot = state.drag!.startSnapshot;
+		expect(snapshot.bboxEntries.map(({ id }) => id)).toEqual([
+			"r1",
+			"r2",
+			"far",
+		]);
+		expect(snapshot.bboxEntries).toEqual(
+			listObjectBBoxEntries(snapshot.bboxes),
+		);
 	});
 
 	it("selects nothing when the sweep contains no object fully", () => {

@@ -1,4 +1,3 @@
-import { readTransformedFrame } from "@jiscribe/doc";
 import {
 	calcFrameKeyPoints,
 	calcKeyPointsBoundingBox,
@@ -16,6 +15,7 @@ import {
 	readRichTextSlot,
 	resolveTextSlotId,
 } from "../../../../states/objects/types/TextSlots";
+import { readTransformedFrame } from "../../../../states/objects/utils/readTransformedFrame";
 import type {
 	AxisLockFeedback,
 	CanvasControllerState,

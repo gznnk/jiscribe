@@ -1,5 +1,5 @@
-import { isObject } from "@jiscribe/basic-validators";
 import {
+	IDENTITY_TRANSFORM,
 	isFrame,
 	isTransform,
 	type Frame,
@@ -7,39 +7,27 @@ import {
 	type TransformedFrame,
 } from "@jiscribe/geometry";
 
-import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
-import { readTransformFeatures } from "../../model/objects/types/TransformFeatures";
-
-/** The transform a frame never turned or flipped is read with: rotation 0, scale 1. */
-export const IDENTITY_TRANSFORM: Readonly<Transform> = Object.freeze({
-	rotation: 0,
-	scaleX: 1,
-	scaleY: 1,
-});
+import { hasTurnAndFlip } from "./hasTurnAndFlip";
+import type { ObjectState } from "../base/ObjectState";
 
 /**
  * The rotation and flips a frame is turned and flipped by, read without building
  * the frame — what a renderer drawing the frame by its own fields takes.
  * readTransformedFrame reads its transform through this.
  *
- * @param value - A canvas state, a doc-layer endpoint owner or a bare frame;
- *   only its `features` and its `rotation` / `scaleX` / `scaleY` are read, so it
- *   need not be a frame. Its `features`, when it carries them, decide: with
+ * @param value - A canvas state or a bare frame; only its `features` and its
+ *   `rotation` / `scaleX` / `scaleY` are read, so it need not be a frame. Its
+ *   `features`, when it carries them, decide (hasTurnAndFlip): with
  *   `turnAndFlip` the three fields are read, without it they are ignored, stray
  *   ones included. Without `features` the fields are read where present
- * @returns {@link IDENTITY_TRANSFORM} itself, shared and frozen, for a type
+ * @returns `IDENTITY_TRANSFORM` itself, shared and frozen, for a type
  *   without `turnAndFlip` and for a value carrying none of the three fields. The
  *   value itself when the three form a Transform (isTransform). Else a fresh
  *   `{ rotation, scaleX, scaleY }`, each field present taken as it stands and
  *   rotation 0 / scale 1 for each one missing — the only case that allocates
  */
 export const readTurnAndFlip = (value: object): Readonly<Transform> => {
-	const { features } = value as { features?: unknown };
-	if (
-		isObject(features) &&
-		!readTransformFeatures(features as Pick<ObjectFeatures, "transform">)
-			.turnAndFlip
-	) {
+	if (!hasTurnAndFlip(value as Pick<ObjectState, "features">)) {
 		return IDENTITY_TRANSFORM;
 	}
 	if (isTransform(value)) {
@@ -67,7 +55,7 @@ export const readTurnAndFlip = (value: object): Readonly<Transform> => {
  * object (a registry callback, an identity-keyed cache, the base of a state
  * written back), pass the value itself.
  *
- * @param value - A canvas state, a doc-layer endpoint owner or anything else.
+ * @param value - A canvas state or anything else.
  *   Its `features`, when it carries them, decide: with `turnAndFlip` its
  *   `rotation` / `scaleX` / `scaleY` are read, without it they are ignored, stray
  *   ones included. Without `features` (a selection's synthesized frame, a bare

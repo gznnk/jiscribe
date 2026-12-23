@@ -1,6 +1,7 @@
 import type { Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
+import { OVER_ARGUMENT_LIMIT } from "../../../ops/__tests__/support/overArgumentLimit";
 import { calcAlignDeltas, calcDistributeDeltas } from "../arrangeDeltas";
 
 const box = (x: number, y: number, width: number, height = width): Rect => ({
@@ -94,5 +95,26 @@ describe("calcDistributeDeltas", () => {
 		expect(calcDistributeDeltas(row.slice(0, 2), "horizontal", 0)).toEqual([
 			0, -5,
 		]);
+	});
+});
+
+describe("calcAlignDeltas over many boxes", () => {
+	it("aligns more boxes than a call can take as arguments", () => {
+		const boxes: Rect[] = [];
+		for (let index = 0; index < OVER_ARGUMENT_LIMIT; index += 1) {
+			boxes.push(box(index, 0, 10));
+		}
+
+		const deltas = calcAlignDeltas(boxes, "right");
+
+		expect(deltas).toHaveLength(OVER_ARGUMENT_LIMIT);
+		expect(deltas[0]).toBe(OVER_ARGUMENT_LIMIT - 1);
+		expect(deltas[OVER_ARGUMENT_LIMIT - 1]).toBe(0);
+	});
+
+	it("gives NaN for every box when one box's edge is NaN", () => {
+		expect(
+			calcAlignDeltas([box(0, 0, 10), box(NaN, 0, 10), box(5, 0, 10)], "left"),
+		).toEqual([NaN, NaN, NaN]);
 	});
 });

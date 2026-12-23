@@ -413,9 +413,9 @@ export const CanvasEventHandler: GestureHandler = {
 
 				// bboxes were built once at dragStart; objects do not move during a marquee,
 				// so containment is a pure O(N) scan with no per-frame bbox recomputation (#124).
-				const bboxes = area.startSnapshot.bboxes;
+				const { bboxes, bboxEntries } = area.startSnapshot;
 				const hitIds = collectIdsInArea(
-					bboxes,
+					bboxEntries,
 					areaMinX,
 					areaMinY,
 					areaMaxX,
@@ -424,7 +424,7 @@ export const CanvasEventHandler: GestureHandler = {
 
 				// Same hit set as the previous frame: keep the selection / multiSelectGroup
 				// as-is and skip group folding and multiSelectGroup rebuilding (#219).
-				// Element order is stable because collectIdsInArea scans the same bboxes map.
+				// Element order is stable because collectIdsInArea scans the same bboxEntries.
 				const areSameIds =
 					hitIds.length === area.hitIds.length &&
 					hitIds.every((id, i) => id === area.hitIds[i]);
@@ -437,9 +437,10 @@ export const CanvasEventHandler: GestureHandler = {
 
 				// Base first, then whatever the marquee newly encloses. baseIds is empty for
 				// a plain marquee, which leaves this as the hit set itself.
+				const baseIdSet = new Set(area.baseIds);
 				const unionIds = [
 					...area.baseIds,
-					...hitIds.filter((hitId) => !area.baseIds.includes(hitId)),
+					...hitIds.filter((hitId) => !baseIdSet.has(hitId)),
 				];
 				const selectedIds = autoSelectParentGroups(nextState, unionIds);
 

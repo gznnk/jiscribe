@@ -1,17 +1,12 @@
 import type { ExtraConnectPoint, AnchorSpec } from "@jiscribe/doc";
-import { calcEndpointDirection, readTransformedFrame } from "@jiscribe/doc";
+import { calcEndpointDirection } from "@jiscribe/doc";
 import { calcFrameBoxFeatures, type Point } from "@jiscribe/geometry";
 
 import { routeOrthogonalConnector } from "./routeOrthogonalConnector";
 import { routeSelfLoop } from "./selfLoop";
 import type { OrthogonalConnectorEndpoint } from "./types";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
-
-/** The box an owner's route avoids: its frame read as turned (readTransformedFrame), or null for a free end or an owner with no frame. */
-const calcOwnerBox = (obj: ObjectState | null | undefined) => {
-	const frame = obj ? readTransformedFrame(obj) : null;
-	return frame ? calcFrameBoxFeatures(frame) : null;
-};
+import { readTransformedFrame } from "../../../../../states/objects/utils/readTransformedFrame";
 
 /**
  * Assembles an endpoint descriptor for the orthogonal router. Attaches the outward direction and an AABB to avoid to the resolved coordinate.
@@ -29,18 +24,21 @@ const buildEndpoint = (
 	other: Point,
 	obj: ObjectState | null | undefined,
 	extraConnectPoints: readonly ExtraConnectPoint[] | null | undefined,
-): OrthogonalConnectorEndpoint => ({
-	point,
-	direction: calcEndpointDirection(
-		anchor,
+): OrthogonalConnectorEndpoint => {
+	const frame = obj ? readTransformedFrame(obj) : null;
+	return {
 		point,
-		other,
-		obj,
-		extraConnectPoints,
-	),
-	// If owned and a frame shape, pass the AABB to avoid. free endpoints are null.
-	box: calcOwnerBox(obj),
-});
+		direction: calcEndpointDirection(
+			anchor,
+			point,
+			other,
+			frame,
+			extraConnectPoints,
+		),
+		// If owned and a frame shape, pass the AABB to avoid. free endpoints are null.
+		box: frame ? calcFrameBoxFeatures(frame) : null,
+	};
+};
 
 /**
  * Generates the render path for a connector with routing === "orthogonal".

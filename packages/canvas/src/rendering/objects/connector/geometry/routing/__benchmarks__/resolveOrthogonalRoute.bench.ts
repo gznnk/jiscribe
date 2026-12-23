@@ -2,9 +2,8 @@ import {
 	ConnectPointIds,
 	type ConnectPointId,
 	calcConnectPoint,
-	type AnchorFrame,
 } from "@jiscribe/doc";
-import type { Point } from "@jiscribe/geometry";
+import type { Point, TransformedFrame } from "@jiscribe/geometry";
 import { bench, describe } from "vitest";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
@@ -14,7 +13,7 @@ import { resolveOrthogonalRoute } from "../resolveOrthogonalRoute";
 // what grows its per-frame cost is the number of connectors re-routed, not the number of
 // shapes on the canvas.
 
-type FrameObject = ObjectState & AnchorFrame;
+type FrameObject = ObjectState & TransformedFrame;
 
 const rect = (id: string, cx: number, cy: number, rotation = 0): FrameObject =>
 	({
@@ -42,7 +41,7 @@ const endOf = (
 ): RouteEnd => ({
 	object,
 	connectPointId,
-	point: calcConnectPoint(object, connectPointId),
+	point: calcConnectPoint(object, connectPointId, "rect"),
 });
 
 const routeBetween = (source: RouteEnd, target: RouteEnd): void => {
