@@ -1,4 +1,4 @@
-import { isPoly, readTransformedFrame } from "@jiscribe/doc";
+import { isPoly } from "@jiscribe/doc";
 import { calcFrameCornerPoints } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 
@@ -7,7 +7,51 @@ import type { ConnectorRouteRegistries } from "./VisualExtentRegistries";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
+import { readTransformedFrame } from "../../../states/objects/utils/readTransformedFrame";
 import { readPolyBoundsPoints } from "../../../states/utils/readPolyBoundsPoints";
+
+/** Adds the points {@link collectObjectPoints} returns for `obj` to `points`. */
+function appendObjectPoints(
+	obj: ObjectState,
+	objects: Record<string, ObjectState>,
+	registries: ConnectorRouteRegistries,
+	points: Point[],
+): void {
+	if (isGroupState(obj)) {
+		for (const childId of obj.childIds) {
+			const child = objects[childId];
+			if (child) {
+				appendObjectPoints(child, objects, registries, points);
+			}
+		}
+		return;
+	}
+	for (const point of readOwnPoints(obj, objects, registries)) {
+		points.push(point);
+	}
+}
+
+/** The points an object that is not a group has itself; empty when it has no valid extent. */
+function readOwnPoints(
+	obj: ObjectState,
+	objects: Record<string, ObjectState>,
+	registries: ConnectorRouteRegistries,
+): readonly Point[] {
+	if (isConnectorState(obj)) {
+		return collectDrawnConnectorPoints(obj, objects, registries) ?? [];
+	}
+
+	const frame = readTransformedFrame(obj);
+	if (frame) {
+		return calcFrameCornerPoints(frame);
+	}
+
+	if (isPoly(obj)) {
+		return readPolyBoundsPoints(obj);
+	}
+
+	return [];
+}
 
 /**
  * Collects every outline point of an object for oriented-bounds (OBB)
@@ -33,32 +77,9 @@ export function collectObjectPoints(
 	objects: Record<string, ObjectState>,
 	registries: ConnectorRouteRegistries,
 ): Point[] {
-	if (isConnectorState(obj)) {
-		return collectDrawnConnectorPoints(obj, objects, registries) ?? [];
-	}
-
-	if (isGroupState(obj)) {
-		const childPoints: Point[] = [];
-		for (const childId of obj.childIds) {
-			const child = objects[childId];
-			if (!child) {
-				continue;
-			}
-			childPoints.push(...collectObjectPoints(child, objects, registries));
-		}
-		return childPoints;
-	}
-
-	const frame = readTransformedFrame(obj);
-	if (frame) {
-		return calcFrameCornerPoints(frame);
-	}
-
-	if (isPoly(obj)) {
-		return [...readPolyBoundsPoints(obj)];
-	}
-
-	return [];
+	const points: Point[] = [];
+	appendObjectPoints(obj, objects, registries, points);
+	return points;
 }
 
 /**
@@ -78,7 +99,7 @@ export function collectObjectsPoints(
 	for (const id of ids) {
 		const obj = objects[id];
 		if (obj) {
-			points.push(...collectObjectPoints(obj, objects, registries));
+			appendObjectPoints(obj, objects, registries, points);
 		}
 	}
 	return points;

@@ -84,4 +84,34 @@ describe("snapFreeEndpointStraight", () => {
 			snapFreeEndpointStraight(cursor, connectPoint("rightCenter"), null, 8),
 		).toBe(cursor);
 	});
+
+	it("aligns to the point on a turned ellipse's arc, not on its box", () => {
+		// rx 100 / ry 50 turned 30°: t 0.8 on the right side lands on local (80, 30),
+		// at world y = 65.98; on the box it would land on (100, 30), at 75.98.
+		const ellipse = {
+			id: "obj-1",
+			type: "ellipse",
+			features: { type: "ellipse", geometry: "ellipse", transform: true },
+			cx: 0,
+			cy: 0,
+			width: 200,
+			height: 100,
+			rotation: 30,
+			scaleX: 1,
+			scaleY: 1,
+		} as unknown as ObjectState;
+		const rightEdge = {
+			owner: { id: "obj-1" },
+			anchor: { kind: "edge", side: "right", t: 0.8 },
+		} as EndpointRef;
+
+		const snapped = snapFreeEndpointStraight(
+			{ x: 400, y: 64 },
+			rightEdge,
+			ellipse,
+			8,
+		);
+		expect(snapped.x).toBe(400);
+		expect(snapped.y).toBeCloseTo(65.98, 2);
+	});
 });

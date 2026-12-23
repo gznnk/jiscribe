@@ -58,7 +58,7 @@ const autoHeightDoc = (
 	return { doc, id: "auto" };
 };
 
-/** Doc-ops that also know the off-centre region type ({@link cappedDefinition}). */
+/** Doc-ops that also know the capped region type ({@link cappedDefinition}). */
 const cappedDocOps = createDocOps({
 	plugins: [{ id: "capped-plugin", objects: { capped: cappedDefinition } }],
 });
@@ -116,13 +116,13 @@ describe("bounds of a shape that states no height", () => {
 		});
 	});
 
-	it("measures a body placed on the whole height taller, its region being off centre", () => {
+	it("measures a body placed on the whole height shorter, the room its region kept clear given up", () => {
 		const onRegion = cappedDoc();
 		const onFrame = cappedDoc({ textVerticalBasis: "frame" });
 
 		expect(
 			cappedDocOps.getObjectBounds(onFrame.doc, onFrame.id)!.height,
-		).toBeGreaterThan(
+		).toBeLessThan(
 			cappedDocOps.getObjectBounds(onRegion.doc, onRegion.id)!.height,
 		);
 	});

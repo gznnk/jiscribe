@@ -98,7 +98,9 @@ export function stripUnknownContent(
 		data.view,
 		joinDocumentPath(place, "view"),
 	);
-	warnings.push(...strippedView.warnings);
+	for (const warning of strippedView.warnings) {
+		warnings.push(warning);
+	}
 
 	// IDs of every removed object, descendants included, for the connector cascade.
 	const removedIds = new Set<string>();
@@ -115,7 +117,9 @@ export function stripUnknownContent(
 		{
 			enter: (node, path) => {
 				const stripped = stripObjectNode(node, path, registry);
-				warnings.push(...stripped.warnings);
+				for (const warning of stripped.warnings) {
+					warnings.push(warning);
+				}
 				stripped.removedIds.forEach((removedId) => removedIds.add(removedId));
 				if (stripped.node === undefined) {
 					return undefined;
@@ -137,7 +141,9 @@ export function stripUnknownContent(
 					registry,
 					nested.place,
 				);
-				warnings.push(...strippedNested.warnings);
+				for (const warning of strippedNested.warnings) {
+					warnings.push(warning);
+				}
 				return strippedNested.data === nested.doc
 					? stripped.node
 					: { ...stripped.node, doc: strippedNested.data };

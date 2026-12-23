@@ -17,21 +17,13 @@ import {
 	calcLocalRayLanding,
 	calcRegionCenter,
 } from "./localAnchorRay";
-import type { EndpointOwner } from "../../model/objects/connector/EndpointOwner";
 import type { ExtraConnectPoint } from "../../model/objects/connector/ExtraConnectPoint";
 import type {
 	ConnectPointId,
 	EdgeAnchorSide,
 	EdgeAnchorSpec,
 } from "../../model/objects/types/EndpointRef";
-
-/**
- * The shape an anchor is resolved on: its frame, plus its features descriptor
- * when the caller holds one. Only `geometry` is read, and only for a shape with
- * no outline polygon, to pick the outline its box implies over the box itself.
- * A bare frame reads as a rectangle.
- */
-export type AnchorFrame = TransformedFrame & Pick<EndpointOwner, "features">;
+import type { GeometryType } from "../../model/objects/types/GeometryType";
 
 /** Outward direction of each edge connect point in the shape's local space. */
 const CONNECT_POINT_LOCAL_DIRECTIONS: Record<ConnectPointId, Point> = {
@@ -46,14 +38,15 @@ const CONNECT_POINT_LOCAL_DIRECTIONS: Record<ConnectPointId, Point> = {
  * calcLocalRayLanding), carried into world space by the shape's transform.
  */
 const calcWorldRayLanding = (
-	frame: AnchorFrame,
+	frame: TransformedFrame,
+	geometry: GeometryType | undefined,
 	localOrigin: Point,
 	localDirection: Point,
 	outline?: readonly Point[] | null,
 ): Point => {
 	const landing = calcLocalRayLanding(
 		frame,
-		frame.features?.geometry,
+		geometry,
 		localOrigin,
 		localDirection,
 		outline,
@@ -107,9 +100,10 @@ export const calcOutwardVector = (
  * origin reproduces `calcFrameKeyPoint`.
  *
  * @param frame - The shape the anchor belongs to; its rotation and flips carry
- *   into the result, and its `features.geometry` picks the analytic outline
- *   when no polygon is given (a bare frame reads as a rectangle)
+ *   into the result
  * @param connectPointId - Which of the four edge anchors to resolve
+ * @param geometry - The shape's `features.geometry`, which picks the analytic
+ *   outline when no polygon is given; undefined reads as a rectangle
  * @param outline - The shape's outline polygon in local, centered coordinates
  *   (the type's `outline`). Omitted, or a ray that misses it, falls back
  *   to the geometry's own outline
@@ -119,14 +113,15 @@ export const calcOutwardVector = (
  * @returns The anchor in world coordinates
  */
 export const calcConnectPoint = (
-	frame: AnchorFrame,
+	frame: TransformedFrame,
 	connectPointId: ConnectPointId,
+	geometry: GeometryType | undefined,
 	outline?: readonly Point[] | null,
 	anchorRegion?: Rect | null,
 ): Point => {
 	const origin = calcRegionCenter(calcLocalAnchorRegion(frame, anchorRegion));
 	const direction = CONNECT_POINT_LOCAL_DIRECTIONS[connectPointId];
-	return calcWorldRayLanding(frame, origin, direction, outline);
+	return calcWorldRayLanding(frame, geometry, origin, direction, outline);
 };
 
 /**
@@ -176,12 +171,12 @@ export const calcConnectPointOutwardVector = (
  * {@link calcConnectPoint} for the matching {@link ConnectPointId}.
  *
  * @param frame - The shape the anchor belongs to; its rotation and flips carry
- *   into the result, so `side` names the edge before they are applied, and its
- *   `features.geometry` picks the analytic outline when no polygon is given (a
- *   bare frame reads as a rectangle)
+ *   into the result, so `side` names the edge before they are applied
  * @param anchor - The edge anchor to resolve; a `t` outside 0..1 is clamped and
  *   a non-finite one reads as 0.5 (docs are validated, this only keeps a bad
  *   value from producing NaN coordinates)
+ * @param geometry - The shape's `features.geometry`, which picks the analytic
+ *   outline when no polygon is given; undefined reads as a rectangle
  * @param outline - The shape's outline polygon in local, centered coordinates
  *   (the type's `outline`). Omitted, or a ray that misses it, falls back
  *   to the geometry's own outline
@@ -190,15 +185,16 @@ export const calcConnectPointOutwardVector = (
  * @returns The anchor in world coordinates
  */
 export const calcEdgeAnchorPoint = (
-	frame: AnchorFrame,
+	frame: TransformedFrame,
 	anchor: EdgeAnchorSpec,
+	geometry: GeometryType | undefined,
 	outline?: readonly Point[] | null,
 	anchorRegion?: Rect | null,
 ): Point => {
 	const region = calcLocalAnchorRegion(frame, anchorRegion);
 	const origin = calcEdgeAnchorLocalOrigin(region, anchor);
 	const direction = EDGE_LOCAL_DIRECTIONS[anchor.side];
-	return calcWorldRayLanding(frame, origin, direction, outline);
+	return calcWorldRayLanding(frame, geometry, origin, direction, outline);
 };
 
 /**

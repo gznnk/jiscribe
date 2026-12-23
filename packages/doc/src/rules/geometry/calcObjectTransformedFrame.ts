@@ -1,8 +1,7 @@
-import type { TransformedFrame } from "@jiscribe/geometry";
+import { IDENTITY_TRANSFORM, type TransformedFrame } from "@jiscribe/geometry";
 
 import { getObjectBounds } from "./objectBounds";
 import { readDocTransform } from "./readDocTransform";
-import { IDENTITY_TRANSFORM } from "./readTransformedFrame";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import {
 	isUnturnableFrame,

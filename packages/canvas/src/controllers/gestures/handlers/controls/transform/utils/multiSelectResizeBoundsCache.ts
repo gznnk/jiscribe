@@ -1,4 +1,4 @@
-import { isClosedPoly, isPoly, readTransformedFrame } from "@jiscribe/doc";
+import { isClosedPoly, isPoly } from "@jiscribe/doc";
 import {
 	calcFrameCornerPoints,
 	degreesToRadians,
@@ -9,6 +9,7 @@ import type { ObjectState } from "../../../../../../states/objects/base/ObjectSt
 import { isConnectorState } from "../../../../../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../../../../../states/objects/primitives/group/GroupState";
 import type { GroupState } from "../../../../../../states/objects/primitives/group/GroupState";
+import { readTransformedFrame } from "../../../../../../states/objects/utils/readTransformedFrame";
 import { MIN_GROUP_DIMENSION } from "../../../../../../states/utils/groupDimensions";
 import type { MultiSelectResizeBoundsCache } from "../../../../../CanvasTypes";
 import { classifyChildRelativeRotation } from "../../../../../utils/classifyChildRelativeRotation";

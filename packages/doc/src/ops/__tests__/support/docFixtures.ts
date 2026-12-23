@@ -73,6 +73,18 @@ export const twoRects = (): CanvasDoc => {
 	return doc;
 };
 
+/**
+ * `count` bare rects, `rect-1` to `rect-<count>` at the back first, for
+ * a doc too large to build through the ops; they hold no geometry, so it does not validate.
+ */
+export const manyRects = (count: number): ObjectDoc[] => {
+	const rects: ObjectDoc[] = [];
+	for (let index = 1; index <= count; index += 1) {
+		rects.push({ id: `rect-${index}`, type: "rect" });
+	}
+	return rects;
+};
+
 /** {@link twoRects} with `connector-1` joining them centre to centre. */
 export const twoConnectedRects = (): CanvasDoc => {
 	const doc = twoRects();

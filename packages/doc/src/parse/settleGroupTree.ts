@@ -57,7 +57,9 @@ export const settleGroupTree = (
 				registry,
 				nested.place,
 			);
-			warnings.push(...settledNested.warnings);
+			for (const warning of settledNested.warnings) {
+				warnings.push(warning);
+			}
 			return settledNested.doc === nested.doc
 				? node
 				: { ...node, doc: settledNested.doc };

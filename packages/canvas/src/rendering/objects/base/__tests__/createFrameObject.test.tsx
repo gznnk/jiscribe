@@ -8,7 +8,6 @@ import {
 	BODY_TEXT_SLOT_ID,
 	AUTO_COLOR,
 	createObjectShapeStyleDefaultsRegistry,
-	readTransformedFrame,
 } from "@jiscribe/doc";
 import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
@@ -27,6 +26,7 @@ import type { LabelTextStyleState } from "../../../../states/objects/base/LabelT
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { StrokeStyleState } from "../../../../states/objects/base/StrokeStyleState";
 import type { TextStyleState } from "../../../../states/objects/base/TextStyleState";
+import { readTransformedFrame } from "../../../../states/objects/utils/readTransformedFrame";
 import { FontsLoadedNonceContext } from "../../FontsLoadedNonceContext";
 import type { LabelBackdropStore } from "../../LabelBackdropStoreContext";
 import { LabelBackdropStoreContext } from "../../LabelBackdropStoreContext";
@@ -77,15 +77,18 @@ vi.mock("../TextOverlay", async (importOriginal) => {
 // Spied on to see that a render reads the transform without building the frame,
 // which may copy the whole state (for a type without turnAndFlip holding stray
 // turn fields, say).
-vi.mock("@jiscribe/doc", async (importOriginal) => {
-	const actual = await importOriginal<
-		{ readTransformedFrame: typeof readTransformedFrame } & object
-	>();
-	return {
-		...actual,
-		readTransformedFrame: vi.fn(actual.readTransformedFrame),
-	};
-});
+vi.mock(
+	"../../../../states/objects/utils/readTransformedFrame",
+	async (importOriginal) => {
+		const actual = await importOriginal<
+			{ readTransformedFrame: typeof readTransformedFrame } & object
+		>();
+		return {
+			...actual,
+			readTransformedFrame: vi.fn(actual.readTransformedFrame),
+		};
+	},
+);
 
 type ProbeState = ObjectState &
 	TransformedFrame &

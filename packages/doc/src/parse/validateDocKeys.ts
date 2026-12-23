@@ -114,12 +114,14 @@ const collectTextSlotsFindings = (text: unknown): TextSlotsFindings => {
 			findings.integerLikeTextSlotIds.push(slotId);
 			continue;
 		}
-		findings.keyPaths.push(
+		for (const keyPath of [
 			...collectUnknownKeyPaths(slot, TEXT_SLOT_KEYS, ["text", slotId]),
 			...(isObject(slot)
 				? collectTextSlotContentKeyPaths(slot.text, ["text", slotId, "text"])
 				: []),
-		);
+		]) {
+			findings.keyPaths.push(keyPath);
+		}
 	}
 	return findings;
 };

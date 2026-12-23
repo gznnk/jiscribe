@@ -172,16 +172,16 @@ const collectAxisFeedbacks = (
 			continue;
 		}
 
-		const sourcePerpendicularMin = Math.min(
-			...matching.map((c) => c.perpendicularMin),
-		);
-		const sourcePerpendicularMax = Math.max(
-			...matching.map((c) => c.perpendicularMax),
-		);
+		let lineStart = perpendicularMin;
+		let lineEnd = perpendicularMax;
+		for (const candidate of matching) {
+			lineStart = Math.min(lineStart, candidate.perpendicularMin);
+			lineEnd = Math.max(lineEnd, candidate.perpendicularMax);
+		}
 		feedbacks.push({
 			coordinate: matching[0].coordinate,
-			lineStart: Math.min(perpendicularMin, sourcePerpendicularMin),
-			lineEnd: Math.max(perpendicularMax, sourcePerpendicularMax),
+			lineStart,
+			lineEnd,
 			sourceObjectIds: [...new Set(matching.map((c) => c.objectId))],
 		});
 	}

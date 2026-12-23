@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { NestedCanvasDoc } from "../../model/objects/primitives/NestedCanvasDoc";
+import { OVER_ARGUMENT_LIMIT } from "../../ops/__tests__/support/overArgumentLimit";
 import { createDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
 import { checkNestedDoc } from "../checkNestedDoc";
 import type { CanvasParseResult } from "../createCanvasParser";
@@ -500,6 +501,51 @@ describe("parse: each stage inside a nested document", () => {
 		expect(stripped.data).toBe(data);
 		expect(stripped.warnings).toEqual([]);
 	});
+});
+
+describe("parse: a nested document with more diagnostics than a call can take as arguments", () => {
+	const fileHoldingMany = (createEntry: (index: number) => unknown) =>
+		file([
+			nestedCanvas(
+				"c1",
+				Array.from({ length: OVER_ARGUMENT_LIMIT }, (_, index) =>
+					createEntry(index),
+				),
+			),
+		]);
+
+	it.each([
+		[
+			"migrates old forms",
+			(index: number) => rect(`r${index}`, { text: [] }),
+			".text",
+		],
+		["drops unknown objects", () => ({ type: "zzUnknown" }), ".type"],
+		["drops empty groups", (index: number) => group(`g${index}`, []), ""],
+	])(
+		"%s inside it, with a warning each",
+		(_name, createEntry, fieldPath) => {
+			const result = parse(fileHoldingMany(createEntry));
+
+			if (result.kind !== "ok") {
+				throw new Error(`expected ok, got ${result.kind}`);
+			}
+			expect(result.warnings).toHaveLength(OVER_ARGUMENT_LIMIT);
+			expect(result.warnings[OVER_ARGUMENT_LIMIT - 1].path).toBe(
+				`root[0].doc.root[${OVER_ARGUMENT_LIMIT - 1}]${fieldPath}`,
+			);
+		},
+		20_000,
+	);
+
+	it("reports every entry inside it that is not an object", () => {
+		const diagnostics = diagnosticsOf(parse(fileHoldingMany(() => null)));
+
+		expect(diagnostics).toHaveLength(OVER_ARGUMENT_LIMIT);
+		expect(diagnostics[OVER_ARGUMENT_LIMIT - 1].path).toBe(
+			`root[0].doc.root[${OVER_ARGUMENT_LIMIT - 1}]`,
+		);
+	}, 20_000);
 });
 
 describe("checkNestedDoc", () => {

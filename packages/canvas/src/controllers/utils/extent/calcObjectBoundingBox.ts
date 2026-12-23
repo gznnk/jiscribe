@@ -1,4 +1,4 @@
-import { isPoly, readTransformedFrame } from "@jiscribe/doc";
+import { isPoly } from "@jiscribe/doc";
 import {
 	calcBoundingBox,
 	calcPolyBoundingBox,
@@ -14,6 +14,7 @@ import type { ObjectVisualBoundsRegistry } from "../../../rendering/objects/regi
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
+import { readTransformedFrame } from "../../../states/objects/utils/readTransformedFrame";
 import { readPolyBoundsPoints } from "../../../states/utils/readPolyBoundsPoints";
 
 /**

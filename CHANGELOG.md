@@ -122,12 +122,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   group holding one still turns). `readTransformFeatures` reads the
   declaration as a `TransformFeatures` (`{ turnAndFlip, aspectLock }`),
   `collectTransformKeys` gives the transform fields a doc of the type may
-  carry, `isUnturnableFrame` tells a type a selection or a group holding it may
-  not be turned for, and `readTransformedFrame` reads a value as the turned
-  frame a geometry calculation takes — unturned for a type without
-  `turnAndFlip`, whatever stray fields it holds. `readTurnAndFlip` reads
-  only the rotation and flips, by the same rule, without building the frame.
-  `docOps.listTypes` gives every type's `transform` flags.
+  carry, and `isUnturnableFrame` tells a type a selection or a group holding it
+  may not be turned for. `docOps.listTypes` gives every type's `transform`
+  flags.
 - **A coordinate or size past 1,000,000 px either way is held off.**
   `@jiscribe/doc` exports the bound as `GEOMETRY_MAGNITUDE_MAX`, and
   `findGeometryValuesOverMax` (with its result types `GeometryValueOverMax` /
@@ -162,6 +159,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   height are multiplied by when the space it sits in is stretched along the
   axes, the rule the canvas resizes a group's rotated children by and the doc
   ops `resizeObject(s)` now do too.
+- **`@jiscribe/geometry` exports `IDENTITY_TRANSFORM`**: the `Transform` of a
+  frame never turned or flipped (rotation 0, scale 1), frozen and shared.
 - **Canvas: Alt-dragging a shape duplicates it.** A move drag that starts with
   Alt held drags a copy of the selection and leaves the original in place; the
   copy is selected, and one undo takes it away. Released where it started (a
@@ -337,6 +336,32 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **A shape with its text on the whole height and no stored height is drawn
+  only as tall as its text (`@jiscribe/doc`).** With
+  `textVerticalBasis: "frame"` (Text box: Full height) and no `height` (Fit
+  Height to Text), the derived height made room for the type's own decoration
+  on both sides of the centred text, which left wide blank bands above and
+  below it. It is now the text plus its padding, what a plain box derives, and
+  the same whatever `verticalAlign` is. In existing documents such shapes are
+  drawn shorter: 200px wide with three 16px lines, a `browserWindow` goes from
+  250px to 100px and a `db` from 193px to 100px, and so do the types whose
+  region is centred, a `diamond` from 200px to 100px. A single line
+  aligned to the middle still clears the decoration; one aligned to the top or
+  bottom, or taller text, runs over it, and in a long text the
+  first and last lines can leave the outline of a `diamond`, `cloud` or
+  `shield`. `diagnose` reports both as before. A row of mixed types read as
+  one line of text wants a stated height. A `shield` on this basis, which had
+  no derivable height, now gets one.
+- **A shield lays its text out lower and narrower
+  (`@jiscribe/plugin-general-shapes`).** The text region ran from 7% to 45% of
+  the height at 86% of the width, which left the box's centre outside it; it
+  now runs from 7% to 70% at 76% of the width, clear of the tip. A line placed
+  on the whole height (`textVerticalBasis: "frame"`) of a shield with a stated
+  height therefore lands inside the region, where `diagnose` warned about it
+  at every height. In existing documents a shield's text sits lower, and one with no
+  stored height is drawn shorter (200px wide with one 14px line: 122px before,
+  74px now). A narrow shield wraps sooner, so a low one with a stated height
+  may now report its text as overflowing.
 - **Breaking: connection anchors stand off a shape's border, not its edge.**
   The dots around a selected shape were placed a fixed distance on screen from
   its edge, so a thick border, or an ordinary one zoomed far in, ran under
@@ -368,6 +393,51 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   queued the state at a lower cost; it now works it out once per search. A
   hundred connectors among a hundred shapes route in roughly 15 to 20% less
   time. The routes are unchanged.
+- **Ordering a few shapes by depth no longer costs an entry for every root of
+  the document (`@jiscribe/canvas`).** A hit test over two overlapping shapes,
+  run on every pointer event while a connector end is dragged, indexed all the
+  roots to compare those two; with far fewer shapes than roots it now indexes
+  only the roots they sit under. Among 5,000 roots, ordering two shapes takes
+  about 0.05 ms instead of 0.45 at worst, and next to nothing when both are
+  near the back. Ordering most of the document costs what it did.
+- **Dragging a connector end or a marquee is faster on a large document
+  (`@jiscribe/canvas`).** Every pointer event of either drag looked at the box
+  of every object by walking a record of them; the drag now also holds the
+  boxes as an array, listed once as it starts, and walks that. Among 5,000
+  shapes, finding the one under a connector end takes about 0.02 ms an event
+  instead of 0.6, and collecting what a marquee encloses about 0.01 ms instead
+  of 1.2; listing the boxes adds about 0.6 ms to the start of every drag. What
+  is found, and its order, are unchanged. The snapshot in
+  `CanvasDrag.startSnapshot` gains a required `bboxEntries`, which only code
+  building a snapshot itself has to set.
+- **Panning, zooming, dragging and nudging are faster on a large document
+  (`@jiscribe/canvas`).** Working out which objects are on screen went through
+  the whole document on every frame and every edit; it now re-measures only
+  what changed and compares the boxes it kept with the view. Among 5,000
+  objects, in Chromium, that takes about 0.1 ms a frame instead of 1.1 for a
+  pan, 0.2 ms instead of 1.8 for a drag of one shape, and 0.4 ms instead of 1.1
+  for a nudge with the arrow keys; a drag of most of the document costs what it
+  did. What is drawn is unchanged.
+- **Adding to a large selection with a marquee is faster (`@jiscribe/canvas`).**
+  Each time what the marquee encloses changed, every enclosed shape was looked
+  up in the selection it started from by walking that selection. With 5,000
+  shapes selected and 5,000 more enclosed, such an event takes about 4 ms
+  instead of 40 to 60; a plain marquee costs what it did.
+- **Resizing or rotating a group of nested groups is faster (`@jiscribe/canvas`).**
+  Each frame of the drag built the changed objects of every nested group as a
+  record of its own and copied it into its parent's, so an object was copied
+  once for every group above it. They are now written into one record. For
+  2,000 objects nested four deep, gathering them takes about 0.15 ms a frame
+  instead of 1.1, the shapes' own transforms aside; a group holding its objects
+  directly costs what it did.
+- **The properties sidebar offers the vertical alignment for a table and an ER
+  entity**, as their floating menu already did. The sidebar and the menu
+  derived from a type's features (`createDefaultPropertyPanel`, and the menu of
+  a type declaring none) left it out of every `geometry: "point"` type; they
+  now leave it out only where such a type holds a single body, which its box is
+  measured from. A plugin type of `geometry: "point"` and `text: "slots"` gains
+  the row on both; one that does not want it declares its own `propertyPanel` /
+  `menu`.
 - **An ER entity's column names and types are centered on their row by
   default** (`verticalAlign: "middle"`, formerly `"top"`), as its keys were. In
   a row whose texts differ in size, a smaller name or type that states no
@@ -396,9 +466,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `@jiscribe/canvas-sdk`) take any frame state.** `createFrameObject`'s state
   was required to carry `rotation` / `scaleX` / `scaleY` and now needs only the
   frame (`cx` / `cy` / `width` / `height`); `createFrameBehavior`'s was
-  required to be a `TransformedFrame` and now is an `ObjectState & Frame`. The
-  turn drawn and computed with is read through `readTransformedFrame`, and a
-  state of a type without `turnAndFlip` is written back with its frame alone.
+  required to be a `TransformedFrame` and now is an `ObjectState & Frame`. A
+  state of a type without `turnAndFlip` is drawn and computed with unturned,
+  and written back with its frame alone.
 - **Wrapping a long line of text measures it far fewer times
   (`@jiscribe/doc`).** A visual line was measured from its start once for
   every word or CJK character added to it; where it ends is now searched for,
@@ -601,6 +671,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   handle sideways or re-anchoring a connector end dropped to the arrow or to
   another shape's cursor. The canvas now holds the pressed element's cursor
   until release; the rotation knob and a pan show `grabbing`.
+- **Operations on a very large document no longer fail with "Maximum call stack
+  size exceeded".** With well over a hundred thousand objects in the document,
+  in one group or in one call, operations such as adding objects, dissolving a
+  group, Bring to Front and Duplicate threw instead of doing their work, and a
+  file holding one shape with that many invalid entries, such as a polyline
+  whose vertices each carry an unknown value, failed to open with that error.
 - **A connector's arrowheads show the line's cursor.** They showed `grab` though
   the connector as a whole cannot be dragged; they now show `pointer` like the
   line. A polyline's arrowheads show what its line shows.

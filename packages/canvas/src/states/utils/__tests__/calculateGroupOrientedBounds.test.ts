@@ -1,6 +1,7 @@
-import type { PolyVertex, Transform } from "@jiscribe/geometry";
+import type { Point, PolyVertex, Transform } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
+import { OVER_ARGUMENT_LIMIT } from "../../../controllers/__tests__/support/overArgumentLimit";
 import type { ObjectState } from "../../objects/base/ObjectState";
 import {
 	calculateGroupOrientedBounds,
@@ -416,5 +417,37 @@ describe("calculateOrientedBoundsFromChildIds", () => {
 
 		expect(result?.width).toBeCloseTo(100);
 		expect(result?.height).toBe(MIN_GROUP_DIMENSION);
+	});
+});
+
+describe("a nested group with more corner points than a call can take as arguments", () => {
+	const childIds: string[] = [];
+	const objects = makeObjects({ outer: makeGroup(["inner"]) });
+	for (let index = 0; index < OVER_ARGUMENT_LIMIT / 4; index += 1) {
+		const id = `r${index}`;
+		childIds.push(id);
+		objects[id] = makeFrame(id, { cx: index, cy: 0, width: 10, height: 10 });
+	}
+	objects.inner = { ...makeGroup(childIds), id: "inner" };
+	const expected = {
+		cx: (childIds.length - 1) / 2,
+		cy: 0,
+		width: childIds.length + 9,
+		height: 10,
+	};
+
+	it("encloses them walking the nested group", () => {
+		expect(calculateGroupOrientedBounds(objects, "outer")).toMatchObject(
+			expected,
+		);
+	});
+
+	it("encloses them reusing the nested group's cached points", () => {
+		const pointCache = new Map<string, Point[]>();
+		calculateGroupOrientedBounds(objects, "inner", pointCache);
+
+		expect(
+			calculateGroupOrientedBounds(objects, "outer", pointCache),
+		).toMatchObject(expected);
 	});
 });

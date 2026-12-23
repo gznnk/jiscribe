@@ -100,8 +100,12 @@ function validateConnectorLabelFields(
 	const labelPath = `${path}.label`;
 
 	// The only required field, so it is checked outside the table rather than in it.
-	errors.push(...validateRichTextContent(l.text, `${labelPath}.text`));
-	errors.push(...validateFields(l, labelPath, connectorLabelValidators));
+	for (const error of validateRichTextContent(l.text, `${labelPath}.text`)) {
+		errors.push(error);
+	}
+	for (const error of validateFields(l, labelPath, connectorLabelValidators)) {
+		errors.push(error);
+	}
 	return errors;
 }
 

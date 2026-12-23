@@ -1,8 +1,8 @@
-import { readTransformedFrame } from "@jiscribe/doc";
 import { memo, useMemo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
+import { readTransformedFrame } from "../../../../states/objects/utils/readTransformedFrame";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
 import { collectDescendantIds } from "../../../utils/tree/collectDescendantIds";
