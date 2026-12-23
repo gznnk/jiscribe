@@ -1,10 +1,10 @@
-import { FULL_ANCHOR_RANGE } from "../shared/anchorRange";
+import { FULL_ANCHOR_RANGE, scaleIntoAnchorRange } from "../shared/anchorRange";
 import { EDGE_ANCHOR_FAN_RANGE } from "../shared/edgeSpacing";
 import type { LayoutAnchorRange } from "../shared/types";
 
 /**
  * Share of the wanted gap the ends beside a fixed one are narrowed down to before any
- * goes past {@link EDGE_ANCHOR_FAN_RANGE}, toward the corner of the box.
+ * goes past the stretch a side's ends fan out over, toward the corner of the box.
  */
 const LEAST_GAP_SHARE = 0.5;
 
@@ -28,20 +28,20 @@ export type SideEnd = {
 /**
  * Opens the ends on one side of a fixed end away from it: each stays at least a gap
  * past the one before it, the gap narrowed evenly where the room does not hold them
- * all. The room ends off the corner of the box, where a fan of ends does; past that it
+ * all. The room ends where the side's fan does, off the corner of the box; past that it
  * goes on only to an end already standing there, or as far as {@link LEAST_GAP_SHARE}
  * of the gaps needs.
  *
  * @param positions - Where the ends stand, the one next to the fixed end first
  * @param fixedPosition - Where the fixed end stands
- * @param limit - How far the ends may go at most: the usable stretch's end on their
- *   side of it
+ * @param reach - On the ends' side of the fixed one: where the fan ends, and how far an
+ *   end may go at most, the end of the usable stretch
  * @param gap - Least distance wanted between two ends, as a ratio of the side
  */
 const openAwayFrom = (
 	positions: readonly number[],
 	fixedPosition: number,
-	limit: number,
+	{ fanEnd, limit }: { fanEnd: number; limit: number },
 	gap: number,
 ): number[] => {
 	const isTowardMax = limit > fixedPosition;
@@ -52,7 +52,7 @@ const openAwayFrom = (
 	const roomEnd = nearer(
 		limit,
 		farther(
-			isTowardMax ? EDGE_ANCHOR_FAN_RANGE.max : EDGE_ANCHOR_FAN_RANGE.min,
+			fanEnd,
 			fixedPosition + direction * LEAST_GAP_SHARE * gap * positions.length,
 			...positions,
 		),
@@ -82,6 +82,8 @@ const openAwayFrom = (
  *   side; defaults to all of it. Fixed ends have to lie on it. A stack too wide for it
  *   keeps the gaps it can and piles the rest against its start; beside a fixed end the
  *   gaps narrow alike instead
+ * @param fan - The part of `usable` the ends beside a fixed one keep to while there is
+ *   room; defaults to its {@link EDGE_ANCHOR_FAN_RANGE}
  * @returns The ends' new positions, by the same index as `ends`, each within `usable`
  */
 export const spreadSideEnds = (
@@ -89,6 +91,7 @@ export const spreadSideEnds = (
 	extent: number,
 	minimumGap: number,
 	usable: LayoutAnchorRange = FULL_ANCHOR_RANGE,
+	fan: LayoutAnchorRange = scaleIntoAnchorRange(usable, EDGE_ANCHOR_FAN_RANGE),
 ): number[] => {
 	const positions = ends.map(({ t }) => t);
 	if (ends.length < 2 || extent <= 0) {
@@ -105,22 +108,22 @@ export const spreadSideEnds = (
 	const firstFixed = order.findIndex(isFixedAt);
 	if (firstFixed >= 0) {
 		const lastFixed = order.findLastIndex(isFixedAt);
-		for (const { fixed, others, limit } of [
+		for (const { fixed, others, reach } of [
 			{
 				fixed: order[firstFixed],
 				others: order.slice(0, firstFixed).reverse(),
-				limit: usable.min,
+				reach: { fanEnd: fan.min, limit: usable.min },
 			},
 			{
 				fixed: order[lastFixed],
 				others: order.slice(lastFixed + 1),
-				limit: usable.max,
+				reach: { fanEnd: fan.max, limit: usable.max },
 			},
 		]) {
 			openAwayFrom(
 				others.map((index) => positions[index]),
 				positions[fixed],
-				limit,
+				reach,
 				gap,
 			).forEach((position, rank) => {
 				positions[others[rank]] = position;

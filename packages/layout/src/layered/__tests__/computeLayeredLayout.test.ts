@@ -665,6 +665,33 @@ describe("computeLayeredLayout along a main line", () => {
 		expect(straightWithKept).toEqual(expect.arrayContaining(["c>d", "d>e"]));
 	});
 
+	it.each([
+		["TB", "x"],
+		["LR", "y"],
+	] as const)(
+		"starts the boxes and containers at the origin once the line is straight, the routes with them, %s",
+		(direction, across) => {
+			const { nodes, containers, edges } = computeLayeredLayout(
+				["start", "check", "no", "work", "log", "done"].map((id) =>
+					["no", "log"].includes(id)
+						? { ...box(id), parentId: "frame" }
+						: box(id),
+				),
+				link("start>check check>no check>work work>log log>done start>done"),
+				{ direction },
+				[{ id: "frame" }],
+			);
+
+			// The frame stands furthest out, the line 50px into it and the long route 20px off it.
+			expect(listStraight(edges)).toHaveLength(4);
+			expect(containers[0].bounds[across]).toBe(0);
+			expect(nodes[0].bounds[across]).toBe(50);
+			expect(edges[5].points.map((point) => point[across]).slice(1, 3)).toEqual(
+				[-20, -20],
+			);
+		},
+	);
+
 	it.each(["LR", "RL"] as const)(
 		"makes room for a container's title band once, beside a taller box, %s",
 		(direction) => {

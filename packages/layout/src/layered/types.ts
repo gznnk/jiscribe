@@ -38,9 +38,10 @@ export type LayoutGraphNode = {
 	 * The stretch of each side the node's body covers (a loop limit's sides below the
 	 * cut corners): the layout centres a side's only end on it and fans several out
 	 * over it, as it would over a whole side, before {@link LayoutGraphNode.anchorRanges}
-	 * moves any of them back onto the outline. An end of the flow's main line is not among
-	 * these: it goes by the middle of the side itself. Need not lie within `anchorRanges`. A
-	 * side left out, or the field left out, spans the whole side (0..1).
+	 * moves any of them back onto the outline. Only the ends held at a side's middle for the
+	 * flow's main line go by the whole side instead (see {@link LaidOutEdge.source}). Need
+	 * not lie within `anchorRanges`. A side left out, or the field left out, spans the whole
+	 * side (0..1).
 	 */
 	anchorBodyRanges?: LayoutSideAnchorRanges;
 };
@@ -105,13 +106,14 @@ export type LaidOutEdge = {
 	id: string;
 	/**
 	 * Where the edge leaves the source box, on the side facing the target along the rank
-	 * axis. `t` is 0.5, the side's middle, on the flow's main line where both sides can be
-	 * met there; for any other edge it lies within `EDGE_ANCHOR_STRAIGHT_RANGE` when that
-	 * lets the edge leave in a straight line, otherwise at the middle of the side's
-	 * {@link LayoutGraphNode.anchorBodyRanges} for the only edge on its side and within
-	 * `EDGE_ANCHOR_FAN_RANGE` of that body for one of several, each brought back inside
-	 * {@link LayoutGraphNode.anchorRanges} when it falls outside them (see
-	 * chooseEdgeAnchors).
+	 * axis. `t` is 0.5, the side's middle, when the flow's main line runs straight along the
+	 * edge and both sides can be met there; where several edges join those two boxes they
+	 * stand side by side, centred there together. For any other edge it lies within
+	 * `EDGE_ANCHOR_STRAIGHT_RANGE` when that lets the edge leave in a straight line,
+	 * otherwise at the middle of the side's {@link LayoutGraphNode.anchorBodyRanges} for the
+	 * only edge on its side and within `EDGE_ANCHOR_FAN_RANGE` of that body for one of
+	 * several, each brought back inside {@link LayoutGraphNode.anchorRanges} when it falls
+	 * outside them (see chooseEdgeAnchors).
 	 */
 	source: LayoutEdgeAnchor;
 	/** Where it enters the target box, its `t` chosen as `source`'s is. */

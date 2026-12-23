@@ -99,7 +99,7 @@ type DagreWorkingLabel = {
 	borderRight?: string[];
 	/** On a node that stands for a route passing a rank: the edge as dagre has it. */
 	edgeObj?: { name: string };
-	edgeLabel?: { reversed?: boolean; forwardName?: string };
+	edgeLabel?: { forwardName?: string };
 	/** What a node dagre added stands for; absent on a box and a container. */
 	dummy?: string;
 };

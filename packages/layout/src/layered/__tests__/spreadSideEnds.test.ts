@@ -124,6 +124,23 @@ describe("spreadSideEnds", () => {
 		expect(positions[2]).toBeCloseTo(0.9, 6);
 	});
 
+	it("narrows them where the stretch the ends fan out over ends, given one", () => {
+		const positions = spreadSideEnds(
+			[
+				{ t: 0.4, heading: -1 },
+				{ t: 0.5, heading: 0.5, isFixed: true },
+				{ t: 0.6, heading: 2 },
+			],
+			100,
+			24,
+			{ min: 0.05, max: 1 },
+			{ min: 0.3, max: 0.7 },
+		);
+		expect(positions[0]).toBeCloseTo(0.3, 6);
+		expect(positions[1]).toBe(0.5);
+		expect(positions[2]).toBeCloseTo(0.7, 6);
+	});
+
 	it("goes on toward the corner for half the gap, and no farther than that", () => {
 		const positions = spreadSideEnds(
 			[

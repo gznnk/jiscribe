@@ -95,6 +95,10 @@ const calcRankFacingSides = (
 		: { sourceSide: axis.behindSide, targetSide: axis.aheadSide };
 };
 
+/** The stretch of a side several ends fan out over (see {@link EDGE_ANCHOR_FAN_RANGE}). */
+const calcFanRange = (body: Range, usable: Range): Range =>
+	scaleIntoBodyWithinUsable(body, usable, EDGE_ANCHOR_FAN_RANGE);
+
 /**
  * The anchor for one end of an edge, given where along the side the edge is headed
  * (the unclamped ratio of the column it travels in beyond that end), the side's body
@@ -102,8 +106,8 @@ const calcRankFacingSides = (
  * stretch, so the edge leaves straight; else at the body's middle when this is the
  * side's only edge, since a jog in the gap is then unavoidable and a centred one reads
  * best, or at the usable stretch's middle when the body's is off the outline; else
- * leaning toward the column within {@link EDGE_ANCHOR_FAN_RANGE}, so the edges sharing
- * the side fan out.
+ * leaning toward the column within the side's fan (see calcFanRange), so the edges
+ * sharing the side fan out.
  */
 const calcEndAnchor = (
 	side: LayoutSide,
@@ -118,13 +122,7 @@ const calcEndAnchor = (
 	if (isOnlyEdgeOnSide) {
 		return { side, t: calcCentredAnchorRatio(body, usable) };
 	}
-	return {
-		side,
-		t: clampRatio(
-			heading,
-			scaleIntoBodyWithinUsable(body, usable, EDGE_ANCHOR_FAN_RANGE),
-		),
-	};
+	return { side, t: clampRatio(heading, calcFanRange(body, usable)) };
 };
 
 /** The key that groups the edges joining one pair of boxes, whichever way they run. */
@@ -426,6 +424,7 @@ const straightenSharedEdges = (
 		rank: number,
 		t: number,
 		extent: number,
+		body: Range,
 		usable: Range,
 	): boolean => {
 		const positions = ends.map((ref, index) =>
@@ -440,6 +439,7 @@ const straightenSharedEdges = (
 			extent,
 			EDGE_END_SPACING,
 			usable,
+			calcFanRange(body, usable),
 		);
 		return ends.every(
 			(ref, index) =>
@@ -503,6 +503,7 @@ const straightenSharedEdges = (
 				sourcePlace.rank,
 				sourceT,
 				axis.acrossExtent(sourceBounds),
+				sourceBody,
 				sourceUsable,
 			) &&
 			holdsWhenSpread(
@@ -510,6 +511,7 @@ const straightenSharedEdges = (
 				targetPlace.rank,
 				targetT,
 				axis.acrossExtent(targetBounds),
+				targetBody,
 				targetUsable,
 			)
 		) {
@@ -670,15 +672,11 @@ const spreadEndsOnSides = (
 		if (refs.length < 2) {
 			continue;
 		}
-		const [first] = refs;
-		const bounds =
-			first.end === "source"
-				? first.working.sourceBounds
-				: first.working.targetBounds;
-		const anchorRanges =
-			first.end === "source"
-				? first.working.sourceAnchorRanges
-				: first.working.targetAnchorRanges;
+		const [{ working: first, end: firstEnd }] = refs;
+		const [bounds, body, usable] =
+			firstEnd === "source"
+				? [first.sourceBounds, first.sourceBody, first.sourceUsable]
+				: [first.targetBounds, first.targetBody, first.targetUsable];
 		const spread = spreadSideEnds(
 			refs.map(({ working, end }) => ({
 				t: working[end].t,
@@ -688,7 +686,8 @@ const spreadEndsOnSides = (
 			})),
 			axis.acrossExtent(bounds),
 			EDGE_END_SPACING,
-			readAnchorRange(anchorRanges, first.working[first.end].side),
+			usable,
+			calcFanRange(body, usable),
 		);
 		refs.forEach(({ working, end }, index) => {
 			working[end] = { side: working[end].side, t: spread[index] };

@@ -100,6 +100,15 @@ describe("findMainLines", () => {
 		).toEqual(["a>b b>c"]);
 	});
 
+	it("ends at a box three ways leave when they meet at two boxes at once", () => {
+		expect(
+			findLines(
+				"a | b | c | x y z | d v | e | f",
+				"a>b b>c c>x c>y c>z x>d x>v y>d y>v z>d z>v d>e e>f",
+			),
+		).toEqual(["a>b b>c"]);
+	});
+
 	it("goes on into the long way out of a box that only short ones leave beside it", () => {
 		expect(
 			findLines(

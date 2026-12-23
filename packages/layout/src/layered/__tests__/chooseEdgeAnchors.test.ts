@@ -244,6 +244,44 @@ describe("chooseEdgeAnchors", () => {
 			]);
 		});
 
+		describe("on a side whose body begins a quarter of the way down", () => {
+			const body = {
+				sourceAnchorBodyRanges: { right: { min: 0.25, max: 1 } },
+			};
+
+			it("fans the ends beside it over the body", () => {
+				const [main, above] = chooseEdgeAnchors(
+					[
+						{ ...mainLineEdge, ...body },
+						{ ...link("above", from, ["a", at(200, -100)]), ...body },
+					],
+					rows,
+					axis,
+				);
+
+				expect(main.source.t).toBe(0.5);
+				expect(above.source.t).toBeCloseTo(0.25 + 0.75 * 0.1, 6);
+			});
+
+			it("runs an edge beside it straight just past the end of that fan", () => {
+				const above = ["a", at(200, -36)] as const;
+				const [, beside] = chooseEdgeAnchors(
+					[
+						{ ...mainLineEdge, ...body },
+						{ ...link("beside", from, above), ...body },
+						link("into", ["i", at(0, -160)], above),
+					],
+					rows,
+					axis,
+				);
+
+				// The mean of a third of the way down from's body and two thirds down above's side.
+				const column = (32 + (-36 + (64 * 2) / 3)) / 2;
+				expect(columnOf(from[1], beside.source.t)).toBeCloseTo(column, 6);
+				expect(columnOf(above[1], beside.target.t)).toBeCloseTo(column, 6);
+			});
+		});
+
 		it("keeps another edge off a column the end at the middle would push it from", () => {
 			// Two low boxes right beneath each other, the main line running to the lower.
 			const upper = ["upper", at(200, -8, 30)] as const;
@@ -262,24 +300,22 @@ describe("chooseEdgeAnchors", () => {
 			expect(columnOf(from[1], beside.source.t)).toBeCloseTo(7, 6);
 		});
 
-		it("goes by the rules for any edge where a side cannot be met at its middle", () => {
-			const [main] = chooseEdgeAnchors(
-				[
-					{
-						...mainLineEdge,
-						targetAnchorRanges: { left: { min: 0.6, max: 1 } },
-					},
-				],
-				rows,
-				axis,
-			);
+		it.each([
+			{ sourceAnchorRanges: { right: { min: 0.6, max: 1 } } },
+			{ targetAnchorRanges: { left: { min: 0.6, max: 1 } } },
+		])(
+			"goes by the rules for any edge where a side cannot be met at its middle, %o",
+			(anchorRanges) => {
+				const [main] = chooseEdgeAnchors(
+					[{ ...mainLineEdge, ...anchorRanges }],
+					rows,
+					axis,
+				);
 
-			expect(main.target.t).toBeGreaterThanOrEqual(0.6);
-			expect(columnOf(from[1], main.source.t)).toBeCloseTo(
-				columnOf(to[1], main.target.t),
-				6,
-			);
-		});
+				expect(main.source.t).toBeGreaterThanOrEqual(0.6);
+				expect(main.target.t).toBe(main.source.t);
+			},
+		);
 
 		it("centres the edges bundled with it on both sides, straight, whatever else ends there", () => {
 			const [main, back, lower, into] = chooseEdgeAnchors(
@@ -306,32 +342,31 @@ describe("chooseEdgeAnchors", () => {
 			expect(into.target.t).toBeCloseTo(0.1, 6);
 		});
 
-		it("keeps such a bundle where both sides can be met", () => {
-			const label = { width: 40, height: 40 };
-			const anchors = chooseEdgeAnchors(
-				[
-					{
-						...mainLineEdge,
-						edge: { ...mainLineEdge.edge, label },
-						targetAnchorRanges: { left: { min: 0.3, max: 0.7 } },
-					},
-					{
-						...link("twin", from, to),
-						edge: { id: "twin", sourceId: "from", targetId: "to", label },
-						targetAnchorRanges: { left: { min: 0.3, max: 0.7 } },
-					},
-				],
-				rows,
-				axis,
-			);
+		it.each([
+			{ sourceAnchorRanges: { right: { min: 0.3, max: 0.7 } } },
+			{ targetAnchorRanges: { left: { min: 0.3, max: 0.7 } } },
+		])(
+			"keeps such a bundle where both sides can be met, %o",
+			(anchorRanges) => {
+				const label = { width: 40, height: 40 };
+				const anchors = chooseEdgeAnchors(
+					[mainLineEdge, link("twin", from, to)].map((edge) => ({
+						...edge,
+						...anchorRanges,
+						edge: { ...edge.edge, label },
+					})),
+					rows,
+					axis,
+				);
 
-			// The labels want 50px between the two, the stretch has 0.4 of 64.
-			expect(anchors.map(({ source, target }) => [source.t, target.t])).toEqual(
-				[
+				// The labels want 50px between the two, the stretch has 0.4 of 64.
+				expect(
+					anchors.map(({ source, target }) => [source.t, target.t]),
+				).toEqual([
 					[expect.closeTo(0.3, 6), expect.closeTo(0.3, 6)],
 					[expect.closeTo(0.7, 6), expect.closeTo(0.7, 6)],
-				],
-			);
-		});
+				]);
+			},
+		);
 	});
 });
