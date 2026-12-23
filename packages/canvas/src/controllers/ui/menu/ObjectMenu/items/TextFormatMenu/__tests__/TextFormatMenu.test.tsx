@@ -181,19 +181,27 @@ describe("TextFormatMenu", () => {
 			expect(document.activeElement).toBe(rendered.querySelector("input"));
 			expect(onLinkFieldFocus).toHaveBeenCalledTimes(1);
 		});
+	});
 
-		it("closes its section once the text being edited is emptied", () => {
+	it.each([
+		["highlight", "Highlight"],
+		["link", "Link"],
+	])(
+		"closes the %s section once the text being edited is emptied",
+		(sectionId, buttonTitle) => {
 			const a = textRectOf("a", { body: { text: "h" } });
 			const editing = (draft: string) =>
 				withOverrides(editingStateOf({ a }, "a", draft), {
-					objectMenuOpenId: "link",
+					objectMenuOpenId: sectionId,
 				});
 			render(editing("h"));
 			expect(onSectionClose).not.toHaveBeenCalled();
 
 			const emptied = render(editing(""));
-			expect(linkButton(emptied)).toBeNull();
+			expect(
+				emptied.querySelector(`button[title="${buttonTitle}"]`),
+			).toBeNull();
 			expect(onSectionClose).toHaveBeenCalledTimes(1);
-		});
-	});
+		},
+	);
 });

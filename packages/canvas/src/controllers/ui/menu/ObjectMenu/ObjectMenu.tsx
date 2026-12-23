@@ -39,9 +39,9 @@ import { isGroupingOffered } from "../utils/isGroupingOffered";
 type ObjectMenuProps = {
 	canvasState: CanvasControllerState;
 	onStyleIntent: StyleIntentUpdater;
-	/** Closes the open section (CLOSE_OBJECT_MENU_SECTION). Must be stable: the link menu's effect keys on it. */
+	/** Closes the open section (CLOSE_OBJECT_MENU_SECTION). Must be stable: the effect closing a section without text keys on it (useCloseSectionWithoutText). */
 	onSectionClose: () => void;
-	/** The link field has taken the focus `linkFieldFocusRequest` asked for (LINK_FIELD_FOCUSED). Must be stable, for the same reason. */
+	/** The link field has taken the focus `linkFieldFocusRequest` asked for (LINK_FIELD_FOCUSED). Must be stable: the field's effect taking the focus keys on it. */
 	onLinkFieldFocus: () => void;
 	onOpenReference?: OpenReferenceHandler;
 };

@@ -435,8 +435,8 @@ export type CloseOtherShapesPopoverAction = {
 
 /**
  * Closes the ObjectMenu's open section and changes nothing else. Dispatched by the
- * link field as it is done with (Enter, Escape, Remove), and once the text it sits
- * on is gone.
+ * link field as it is done with (Enter, Escape, Remove), and by the link and
+ * highlight sections once their text is gone (useCloseSectionWithoutText).
  */
 export type CloseObjectMenuSectionAction = {
 	type: "CLOSE_OBJECT_MENU_SECTION";

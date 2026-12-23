@@ -621,6 +621,25 @@ test.describe("highlighting and inline code", () => {
 	});
 });
 
+test("the highlight's colors open over a text being edited stay away once it is emptied", async ({
+	canvas,
+	page,
+}) => {
+	await loadDoc(page, "docs");
+	await editStretch(canvas, 0, 4);
+	const highlightButton = page.locator(selectors.objectMenuToggle("highlight"));
+	const colors = page.locator(selectors.objectMenuSet("highlight", BLUE));
+	await press(page, selectors.objectMenuToggle("highlight"));
+	await expect(colors).toBeVisible();
+
+	await page.keyboard.press("Delete");
+	await expect(highlightButton).toHaveCount(0);
+	await page.keyboard.type("guides", { delay: 30 });
+	await expect(highlightButton).toBeVisible();
+	await expect(colors).toHaveCount(0);
+	expect(await canvas.textEditorText()).toBe("guides");
+});
+
 test("text with no character is offered no mark, from the menu or the sidebar", async ({
 	canvas,
 	page,

@@ -45,7 +45,10 @@ const TextFormatMenuComponent: React.FC<TextFormatMenuProps> = ({
 			>
 				<BoldIcon title={messages.menuBold} />
 			</ObjectMenuButton>
-			<HighlightMenu canvasState={canvasState} />
+			<HighlightMenu
+				canvasState={canvasState}
+				onSectionClose={onSectionClose}
+			/>
 			<LinkMenu
 				canvasState={canvasState}
 				onStyleIntent={onStyleIntent}

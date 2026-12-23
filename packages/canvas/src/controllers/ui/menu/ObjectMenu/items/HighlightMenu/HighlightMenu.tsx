@@ -12,6 +12,7 @@ import { HighlightIcon } from "../../../../icons/HighlightIcon";
 import { HighlightSwatches } from "../../../common/HighlightSwatches";
 import { useSelectionStyle } from "../../../SelectionStyleReaderContext";
 import { ObjectMenuDropdownPanel } from "../../common/ObjectMenuDropdownPanel";
+import { useCloseSectionWithoutText } from "../../hooks/useCloseSectionWithoutText";
 import { useSubmenuPosition } from "../../hooks/useSubmenuPosition";
 import {
 	ObjectMenuButton,
@@ -25,6 +26,7 @@ const NO_HIGHLIGHT_COLOR = "transparent";
 
 type HighlightMenuProps = {
 	canvasState: CanvasControllerState;
+	onSectionClose: () => void;
 };
 
 /**
@@ -33,6 +35,7 @@ type HighlightMenuProps = {
  */
 const HighlightMenuComponent: React.FC<HighlightMenuProps> = ({
 	canvasState,
+	onSectionClose,
 }) => {
 	const messages = useCanvasMessages();
 	const menuItemRef = useRef<HTMLDivElement>(null);
@@ -43,7 +46,9 @@ const HighlightMenuComponent: React.FC<HighlightMenuProps> = ({
 	);
 
 	const highlight = useSelectionStyle("highlight");
-	if (highlight.kind === "none") {
+	const hasTextToHighlight = highlight.kind !== "none";
+	useCloseSectionWithoutText(isOpen, hasTextToHighlight, onSectionClose);
+	if (!hasTextToHighlight) {
 		return null;
 	}
 

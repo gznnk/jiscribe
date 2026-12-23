@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from "react";
+import { memo, useRef } from "react";
 
 import { LinkMenuWrapper } from "./LinkMenuStyled";
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
@@ -19,6 +19,7 @@ import { LinkIcon } from "../../../../icons/LinkIcon";
 import { LinkField } from "../../../common/LinkField";
 import { useSelectionStyle } from "../../../SelectionStyleReaderContext";
 import { ObjectMenuDropdownPanel } from "../../common/ObjectMenuDropdownPanel";
+import { useCloseSectionWithoutText } from "../../hooks/useCloseSectionWithoutText";
 import { useSubmenuPosition } from "../../hooks/useSubmenuPosition";
 import {
 	ObjectMenuButton,
@@ -62,13 +63,7 @@ const LinkMenuComponent: React.FC<LinkMenuProps> = ({
 		isMixedSelectionValue(link) ||
 		selectionValueOr(link, undefined) !== undefined;
 
-	// Left open, the section would come back with the next character typed.
-	useEffect(() => {
-		if (isOpen && !hasTextToLink) {
-			onSectionClose();
-		}
-	}, [isOpen, hasTextToLink, onSectionClose]);
-
+	useCloseSectionWithoutText(isOpen, hasTextToLink, onSectionClose);
 	if (!hasTextToLink) {
 		return null;
 	}
