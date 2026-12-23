@@ -548,6 +548,49 @@ describe("parse: a nested document with more diagnostics than a call can take as
 	}, 20_000);
 });
 
+describe("parse: connector ends naming an id their own document lacks", () => {
+	// Looking through every document for each end takes several times the test's
+	// time limit at this size.
+	it("answers for as many of them as there are nested documents", () => {
+		const count = 30_000;
+		const canvases = Array.from({ length: count }, (_, index) =>
+			nestedCanvas(`c${index}`, []),
+		);
+		const connectors = Array.from({ length: count }, (_, index) =>
+			connector(`k${index}`, "ghost", "ghost"),
+		);
+
+		const result = parse(file([...canvases, ...connectors]));
+
+		expect(diagnosticsOf(result)).toHaveLength(count * 2);
+	});
+
+	it("names the first document holding the id, an opaque object's insides included", () => {
+		// Ids inside an opaque object are not held to being unique in the file.
+		const opaque = (id: string) => ({
+			id,
+			type: "fromTheFuture",
+			children: [{ id: "deep", type: "rect" }],
+		});
+		const result = parse(
+			file([
+				nestedCanvas("c1", [opaque("future1")]),
+				nestedCanvas("c2", [opaque("future2")]),
+				rect("b"),
+				connector("k1", "deep", "b"),
+			]),
+		);
+
+		expect(diagnosticsOf(result)).toEqual([
+			{
+				path: "root[3].source",
+				message:
+					'Endpoint owner ID "deep" is in the canvas "c1": a connector attaches only to objects in its own document.',
+			},
+		]);
+	});
+});
+
 describe("checkNestedDoc", () => {
 	const registry = createDocValidatorRegistry();
 
