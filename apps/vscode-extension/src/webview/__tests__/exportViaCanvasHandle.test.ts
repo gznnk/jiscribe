@@ -85,6 +85,18 @@ describe("exportImageAsBase64", () => {
 		]);
 	});
 
+	it("asks for the whole file in both formats, whatever document is being edited", async () => {
+		const toSvgString = vi.fn(async () => "<svg/>");
+		const capturePng = vi.fn(async () => makeCapture(new Blob(["PNG"])));
+		const handle = makeExportHandle({ toSvgString, capturePng });
+
+		await exportImageAsBase64(handle, "svg");
+		await exportImageAsBase64(handle, "png");
+
+		expect(toSvgString).toHaveBeenCalledWith({ wholeFile: true });
+		expect(capturePng).toHaveBeenCalledWith({ wholeFile: true });
+	});
+
 	it("does not call the other format's renderer", async () => {
 		const toSvgString = vi.fn(async () => "<svg/>");
 		const capturePng = vi.fn(async () => makeCapture(new Blob(["PNG"])));

@@ -9,7 +9,9 @@ import type { CanvasExportHandle } from "@jiscribe/canvas";
 import { blobToBase64 } from "./blobToBase64";
 
 /**
- * Renders the mounted canvas and encodes it for imageExportResult.
+ * Renders the mounted canvas and encodes it for imageExportResult. The whole file
+ * is drawn, also while the user is editing the document of a canvas object in
+ * place: this is the picture of the file being saved.
  *
  * Never rejects: the Extension blocks its save on this answer, and a null lets
  * it switch to its fallback (old image + re-embedded new source), so every
@@ -31,7 +33,7 @@ export const exportImageAsBase64 = async (
 	}
 	try {
 		if (format === "svg") {
-			const svg = await exportHandle.toSvgString();
+			const svg = await exportHandle.toSvgString({ wholeFile: true });
 			// base64-encode like PNG (via Blob so UTF-8 text survives) so
 			// imageExportResult.data has a single encoding for both formats,
 			// removing the utf8/base64 mismatch hazard (#182).
@@ -39,7 +41,7 @@ export const exportImageAsBase64 = async (
 				? await blobToBase64(new Blob([svg], { type: "image/svg+xml" }))
 				: null;
 		}
-		const capture = await exportHandle.capturePng();
+		const capture = await exportHandle.capturePng({ wholeFile: true });
 		return capture ? await blobToBase64(capture.blob) : null;
 	} catch (err: unknown) {
 		console.error(`[Jiscribe] ${format.toUpperCase()} export failed:`, err);
