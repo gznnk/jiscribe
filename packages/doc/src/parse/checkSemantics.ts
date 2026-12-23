@@ -154,6 +154,8 @@ export function checkSemantics(
 		indexDocument(null, doc.root, "root", false);
 	}
 
+	const findDocumentOf = createDocumentFinder(documents);
+
 	// --- B. Connector referential integrity ---
 	// Connectors exist only directly under a document's root (never as children of a group).
 	// ID uniqueness and the id→type maps are already handled above, connectors included.
@@ -169,14 +171,14 @@ export function checkSemantics(
 				connector.source,
 				`${connPath}.source`,
 				document,
-				documents,
+				findDocumentOf,
 				registry,
 			);
 			const targetErrors = validateEndpoint(
 				connector.target,
 				`${connPath}.target`,
 				document,
-				documents,
+				findDocumentOf,
 				registry,
 			);
 			for (const error of [...sourceErrors, ...targetErrors]) {
@@ -233,6 +235,36 @@ function collectOpaqueInnerIds(obj: ObjectDoc, ids: Set<string>): void {
 }
 
 /**
+ * Looks up the document of the file an id is in, its opaque objects included.
+ * The table is built once, by the first lookup: only a connector end naming an id
+ * its own document lacks asks.
+ *
+ * @param documents - Every document of the file, in the order it lists them
+ * @returns The lookup, answering with the first of `documents` holding the id, or
+ *   undefined when none does
+ */
+const createDocumentFinder = (
+	documents: readonly DocumentIndex[],
+): ((id: string) => DocumentIndex | undefined) => {
+	let documentById: Map<string, DocumentIndex> | null = null;
+	return (id) => {
+		if (documentById === null) {
+			documentById = new Map();
+			for (const document of documents) {
+				for (const ids of [document.idToType.keys(), document.opaqueInnerIds]) {
+					for (const heldId of ids) {
+						if (!documentById.has(heldId)) {
+							documentById.set(heldId, document);
+						}
+					}
+				}
+			}
+		}
+		return documentById.get(id);
+	};
+};
+
+/**
  * Where an id that is not in a connector's own document sits instead, worded for
  * the message: the canvas holding it, or the file's own document.
  */
@@ -251,7 +283,7 @@ function validateEndpoint(
 	endpoint: EndpointRef | undefined,
 	path: string,
 	document: DocumentIndex,
-	documents: readonly DocumentIndex[],
+	findDocumentOf: (id: string) => DocumentIndex | undefined,
 	registry: ObjectDocValidatorRegistry,
 ): SemanticDiagnostic[] {
 	const ownerId = endpoint?.owner?.id;
@@ -264,12 +296,8 @@ function validateEndpoint(
 		if (document.opaqueInnerIds.has(ownerId)) {
 			return [];
 		}
-		const otherDocument = documents.find(
-			(candidate) =>
-				candidate !== document &&
-				(candidate.idToType.has(ownerId) ||
-					candidate.opaqueInnerIds.has(ownerId)),
-		);
+		// Never `document` itself: it was found above not to hold the id.
+		const otherDocument = findDocumentOf(ownerId);
 		return [
 			{
 				path,
