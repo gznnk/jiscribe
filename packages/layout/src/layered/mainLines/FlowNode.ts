@@ -90,7 +90,7 @@ export const createFlowNodes = (
 export type ListSteps = (node: FlowNode) => readonly FlowNode[];
 
 /** The box and every box a way along the steps leads to from it. */
-export const collectReached = (
+const collectReached = (
 	start: FlowNode,
 	listSteps: ListSteps,
 ): ReadonlySet<FlowNode> => {
@@ -108,17 +108,23 @@ export const collectReached = (
  * The length of the longest way from each box along the steps, the box itself
  * included.
  *
- * @param nodes - The boxes, each after every one a step leads to from it; a step to a
- *   box not among them ends the way
+ * @param nodes - The boxes, each after every one a step leads to from it
+ * @param lengthsBeyond - The lengths from boxes not among them, for a step that leads to
+ *   one; a step to a box in neither ends the way
  */
 export const calcWayLengths = (
 	nodes: readonly FlowNode[],
 	listSteps: ListSteps,
+	lengthsBeyond?: ReadonlyMap<FlowNode, number>,
 ): ReadonlyMap<FlowNode, number> => {
 	const lengthByNode = new Map<FlowNode, number>();
 	for (const node of nodes) {
 		const longestAfter = listSteps(node).reduce(
-			(longest, next) => Math.max(longest, lengthByNode.get(next) ?? 0),
+			(longest, next) =>
+				Math.max(
+					longest,
+					lengthByNode.get(next) ?? lengthsBeyond?.get(next) ?? 0,
+				),
 			0,
 		);
 		lengthByNode.set(node, node.length + longestAfter);
@@ -135,4 +141,50 @@ export const calcWayLength = (
 		(a, b) => Math.abs(b.rank - start.rank) - Math.abs(a.rank - start.rank),
 	);
 	return calcWayLengths(farthestFirst, listSteps).get(start) as number;
+};
+
+/** By box, the ways that lead to it, each by the first box on it. */
+export type WaysByNode = ReadonlyMap<FlowNode, ReadonlySet<FlowNode>>;
+
+const isSameWays = (
+	ways: ReadonlySet<FlowNode>,
+	otherWays: ReadonlySet<FlowNode>,
+): boolean =>
+	ways.size === otherWays.size && [...ways].every((way) => otherWays.has(way));
+
+/**
+ * Walks several ways ahead together, rank by rank, up to where the same of them lead to
+ * every box still to come: nothing further ahead tells those apart, nor does any other
+ * way get there.
+ *
+ * @param firsts - The first box on each way
+ * @returns The ways to each box walked, `firsts` included, and to each one still to come
+ *   where the walk ended; the ways that lead to those lead to all that is past them
+ */
+export const walkWaysAhead = (firsts: readonly FlowNode[]): WaysByNode => {
+	const waysByNode = new Map(
+		firsts.map((first): [FlowNode, Set<FlowNode>] => [first, new Set([first])]),
+	);
+	const waysTo = (node: FlowNode): Set<FlowNode> =>
+		waysByNode.get(node) as Set<FlowNode>;
+	let toCome = [...firsts];
+	const isUndecided = (): boolean =>
+		toCome.some((node) => !isSameWays(waysTo(node), waysTo(toCome[0])));
+	while (isUndecided()) {
+		const rank = Math.min(...toCome.map((node) => node.rank));
+		const row = toCome.filter((node) => node.rank === rank);
+		toCome = toCome.filter((node) => node.rank !== rank);
+		for (const node of row) {
+			for (const next of node.ahead) {
+				if (!waysByNode.has(next)) {
+					waysByNode.set(next, new Set());
+					toCome.push(next);
+				}
+				for (const way of waysTo(node)) {
+					waysTo(next).add(way);
+				}
+			}
+		}
+	}
+	return waysByNode;
 };

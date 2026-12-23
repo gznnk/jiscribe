@@ -56,10 +56,32 @@ const dag = (count: number): Graph => {
 	};
 };
 
+/** A line of steps, every fifth node, each with two nodes of its own leading in and two led out to. */
+const steps = (count: number): Graph => ({
+	nodes: Array.from({ length: count }, (_, i) => box(`n${i}`)),
+	edges: Array.from({ length: count - 1 }, (_, i) => {
+		const index = i + 1;
+		const step = index - (index % 5);
+		const [sourceIndex, targetIndex] = [
+			[step - 5, step],
+			[index, step],
+			[index, step],
+			[step, index],
+			[step, index],
+		][index % 5];
+		return {
+			id: `e${i}`,
+			sourceId: `n${sourceIndex}`,
+			targetId: `n${targetIndex}`,
+		};
+	}),
+});
+
 for (const [name, build] of [
 	["chain", chain],
 	["tree", tree],
 	["dag", dag],
+	["steps", steps],
 ] as const) {
 	describe(name, () => {
 		for (const count of [20, 50, 100, 200, 500]) {

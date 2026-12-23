@@ -64,6 +64,15 @@ describe("findMainLines", () => {
 		]);
 	});
 
+	it("ends where the first of the ways as long meets none of the others again", () => {
+		expect(
+			findLines(
+				"a | b | c | x y z | x2 v | x3 v2",
+				"a>b b>c c>x c>y c>z x>x2 x2>x3 y>v z>v v>v2",
+			),
+		).toEqual(["a>b b>c"]);
+	});
+
 	it("is cut at a box three ways leave and goes on where they meet", () => {
 		expect(
 			findLines(
@@ -82,14 +91,42 @@ describe("findMainLines", () => {
 		).toEqual(["a>b b>c", "d>e e>f"]);
 	});
 
-	it("leaves a short dead end out of the ways that have to meet", () => {
+	it("is cut at a box three ways leave, also with an edge into the middle of one of them", () => {
 		expect(
 			findLines(
-				"a | b | c | w x y z | x2 y2 z2 | x3 y3 z3 | d | e | f",
-				"a>b b>c c>w c>x x>x2 x2>x3 c>y y>y2 y2>y3 c>z z>z2 z2>z3 x3>d y3>d z3>d d>e e>f",
+				"a | b | c | x y z | x2 y2 z2 | x3 y3 z3 | d | e | f",
+				"a>b b>c c>x c>x2 x>x2 x2>x3 c>y y>y2 y2>y3 c>z z>z2 z2>z3 x3>d y3>d z3>d d>e e>f",
 			),
 		).toEqual(["a>b b>c", "d>e e>f"]);
 	});
+
+	it("goes on where the ways meet when one of them passes a rank by", () => {
+		// The ways along x and y meet at v, and the one along z meets both at d.
+		expect(
+			findLines(
+				"a | b | c | x y z | y2 z2 | v | d | e | f",
+				"a>b b>c c>x x>v c>y y>y2 y2>v v>d c>z z>z2 z2>d d>e e>f",
+			),
+		).toEqual(["a>b b>c", "d>e e>f"]);
+	});
+
+	it.each([
+		["beside them", "a | b | c | w x y z | x2 y2 z2 | x3 y3 z3 | d | e | f"],
+		[
+			"past where they meet",
+			"a | b | c | x y z | x2 y2 z2 | x3 y3 z3 | d | e | f w",
+		],
+	])(
+		"leaves a short dead end %s out of the ways that have to meet",
+		(_place, boxes) => {
+			expect(
+				findLines(
+					boxes,
+					"a>b b>c c>w c>x x>x2 x2>x3 c>y y>y2 y2>y3 c>z z>z2 z2>z3 x3>d y3>d z3>d d>e e>f",
+				),
+			).toEqual(["a>b b>c", "d>e e>f"]);
+		},
+	);
 
 	it("ends at a box three ways leave when they meet nowhere", () => {
 		expect(
@@ -116,6 +153,12 @@ describe("findMainLines", () => {
 				"a>b b>x b>y b>c c>d d>e e>f x>f y>f",
 			),
 		).toEqual(["a>b b>c c>d d>e e>f"]);
+	});
+
+	it("measures the long way to its end, past where the short ones beside it have ended", () => {
+		expect(
+			findLines("a | b | x y z c | d | e", "a>b b>x b>y b>z b>c c>d d>e"),
+		).toEqual(["a>b b>c c>d d>e"]);
 	});
 
 	it("counts a box another way leads to as no way of its own", () => {

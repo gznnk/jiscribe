@@ -1,10 +1,11 @@
 import {
 	type FlowNode,
 	type ListSteps,
+	type WaysByNode,
 	calcWayLength,
 	calcWayLengths,
-	collectReached,
 	createFlowNodes,
+	walkWaysAhead,
 } from "./FlowNode";
 import type { LayoutGraphEdge } from "../types";
 
@@ -31,55 +32,73 @@ const stepBehind: ListSteps = ({ behind }) => behind;
 const isAlike = (length: number, longest: number): boolean =>
 	length >= longest * ALIKE_LENGTH_SHARE;
 
-/** A way out of a box, by the first box on it, with every box it leads to. */
-type Branch = { first: FlowNode; reached: ReadonlySet<FlowNode> };
-
-/** How many of the branches lead to each box. */
-const countReaching = (
-	branches: readonly Branch[],
-): ReadonlyMap<FlowNode, number> => {
-	const counts = new Map<FlowNode, number>();
-	for (const { reached } of branches) {
-		for (const node of reached) {
-			counts.set(node, (counts.get(node) ?? 0) + 1);
-		}
-	}
-	return counts;
-};
-
 /**
- * The ways out of a box about as long as the longest, one per box ahead that none of the
- * others leads to. Each is measured on the boxes it alone leads to: from where two meet
- * on, they are as long as each other whichever is taken.
+ * The ways out of a box about as long as the longest, each by its first box, one per box
+ * ahead that none of the others leads to. Each is measured on the boxes it alone leads
+ * to: from where two meet on, they are as long as each other whichever is taken.
+ *
+ * @param waysByNode - What walkWaysAhead gives for the boxes ahead
  */
-const listBranches = ({ ahead }: FlowNode): Branch[] => {
-	const ways = ahead.map((first) => ({
-		first,
-		reached: collectReached(first, stepAhead),
-	}));
-	const reachingCounts = countReaching(ways);
-	const branches = ways.filter(({ first }) => reachingCounts.get(first) === 1);
-	const branchCounts = countReaching(branches);
-	const lengths = branches.map(({ first }) =>
-		calcWayLength(first, ({ ahead: next }) =>
-			next.filter((node) => branchCounts.get(node) === 1),
-		),
+const listBranches = (
+	{ ahead }: FlowNode,
+	waysByNode: WaysByNode,
+	lengthsAhead: ReadonlyMap<FlowNode, number>,
+): FlowNode[] => {
+	const branches = new Set(
+		ahead.filter((first) => waysByNode.get(first)?.size === 1),
 	);
-	const longest = lengths.reduce((a, b) => Math.max(a, b), 0);
-	return branches.filter((_, index) => isAlike(lengths[index], longest));
+	const isOnOneAlone = (node: FlowNode): boolean =>
+		[...(waysByNode.get(node) as ReadonlySet<FlowNode>)].filter((way) =>
+			branches.has(way),
+		).length === 1;
+	const lengths = calcWayLengths(
+		[...waysByNode.keys()].filter(isOnOneAlone).sort((a, b) => b.rank - a.rank),
+		// Past where the walk ended, a box is led to by what leads to the one before it.
+		({ ahead: next }) =>
+			next.filter((node) => !waysByNode.has(node) || isOnOneAlone(node)),
+		lengthsAhead,
+	);
+	const lengthOf = (first: FlowNode): number => lengths.get(first) as number;
+	const longest = [...branches].reduce(
+		(a, first) => Math.max(a, lengthOf(first)),
+		0,
+	);
+	return [...branches].filter((first) => isAlike(lengthOf(first), longest));
 };
 
 /** The one box where all the branches meet first; undefined when there is none, or several. */
-const findMeeting = (branches: readonly Branch[]): FlowNode | undefined => {
+const findMeeting = (
+	branches: readonly FlowNode[],
+	waysByNode: WaysByNode,
+): FlowNode | undefined => {
 	const reachedByAll = new Set(
-		[...countReaching(branches)]
-			.filter(([, count]) => count === branches.length)
+		[...waysByNode]
+			.filter(([, ways]) => branches.every((first) => ways.has(first)))
 			.map(([node]) => node),
 	);
 	const meetings = [...reachedByAll].filter(
 		({ behind }) => !behind.some((previous) => reachedByAll.has(previous)),
 	);
 	return meetings.length === 1 ? meetings[0] : undefined;
+};
+
+/**
+ * What a box does to a line that reaches it when it is a hub many ways leave: the line
+ * ends there, and the next one starts at `meeting`, undefined when the ways do not all
+ * meet at one box. Undefined for a box that is no such hub.
+ */
+const findSplit = (
+	node: FlowNode,
+	lengthsAhead: ReadonlyMap<FlowNode, number>,
+): { meeting: FlowNode | undefined } | undefined => {
+	if (node.ahead.length < MIN_HUB_WAYS) {
+		return undefined;
+	}
+	const waysByNode = walkWaysAhead(node.ahead);
+	const branches = listBranches(node, waysByNode, lengthsAhead);
+	return branches.length < MIN_HUB_WAYS
+		? undefined
+		: { meeting: findMeeting(branches, waysByNode) };
 };
 
 /**
@@ -124,14 +143,10 @@ const pickNext = (
 	if (rivals.length === 0) {
 		return first;
 	}
-	const reachedFromFirst = collectReached(first, stepAhead);
-	return rivals.some((rival) =>
-		[...collectReached(rival, stepAhead)].some((node) =>
-			reachedFromFirst.has(node),
-		),
-	)
-		? first
-		: undefined;
+	const isMet = [...walkWaysAhead([first, ...rivals]).values()].some(
+		(ways) => ways.size > 1 && ways.has(first),
+	);
+	return isMet ? first : undefined;
 };
 
 /** The runs of boxes a line takes through one connected part, from its start to its end. */
@@ -149,16 +164,14 @@ const traceLines = (nodes: readonly FlowNode[]): FlowNode[][] => {
 	for (;;) {
 		const line = lines[lines.length - 1];
 		const last = line[line.length - 1];
-		const branches = last.ahead.length < MIN_HUB_WAYS ? [] : listBranches(last);
-		const isSplitting = branches.length >= MIN_HUB_WAYS;
-		const next = isSplitting
-			? findMeeting(branches)
-			: pickNext(last, lengthsAhead);
+		const split = findSplit(last, lengthsAhead);
+		const next =
+			split === undefined ? pickNext(last, lengthsAhead) : split.meeting;
 		if (next === undefined) {
 			return lines;
 		}
 		if (
-			isSplitting ||
+			split !== undefined ||
 			isGathering(next, lengthsBehind.get(last) as number, lineNodes)
 		) {
 			lines.push([next]);
