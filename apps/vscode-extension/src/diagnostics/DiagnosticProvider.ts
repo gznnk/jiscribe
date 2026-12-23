@@ -8,11 +8,7 @@
 // either — rendering lives in its presentation), so esbuild keeps the Node bundle small
 // even though it validates plugin shapes too
 // (packages/canvas/docs/12-plugin-architecture.md).
-import {
-	createCanvasParser,
-	isSemanticWarning,
-	type SemanticDiagnostic,
-} from "@jiscribe/doc";
+import { createCanvasParser, type SemanticDiagnostic } from "@jiscribe/doc";
 import { standardDocPlugins } from "@jiscribe/standard-shapes/doc";
 import * as vscode from "vscode";
 
@@ -23,6 +19,7 @@ import {
 	type DebouncedValidator,
 } from "./debouncedValidator";
 import { listReportedDiagnostics } from "./listReportedDiagnostics";
+import { resolveReportedSeverity } from "./resolveReportedSeverity";
 
 // Plugin-aware parser: built-in types plus the shipped set, so canvas files using those
 // shapes validate instead of reporting them unknown.
@@ -191,9 +188,7 @@ export class DiagnosticProvider {
 			return new vscode.Diagnostic(
 				range,
 				`[Jiscribe] ${diagnostic.message} (${diagnostic.path})`,
-				isSemanticWarning(diagnostic)
-					? vscode.DiagnosticSeverity.Warning
-					: vscode.DiagnosticSeverity.Error,
+				vscode.DiagnosticSeverity[resolveReportedSeverity(diagnostic)],
 			);
 		});
 	}
