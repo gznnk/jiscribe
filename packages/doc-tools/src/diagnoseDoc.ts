@@ -410,8 +410,9 @@ const isSourceTextObject = (object: ObjectDoc): boolean => {
  * children included, of a `features.text: "source"` type (Markdown) holding
  * text. What a host measures on screen to fill
  * {@link DiagnoseDocOptions.measuredSourceText}. Only the file's own document
- * is read: an object inside a canvas object is not one a canvas on screen can
- * measure, so it stays in diagnoseDoc's unchecked warning.
+ * is read, which is the one a canvas on screen measures as long as nobody has a
+ * canvas object open there; the objects inside canvas objects stay in
+ * diagnoseDoc's unchecked warning.
  *
  * @param doc - A parsed document, as `validateDoc` returns
  * @returns The objects in document order (a group before its children); empty when the document holds no such text

@@ -30,6 +30,20 @@ const connector = (id: string, fromId: string, toId: string): Json => ({
 	target: { owner: { id: toId }, anchor: { kind: "center" } },
 });
 
+const canvasObject = (
+	id: string,
+	root: Json[],
+	{ x = 0, fields = {} }: { x?: number; fields?: Json } = {},
+): Json => ({
+	type: "canvas",
+	id,
+	x,
+	y: 0,
+	width: 100,
+	height: 100,
+	doc: { version: 1, ...fields, root },
+});
+
 const doc = (root: Json[], fields: Json = {}): CanvasDoc =>
 	({ version: 1, ...fields, root }) as unknown as CanvasDoc;
 
@@ -467,5 +481,146 @@ describe("mergeCanvasDocs", () => {
 		);
 		expect(result.doc.root).toEqual([rect("a", 70), rect("b", 5)]);
 		expect(result.conflicts).toEqual([]);
+	});
+
+	describe("inside a canvas object", () => {
+		it("keeps an edit from each side to different objects of it", () => {
+			const base = doc([canvasObject("c", [rect("a"), rect("b")])]);
+			const result = merge(
+				base,
+				doc([canvasObject("c", [rect("a", 50), rect("b"), rect("m")])]),
+				doc([canvasObject("c", [rect("a"), rect("b", 70), rect("t")])]),
+			);
+			expect(result.doc.root).toEqual([
+				canvasObject("c", [rect("a", 50), rect("b", 70), rect("t"), rect("m")]),
+			]);
+			expect(result.conflicts).toEqual([]);
+		});
+
+		it("keeps an edit in it and a move of its frame, whichever side made which", () => {
+			const base = doc([canvasObject("c", [rect("a")])]);
+			const editedInside = doc([canvasObject("c", [rect("a", 50)])]);
+			const movedFrame = doc([canvasObject("c", [rect("a")], { x: 300 })]);
+			const both = [canvasObject("c", [rect("a", 50)], { x: 300 })];
+			for (const [mine, theirs] of [
+				[editedInside, movedFrame],
+				[movedFrame, editedInside],
+			]) {
+				const result = merge(base, mine!, theirs!);
+				expect(result.doc.root).toEqual(both);
+				expect(result.conflicts).toEqual([]);
+			}
+		});
+
+		it("lets the file win over the same object in it, keeping the person's others", () => {
+			const base = doc([
+				canvasObject("c", [rect("a"), rect("b"), rect("d"), rect("e")]),
+			]);
+			const result = merge(
+				base,
+				doc([canvasObject("c", [rect("a", 1), rect("b", 1), rect("d", 1)])]),
+				doc([canvasObject("c", [rect("a", 2), rect("b"), rect("e", 2)])]),
+			);
+			expect(result.doc.root).toEqual([
+				canvasObject("c", [rect("a", 2), rect("b", 1), rect("e", 2)]),
+			]);
+			expect(result.conflicts).toEqual([
+				{ kind: "object", id: "a", reason: "changed-on-both" },
+				{ kind: "object", id: "e", reason: "deleted-here" },
+				{ kind: "object", id: "d", reason: "deleted-there" },
+			]);
+		});
+
+		it("names the canvas object for the order and the fields of its document", () => {
+			const base = doc([
+				canvasObject("c", [rect("a"), rect("b"), rect("d")], {
+					fields: { background: "white" },
+				}),
+			]);
+			const result = merge(
+				base,
+				doc([
+					canvasObject("c", [rect("b"), rect("a"), rect("d")], {
+						fields: { background: "red" },
+					}),
+				]),
+				doc([
+					canvasObject("c", [rect("a"), rect("d"), rect("b")], {
+						fields: { background: "blue" },
+					}),
+				]),
+			);
+			expect(result.doc.root).toEqual([
+				canvasObject("c", [rect("a"), rect("d"), rect("b")], {
+					fields: { background: "blue" },
+				}),
+			]);
+			expect(result.conflicts).toEqual([
+				{ kind: "order", id: "c" },
+				{ kind: "field", key: "background", canvasId: "c" },
+			]);
+		});
+
+		it("names a frame both sides changed and moved into different groups once", () => {
+			const base = doc([
+				canvasObject("c", [rect("a")]),
+				group("g1", [rect("p")]),
+				group("g2", [rect("q")]),
+			]);
+			const result = merge(
+				base,
+				doc([
+					group("g1", [
+						rect("p"),
+						canvasObject("c", [rect("a", 50)], { x: 1 }),
+					]),
+					group("g2", [rect("q")]),
+				]),
+				doc([
+					group("g1", [rect("p")]),
+					group("g2", [rect("q"), canvasObject("c", [rect("a")], { x: 2 })]),
+				]),
+			);
+			expect(shapeOf(result.doc)).toEqual([
+				["g1", ["p"]],
+				["g2", ["q", "c"]],
+			]);
+			expect(objectOf(result.doc, "c")).toEqual(
+				canvasObject("c", [rect("a", 50)], { x: 2 }),
+			);
+			expect(result.conflicts).toEqual([
+				{ kind: "object", id: "c", reason: "changed-on-both" },
+			]);
+		});
+
+		it("takes the file's as a whole where the other side is no canvas object", () => {
+			const base = doc([canvasObject("c", [rect("a")])]);
+			const theirs = doc([rect("c", 9)]);
+			const result = merge(
+				base,
+				doc([canvasObject("c", [rect("a", 50)])]),
+				theirs,
+			);
+			expect(result.doc.root).toEqual(theirs.root);
+			expect(result.conflicts).toEqual([
+				{ kind: "object", id: "c", reason: "changed-on-both" },
+			]);
+		});
+
+		it("takes an unknown type's `doc` as part of the one value it is", () => {
+			const opaque = (x: number): Json => ({
+				...canvasObject("c", [rect("a", x)]),
+				type: "somebodyElses",
+			});
+			const result = merge(
+				doc([opaque(0)]),
+				doc([opaque(1)]),
+				doc([opaque(2)]),
+			);
+			expect(result.doc.root).toEqual([opaque(2)]);
+			expect(result.conflicts).toEqual([
+				{ kind: "object", id: "c", reason: "changed-on-both" },
+			]);
+		});
 	});
 });

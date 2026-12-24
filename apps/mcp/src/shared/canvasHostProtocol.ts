@@ -278,9 +278,12 @@ const isTextSlotMeasurement = (value: unknown): boolean =>
 	(value.lineCount === null || isFiniteNumber(value.lineCount)) &&
 	typeof value.isOverflowing === "boolean";
 
-/** The id or field key a conflict names; null for the top level's order */
-const readConflictName = (conflict: CanvasMergeConflict): string | null =>
-	conflict.kind === "field" ? conflict.key : conflict.id;
+/** The ids and the field key a conflict names; none for the top level's order */
+const readConflictNames = (conflict: CanvasMergeConflict): string[] =>
+	(conflict.kind === "field"
+		? [conflict.key, conflict.canvasId]
+		: [conflict.id]
+	).filter((name) => typeof name === "string");
 
 /**
  * Whether an editsDropped frame's `dropped` is `"all"`, or 1 to MAX_DROPPED_EDITS
@@ -297,7 +300,9 @@ const isDroppedCanvasEdits = (value: unknown): value is DroppedCanvasEdits => {
 		value.every(
 			(element) =>
 				isCanvasMergeConflict(element) &&
-				(readConflictName(element)?.length ?? 0) <= MAX_DROPPED_EDIT_NAME_CHARS,
+				readConflictNames(element).every(
+					(name) => name.length <= MAX_DROPPED_EDIT_NAME_CHARS,
+				),
 		)
 	);
 };

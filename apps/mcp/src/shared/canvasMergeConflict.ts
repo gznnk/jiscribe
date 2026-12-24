@@ -4,7 +4,8 @@
 
 /**
  * One of the person's changes that the merge dropped, because the file was changed
- * in a way it could not be put together with.
+ * in a way it could not be put together with. An object inside a canvas object is
+ * named by its own id, ids being unique across the whole file.
  *
  * - `object`: an object both sides changed differently (`changed-on-both`, which
  *   includes both adding one under the same id), one the person deleted while the
@@ -12,8 +13,10 @@
  *   while the file deleted it (`deleted-there`; it stays deleted)
  * - `placement`: an object both sides moved, into different containers
  * - `order`: a container whose members both sides reordered differently; `id` is
- *   the container's id, null for the top level
- * - `field`: a document field (`background`, `view`, …) both sides set differently
+ *   the container's id, null for the top level. A canvas object is the container
+ *   of the top level of the document it holds
+ * - `field`: a document field (`background`, `view`, …) both sides set differently;
+ *   `canvasId` is the canvas object holding the document, absent for the file's own
  */
 export type CanvasMergeConflict =
 	| {
@@ -23,7 +26,7 @@ export type CanvasMergeConflict =
 	  }
 	| { kind: "placement"; id: string }
 	| { kind: "order"; id: string | null }
-	| { kind: "field"; key: string };
+	| { kind: "field"; key: string; canvasId?: string };
 
 /**
  * What one merge dropped of a person's edits: the changes it named, or `"all"`
@@ -43,7 +46,7 @@ const CONFLICT_KEYS: Readonly<Record<CanvasMergeConflict["kind"], string[]>> = {
 	object: ["kind", "id", "reason"],
 	placement: ["kind", "id"],
 	order: ["kind", "id"],
-	field: ["kind", "key"],
+	field: ["kind", "key", "canvasId"],
 };
 
 const hasOnlyKeys = (
@@ -85,7 +88,8 @@ export const isCanvasMergeConflict = (
 		case "field":
 			return (
 				hasOnlyKeys(record, CONFLICT_KEYS.field) &&
-				typeof record.key === "string"
+				typeof record.key === "string" &&
+				(record.canvasId === undefined || typeof record.canvasId === "string")
 			);
 		default:
 			return false;

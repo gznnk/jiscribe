@@ -13,6 +13,10 @@
 // moving a shape and recolouring it on two sides is two edits, not a conflict. The
 // document's own fields (background, view, anything unknown) are merged per key.
 //
+// A canvas object's frame and the document it holds are merged apart as well, the
+// document by these same rules, so two edits inside one canvas object are a conflict
+// only where they are of the same object there.
+//
 // Everything is compared as JSON, key order aside. The doc on screen comes from the
 // canvas, which writes an object's keys in an order of its own, so the same object
 // read from the file and written by the canvas has to count as unchanged.
@@ -24,7 +28,10 @@
 import type { CanvasDoc, ObjectDoc } from "@jiscribe/canvas";
 import {
 	diffCanvasDocs,
+	isSameJsonFieldsExcept,
 	isSameJsonValue,
+	readNestedDoc,
+	resolveDocDefinitions,
 	type CanvasDocDiff,
 } from "@jiscribe/doc";
 
@@ -35,6 +42,15 @@ const CHILDREN_KEY = "children";
 
 /** The document field holding the top-level objects, merged apart from the rest */
 const ROOT_KEY = "root";
+
+/** The key a canvas object holds its document under */
+const NESTED_DOC_KEY = "doc";
+
+/**
+ * The built-in types alone: a plugin's type may not hold a nested document, so they
+ * are all it takes to know the types that do
+ */
+const BUILT_IN_DEFINITIONS = resolveDocDefinitions(undefined);
 
 /** A container's key in the maps below: an object's id, or null for the root */
 type ContainerId = string | null;
@@ -148,6 +164,60 @@ const mergeValue = <T>(
 		return { value: mineValue, isConflict: false };
 	}
 	return { value: theirsValue, isConflict: true };
+};
+
+/** A conflict found in the document a canvas object holds, as one of the file's */
+const toFileConflict = (
+	conflict: CanvasMergeConflict,
+	canvasId: string,
+): CanvasMergeConflict => {
+	if (conflict.kind === "field") {
+		return { ...conflict, canvasId };
+	}
+	return conflict.kind === "order" && conflict.id === null
+		? { ...conflict, id: canvasId }
+		: conflict;
+};
+
+/**
+ * Merges a canvas object both sides changed: its frame as one value, and the
+ * document it holds object by object.
+ *
+ * @param id The canvas object's id, which the conflicts of its document are named by
+ * @param sides The object as each side has it
+ * @returns The merged object and the conflicts in it; null when it is not a canvas
+ *   object on every side, which leaves no documents to merge
+ */
+const mergeCanvasObject = (
+	id: string,
+	{ base, mine, theirs }: Record<"base" | "mine" | "theirs", JsonRecord>,
+): { object: JsonRecord; conflicts: CanvasMergeConflict[] } | null => {
+	const [baseDoc, mineDoc, theirsDoc] = [base, mine, theirs].map((object) =>
+		readNestedDoc(object as ObjectDoc, BUILT_IN_DEFINITIONS),
+	);
+	if (!baseDoc || !mineDoc || !theirsDoc) {
+		return null;
+	}
+	const { value: frame, isConflict } = mergeValue(mine, theirs, {
+		isChangedInMine: !isSameJsonFieldsExcept(base, mine, NESTED_DOC_KEY),
+		isChangedInTheirs: !isSameJsonFieldsExcept(base, theirs, NESTED_DOC_KEY),
+		isSameOnBoth: isSameJsonFieldsExcept(mine, theirs, NESTED_DOC_KEY),
+	});
+	const nested = mergeCanvasDocs({
+		base: baseDoc,
+		mine: mineDoc,
+		theirs: theirsDoc,
+	});
+	const frameConflicts: CanvasMergeConflict[] = isConflict
+		? [{ kind: "object", id, reason: "changed-on-both" }]
+		: [];
+	return {
+		object: { ...frame, [NESTED_DOC_KEY]: nested.doc },
+		conflicts: [
+			...frameConflicts,
+			...nested.conflicts.map((conflict) => toFileConflict(conflict, id)),
+		],
+	};
 };
 
 /**
@@ -318,6 +388,24 @@ export const mergeCanvasDocs = ({
 			isChangedInTheirs: theirsChanges.changedIds.has(id),
 			isSameOnBoth: !sideDifferences.changedIds.has(id),
 		});
+		const mergedCanvas = isConflict
+			? mergeCanvasObject(id, {
+					base: baseObject.object,
+					mine: mineObject.object,
+					theirs: theirsObject.object,
+				})
+			: null;
+		if (mergedCanvas !== null) {
+			for (const conflict of mergedCanvas.conflicts) {
+				if (conflict.kind === "object" || conflict.kind === "placement") {
+					addObjectConflict(conflict);
+				} else {
+					conflicts.push(conflict);
+				}
+			}
+			keptObjects.set(id, { ...value, object: mergedCanvas.object });
+			continue;
+		}
 		if (isConflict) {
 			addObjectConflict({ kind: "object", id, reason: "changed-on-both" });
 		}

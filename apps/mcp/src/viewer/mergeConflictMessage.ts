@@ -4,7 +4,13 @@
 // UUID that means nothing to anyone looking at the canvas.
 
 import type { CanvasDoc } from "@jiscribe/canvas";
-import { isRichText, isTextRows, richTextToPlain } from "@jiscribe/doc";
+import {
+	isRichText,
+	isTextRows,
+	readFileDocuments,
+	resolveDocDefinitions,
+	richTextToPlain,
+} from "@jiscribe/doc";
 
 import type { CanvasMergeConflict } from "../shared/canvasMergeConflict";
 
@@ -27,12 +33,18 @@ const docFieldNames: Record<string, string> = {
 	view: "表示範囲",
 };
 
+/**
+ * The built-in types alone: a plugin's type may not hold a nested document, so they
+ * are all it takes to find the nested ones
+ */
+const BUILT_IN_DEFINITIONS = resolveDocDefinitions(undefined);
+
 type JsonRecord = Record<string, unknown>;
 
 const isJsonRecord = (value: unknown): value is JsonRecord =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Finds an object by id at any depth of one doc's tree, groups' members included */
+/** Finds an object by id at any depth of one document's tree, groups' members included */
 const findObjectInTree = (
 	objects: readonly unknown[],
 	id: string,
@@ -89,7 +101,10 @@ const readObjectLabel = (object: JsonRecord): string => {
 
 /** An object's name: its text in brackets, else its type, else a plain "図形" */
 const nameObject = (id: string, docs: readonly CanvasDoc[]): string => {
-	for (const doc of docs) {
+	const fileDocuments = docs.flatMap((doc) =>
+		readFileDocuments(doc, BUILT_IN_DEFINITIONS),
+	);
+	for (const { doc } of fileDocuments) {
 		const object = findObjectInTree(doc.root, id);
 		if (object === null) {
 			continue;
@@ -150,9 +165,15 @@ export const formatMergeConflictMessage = (
 						: `${nameObject(conflict.id, docs)} の中の重なり順`,
 				);
 				break;
-			case "field":
-				otherNames.push(docFieldNames[conflict.key] ?? conflict.key);
+			case "field": {
+				const fieldName = docFieldNames[conflict.key] ?? conflict.key;
+				otherNames.push(
+					conflict.canvasId === undefined
+						? fieldName
+						: `${nameObject(conflict.canvasId, docs)} の中の${fieldName}`,
+				);
 				break;
+			}
 		}
 	}
 	const objectNames =

@@ -1,8 +1,8 @@
-import type { ObjectOverlap } from "@jiscribe/canvas";
-import { describe, expect, it, vi } from "vitest";
+import type { ObjectOverlap, TextSlotMeasurement } from "@jiscribe/canvas";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { applyHandleOp } from "../applyHandleOp";
-import { createFakeHandleControl } from "./fakeHandleControl";
+import { createFakeHandleControl, createIdleStatus } from "./fakeHandleControl";
 import { createNestedDrawnDoc, EMPTY_DOC } from "./nestedDrawnDoc";
 
 describe("applyHandleOp", () => {
@@ -41,7 +41,7 @@ describe("applyHandleOp", () => {
 
 		expect(result.ok).toBe(false);
 		expect(result.text).toContain('"rect-2" inside canvas "canvas-1"');
-		expect(result.text).toContain("screen tools reach only the outer canvas");
+		expect(result.text).toContain("the canvas on screen is the outer one");
 		expect(result.text).not.toContain('"rect-1"');
 		expect(selectObjects).not.toHaveBeenCalled();
 	});
@@ -758,13 +758,13 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 			createFakeHandleControl({
 				getInteractionStatus: () => ({
 					drag: "move",
-					openCanvasId: null,
 					isInertialScrolling: false,
 					editingTextId: "rect-1",
 					drawingShapeType: null,
 					isDrawingPath: false,
 					modal: null,
 					isPreviewing: false,
+					openCanvasId: null,
 					isBusy: true,
 				}),
 			}),
@@ -783,13 +783,13 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 			createFakeHandleControl({
 				getInteractionStatus: () => ({
 					drag: null,
-					openCanvasId: null,
 					isInertialScrolling: false,
 					editingTextId: "rect-1",
 					drawingShapeType: null,
 					isDrawingPath: false,
 					modal: null,
 					isPreviewing: false,
+					openCanvasId: null,
 					isBusy: true,
 				}),
 			}),
@@ -805,13 +805,13 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 			createFakeHandleControl({
 				getInteractionStatus: () => ({
 					drag: "move",
-					openCanvasId: null,
 					isInertialScrolling: false,
 					editingTextId: null,
 					drawingShapeType: null,
 					isDrawingPath: false,
 					modal: null,
 					isPreviewing: false,
+					openCanvasId: null,
 					isBusy: true,
 				}),
 			}),
@@ -828,13 +828,13 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 			createFakeHandleControl({
 				getInteractionStatus: () => ({
 					drag: null,
-					openCanvasId: null,
 					isInertialScrolling: false,
 					editingTextId: null,
 					drawingShapeType: "polygon",
 					isDrawingPath: true,
 					modal: null,
 					isPreviewing: false,
+					openCanvasId: null,
 					isBusy: true,
 				}),
 			}),
@@ -854,13 +854,13 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 			createFakeHandleControl({
 				getInteractionStatus: () => ({
 					drag: null,
-					openCanvasId: null,
 					isInertialScrolling: false,
 					editingTextId: null,
 					drawingShapeType: "polygon",
 					isDrawingPath: false,
 					modal: null,
 					isPreviewing: false,
+					openCanvasId: null,
 					isBusy: false,
 				}),
 			}),
@@ -877,13 +877,13 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 			createFakeHandleControl({
 				getInteractionStatus: () => ({
 					drag: null,
-					openCanvasId: null,
 					isInertialScrolling: true,
 					editingTextId: null,
 					drawingShapeType: null,
 					isDrawingPath: false,
 					modal: null,
 					isPreviewing: false,
+					openCanvasId: null,
 					isBusy: true,
 				}),
 			}),
@@ -900,13 +900,13 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 			createFakeHandleControl({
 				getInteractionStatus: () => ({
 					drag: null,
-					openCanvasId: null,
 					isInertialScrolling: false,
 					editingTextId: null,
 					drawingShapeType: null,
 					isDrawingPath: false,
 					modal: null,
 					isPreviewing: true,
+					openCanvasId: null,
 					isBusy: false,
 				}),
 			}),
@@ -978,5 +978,193 @@ describe("applyHandleOp (coordinate conversion)", () => {
 
 		expect(result.ok).toBe(false);
 		expect(result.text).toContain("has not finished mounting");
+	});
+});
+
+describe("applyHandleOp while the user has a canvas object open", () => {
+	const OPEN_NOTE = 'The user has canvas "canvas-1" open';
+
+	const createOpenedControl = (
+		overrides: Parameters<typeof createFakeHandleControl>[0] = {},
+	) =>
+		createFakeHandleControl({
+			getInteractionStatus: () => createIdleStatus("canvas-1"),
+			...overrides,
+		});
+
+	const TEXT_MEASUREMENT: TextSlotMeasurement = {
+		textSlotId: "body",
+		bounds: { x: 0, y: 0, width: 120, height: 40 },
+		textSize: { width: 96, height: 36 },
+		regionSize: { width: 120, height: 40 },
+		lineCount: 2,
+		isOverflowing: false,
+	};
+
+	it.each<Parameters<typeof applyHandleOp>[0]>([
+		{ kind: "selectObjects", ids: ["rect-2"] },
+		{ kind: "selectObjects", ids: [] },
+		{ kind: "centerView", x: 0, y: 0 },
+		{ kind: "setView", minX: 0, minY: 0, zoom: 1 },
+		{ kind: "getView" },
+		{ kind: "fitView", target: "all" },
+		{ kind: "measureText", id: "rect-2" },
+		{ kind: "findOverlaps" },
+		{ kind: "measureConnectorPath", id: "line-1" },
+		{ kind: "measureVisualBounds", ids: ["rect-2"] },
+		{ kind: "hitTest", point: { x: 0, y: 0 } },
+		{ kind: "getSelection" },
+		{ kind: "toWorld", x: 0, y: 0 },
+		{ kind: "toClient", x: 0, y: 0 },
+	])("says whose document the answer to $kind is about, once", async (op) => {
+		const opened = await applyHandleOp(
+			op,
+			createOpenedControl({
+				measureText: () => TEXT_MEASUREMENT,
+				toWorld: () => ({ x: 1, y: 2 }),
+				toClient: () => ({ x: 1, y: 2 }),
+			}),
+			createNestedDrawnDoc(),
+		);
+
+		expect(opened.text.split(OPEN_NOTE)).toHaveLength(2);
+		expect(opened.text).toContain("Ask the user to go back (Escape");
+	});
+
+	it("adds the note to a failure too, and nothing else", async () => {
+		const op = {
+			kind: "measureVisualBounds",
+			ids: ["drawn-a-moment-ago"],
+		} as const;
+		const outer = await applyHandleOp(
+			{ ...op, ids: [...op.ids] },
+			createFakeHandleControl(),
+			createNestedDrawnDoc(),
+		);
+		const opened = await applyHandleOp(
+			{ ...op, ids: [...op.ids] },
+			createOpenedControl(),
+			createNestedDrawnDoc(),
+		);
+
+		expect(opened.ok).toBe(false);
+		expect(outer.text).not.toContain("The user has canvas");
+		expect(opened.text.startsWith(`${outer.text}\n${OPEN_NOTE}`)).toBe(true);
+	});
+
+	it("refuses an outer id with no note beside the refusal, which says it itself", async () => {
+		const result = await applyHandleOp(
+			{ kind: "measureVisualBounds", ids: ["rect-1"] },
+			createOpenedControl(),
+			createNestedDrawnDoc(),
+		);
+
+		expect(result.ok).toBe(false);
+		expect(result.text).toContain('"rect-1" on the outer canvas');
+		expect(result.text).not.toContain(OPEN_NOTE);
+	});
+
+	it("adds no note with no canvas on screen", async () => {
+		const result = await applyHandleOp(
+			{ kind: "getView" },
+			createOpenedControl({ isAvailable: () => false }),
+			createNestedDrawnDoc(),
+		);
+
+		expect(result.text).toContain("no canvas is on screen");
+		expect(result.text).not.toContain(OPEN_NOTE);
+	});
+
+	it("names the canvas object in the status without asking for a hold", async () => {
+		const result = await applyHandleOp(
+			{ kind: "getInteractionStatus" },
+			createOpenedControl(),
+			createNestedDrawnDoc(),
+		);
+
+		expect(result).toEqual({
+			ok: true,
+			text: `no text is open in the editor; no drag is in progress; the user has canvas "canvas-1" open, and the canvas on screen is that object's own document alone.`,
+		});
+	});
+
+	it("asks for the hold when a text is open there", async () => {
+		const result = await applyHandleOp(
+			{ kind: "getInteractionStatus" },
+			createOpenedControl({
+				getInteractionStatus: () => ({
+					...createIdleStatus("canvas-1"),
+					editingTextId: "rect-2",
+					isBusy: true,
+				}),
+			}),
+			createNestedDrawnDoc(),
+		);
+
+		expect(result.text).toContain('has canvas "canvas-1" open');
+		expect(result.text).toContain("Hold off on edits");
+	});
+
+	it("says in getView that a shape needs the canvas's id to land there", async () => {
+		const [opened, outer] = await Promise.all(
+			[createOpenedControl(), createFakeHandleControl()].map((control) =>
+				applyHandleOp({ kind: "getView" }, control, createNestedDrawnDoc()),
+			),
+		);
+
+		expect(opened?.text).toContain(
+			'placed inside that rect with parentCanvasId "canvas-1" lands in front of them',
+		);
+		expect(outer?.text).toContain("placed inside that rect lands in front");
+	});
+
+	describe("when the user opens one or goes back while measureText waits for the fonts", () => {
+		afterEach(() => {
+			vi.unstubAllGlobals();
+		});
+
+		/** Measures `id` with the user at `before` on the first measurement and at `after` once the fonts are in. */
+		const measureAcross = async (
+			id: string,
+			before: string | null,
+			after: string | null,
+		) => {
+			let openCanvasId = before;
+			const fonts = { status: "loading", ready: Promise.resolve() };
+			vi.stubGlobal("document", { fonts });
+			const measureText = vi.fn(() => TEXT_MEASUREMENT);
+			const pending = applyHandleOp(
+				{ kind: "measureText", id },
+				createFakeHandleControl({
+					measureText,
+					getInteractionStatus: () => createIdleStatus(openCanvasId),
+				}),
+				createNestedDrawnDoc(),
+			);
+			openCanvasId = after;
+			fonts.status = "loaded";
+			return { result: await pending, measureText };
+		};
+
+		it("answers for the document now on screen", async () => {
+			const opened = await measureAcross("not-in-the-file", null, "canvas-1");
+			expect(opened.result.ok).toBe(true);
+			expect(opened.result.text).toContain(OPEN_NOTE);
+
+			const back = await measureAcross("not-in-the-file", "canvas-1", null);
+			expect(back.result.ok).toBe(true);
+			expect(back.result.text).not.toContain(OPEN_NOTE);
+		});
+
+		it("refuses an id that went off screen, rather than measure it there again", async () => {
+			const { result, measureText } = await measureAcross(
+				"rect-1",
+				null,
+				"canvas-1",
+			);
+			expect(result.ok).toBe(false);
+			expect(result.text).toContain('"rect-1" on the outer canvas');
+			expect(measureText).toHaveBeenCalledTimes(1);
+		});
 	});
 });

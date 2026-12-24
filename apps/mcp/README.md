@@ -174,8 +174,8 @@ host put on the `openCanvas` / `docChanged` frame) and goes through the same
 per-file lock the tools use, so a person's save and the AI's write cannot
 overwrite each other unnoticed: a save behind the file is refused with 412.
 Edits the file does not hold yet are not drawn over by a newer file either:
-the window merges them onto it object by object and writes the result, and
-where both sides changed the same object the file wins and a notice names —
+the window merges them onto it object by object, the ones inside a `canvas`
+object too, and writes the result, and where both sides changed the same object the file wins and a notice names —
 by the text on it, or its type — what was not saved. A newer file that arrives mid-drag or while text is
 being typed waits until the person lets go. The window knows a document by
 the host that sent it as well as by its path, so a file of the same name in
@@ -241,8 +241,9 @@ the edits buffered in the page being written out before another file goes up,
 an undo that stays with its own file across a switch to another directory,
 the AI's `undo` going through after a person dragged another shape, the drag
 kept,
-`capture_canvas` and `export_image` answered by the drawn canvas, and a write refused for a file
-that moved on. The hosts take the usual port (5190 upwards), so nothing else may
+`capture_canvas` and `export_image` answered by the drawn canvas, the screen
+tools answering about the `canvas` object a person has open and a write merged
+with their edit inside it, and a write refused for a file that moved on. The hosts take the usual port (5190 upwards), so nothing else may
 be serving a canvas while it runs.
 
 ## License

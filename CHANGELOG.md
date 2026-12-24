@@ -82,10 +82,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   The tools follow: `add_objects` takes `parentCanvasId`, `find_objects`
   `inCanvas`, and `get_combined_bounds`, `connect_many`, `set_background`,
   `set_document_view`, `set_meta`, `layout_objects` and `route_connectors`
-  `canvasId`. Screen tools given an object inside a canvas refuse it, as the
-  canvas on screen reaches only the outer canvas for now
-  (`findNestedCanvasRefusal`; `applyHandleOp` and `captureCanvasImage` take the
-  drawn document). `diagnoseDoc`, `diagnoseImageSources` and the write-back's
+  `canvasId`. Screen tools are about the document on screen, that of the
+  `canvas` object the person has open or the file's own: an id held in another
+  is refused, naming where it is, and while one is open every answer names it
+  (`@jiscribe/ai-tools/client` exports `findOffScreenIdRefusal`,
+  `findOnScreenDoc`, `readOpenCanvasId` and `appendOpenCanvasNote` for a
+  host's own tools; `applyHandleOp` and `captureCanvasImage` take the drawn
+  document, and `CapturePng` has to pass `options.document` on). `diagnoseDoc`, `diagnoseImageSources` and the write-back's
   coordinate bound check every document of the file, a finding inside a canvas
   carrying `canvasId` (`Diagnostic.canvasId`).
 - **`ObjectFeatures.transform` takes an object form, one flag per part

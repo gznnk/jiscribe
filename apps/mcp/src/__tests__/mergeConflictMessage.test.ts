@@ -192,4 +192,28 @@ describe("formatMergeConflictMessage", () => {
 			),
 		).toBe("「箱」、背景色、重なり順、group の中の重なり順、表示範囲、custom");
 	});
+
+	it("names an object inside a canvas object, and says which one's order or background it was", () => {
+		const theirs = doc([
+			{
+				type: "canvas",
+				id: "c",
+				doc: {
+					version: 1,
+					root: [{ type: "rect", id: "inner", text: "ログイン画面" }],
+				},
+			},
+		]);
+
+		expect(
+			describeDropped(
+				[
+					changedOnBoth("inner"),
+					{ kind: "order", id: "c" },
+					{ kind: "field", key: "background", canvasId: "c" },
+				],
+				[theirs],
+			),
+		).toBe("「ログイン画面」、canvas の中の重なり順、canvas の中の背景色");
+	});
 });

@@ -6,6 +6,7 @@ import type { AiHandleControl } from "@jiscribe/ai-tools/client";
 import type {
 	CanvasExportHandle,
 	CanvasExportOptions,
+	CanvasInteractionStatus,
 	CanvasPngExportOptions,
 } from "@jiscribe/canvas";
 import type { CanvasDoc, ObjectDoc } from "@jiscribe/doc";
@@ -54,10 +55,16 @@ const createRecordingExportHandle = (
  * were reached
  *
  * @param drawnIds The ids that draw something; any other id draws nothing
+ * @param openCanvasId The canvas object the user has open; null (the
+ *   default) for the outer canvas
  */
-const createHandleControl = (drawnIds: readonly string[]): AiHandleControl =>
+const createHandleControl = (
+	drawnIds: readonly string[],
+	openCanvasId: string | null = null,
+): AiHandleControl =>
 	({
 		isAvailable: () => true,
+		getInteractionStatus: () => ({ openCanvasId }) as CanvasInteractionStatus,
 		measureVisualBounds: (ids: readonly string[]) =>
 			ids.some((id) => drawnIds.includes(id))
 				? { x: 0, y: 0, width: 200, height: 100 }
@@ -73,6 +80,25 @@ const drawnDocOf = (rootIds: readonly string[]): CanvasDoc => ({
 	),
 });
 
+/** A drawn document holding r1, and canvas-1 whose own document holds a rect of each of `nestedIds` */
+const nestedDrawnDocOf = (nestedIds: readonly string[]): CanvasDoc => ({
+	version: 1,
+	root: [
+		...drawnDocOf(["r1"]).root,
+		{
+			id: "canvas-1",
+			type: "canvas",
+			x: 0,
+			y: 0,
+			width: 400,
+			height: 300,
+			doc: drawnDocOf(nestedIds),
+		} as ObjectDoc,
+	],
+});
+
+const OPEN_NOTE = 'The user has canvas "canvas-1" open';
+
 describe("exportCanvasImage", () => {
 	it("draws the whole drawing as a PNG at the scale asked, capped at 8192 px, without the source", async () => {
 		const { exportHandle, pngOptions } = createRecordingExportHandle();
@@ -86,6 +112,7 @@ describe("exportCanvasImage", () => {
 
 		expect(pngOptions).toEqual([
 			{
+				document: "open",
 				region: "content",
 				scale: 3,
 				maxPixelSize: 8192,
@@ -130,9 +157,14 @@ describe("exportCanvasImage", () => {
 		);
 
 		expect(svgOptions).toEqual([
-			{ region: { ids: ["r1"], isolate: true }, includeSource: false },
+			{
+				document: "open",
+				region: { ids: ["r1"], isolate: true },
+				includeSource: false,
+			},
 		]);
 		expect(outcome.ok).toBe(true);
+		expect(outcome.text).toBe('"r1"');
 		expect(
 			Buffer.from(outcome.exportedImageBase64 ?? "", "base64").toString("utf8"),
 		).toBe(SVG_TEXT);
@@ -172,26 +204,12 @@ describe("exportCanvasImage", () => {
 
 	it("refuses an id inside a nested canvas before drawing", async () => {
 		const { exportHandle, svgOptions } = createRecordingExportHandle();
-		const drawnDoc: CanvasDoc = {
-			version: 1,
-			root: [
-				{
-					id: "canvas-1",
-					type: "canvas",
-					x: 0,
-					y: 0,
-					width: 400,
-					height: 300,
-					doc: drawnDocOf(["r2"]),
-				} as ObjectDoc,
-			],
-		};
 
 		const outcome = await exportCanvasImage(
 			{ kind: "exportImage", format: "svg", ids: ["r2"] },
 			exportHandle,
 			createHandleControl(["canvas-1", "r2"]),
-			drawnDoc,
+			nestedDrawnDocOf(["r2"]),
 		);
 
 		expect(outcome.ok).toBe(false);
@@ -214,6 +232,77 @@ describe("exportCanvasImage", () => {
 		expect(outcome.ok).toBe(false);
 		expect(outcome.text).toContain("lower scale, or name fewer ids");
 		expect(outcome).not.toHaveProperty("exportedImageBase64");
+	});
+
+	describe("while the user has a canvas object open", () => {
+		it("asks whether that object's own document draws anything, and says whose picture it is", async () => {
+			const { exportHandle, svgOptions } = createRecordingExportHandle();
+
+			// Nothing of the outer document is on screen to be measured
+			const outcome = await exportCanvasImage(
+				{ kind: "exportImage", format: "svg" },
+				exportHandle,
+				createHandleControl(["r2"], "canvas-1"),
+				nestedDrawnDocOf(["r2"]),
+			);
+
+			expect(outcome.ok).toBe(true);
+			expect(outcome.text.startsWith(`the whole drawing\n${OPEN_NOTE}`)).toBe(
+				true,
+			);
+			expect(svgOptions).toHaveLength(1);
+		});
+
+		it("refuses an empty nested document, the outer one drawing something or not", async () => {
+			const { exportHandle, pngOptions } = createRecordingExportHandle();
+
+			const outcome = await exportCanvasImage(
+				{ kind: "exportImage", format: "png", scale: 2 },
+				exportHandle,
+				createHandleControl(["r1"], "canvas-1"),
+				nestedDrawnDocOf([]),
+			);
+
+			expect(outcome.ok).toBe(false);
+			expect(outcome.text).toContain("nothing is drawn yet");
+			expect(outcome.text).toContain(OPEN_NOTE);
+			expect(pngOptions).toEqual([]);
+		});
+
+		it("takes a nested id and refuses an outer one, the refusal saying what is open", async () => {
+			const { exportHandle, pngOptions } = createRecordingExportHandle();
+			const exportIds = (ids: string[]) =>
+				exportCanvasImage(
+					{ kind: "exportImage", format: "png", scale: 1, ids },
+					exportHandle,
+					createHandleControl(["r2"], "canvas-1"),
+					nestedDrawnDocOf(["r2"]),
+				);
+
+			const nested = await exportIds(["r2"]);
+			expect(nested.ok).toBe(true);
+			expect(nested.text).toContain(OPEN_NOTE);
+
+			const outer = await exportIds(["r1"]);
+			expect(outer.ok).toBe(false);
+			expect(outer.text).toContain('"r1" on the outer canvas');
+			expect(outer.text).not.toContain(OPEN_NOTE);
+			expect(pngOptions).toHaveLength(1);
+		});
+
+		it("exports what is still drawn when the file holds that object no more", async () => {
+			const { exportHandle, svgOptions } = createRecordingExportHandle();
+
+			const outcome = await exportCanvasImage(
+				{ kind: "exportImage", format: "svg" },
+				exportHandle,
+				createHandleControl([], "canvas-1"),
+				drawnDocOf(["r1"]),
+			);
+
+			expect(outcome.ok).toBe(true);
+			expect(svgOptions).toHaveLength(1);
+		});
 	});
 
 	it("answers with no canvas when none is mounted", async () => {

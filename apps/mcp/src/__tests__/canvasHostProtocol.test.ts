@@ -176,6 +176,7 @@ describe("isCanvasHostClientMessage on an editsDropped frame", () => {
 			// The top level's order
 			{ kind: "order", id: null },
 			{ kind: "field", key: "background" },
+			{ kind: "field", key: "background", canvasId: "canvas-1" },
 		],
 	};
 	const conflict = { kind: "placement", id: "rect-1" };
@@ -236,6 +237,20 @@ describe("isCanvasHostClientMessage on an editsDropped frame", () => {
 			{
 				...editsDroppedFrame,
 				dropped: [{ kind: "field", key: "x".repeat(1_001) }],
+			},
+		],
+		[
+			"a field's canvas id longer than 1,000 characters",
+			{
+				...editsDroppedFrame,
+				dropped: [{ kind: "field", key: "view", canvasId: "x".repeat(1_001) }],
+			},
+		],
+		[
+			"a field's canvas id that is no string",
+			{
+				...editsDroppedFrame,
+				dropped: [{ kind: "field", key: "view", canvasId: null }],
 			},
 		],
 		[
