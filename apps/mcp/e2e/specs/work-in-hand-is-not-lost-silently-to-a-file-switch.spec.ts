@@ -8,9 +8,11 @@ import { SINGLE_RECT, singleRectDoc } from "../support/canvasDocs";
 import {
 	expect,
 	expectFileOnDisplay,
+	expectNoFileState,
 	expectNoViewerError,
 	objectCenter,
 	test,
+	WARNING_NOTICE_SELECTOR,
 	warningNotice,
 } from "../support/fixtures";
 
@@ -39,11 +41,13 @@ type NoticeLogWindow = Window & { lostEditsNoticeTexts: string[] };
 /**
  * Records the text of every notice of lost edits put up, so that one gone again a
  * moment later still counts, and one said twice counts twice
+ *
+ * @param noticeSelector WARNING_NOTICE_SELECTOR, handed over since this runs in the
+ *   page
  */
-const installLostEditsNoticeLog = (): void => {
+const installLostEditsNoticeLog = (noticeSelector: string): void => {
 	const logWindow = window as unknown as NoticeLogWindow;
 	logWindow.lostEditsNoticeTexts = [];
-	const noticeSelector = ".viewer-notice[role=alert]";
 	new MutationObserver((mutations) => {
 		for (const mutation of mutations) {
 			for (const addedNode of mutation.addedNodes) {
@@ -218,7 +222,7 @@ test("an edit refused by the host of another directory is said to be lost once, 
 	workspace,
 	openInViewer,
 }) => {
-	await page.addInitScript(installLostEditsNoticeLog);
+	await page.addInitScript(installLostEditsNoticeLog, WARNING_NOTICE_SELECTOR);
 	await mkdir(join(workspace.dirPath, "one"));
 	await mkdir(join(workspace.dirPath, "two"));
 	const firstPath = await workspace.writeDoc(
@@ -261,7 +265,7 @@ test("an edit refused by the host of another directory is said to be lost once, 
 	await expectFileOnDisplay(page, "b.jis.json");
 	// The page has taken the next document, which is when the loss would be said a
 	// second time; the refusal itself is not shown at all
-	await expect(page.locator(".viewer-error")).toHaveCount(0);
+	await expectNoFileState(page);
 	const noticeTexts = await readLostEditsNoticeLog(page);
 	expect(noticeTexts).toHaveLength(1);
 	expect(noticeTexts[0]).toMatch(lostInHandPattern("a.jis.json", "直前の変更"));
@@ -275,7 +279,7 @@ test("text still being typed when the page moves to another directory is said to
 	workspace,
 	openInViewer,
 }) => {
-	await page.addInitScript(installLostEditsNoticeLog);
+	await page.addInitScript(installLostEditsNoticeLog, WARNING_NOTICE_SELECTOR);
 	await mkdir(join(workspace.dirPath, "one"));
 	await mkdir(join(workspace.dirPath, "two"));
 	const firstPath = await workspace.writeDoc(

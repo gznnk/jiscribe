@@ -2,7 +2,9 @@ import { FILE_API_PATHNAME } from "../../src/shared/fileApiRoute";
 import { SINGLE_RECT, singleRectDoc } from "../support/canvasDocs";
 import {
 	expect,
+	expectNoFileState,
 	expectNoViewerError,
+	fileStateNotice,
 	selectObject,
 	test,
 	warningNotice,
@@ -12,9 +14,9 @@ import {
 const NUDGE_STEP = 10;
 
 /**
- * The start of what the viewer puts in the error bar for a write that did not
- * reach the host (src/viewer/useDocSync.ts). Repeated here rather than imported,
- * since it belongs to the module the page is built from
+ * The start of what the viewer says of a write that did not reach the host
+ * (src/viewer/useDocSync.ts). Repeated here rather than imported, since it belongs
+ * to the module the page is built from
  */
 const SAVE_FAILED_PREFIX = "保存に失敗しました";
 
@@ -35,8 +37,8 @@ const RESENT_WITHIN_MS = 15_000;
 
 // A regression for a write that failed on the way being given up for good. The
 // edit stayed on screen and out of the file, nothing sent it again once the host
-// could be reached, and the next frame for the same file drew over it and cleared
-// the error bar — so the edit went without a word.
+// could be reached, and the next frame for the same file drew over it and took the
+// error down — so the edit went without a word.
 
 test("sends an edit again once its write stops being cut off", async ({
 	page,
@@ -64,7 +66,7 @@ test("sends an edit again once its write stops being cut off", async ({
 
 	await selectObject(canvas, SINGLE_RECT.id);
 	await canvas.nudge("right", { large: true });
-	await expect(page.locator(".viewer-error")).toContainText(SAVE_FAILED_PREFIX);
+	await expect(fileStateNotice(page)).toContainText(SAVE_FAILED_PREFIX);
 	expect((await workspace.readDoc(filePath)).root[0].x).toBe(SINGLE_RECT.x);
 
 	isWriteCutOff = false;
@@ -95,7 +97,7 @@ test("saves an edit made just before going offline once back online", async ({
 	await canvas.nudge("right", { large: true });
 	// Inside the save debounce, so that the write goes out with the network gone
 	await context.setOffline(true);
-	await expect(page.locator(".viewer-error")).toContainText(SAVE_FAILED_PREFIX);
+	await expect(fileStateNotice(page)).toContainText(SAVE_FAILED_PREFIX);
 
 	await context.setOffline(false);
 
@@ -134,7 +136,7 @@ test("says so when a tool's write to the same object wins over an edit that coul
 
 	await selectObject(canvas, SINGLE_RECT.id);
 	await canvas.nudge("right", { large: true });
-	await expect(page.locator(".viewer-error")).toContainText(SAVE_FAILED_PREFIX);
+	await expect(fileStateNotice(page)).toContainText(SAVE_FAILED_PREFIX);
 
 	const edited = await mcp.callTool("set_texts", {
 		path: filePath,
@@ -143,9 +145,9 @@ test("says so when a tool's write to the same object wins over an edit that coul
 	expect(edited.isError).toBe(false);
 
 	// Named by the text the tool gave it, which is what the page now draws. The
-	// failed write is no longer owed, so the error bar goes with it
+	// failed write is no longer owed, so what was said of it goes too
 	await expect(warningNotice(page)).toHaveText(
 		`${MERGE_CONFLICT_PREFIX}「from the AI」`,
 	);
-	await expect(page.locator(".viewer-error")).toHaveCount(0);
+	await expectNoFileState(page);
 });

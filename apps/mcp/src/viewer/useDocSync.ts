@@ -33,10 +33,10 @@
 // takes the next document — is named in a notice, never lost without a word
 //
 // What is shown goes one of two ways. A state that holds until something changes —
-// a file that cannot be parsed or read, a write that failed and is owed — stays in
-// the error bar until it is resolved (reportError). Edits that did not make it into
-// the file are something that happened, with nothing left to resolve, so they are
-// said once and go on their own (reportLostEdits)
+// a file that cannot be parsed or read, a write that failed and is owed — stays up
+// until it is resolved (reportFileState). Edits that did not make it into the file
+// are something that happened, with nothing left to resolve, so they are said once
+// and go on their own (reportLostEdits)
 
 import type { CanvasDoc } from "@jiscribe/canvas";
 import { isSameJsonValue } from "@jiscribe/doc";
@@ -54,6 +54,7 @@ import {
 	type UnsavedEditsMerge,
 } from "./editsDroppedByMerge";
 import { saveFile, type SaveFileResult } from "./files";
+import type { FileState } from "./fileState";
 import { mergeCanvasDocs } from "./mergeCanvasDocs";
 import { formatMergeConflictMessage } from "./mergeConflictMessage";
 import { classifyIncomingDoc, isSameDoc, type DocIdentity } from "./ownEcho";
@@ -73,7 +74,7 @@ const SAVE_DEBOUNCE_MS = 500;
  */
 const MAX_ADOPTED_REVISIONS = 64;
 
-/** Put under the parse error while the text from the host cannot be read */
+/** What the person is told while the text from the host cannot be parsed */
 const BROKEN_FILE_NOTE =
 	"ファイルが壊れています。読めるようになるまで、この画面の編集は保存されません";
 
@@ -92,19 +93,21 @@ const SAVE_RETRY_BASE_DELAY_MS = 1_000;
 const SAVE_RETRY_MAX_DELAY_MS = 10_000;
 
 /**
- * The error bar's text for a write that did not land.
+ * What the person is told of a write that did not land.
  *
- * @param message What the network or the host said
+ * @param reason What the network or the host said
  * @param isRetrying Whether the write is to be sent again; said so, since the
  *   edit is still on screen and a person has to know whether to redo it
  */
-const formatSaveFailedMessage = (
-	message: string,
+const createSaveFailedState = (
+	reason: string,
 	isRetrying: boolean,
-): string =>
-	isRetrying
-		? `保存に失敗しました。つながりしだい保存し直します: ${message}`
-		: `保存に失敗しました: ${message}`;
+): FileState => ({
+	kind: "save-failed",
+	message: isRetrying
+		? `保存に失敗しました。つながりしだい保存し直します: ${reason}`
+		: `保存に失敗しました: ${reason}`,
+});
 
 /**
  * Shown when a newer file for the same document is drawn over edits the host
@@ -193,38 +196,43 @@ const mergeUnsavedEdits = (
 };
 
 /**
- * The error bar's text while the file cannot be parsed.
+ * What the person is told while the file cannot be parsed.
  *
- * @param parseErrorMessage What the parser said of the text (formatParseError)
+ * @param parseErrors What the parser said of the text (listParseErrors)
  */
-const formatBrokenFileError = (parseErrorMessage: string): string =>
-	`${parseErrorMessage}\n${BROKEN_FILE_NOTE}`;
+const createBrokenFileState = (parseErrors: readonly string[]): FileState => ({
+	kind: "file-broken",
+	message: BROKEN_FILE_NOTE,
+	details: parseErrors,
+});
 
-const formatParseError = (
+/** What the parser said of a text it could not take, one entry per finding */
+const listParseErrors = (
 	result: Exclude<ReturnType<typeof canvasParser.parse>, { kind: "ok" }>,
-): string => {
+): readonly string[] => {
 	switch (result.kind) {
 		case "syntax-error":
 		case "internal-error":
-			return result.message;
+			return [result.message];
 		case "structure-error":
 		case "semantic-error":
-			return result.diagnostics
-				.map((diagnostic) => `${diagnostic.path}: ${diagnostic.message}`)
-				.join("\n");
+			return result.diagnostics.map(
+				(diagnostic) => `${diagnostic.path}: ${diagnostic.message}`,
+			);
 	}
 };
 
 export type DocSyncOptions = {
 	/**
-	 * Puts a state that holds until it is resolved (a broken or missing file, a
-	 * failed write) in the error bar, or clears it with null
+	 * Tells the person what is wrong with the file now, in place of what was said
+	 * before; null once nothing is. Called again with the same state too, on every
+	 * write that finds it still so
 	 */
-	reportError: (message: string | null) => void;
+	reportFileState: (fileState: FileState | null) => void;
 	/**
 	 * Tells the person that edits of theirs did not make it into the file. Said once
-	 * and left to go on its own: nothing about it is left to resolve, and the error
-	 * bar is kept for what is
+	 * and left to go on its own: nothing about it is left to resolve, as there is
+	 * about a FileState
 	 */
 	reportLostEdits: (message: string) => void;
 	/**
@@ -300,8 +308,8 @@ export type DocSync = {
 		revision: string,
 	) => void;
 	/**
-	 * Takes in a docError frame: the host could not read the file. Shown in the
-	 * error bar, and for the document drawn, remembered until the file is back
+	 * Takes in a docError frame: the host could not read the file. Reported as the
+	 * file's state, and for the document drawn, remembered until the file is back
 	 */
 	applyDocError: (identity: DocIdentity, message: string) => void;
 	/**
@@ -312,11 +320,11 @@ export type DocSync = {
 	/**
 	 * Writes the current doc out, the edits still sitting on the debounce taken
 	 * along and behind whatever write is already on its way. False means the file
-	 * does not hold these edits: a failed write or a file too broken to parse (said
-	 * in the error bar), edits lost with a document no longer on display (said in a
-	 * notice), no document open, or a file that has moved on — held back behind the
-	 * person's gesture, or on its way after refusing the write — which the edits go
-	 * out merged onto once it is taken in.
+	 * does not hold these edits: a failed write or a file too broken to parse
+	 * (reportFileState), edits lost with a document no longer on display
+	 * (reportLostEdits), no document open, or a file that has moved on — held back
+	 * behind the person's gesture, or on its way after refusing the write — which
+	 * the edits go out merged onto once it is taken in.
 	 *
 	 * @param options.isLeavingDocument Whether the page is about to leave this
 	 *   document (another file opening, the window closing). A newer file held back
@@ -352,7 +360,7 @@ export type DocSync = {
  *   in, and the two ways a person's edits reach the file (on commit, flushed)
  */
 export function useDocSync({
-	reportError,
+	reportFileState,
 	reportLostEdits,
 	isPersonInteracting,
 	readWorkInHand,
@@ -383,7 +391,7 @@ export function useDocSync({
 	// file can be. It doubles as the block on saving: what is drawn is older than
 	// the file, and writing it out would take the outside editor's work with it
 	const brokenFileRef = useRef<{
-		parseErrorMessage: string;
+		parseErrors: readonly string[];
 		revision: string;
 	} | null>(null);
 	// Set while the host cannot read the file drawn (gone, no permission). Saving
@@ -501,9 +509,7 @@ export function useDocSync({
 			throw new Error(`no revision is known for ${targetDoc.relPath}`);
 		}
 		if (brokenFileRef.current !== null) {
-			reportError(
-				formatBrokenFileError(brokenFileRef.current.parseErrorMessage),
-			);
+			reportFileState(createBrokenFileState(brokenFileRef.current.parseErrors));
 			return false;
 		}
 		// The file has moved on to the one held back, so this write would only be
@@ -546,20 +552,20 @@ export function useDocSync({
 		} catch (error) {
 			restoreSyncedText();
 			hasUndeliveredEditsRef.current = false;
-			reportError(formatSaveFailedMessage(String(error), false));
+			reportFileState(createSaveFailedState(String(error), false));
 			return false;
 		}
 		if (result.kind === "document-gone") {
 			// The same loss the next document's arrival reports, said as such now
 			// rather than as a refusal the person can do nothing about — and said
 			// once: the edits are no longer owed, so that arrival does not say it
-			// again. What the bar said of this write (a retry) no longer holds,
+			// again. The state reported for this write (a retry) no longer holds,
 			// unless it is about the document drawn since
 			restoreSyncedText();
 			hasUndeliveredEditsRef.current = false;
 			if (isSameDoc(latestDocRef.current?.identity ?? null, targetDoc)) {
 				unsavedEditsRef.current = null;
-				reportError(null);
+				reportFileState(null);
 			}
 			reportLostEdits(formatLostEditMessage(targetDoc.relPath));
 			return false;
@@ -572,7 +578,7 @@ export function useDocSync({
 				result.isTransient &&
 				isSameDoc(latestDocRef.current?.identity ?? null, targetDoc);
 			hasUndeliveredEditsRef.current = isRetrying;
-			reportError(formatSaveFailedMessage(result.message, isRetrying));
+			reportFileState(createSaveFailedState(result.message, isRetrying));
 			return false;
 		}
 		hasUndeliveredEditsRef.current = false;
@@ -605,9 +611,9 @@ export function useDocSync({
 		}
 		// The host has the file again, written from this page
 		isFileMissingRef.current = false;
-		reportError(null);
+		reportFileState(null);
 		return true;
-	}, [adoptRevision, reportError, reportLostEdits]);
+	}, [adoptRevision, reportFileState, reportLostEdits]);
 
 	const saveNow = useCallback(async (): Promise<boolean> => {
 		const precedingSave = inFlightSaveRef.current;
@@ -691,16 +697,16 @@ export function useDocSync({
 				brokenFileRef.current = null;
 				isFileMissingRef.current = false;
 				saveRetryDelayMsRef.current = SAVE_RETRY_BASE_DELAY_MS;
-				reportError(null);
+				reportFileState(null);
 				void saveWithoutDebounce();
 				return;
 			}
 			const result = canvasParser.parse(docText);
 			if (result.kind !== "ok") {
-				const parseErrorMessage = formatParseError(result);
-				brokenFileRef.current = { parseErrorMessage, revision };
+				const parseErrors = listParseErrors(result);
+				brokenFileRef.current = { parseErrors, revision };
 				isFileMissingRef.current = false;
-				reportError(formatBrokenFileError(parseErrorMessage));
+				reportFileState(createBrokenFileState(parseErrors));
 				return;
 			}
 			brokenFileRef.current = null;
@@ -765,8 +771,8 @@ export function useDocSync({
 			setOpenDoc(identity);
 			docHandOverCountRef.current += 1;
 			setDoc(docToDraw);
-			// The file is drawn, so nothing the bar said of the one before holds
-			reportError(null);
+			// The file is drawn, so nothing said of the one before holds
+			reportFileState(null);
 			if (mergedDoc !== null) {
 				void saveNow();
 			}
@@ -799,7 +805,13 @@ export function useDocSync({
 				reportEditsDroppedRef.current(identity, droppedEdits);
 			}
 		},
-		[adoptRevision, reportError, reportLostEdits, saveNow, saveWithoutDebounce],
+		[
+			adoptRevision,
+			reportFileState,
+			reportLostEdits,
+			saveNow,
+			saveWithoutDebounce,
+		],
 	);
 
 	/** Forgets the file held back, and stops watching for the gesture to end */
@@ -928,9 +940,12 @@ export function useDocSync({
 				// Older than what the host now says of the file
 				dropHeldFrame();
 			}
-			reportError(`${identity.relPath}: ${message}`);
+			reportFileState({
+				kind: "file-unreadable",
+				message: `${identity.relPath}: ${message}`,
+			});
 		},
-		[dropHeldFrame, reportError],
+		[dropHeldFrame, reportFileState],
 	);
 
 	const handleCommit = useCallback(
@@ -979,7 +994,7 @@ export function useDocSync({
 		if (brokenFile?.revision === revision) {
 			return {
 				kind: "unparsable",
-				parseErrorMessage: brokenFile.parseErrorMessage,
+				parseErrorMessage: brokenFile.parseErrors.join("\n"),
 			};
 		}
 		return adoptedRevisionsRef.current.has(revision)
