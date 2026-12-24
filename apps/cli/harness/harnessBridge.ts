@@ -1,9 +1,9 @@
 import type { CanvasDoc } from "@jiscribe/doc";
 
 /**
- * What the Node side asks the page to draw. Crosses `page.evaluate`, so every
- * field is JSON — the document included, which is why it is sent rather than
- * read from disk by the page.
+ * What the Node side asks the page to draw. Crosses `page.evaluate` as
+ * JSON text, so every field is JSON — the document included, which is why it is
+ * sent rather than read from disk by the page.
  */
 export type HarnessRenderRequest = {
 	/** The document to mount; already parsed and validated on the Node side. */

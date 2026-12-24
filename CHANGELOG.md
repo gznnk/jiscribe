@@ -585,6 +585,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   because its nodes are shared with other docs the canvas builds (copy it
   before editing), and a plugin mapper's `toDoc` depends on its state alone
   and never writes to a node it has returned.
+- **A document nested more than 256 levels deep is refused.** Every object and
+  array counts, those in `meta` and under unknown keys included, and a group
+  takes two levels, so about 120 groups fit inside one another. The parser
+  answers `structure-error` naming the entry of `root`, or the key of the
+  document, that goes too deep. A document of some 1,800 nested groups used to
+  fail with an `internal-error` reading "Maximum call stack size exceeded"; one
+  between the two limits opened, but could overflow when drawn or saved.
 
 ### Removed
 
@@ -656,6 +663,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   handle sideways or re-anchoring a connector end dropped to the arrow or to
   another shape's cursor. The canvas now holds the pressed element's cursor
   until release; the rotation knob and a pan show `grabbing`.
+- **CLI: `render` no longer waits forever on a deeply nested document.** About
+  60 groups inside one another, or a `meta` some 120 levels deep, was enough;
+  such a document is now drawn.
 - **Operations on a very large document no longer fail with "Maximum call stack
   size exceeded".** With well over a hundred thousand objects in the document,
   in one group or in one call, operations such as adding objects, dissolving a

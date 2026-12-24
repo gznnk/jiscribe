@@ -1,3 +1,4 @@
+import { checkNestingDepth } from "./checkNestingDepth";
 import { checkSemantics } from "./checkSemantics";
 import type { UnknownKeyRemoval } from "./checkStructure";
 import { checkStructure } from "./checkStructure";
@@ -33,6 +34,9 @@ import { createDocValidatorRegistry } from "../registries/ObjectDocValidatorRegi
  * stripped doc with those fields removed and its groups settled, so serializing it is
  * what makes a rewrite or a removal stick on save, and what writes a kept object back
  * unchanged.
+ *
+ * `structure-error` also covers a document nested too deep to be walked
+ * ({@link checkNestingDepth}); nothing else about such a document is reported.
  *
  * The error cases carry errors only: a warning never appears among them, since a
  * document reported as unreadable has nothing to save.
@@ -80,9 +84,9 @@ export type DocDataParseResult = Exclude<
 >;
 
 /**
- * Runs the parser's stages — migration of old forms → unknown-content strip →
- * structure → per-type checks → semantics → unknown-key removal → group settling
- * — on one document's data against the given registry (see the stage table in
+ * Runs the parser's stages — nesting depth → migration of old forms →
+ * unknown-content strip → structure → per-type checks → semantics → unknown-key
+ * removal → group settling — on one document's data against the given registry (see the stage table in
  * packages/canvas/docs/03-data-model-and-persistence.md). The file's own document
  * takes the nested documents its canvases hold along (DocumentPlace); a nested one
  * checked on its own is refused any canvas it holds.
@@ -101,6 +105,12 @@ export const parseDocData = (
 	usedElsewhereIds: ReadonlySet<string>,
 ): DocDataParseResult => {
 	try {
+		// Ahead of every other stage, since they all walk the tree by recursion.
+		const depthErrors = checkNestingDepth(data);
+		if (depthErrors.length > 0) {
+			return { kind: "structure-error", diagnostics: depthErrors };
+		}
+
 		// A field written in a form the format no longer uses is rewritten before it can
 		// be judged, so the validators below only ever see the current form and a document
 		// written by an older build still opens. Reported as ok.warnings, since the next
