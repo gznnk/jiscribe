@@ -11,6 +11,7 @@ import {
 	FRAME_ID,
 	frameDocOf,
 	frameHolding,
+	nestedCanvasContentCache,
 	onOpened,
 	onOuter,
 	openedStateOf,
@@ -63,6 +64,25 @@ describe("canvasFileReducer: opening", () => {
 		expect(openedFile.outer.objects).toBe(file.outer.objects);
 		expect(openedFile.outer.history).toBe(file.outer.history);
 		expect(openedFile.outer.fileRequest).toBeNull();
+	});
+
+	it("starts from the very objects the frame draws, an edit renewing only its own", () => {
+		const opened = openFrame(createFile());
+		expect(openedStateOf(opened).objects).toBe(
+			nestedCanvasContentCache.readContent(frameDocOf(opened)).objects,
+		);
+
+		const edited = reduceFile(
+			opened,
+			onOpened(select("inner-1")),
+			onOpened(command("move-right")),
+		);
+		expect(openedStateOf(edited).objects["inner-1"]).not.toBe(
+			openedStateOf(opened).objects["inner-1"],
+		);
+		expect(openedStateOf(edited).objects["inner-2"]).toBe(
+			openedStateOf(opened).objects["inner-2"],
+		);
 	});
 
 	it("counts the opening, so the second one is told apart from the first", () => {

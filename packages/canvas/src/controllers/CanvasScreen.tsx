@@ -26,6 +26,7 @@ import { useContainerResize } from "./hooks/useContainerResize";
 import { useCooperativeTouchClaim } from "./hooks/useCooperativeTouchClaim";
 import { useDevicePixelSnappedViewport } from "./hooks/useDevicePixelSnappedViewport";
 import { useDragCursorLock } from "./hooks/useDragCursorLock";
+import { useDrawnState } from "./hooks/useDrawnState";
 import type {
 	ErrorNotification,
 	NotifyError,
@@ -383,13 +384,25 @@ const CanvasScreenComponent = ({
 		[],
 	);
 
+	// Read by the text overlays, which stop drawing text too small to read; a
+	// snapshot lifts that for as long as it clones the SVG.
+	const canvasZoomStore = useCanvasZoomStore(state.viewport.zoom);
+	const { snapshotRenderScope, withSnapshotRenderScope } =
+		useSnapshotRenderScope(canvasZoomStore);
+	// From here on, the drawing (the objects, what lies over them and the camera) reads
+	// this one; the chrome around it and everything that acts on the canvas read `state`.
+	const drawnState = useDrawnState(
+		state,
+		isHidden && snapshotRenderScope === null,
+	);
+
 	const {
 		draftObjects,
 		textEditObjectId,
 		editingTextSlotId,
 		menuCanvasState,
 		editorHandlers,
-	} = useTextEditSession({ canvasState: state, dispatch, registries });
+	} = useTextEditSession({ canvasState: drawnState, dispatch, registries });
 
 	// The sidebar stays on screen through every pan and drag, unlike the ObjectMenu,
 	// which hides itself while the view moves; so its memo is protected here instead,
@@ -397,24 +410,19 @@ const CanvasScreenComponent = ({
 	const propertyPanelState = usePropertyPanelState(menuCanvasState);
 
 	const movePreview =
-		state.drag?.kind === "move" ? state.drag.movePreview : undefined;
+		drawnState.drag?.kind === "move" ? drawnState.drag.movePreview : undefined;
 	const drawingPresetId =
 		state.mode.kind === "draw" ? state.mode.preset.id : null;
 	// Only objects intersecting the visible world rect are rendered (#212). Export clones
 	// the live SVG DOM, so it renders its own scope in place of that for the snapshot.
 	const culledObjectIds = useVisibleObjectIds(
-		state.objects,
-		state.rootIds,
-		state.viewport,
+		drawnState.objects,
+		drawnState.rootIds,
+		drawnState.viewport,
 		textEditObjectId,
 		registries,
 		movePreview,
 	);
-	// Read by the text overlays, which stop drawing text too small to read; a
-	// snapshot lifts that for as long as it clones the SVG.
-	const canvasZoomStore = useCanvasZoomStore(state.viewport.zoom);
-	const { snapshotRenderScope, withSnapshotRenderScope } =
-		useSnapshotRenderScope(canvasZoomStore);
 	const renderedObjectIds = resolveRenderedObjectIds(
 		snapshotRenderScope,
 		culledObjectIds,
@@ -424,10 +432,10 @@ const CanvasScreenComponent = ({
 	const labelBackdropStore = useLabelBackdropStore({
 		objects: draftObjects,
 		textEditObjectId,
-		rootIds: state.rootIds,
+		rootIds: drawnState.rootIds,
 		fontsNonce,
 		snapshotRenderScope,
-		drag: state.drag,
+		drag: drawnState.drag,
 		movePreview,
 		visibleIds: culledObjectIds,
 		registries,
@@ -465,7 +473,7 @@ const CanvasScreenComponent = ({
 
 	// Every layer that positions itself from the camera takes this one (see
 	// useDevicePixelSnappedViewport).
-	const drawnViewport = useDevicePixelSnappedViewport(state.viewport);
+	const drawnViewport = useDevicePixelSnappedViewport(drawnState.viewport);
 	const { minX, minY, zoom } = drawnViewport;
 
 	const toolbarSections = toolbar?.sections ?? DEFAULT_TOOLBAR_SECTIONS;
@@ -573,7 +581,7 @@ const CanvasScreenComponent = ({
 						<Container style={containerStyle}>
 							<CanvasView
 								objects={draftObjects}
-								rootIds={state.rootIds}
+								rootIds={drawnState.rootIds}
 								viewport={drawnViewport}
 								svgRef={svgRef}
 								isContentHidden={isContentHidden}
@@ -589,7 +597,7 @@ const CanvasScreenComponent = ({
 							>
 								{!isPreviewing && (
 									<CanvasControlLayers
-										canvasState={state}
+										canvasState={drawnState}
 										draftObjects={draftObjects}
 									/>
 								)}
@@ -603,8 +611,8 @@ const CanvasScreenComponent = ({
 								}}
 							>
 								<TextEditorLayer
-									mode={state.mode}
-									selection={state.selection}
+									mode={drawnState.mode}
+									selection={drawnState.selection}
 									objects={draftObjects}
 									{...editorHandlers}
 								/>

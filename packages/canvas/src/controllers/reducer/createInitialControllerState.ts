@@ -2,6 +2,7 @@ import type { CanvasDoc } from "@jiscribe/doc";
 
 import type { Viewport } from "../../rendering/Viewport";
 import { canvasToState } from "../../states/canvas/CanvasMapper";
+import type { CanvasState } from "../../states/canvas/CanvasState";
 import type {
 	Camera,
 	CanvasControllerState,
@@ -62,52 +63,71 @@ export const createInitialControllerState = (
 	initialSidebars?: CanvasInitialSidebars,
 	isViewOnly = false,
 ): CanvasControllerState => {
-	const seededChromeSidebars = seedChromeSidebars(initialSidebars);
-	const baseState = canvasToState(
+	const mappedState = canvasToState(
 		initialDoc,
 		registries.objectMapper,
 		registries.objectContentResizer,
 	);
-	const viewport =
-		initialCamera === undefined
-			? { ...INITIAL_VIEWPORT }
-			: {
-					...INITIAL_VIEWPORT,
-					minX: initialCamera.minX,
-					minY: initialCamera.minY,
-					zoom: initialCamera.zoom,
-				};
 	return {
-		...baseState,
-		viewport,
-		// The rect is left unmeasured: nothing needs it until the first view
-		// scroll, and limitViewScroll measures it there.
-		scrollLimit: {
-			hostConfig: scrollBoundsConfig ?? null,
-			rect: null,
-			measuredFrom: null,
-			measuredView: undefined,
-		},
-		...resetUiState(),
-		// Outside resetUiState: the chrome is persistent, so a doc swap must not
-		// collapse it or close a sidebar (see CanvasControllerState).
-		...seededChromeSidebars,
+		...createControllerStateFrom(mappedState, initialDoc, scrollBoundsConfig),
+		viewport:
+			initialCamera === undefined
+				? { ...INITIAL_VIEWPORT }
+				: {
+						...INITIAL_VIEWPORT,
+						minX: initialCamera.minX,
+						minY: initialCamera.minY,
+						zoom: initialCamera.zoom,
+					},
+		...seedChromeSidebars(initialSidebars),
 		previewOwner: isViewOnly ? "host" : null,
-		isPanKeyHeld: false,
-		activeModal: null,
-		isNestedCanvas: false,
-		fileRequest: null,
-		commitVersion: 0,
-		saveRequest: { version: 0, nonce: "" },
-		historyCoalesce: { recorded: null, pending: null },
-		internalClipboard: null,
-		history: {
-			past: [],
-			// The original doc is kept verbatim for the entry's whole life (no
-			// round-trip through canvasToDoc), so this entry, present now or undone
-			// back to later, compares byte-for-byte against the host's doc.
-			present: createDocSnapshotFromState(baseState, initialDoc),
-			future: [],
-		},
 	};
 };
+
+/**
+ * The part of {@link createInitialControllerState} behind the mapping: the state of a
+ * canvas just opened on a document already mapped, at {@link INITIAL_VIEWPORT}, with
+ * the chrome collapsed and editing.
+ *
+ * @param mappedState - What `canvasToState` gave for `doc`; its objects are taken as
+ *   they are, not copied
+ * @param doc - The document, which the first history entry keeps verbatim
+ * @param scrollBoundsConfig - The host's scroll wall; omitted leaves it to `doc`
+ */
+export const createControllerStateFrom = (
+	mappedState: CanvasState,
+	doc: CanvasDoc,
+	scrollBoundsConfig?: ScrollBoundsConfig,
+): CanvasControllerState => ({
+	...mappedState,
+	viewport: { ...INITIAL_VIEWPORT },
+	// The rect is left unmeasured: nothing needs it until the first view
+	// scroll, and limitViewScroll measures it there.
+	scrollLimit: {
+		hostConfig: scrollBoundsConfig ?? null,
+		rect: null,
+		measuredFrom: null,
+		measuredView: undefined,
+	},
+	...resetUiState(),
+	// Outside resetUiState: the chrome is persistent, so a doc swap must not
+	// collapse it or close a sidebar (see CanvasControllerState).
+	...seedChromeSidebars(undefined),
+	previewOwner: null,
+	isPanKeyHeld: false,
+	activeModal: null,
+	isNestedCanvas: false,
+	fileRequest: null,
+	commitVersion: 0,
+	saveRequest: { version: 0, nonce: "" },
+	historyCoalesce: { recorded: null, pending: null },
+	internalClipboard: null,
+	history: {
+		past: [],
+		// The original doc is kept verbatim for the entry's whole life (no
+		// round-trip through canvasToDoc), so this entry, present now or undone
+		// back to later, compares byte-for-byte against the host's doc.
+		present: createDocSnapshotFromState(mappedState, doc),
+		future: [],
+	},
+});

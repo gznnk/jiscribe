@@ -177,6 +177,8 @@ What needs both happens within the same action:
 opened one, `inert` and fully transparent, so coming back loads nothing again and the whole
 file can still be exported. It is not hidden with `visibility` or `display`: `<defs>` drawn
 under one id on both screens would resolve to hidden ones, and nothing could be measured.
+While it is out of sight its drawing stands still (`useDrawnState`): an edit in the opened
+canvas is drawn in its frame when the screen comes back, or when the file is exported.
 
 The two screens do not have the same button at the same place, so a run of quick presses
 that switches the screen must not go on to press what is there now. `usePressRunGuard`

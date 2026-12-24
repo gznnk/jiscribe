@@ -271,6 +271,24 @@ describe("Canvas with a canvas object opened", () => {
 		expect(onCommit.mock.calls[0]![0]).toEqual(docHolding());
 	});
 
+	it("draws an edit in the file's own screen only once that is back in sight", () => {
+		// jsdom measures the canvas at no size, so only what the camera's corner is on
+		// is drawn: here the frame.
+		const canvas = mountCanvas({
+			initialConfig: { viewport: { minX: 250, minY: 50, zoom: 1 } },
+		});
+		const readInnerInFile = () =>
+			canvas.screen("file")!.querySelector('[data-id="inner"]');
+		canvas.open();
+		canvas.press("KeyA", { ctrlKey: true });
+		canvas.press("Delete");
+		expect(readInnerInFile()).not.toBeNull();
+
+		canvas.press("Escape");
+		expect(canvas.screen("opened")).toBeNull();
+		expect(readInnerInFile()).toBeNull();
+	});
+
 	it.each([
 		{ step: "undo", keys: { ctrlKey: true } },
 		{ step: "redo", keys: { ctrlKey: true, shiftKey: true } },

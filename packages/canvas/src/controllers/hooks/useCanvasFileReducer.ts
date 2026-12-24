@@ -10,6 +10,7 @@ import { createCanvasFileReducer } from "../file/canvasFileReducer";
 import type {
 	CanvasFileAction,
 	CanvasFileState,
+	NestedCanvasStateReader,
 } from "../file/CanvasFileTypes";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import { createInitialControllerState } from "../reducer/createInitialControllerState";
@@ -37,6 +38,8 @@ export type CanvasFileStore = {
  *   (via `createCanvasFileReducer`) and used to build the initial state.
  * @param nestedRegistries - The bundle an opened canvas object is edited with
  *   (deriveNestedCanvasRegistries of the same one)
+ * @param readNestedState - Maps the document of a canvas object being opened (see
+ *   createCanvasFileReducer). Its identity is fixed for the canvas's lifetime
  * @param initialCamera - Seeds the initial viewport so the first paint lands at
  *   the host's pan/zoom instead of flashing the default (only read at mount time;
  *   later programmatic changes go through `ref.current.viewport.setViewport`).
@@ -56,14 +59,16 @@ export const useCanvasFileReducer = (
 	canvasDoc: CanvasDoc,
 	registries: CanvasRegistries,
 	nestedRegistries: CanvasRegistries,
+	readNestedState: NestedCanvasStateReader,
 	initialCamera?: Camera,
 	scrollBoundsConfig?: ScrollBoundsConfig,
 	initialSidebars?: CanvasInitialSidebars,
 	isViewOnly = false,
 ): CanvasFileStore => {
 	const reducer = useMemo(
-		() => createCanvasFileReducer(registries, nestedRegistries),
-		[registries, nestedRegistries],
+		() =>
+			createCanvasFileReducer(registries, nestedRegistries, readNestedState),
+		[registries, nestedRegistries, readNestedState],
 	);
 	const [file, dispatchFile] = useReducer(
 		reducer,

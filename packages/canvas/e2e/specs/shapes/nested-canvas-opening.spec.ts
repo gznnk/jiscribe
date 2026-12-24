@@ -252,6 +252,30 @@ test.describe("opening a nested canvas", () => {
 		await expect(openedScreen(canvas)).toHaveCount(1);
 	});
 
+	test("the file exported meanwhile holds the edit, which its own screen draws on coming back", async ({
+		canvas,
+	}) => {
+		const inFile = fileScreen(canvas).locator(
+			'[data-nested-canvas-drawing] [data-id="inner-a"]',
+		);
+		const matrixBefore = await inFile.getAttribute("transform");
+		await openFrame(canvas);
+		await canvas.clickAt(await centerOf(canvas, "inner-a"));
+		await canvas.page.keyboard.press("Shift+ArrowDown");
+		const matrixEdited = await canvas
+			.objectById("inner-a")
+			.getAttribute("transform");
+		expect(matrixEdited).not.toBe(matrixBefore);
+		await expect(inFile).toHaveAttribute("transform", matrixBefore!);
+
+		const svgText = await canvas.exportedSvgText();
+		expect(svgText).toContain(`transform="${matrixEdited}"`);
+		expect(svgText).not.toContain(`transform="${matrixBefore}"`);
+
+		await leaveButton(canvas).click();
+		await expect(inFile).toHaveAttribute("transform", matrixEdited!);
+	});
+
 	test("undoing past its own edits goes back to the file, where the edit shows", async ({
 		canvas,
 	}) => {

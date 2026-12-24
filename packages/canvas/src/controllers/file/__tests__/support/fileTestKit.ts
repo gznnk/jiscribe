@@ -3,6 +3,7 @@ import type { CanvasDoc } from "@jiscribe/doc";
 import type { NestedCanvasState } from "../../../../states/objects/primitives/canvas/NestedCanvasState";
 import { deepFreezeState } from "../../../__tests__/support/deepFreezeState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
+import { createNestedCanvasContentCache } from "../../../hooks/utils/createNestedCanvasContentCache";
 import type { CanvasAction } from "../../../reducer/CanvasActions";
 import { createInitialControllerState } from "../../../reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
@@ -14,9 +15,13 @@ export const fileTestRegistries = createTestRegistries();
 export const nestedTestRegistries =
 	deriveNestedCanvasRegistries(fileTestRegistries);
 
+export const nestedCanvasContentCache =
+	createNestedCanvasContentCache(fileTestRegistries);
+
 const canvasFileReducer = createCanvasFileReducer(
 	fileTestRegistries,
 	nestedTestRegistries,
+	nestedCanvasContentCache.readState,
 );
 
 export const rect = (id: string, x: number, y: number, size = 40): unknown => ({

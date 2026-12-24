@@ -98,26 +98,26 @@ describe("createNestedCanvasContentCache", () => {
 	});
 
 	it("answers an adopted document with the objects it was written from", () => {
-		const { readContent, adoptMappedContent } = createNestedCanvasContentCache(
-			createCanvasRegistries(),
-		);
+		const { readContent, readState, adoptState } =
+			createNestedCanvasContentCache(createCanvasRegistries());
 		const mapped = readContent(nestedDoc());
 		const doc = nestedDoc();
-		adoptMappedContent(doc, mapped);
+		adoptState(doc, mapped);
 
 		const adopted = readContent(doc);
 		expect(adopted.objects).toBe(mapped.objects);
 		expect(adopted.rootIds).toBe(mapped.rootIds);
 		expect(adopted.paddedContentBox).toEqual(mapped.paddedContentBox);
+		expect(readState(doc).objects).toBe(mapped.objects);
 	});
 
 	it("keeps the answer already given when the document is adopted after it", () => {
-		const { readContent, adoptMappedContent } = createNestedCanvasContentCache(
+		const { readContent, adoptState } = createNestedCanvasContentCache(
 			createCanvasRegistries(),
 		);
 		const doc = nestedDoc();
 		const content = readContent(doc);
-		adoptMappedContent(doc, { objects: {}, rootIds: [] });
+		adoptState(doc, { objects: {}, rootIds: [] });
 
 		expect(readContent(doc)).toBe(content);
 	});

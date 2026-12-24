@@ -1,9 +1,12 @@
 import { calcOpeningViewport } from "./calcOpeningViewport";
-import type { CanvasFileState } from "./CanvasFileTypes";
+import type {
+	CanvasFileState,
+	NestedCanvasStateReader,
+} from "./CanvasFileTypes";
 import { shareAcrossDocuments } from "./shareAcrossDocuments";
 import { isNestedCanvasState } from "../../states/objects/primitives/canvas/NestedCanvasState";
 import type { CanvasControllerState } from "../CanvasTypes";
-import { createInitialControllerState } from "../reducer/createInitialControllerState";
+import { createControllerStateFrom } from "../reducer/createInitialControllerState";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 import { closeStencilPopups } from "../utils/uiState/closeStencilPopups";
 import { NORMAL_MODE } from "../utils/uiState/normalMode";
@@ -28,30 +31,30 @@ const settleBehindOpenedCanvas = (
 });
 
 /**
- * Opens a `canvas` object's document on a screen of its own. The document is
- * mapped as one opened alone would be, framed whole (calcOpeningViewport) on a
- * screen of the outer one's size, which it lies over.
+ * Opens a `canvas` object's document on a screen of its own, framed whole
+ * (calcOpeningViewport) on a screen of the outer one's size, which it lies over.
  *
  * @param file - With nothing opened yet
  * @param frameId - The object to open
  * @param nestedRegistries - The registries the opened document is edited with
  *   (deriveNestedCanvasRegistries)
+ * @param readNestedState - Gives the document mapped, as its frame has drawn it
  * @returns `file` itself when the id names no `canvas` object
  */
 export const openNestedCanvas = (
 	file: CanvasFileState,
 	frameId: string,
 	nestedRegistries: CanvasRegistries,
+	readNestedState: NestedCanvasStateReader,
 ): CanvasFileState => {
 	const frame = file.outer.objects[frameId];
 	if (!isNestedCanvasState(frame)) {
 		return file;
 	}
 	const outer = settleBehindOpenedCanvas(file.outer);
-	const initialState = createInitialControllerState(
+	const initialState = createControllerStateFrom(
+		readNestedState(frame.doc),
 		frame.doc,
-		nestedRegistries,
-		undefined,
 		outer.scrollLimit.hostConfig ?? undefined,
 	);
 	const openKey = file.openCount + 1;

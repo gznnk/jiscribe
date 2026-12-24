@@ -3,7 +3,7 @@ import {
 	readTextMeasurementGeneration,
 	resolveViewPadding,
 } from "@jiscribe/doc";
-import { convertBoundingBoxToRect } from "@jiscribe/geometry";
+import { convertBoundingBoxToRect, type Rect } from "@jiscribe/geometry";
 
 import type {
 	NestedCanvasContent,
@@ -19,18 +19,58 @@ import type { VisualExtentRegistries } from "../../utils/extent/VisualExtentRegi
 export type NestedCanvasContentCache = {
 	readContent: NestedCanvasContentReader;
 	/**
-	 * Hands in the objects a document was written from, so that reading it maps
-	 * nothing and gives back the same objects: an edit made in an opened canvas then
-	 * re-renders, in the frame under it, only what it changed. Ignored when the
-	 * document has been read already.
+	 * The whole state `readContent` draws from, for opening the document: the opened
+	 * canvas then starts from the very objects its frame has drawn, so that an edit
+	 * leaves every other one of them the same.
 	 *
 	 * @param doc - The document, as its frame holds it
-	 * @param mappedContent - Its state, measured under the current text measurement
 	 */
-	adoptMappedContent: (
-		doc: CanvasDoc,
-		mappedContent: Pick<CanvasState, "objects" | "rootIds">,
-	) => void;
+	readState: (doc: CanvasDoc) => CanvasState;
+	/**
+	 * Hands in the state a document was written from, so that reading it maps
+	 * nothing and gives back the same objects: what an edit made in an opened canvas
+	 * left alone is then not rendered again in its frame. Ignored when the document
+	 * has been read already.
+	 *
+	 * @param doc - The document, as its frame holds it
+	 * @param state - Its state, measured under the current text measurement
+	 */
+	adoptState: (doc: CanvasDoc, state: CanvasState) => void;
+};
+
+type NestedCanvasEntry = {
+	/** The text measurement `state` was measured under. */
+	measurementGeneration: number;
+	state: CanvasState;
+	content: NestedCanvasContent;
+};
+
+const createContent = (
+	doc: CanvasDoc,
+	{ objects, rootIds }: CanvasState,
+	registries: VisualExtentRegistries,
+): NestedCanvasContent => {
+	let measuredBox: { box: Rect | null } | null = null;
+	return {
+		objects,
+		rootIds,
+		// Measured when first asked for: the enumerators of fonts and images read a
+		// document that no frame may ever draw.
+		get paddedContentBox() {
+			if (measuredBox === null) {
+				// The padded content extent, which is what the scroll wall measures as well.
+				const bounds = calcScrollBounds(
+					resolveViewPadding(doc.view?.padding),
+					objects,
+					registries,
+				);
+				measuredBox = {
+					box: bounds === null ? null : convertBoundingBoxToRect(bounds),
+				};
+			}
+			return measuredBox.box;
+		},
+	};
 };
 
 /**
@@ -54,48 +94,38 @@ export const createNestedCanvasContentCache = (
 	registries: Pick<ICanvasRegistries, "objectMapper" | "objectContentResizer"> &
 		VisualExtentRegistries,
 ): NestedCanvasContentCache => {
-	const contentByDoc = new WeakMap<
-		CanvasDoc,
-		{ measurementGeneration: number; content: NestedCanvasContent }
-	>();
-	const readContent = (
+	const entryByDoc = new WeakMap<CanvasDoc, NestedCanvasEntry>();
+	const readEntry = (
 		doc: CanvasDoc,
-		mapDoc: () => Pick<CanvasState, "objects" | "rootIds">,
-	): NestedCanvasContent => {
+		mapDoc: () => CanvasState,
+	): NestedCanvasEntry => {
 		const measurementGeneration = readTextMeasurementGeneration();
-		const cached = contentByDoc.get(doc);
+		const cached = entryByDoc.get(doc);
 		if (cached?.measurementGeneration === measurementGeneration) {
-			return cached.content;
+			return cached;
 		}
-		const { objects, rootIds } = mapDoc();
-		// The padded content extent, which is what the scroll wall measures as well.
-		const paddedContentBounds = calcScrollBounds(
-			resolveViewPadding(doc.view?.padding),
-			objects,
-			registries,
-		);
-		const content: NestedCanvasContent = {
-			objects,
-			rootIds,
-			paddedContentBox:
-				paddedContentBounds === null
-					? null
-					: convertBoundingBoxToRect(paddedContentBounds),
+		const state = mapDoc();
+		const entry: NestedCanvasEntry = {
+			measurementGeneration,
+			state,
+			content: createContent(doc, state, registries),
 		};
-		contentByDoc.set(doc, { measurementGeneration, content });
-		return content;
+		entryByDoc.set(doc, entry);
+		return entry;
 	};
-	return {
-		readContent: (doc) =>
-			readContent(doc, () =>
-				canvasToState(
-					doc,
-					registries.objectMapper,
-					registries.objectContentResizer,
-				),
+	const readMappedEntry = (doc: CanvasDoc): NestedCanvasEntry =>
+		readEntry(doc, () =>
+			canvasToState(
+				doc,
+				registries.objectMapper,
+				registries.objectContentResizer,
 			),
-		adoptMappedContent: (doc, mappedContent) => {
-			readContent(doc, () => mappedContent);
+		);
+	return {
+		readContent: (doc) => readMappedEntry(doc).content,
+		readState: (doc) => readMappedEntry(doc).state,
+		adoptState: (doc, state) => {
+			readEntry(doc, () => state);
 		},
 	};
 };

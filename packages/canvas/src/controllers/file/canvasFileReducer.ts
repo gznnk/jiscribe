@@ -1,6 +1,7 @@
 import type {
 	CanvasFileAction,
 	CanvasFileState,
+	NestedCanvasStateReader,
 	OpenedCanvas,
 } from "./CanvasFileTypes";
 import { closeOpenedCanvas } from "./closeOpenedCanvas";
@@ -43,10 +44,13 @@ const hasPersonActed = (
  * @param registries - The canvas's registry bundle
  * @param nestedRegistries - The bundle an opened canvas is edited with
  *   (deriveNestedCanvasRegistries of the same one)
+ * @param readNestedState - Maps the document an opened canvas starts from. The same
+ *   objects for the same document, or an edit in it renders its whole frame anew
  */
 export const createCanvasFileReducer = (
 	registries: CanvasRegistries,
 	nestedRegistries: CanvasRegistries,
+	readNestedState: NestedCanvasStateReader,
 ) => {
 	const reduceOuter = createCanvasReducer(registries);
 	const reduceOpened = createCanvasReducer(nestedRegistries);
@@ -240,6 +244,7 @@ export const createCanvasFileReducer = (
 				{ ...file, outer },
 				request.frameId,
 				nestedRegistries,
+				readNestedState,
 			);
 		}
 		return outer === file.outer ? file : { ...file, outer };

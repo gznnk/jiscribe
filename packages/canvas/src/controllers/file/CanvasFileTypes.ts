@@ -1,3 +1,6 @@
+import type { CanvasDoc } from "@jiscribe/doc";
+
+import type { CanvasState } from "../../states/canvas/CanvasState";
 import type { CanvasControllerState, DocSnapshot } from "../CanvasTypes";
 import type {
 	CanvasAction,
@@ -63,3 +66,6 @@ export type CanvasFileAction =
 	| { type: "OPENED"; openKey: number; action: CanvasAction }
 	| RemeasureTextAction
 	| { type: "HOST_HISTORY_REQUESTED" };
+
+/** Gives a nested document mapped with the canvas's own object types. */
+export type NestedCanvasStateReader = (doc: CanvasDoc) => CanvasState;

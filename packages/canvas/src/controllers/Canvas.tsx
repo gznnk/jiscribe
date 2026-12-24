@@ -91,6 +91,13 @@ const CanvasComponent = ({
 		deriveNestedCanvasRegistries(registries),
 	);
 
+	// The nested canvases' documents, mapped and measured with this canvas's
+	// registries; read by their drawing, by opening one and by the font and image
+	// enumerators.
+	const [nestedCanvasContentCache] = useState(() =>
+		createNestedCanvasContentCache(registries),
+	);
+
 	// initialConfig.viewport seeds the initial viewport so the first paint is already at
 	// the host's pan/zoom (see useCanvasFileReducer for the mount handoff).
 	const { file, dispatchFile, dispatchOuter, dispatchOpened } =
@@ -98,6 +105,7 @@ const CanvasComponent = ({
 			doc,
 			registries,
 			nestedRegistries,
+			nestedCanvasContentCache.readState,
 			initialConfig?.viewport,
 			initialConfig?.scrollBounds,
 			initialConfig?.sidebars,
@@ -106,15 +114,11 @@ const CanvasComponent = ({
 	const { outer, opened } = file;
 	const shownState = opened?.state ?? outer;
 
-	// The nested canvases' documents, mapped and measured with this canvas's
-	// registries; read by their drawing and by the font and image enumerators.
-	const [nestedCanvasContentCache] = useState(() =>
-		createNestedCanvasContentCache(registries),
-	);
 	const nestedCanvasContentReader = nestedCanvasContentCache.readContent;
-	// Ahead of the outer screen, whose frame reads the document an edit in the opened
-	// canvas just made. Filling the cache is no side effect a render may not have: the
-	// frame would fill it itself, only with objects made anew.
+	// Ahead of whatever reads the document an edit in the opened canvas just made: the
+	// enumerators below, and the frame once it is drawn again. Filling the cache is no
+	// side effect a render may not have: they would fill it themselves, only with
+	// objects made anew.
 	const openedFrame = opened && outer.objects[opened.frameId];
 	if (
 		opened !== null &&
@@ -122,7 +126,7 @@ const CanvasComponent = ({
 		opened.committed.textMeasurementGeneration ===
 			readTextMeasurementGeneration()
 	) {
-		nestedCanvasContentCache.adoptMappedContent(
+		nestedCanvasContentCache.adoptState(
 			openedFrame.doc,
 			opened.committed.source,
 		);
