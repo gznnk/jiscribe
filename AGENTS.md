@@ -116,6 +116,8 @@ ESLint fails on all of these — see `eslint.config.js` for the exact patterns.
 - Import through package roots (`@jiscribe/geometry`), never `src/` paths.
 - `as unknown as` is banned under `packages/canvas/src/states` and
   `packages/doc/src/{model,rules,validators,plugin,definitions,registries,parse}`; use `rebrand<T>()`.
+- `new WeakMap` is allowed only in a `readCached*.ts` file: a function that reads a
+  cache is named `readCached*` ([CONTRIBUTING.md](./CONTRIBUTING.md#caches)).
 
 ## Reuse `@jiscribe/geometry`
 

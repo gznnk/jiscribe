@@ -1,6 +1,9 @@
 import type { TextSlots } from "@jiscribe/canvas";
 import type { TextSlotStyle } from "@jiscribe/doc";
-import { calcLabelTextBoxSize, LABEL_TEXT_STYLE_DEFAULTS } from "@jiscribe/doc";
+import {
+	LABEL_TEXT_STYLE_DEFAULTS,
+	readCachedLabelTextBoxSize,
+} from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 
 /**
@@ -8,7 +11,7 @@ import type { Dimensions } from "@jiscribe/geometry";
  * that places its caption itself (a `"label"` group marker's beyond its tip, an
  * `"innerLabel"` AWS group's band) sizes
  * from its own text: the measurement the core sizes a caption under the box
- * with (calcLabelTextBoxSize), so the box grows sideways with the longest line
+ * with (readCachedLabelTextBoxSize), so the box grows sideways with the longest line
  * and breaks only where the author typed a newline.
  *
  * The slot's own fields are measured over `typeDefaults`, which have to be the
@@ -24,4 +27,4 @@ export const calcLabelBoxSize = (
 	text: TextSlots | undefined,
 	slotId: string,
 	typeDefaults: TextSlotStyle = LABEL_TEXT_STYLE_DEFAULTS,
-): Dimensions => calcLabelTextBoxSize(text?.[slotId], typeDefaults);
+): Dimensions => readCachedLabelTextBoxSize(text?.[slotId], typeDefaults);

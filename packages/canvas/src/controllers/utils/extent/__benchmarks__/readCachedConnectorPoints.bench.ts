@@ -5,7 +5,7 @@ import { bench, describe } from "vitest";
 import {
 	resolveConnectorPoints,
 	listConnectorDrawnLinePoints,
-	resolveConnectorPointsCached,
+	readCachedConnectorPoints,
 } from "../../../../rendering/objects/connector/geometry/endpoints";
 import type { ObjectOutlineCalculator } from "../../../../rendering/objects/registry/ObjectOutlineRegistry";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
@@ -98,12 +98,12 @@ const spokes = Array.from({ length: SPOKE_COUNT }, (_, index) => {
 // One frame of dragging the hub: it is a new object at a new place, so viewport
 // culling re-boxes every connector hanging off it and the renderer resolves
 // each of them again; both read the one cached resolve.
-describe("resolveConnectorPointsCached: drag a hub, culling + render", () => {
+describe("readCachedConnectorPoints: drag a hub, culling + render", () => {
 	let step = 0;
 	bench(`${SPOKE_COUNT} orthogonal connectors to cloud outlines`, () => {
 		const hub = cloud("hub", ++step % 50, 0);
 		for (let index = 0; index < SPOKE_COUNT; index++) {
-			const resolved = resolveConnectorPointsCached(
+			const resolved = readCachedConnectorPoints(
 				hubConnectors[index],
 				hub,
 				spokes[index],
@@ -118,7 +118,7 @@ describe("resolveConnectorPointsCached: drag a hub, culling + render", () => {
 					listConnectorDrawnLinePoints(resolved),
 				);
 			}
-			resolveConnectorPointsCached(
+			readCachedConnectorPoints(
 				hubConnectors[index],
 				hub,
 				spokes[index],

@@ -5,12 +5,11 @@ import type {
 	TextSlotStyle,
 } from "../model/objects/types/text/TextSlot";
 import type { ObjectTextSlotStyleDefaults } from "../plugin/ObjectTextSlotStyleDefaults";
+import { readCachedPickedTextStyleDefaults } from "../rules/text/style/readCachedPickedTextStyleDefaults";
 import { resolveTextSlotStyle } from "../rules/text/style/resolveTextSlotStyle";
 import {
 	extractTextSlotStyleDefaults,
-	pickTextStyleDefaults,
 	readDeclaredSlotStyle,
-	textStyleDefaultKeys,
 } from "../rules/text/style/textSlotStyleDefaults";
 
 /**
@@ -32,36 +31,6 @@ export class ObjectTextStyleDefaultsRegistry {
 		ObjectType,
 		ObjectTextSlotStyleDefaults
 	>();
-
-	/**
-	 * What {@link pickTextStyleDefaults} took out of each style a function
-	 * `byTextSlot` gave, keyed by that style, so a style that is one shared
-	 * constant reads back as one object however often it is asked for, as a map
-	 * entry picked at registration does.
-	 */
-	private readonly pickedTextStyleDefaultsCache = new WeakMap<
-		TextSlotStyle,
-		TextSlotStyle | undefined
-	>();
-
-	/**
-	 * The style fields of a style a function `byTextSlot` gave, picked as a map
-	 * entry is at registration: from the cache when this style was picked before,
-	 * otherwise picked now and cached. Undefined when it sets no style field.
-	 */
-	private readonly readPickedTextStyleDefaults = (
-		slotStyle: TextSlotStyle,
-	): TextSlotStyle | undefined => {
-		if (this.pickedTextStyleDefaultsCache.has(slotStyle)) {
-			return this.pickedTextStyleDefaultsCache.get(slotStyle);
-		}
-		const picked = pickTextStyleDefaults(
-			slotStyle,
-			textStyleDefaultKeys("slots"),
-		);
-		this.pickedTextStyleDefaultsCache.set(slotStyle, picked);
-		return picked;
-	};
 
 	register(type: ObjectType, defaults: ObjectTextSlotStyleDefaults): void {
 		this.defaultsByType.set(type, defaults);
@@ -107,7 +76,7 @@ export class ObjectTextStyleDefaultsRegistry {
 		return readDeclaredSlotStyle(
 			this.defaultsByType.get(type),
 			slotId,
-			this.readPickedTextStyleDefaults,
+			(slotStyle) => readCachedPickedTextStyleDefaults(this, slotStyle),
 		);
 	}
 

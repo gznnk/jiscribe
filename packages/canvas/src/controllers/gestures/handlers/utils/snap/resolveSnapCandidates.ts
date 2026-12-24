@@ -4,7 +4,7 @@ import type { FrameKeyPoints } from "@jiscribe/geometry";
 import { calcSnapCandidates } from "./calcSnapCandidates";
 import { isPolyGeometryState } from "../../../../../states/objects/utils/isPolyGeometryState";
 import { readTransformedFrame } from "../../../../../states/objects/utils/readTransformedFrame";
-import { readPolyBoundsPoints } from "../../../../../states/utils/readPolyBoundsPoints";
+import { readCachedPolyBoundsPoints } from "../../../../../states/utils/readCachedPolyBoundsPoints";
 import type {
 	CanvasControllerState,
 	DragStartCaches,
@@ -54,7 +54,7 @@ export const resolveSnapCandidates = (
 			if (frame) {
 				computed = calcFrameKeyPoints(frame);
 			} else if (isPolyGeometryState(obj)) {
-				const kp = calcPolyKeyPoints(readPolyBoundsPoints(obj));
+				const kp = calcPolyKeyPoints(readCachedPolyBoundsPoints(obj));
 				if (kp) {
 					computed = kp;
 				}

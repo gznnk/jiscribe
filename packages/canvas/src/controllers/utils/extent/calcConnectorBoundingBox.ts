@@ -15,7 +15,7 @@ import {
 	listConnectorDrawnLinePoints,
 	listConnectorPathPoints,
 	resolveConnectorPoints,
-	resolveConnectorPointsCached,
+	readCachedConnectorPoints,
 	resolveEndpointOwner,
 	type ResolvedConnectorPath,
 } from "../../../rendering/objects/connector/geometry/endpoints";
@@ -37,7 +37,7 @@ import {
 
 /**
  * Resolves the connector through whichever registries were passed: with all four, the answer
- * the renderer and viewport culling resolve and cache (resolveConnectorPointsCached), so an
+ * the renderer and viewport culling resolve and cache (readCachedConnectorPoints), so an
  * unchanged connector is not routed again; otherwise resolved afresh.
  */
 const resolveCollectedConnector = (
@@ -58,7 +58,7 @@ const resolveCollectedConnector = (
 		anchorRegionRegistry &&
 		extraConnectPointsRegistry &&
 		geometryKeyRegistry
-		? resolveConnectorPointsCached(
+		? readCachedConnectorPoints(
 				connector,
 				sourceObj,
 				targetObj,
@@ -99,7 +99,7 @@ const resolveCollectedConnector = (
  *   onto the owner's center
  * @param geometryKeyRegistry - Per-canvas ObjectGeometryKeyRegistry; with it and the three
  *   above the route comes from the cache the renderer and viewport culling fill
- *   (resolveConnectorPointsCached), omitted = routed afresh
+ *   (readCachedConnectorPoints), omitted = routed afresh
  * @returns `[source, ...waypoints, target]`, a new array each call, whose point objects are
  *   shared with the renderer's cached route when all four registries are passed — copy a point
  *   before writing to it

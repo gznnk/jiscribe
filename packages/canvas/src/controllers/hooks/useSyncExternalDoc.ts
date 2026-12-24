@@ -9,7 +9,7 @@ import {
 } from "../../states/canvas/CanvasMapper";
 import type { CanvasState } from "../../states/canvas/CanvasState";
 import type { CanvasControllerState } from "../CanvasTypes";
-import { resolveDocSnapshot } from "../history/resolveDocSnapshot";
+import { readCachedSnapshotDoc } from "../history/readCachedSnapshotDoc";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 import type { createSelfSaveNonceTracker } from "./utils/createSelfSaveNonceTracker";
@@ -113,7 +113,11 @@ export const useSyncExternalDoc = ({
 			objectMapper,
 			objectContentResizer,
 			{
-				referenceDoc: resolveDocSnapshot(history.present, objectMapper, "file"),
+				referenceDoc: readCachedSnapshotDoc(
+					history.present,
+					objectMapper,
+					"file",
+				),
 				committedObjects: history.present.source.objects,
 				liveObjects: objects,
 				remeasure:
