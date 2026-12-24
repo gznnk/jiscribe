@@ -2,8 +2,8 @@ import type { OpenedCanvas } from "./CanvasFileTypes";
 import type { NestedCanvasState } from "../../states/objects/primitives/canvas/NestedCanvasState";
 import type { ObjectMapperRegistry } from "../../states/registry/ObjectMapperRegistry";
 import type { CanvasControllerState } from "../CanvasTypes";
+import { readCachedSnapshotDoc } from "../history/readCachedSnapshotDoc";
 import { recordHistoryIfNeeded } from "../history/recordHistoryIfNeeded";
-import { resolveDocSnapshot } from "../history/resolveDocSnapshot";
 
 /** Prefix of the coalesce key a run of edits in an opened canvas keeps in the file's history. */
 const OPENED_CANVAS_COALESCE_PREFIX = "openedCanvas";
@@ -28,7 +28,7 @@ export const recordOpenedCommit = (
 	const { recorded } = openedState.historyCoalesce;
 	const frame: NestedCanvasState = {
 		...(outer.objects[frameId] as NestedCanvasState),
-		doc: resolveDocSnapshot(
+		doc: readCachedSnapshotDoc(
 			openedState.history.present,
 			objectMapper,
 			"nested",

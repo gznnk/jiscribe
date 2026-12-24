@@ -25,7 +25,7 @@ export type VisualExtentRegistries = {
 	 * looping outside the owners is missed.
 	 */
 	objectExtraConnectPoints: Pick<ObjectExtraConnectPointsRegistry, "get">;
-	/** Lets a connector's path come from the cache the renderer fills (resolveConnectorPointsCached). */
+	/** Lets a connector's path come from the cache the renderer fills (readCachedConnectorPoints). */
 	objectGeometryKey: Pick<ObjectGeometryKeyRegistry, "get">;
 	/**
 	 * Resolves a line's stroke width and arrowheads as the renderer draws them,

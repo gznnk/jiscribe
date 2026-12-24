@@ -15,8 +15,8 @@ undo の履歴は、キャンバスが行き来できる、コミット済みの
 `controllers/history/` の下（このフォルダ）。誰が頼むかによらず、エントリを作る・読む・
 キャンバスを別のエントリへ移すもの:
 
-- `resolveDocSnapshot.ts` — コミット済みの状態から作るエントリ
-  （`createDocSnapshotFromState`）、Doc として読んだエントリ（`resolveDocSnapshot`）、
+- `createDocSnapshotFromState.ts` — コミット済みの状態から作るエントリ
+- `readCachedSnapshotDoc.ts` — Doc として読んだエントリ（`readCachedSnapshotDoc`）と、
   present を離れた後に持たれる形のエントリ（`dropDocCache`）
 - `recordHistoryIfNeeded.ts` — コミットした遷移のエントリを記録する。直前のエントリに
   まとめることもある

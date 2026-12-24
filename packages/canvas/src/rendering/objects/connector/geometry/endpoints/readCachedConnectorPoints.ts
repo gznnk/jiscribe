@@ -44,7 +44,8 @@ const entriesByOutlineRegistry = new WeakMap<
  * an owner reuse every route hanging off it.
  *
  * Only the latest answer per connector is kept, and it lives as long as the
- * connector object does.
+ * connector object does. A write in place to the connector or to an owner goes
+ * unnoticed; canvas states are never written in place.
  *
  * @param connectorState - The connector to resolve; its identity is the cache key
  * @param sourceObj - Owner of the source endpoint, compared by its geometry (readOwnerGeometry); null/undefined for a free endpoint or a missing owner
@@ -55,7 +56,7 @@ const entriesByOutlineRegistry = new WeakMap<
  * @param geometryKeyRegistry - Per-canvas ObjectGeometryKeyRegistry, read for the owners' state beyond their frame
  * @returns What resolveConnectorPoints returns, the same object as last time when nothing it reads has changed
  */
-export const resolveConnectorPointsCached = (
+export const readCachedConnectorPoints = (
 	connectorState: ConnectorState,
 	sourceObj: ObjectState | null | undefined,
 	targetObj: ObjectState | null | undefined,

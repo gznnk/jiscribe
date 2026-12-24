@@ -24,12 +24,12 @@ import { canvasToState } from "../../../states/canvas/CanvasMapper";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { NestedCanvasState } from "../../../states/objects/primitives/canvas/NestedCanvasState";
 import type { CanvasControllerState } from "../../CanvasTypes";
-import { resolveDocSnapshot } from "../../history/resolveDocSnapshot";
+import { readCachedSnapshotDoc } from "../../history/readCachedSnapshotDoc";
 import type { CanvasFileAction, CanvasFileState } from "../CanvasFileTypes";
 
 /** The document a save would write, and what the opened one resolves to. */
 const savedDocOf = (file: CanvasFileState): CanvasDoc =>
-	resolveDocSnapshot(
+	readCachedSnapshotDoc(
 		file.outer.history.present,
 		fileTestRegistries.objectMapper,
 		"file",

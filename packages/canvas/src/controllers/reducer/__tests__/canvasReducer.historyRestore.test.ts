@@ -12,10 +12,8 @@ import { rectDoc, twoRectsDoc } from "./support/fixtures";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { UndoCommand } from "../../commands/history/UndoCommand";
-import {
-	createDocSnapshotFromState,
-	resolveDocSnapshot,
-} from "../../history/resolveDocSnapshot";
+import { createDocSnapshotFromState } from "../../history/createDocSnapshotFromState";
+import { readCachedSnapshotDoc } from "../../history/readCachedSnapshotDoc";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 
 /**
@@ -138,7 +136,7 @@ describe("canvasReducer (integration)", () => {
 				}
 
 				const undone = runCommands(moved, "undo");
-				const saved = resolveDocSnapshot(
+				const saved = readCachedSnapshotDoc(
 					undone.history.present,
 					testReducerRegistries.objectMapper,
 					"file",

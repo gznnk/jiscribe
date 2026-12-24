@@ -10,10 +10,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { deepFreezeState } from "../../../controllers/__tests__/support/deepFreezeState";
 import type { CanvasControllerState } from "../../../controllers/CanvasTypes";
-import {
-	createDocSnapshotFromState,
-	resolveDocSnapshot,
-} from "../../../controllers/history/resolveDocSnapshot";
+import { createDocSnapshotFromState } from "../../../controllers/history/createDocSnapshotFromState";
+import { readCachedSnapshotDoc } from "../../../controllers/history/readCachedSnapshotDoc";
 import type { CanvasAction } from "../../../controllers/reducer/CanvasActions";
 import { createCanvasReducer } from "../../../controllers/reducer/canvasReducer";
 import { createInitialControllerState } from "../../../controllers/reducer/createInitialControllerState";
@@ -385,7 +383,11 @@ describe("canvasToStateReusing (property)", () => {
 				const present = isOpenedReference
 					? opened.history.present
 					: createDocSnapshotFromState(opened.history.present.source);
-				const referenceDoc = resolveDocSnapshot(present, objectMapper, "file");
+				const referenceDoc = readCachedSnapshotDoc(
+					present,
+					objectMapper,
+					"file",
+				);
 				if (!isOpenedReference) {
 					expect(referenceDoc).toEqual(
 						canvasToDoc(present.source, objectMapper, "file"),
@@ -521,7 +523,7 @@ const buildReusing = (
 	liveObjects: Readonly<Record<string, ObjectState>> = state.objects,
 ) =>
 	canvasToStateReusing(doc, objectMapper, objectContentResizer, {
-		referenceDoc: resolveDocSnapshot(
+		referenceDoc: readCachedSnapshotDoc(
 			state.history.present,
 			objectMapper,
 			"file",
@@ -534,7 +536,7 @@ const buildReusing = (
 	});
 
 const savedDocOf = (state: CanvasControllerState): CanvasDoc =>
-	resolveDocSnapshot(state.history.present, objectMapper, "file");
+	readCachedSnapshotDoc(state.history.present, objectMapper, "file");
 
 /** The saved doc with random external edits, read back as the host would. */
 const editExternally = (doc: CanvasDoc, random: () => number): CanvasDoc => {

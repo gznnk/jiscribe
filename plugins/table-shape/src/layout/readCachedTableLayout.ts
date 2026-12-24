@@ -42,6 +42,7 @@ const tableLayoutCache = new WeakMap<
  * outline placing one cell each through the same calculator, the controls laying
  * their strips beside the same table. A move or a rotation keeps the grid, so its
  * drag computes nothing; a drag that rewrites the grid computes once per move.
+ * A write in place to a track, a cell or their arrays goes unnoticed.
  *
  * @param source - The tracks, the cells and the rule width; matched by the identity of each, so a state spread from another with the grid untouched hits, and a source with no `columns` is computed every time
  * @returns The same layout object for the same four inputs, until writeTableLayoutCache replaces it or the measurement generation moves on

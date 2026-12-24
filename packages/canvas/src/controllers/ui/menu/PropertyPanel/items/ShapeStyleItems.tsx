@@ -32,7 +32,9 @@ const MIN_CORNER_RADIUS = 0;
 const MAX_CORNER_RADIUS = 999;
 
 /** The face of the selected shape. */
-const FillItemComponent: React.FC<BuiltinItemProps> = ({ onStyleIntent }) => {
+const FillItemComponent: React.FC<Pick<BuiltinItemProps, "onStyleIntent">> = ({
+	onStyleIntent,
+}) => {
 	const messages = useCanvasMessages();
 	const fill = useSelectionStyle("fill");
 
@@ -56,9 +58,9 @@ const FillItemComponent: React.FC<BuiltinItemProps> = ({ onStyleIntent }) => {
 export const FillItem = memo(FillItemComponent);
 
 /** How opaque the face is drawn, stated in percent over the document's 0..1. */
-const FillOpacityItemComponent: React.FC<BuiltinItemProps> = ({
-	onStyleIntent,
-}) => {
+const FillOpacityItemComponent: React.FC<
+	Pick<BuiltinItemProps, "onStyleIntent">
+> = ({ onStyleIntent }) => {
 	const messages = useCanvasMessages();
 	const fillOpacity = useSelectionStyle("fillOpacity");
 
@@ -89,9 +91,9 @@ const FillOpacityItemComponent: React.FC<BuiltinItemProps> = ({
 export const FillOpacityItem = memo(FillOpacityItemComponent);
 
 /** The stroke of the selected shape, or of the selected connector. */
-const StrokeColorItemComponent: React.FC<BuiltinItemProps> = ({
-	onStyleIntent,
-}) => {
+const StrokeColorItemComponent: React.FC<
+	Pick<BuiltinItemProps, "onStyleIntent">
+> = ({ onStyleIntent }) => {
 	const messages = useCanvasMessages();
 	const stroke = useSelectionStyle("stroke");
 
@@ -115,9 +117,9 @@ const StrokeColorItemComponent: React.FC<BuiltinItemProps> = ({
 export const StrokeColorItem = memo(StrokeColorItemComponent);
 
 /** How thick the stroke is drawn. 0 draws none. */
-const StrokeWidthItemComponent: React.FC<BuiltinItemProps> = ({
-	onStyleIntent,
-}) => {
+const StrokeWidthItemComponent: React.FC<
+	Pick<BuiltinItemProps, "onStyleIntent">
+> = ({ onStyleIntent }) => {
 	const messages = useCanvasMessages();
 	const strokeWidth = useSelectionStyle("strokeWidth");
 
@@ -148,7 +150,7 @@ const StrokeWidthItemComponent: React.FC<BuiltinItemProps> = ({
 export const StrokeWidthItem = memo(StrokeWidthItemComponent);
 
 /** Solid, dashed or dotted. An unset value draws solid, so that is what reads active. */
-const StrokeDashTypeItemComponent: React.FC<BuiltinItemProps> = () => {
+const StrokeDashTypeItemComponent: React.FC = () => {
 	const messages = useCanvasMessages();
 	const strokeDashType = useSelectionStyle("strokeDashType");
 	const dashType = selectionValueOr(
@@ -191,9 +193,9 @@ const StrokeDashTypeItemComponent: React.FC<BuiltinItemProps> = () => {
 export const StrokeDashTypeItem = memo(StrokeDashTypeItemComponent);
 
 /** How opaque the stroke is drawn, stated in percent over the document's 0..1. */
-const StrokeOpacityItemComponent: React.FC<BuiltinItemProps> = ({
-	onStyleIntent,
-}) => {
+const StrokeOpacityItemComponent: React.FC<
+	Pick<BuiltinItemProps, "onStyleIntent">
+> = ({ onStyleIntent }) => {
 	const messages = useCanvasMessages();
 	const strokeOpacity = useSelectionStyle("strokeOpacity");
 
@@ -227,7 +229,9 @@ const StrokeOpacityItemComponent: React.FC<BuiltinItemProps> = ({
 export const StrokeOpacityItem = memo(StrokeOpacityItemComponent);
 
 /** How far the corners are rounded. */
-const RadiusItemComponent: React.FC<BuiltinItemProps> = ({ onStyleIntent }) => {
+const RadiusItemComponent: React.FC<
+	Pick<BuiltinItemProps, "onStyleIntent">
+> = ({ onStyleIntent }) => {
 	const messages = useCanvasMessages();
 	const cornerRadius = useSelectionStyle("cornerRadius");
 

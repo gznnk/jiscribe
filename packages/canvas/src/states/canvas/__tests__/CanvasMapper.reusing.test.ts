@@ -7,7 +7,7 @@ import {
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { CanvasControllerState } from "../../../controllers/CanvasTypes";
-import { resolveDocSnapshot } from "../../../controllers/history/resolveDocSnapshot";
+import { readCachedSnapshotDoc } from "../../../controllers/history/readCachedSnapshotDoc";
 import { createInitialControllerState } from "../../../controllers/reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../controllers/registries/createCanvasRegistries";
 import type { ObjectState } from "../../objects/base/ObjectState";
@@ -85,7 +85,7 @@ const createDoc = (
 /** Builds `doc` reusing what `state` holds, as useSyncExternalDoc does. */
 const buildReusing = (state: CanvasControllerState, doc: CanvasDoc) =>
 	canvasToStateReusing(doc, objectMapper, objectContentResizer, {
-		referenceDoc: resolveDocSnapshot(
+		referenceDoc: readCachedSnapshotDoc(
 			state.history.present,
 			objectMapper,
 			"file",
@@ -190,7 +190,7 @@ describe("canvasToStateReusing", () => {
 			objectMapper,
 			objectContentResizer,
 			{
-				referenceDoc: resolveDocSnapshot(
+				referenceDoc: readCachedSnapshotDoc(
 					opened.history.present,
 					objectMapper,
 					"file",
