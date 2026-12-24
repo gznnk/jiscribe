@@ -136,4 +136,16 @@ describe("createNestedCanvasContentCache", () => {
 		expect(readWithoutRect(doc).rootIds).toEqual([]);
 		expect(readWithoutRect(doc).paddedContentBox).toBeNull();
 	});
+
+	// Canvases without a configuration share one bundle that is never let go, so
+	// entries kept by it would outlive them.
+	it("shares no entry between two readers of one registries bundle", () => {
+		const registries = createCanvasRegistries();
+		const doc = nestedDoc();
+		const first = createNestedCanvasContentCache(registries).readContent(doc);
+		const second = createNestedCanvasContentCache(registries).readContent(doc);
+
+		expect(second).not.toBe(first);
+		expect(second).toEqual(first);
+	});
 });
