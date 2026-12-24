@@ -4,6 +4,7 @@ import { resolveDocImage } from "./resolveDocImage";
 import { saveExportedImage } from "./saveExportedImage";
 import type { WebviewBridgeRegistry } from "./webviewBridgeRegistry";
 import { getCanvasWebviewHtml } from "./webviewHtml";
+import { isReadOnlyDocumentScheme } from "../readOnlyDocumentSchemes";
 import type {
 	ExtensionToWebviewMessage,
 	JiscribeDocType,
@@ -61,6 +62,8 @@ export interface CanvasWebviewChannel {
 	post(message: ExtensionToWebviewMessage): void;
 	/**
 	 * Post the document's current contents, the one message both editors send.
+	 * Marked `isReadOnlyDocument` from the document's URI scheme (see
+	 * isReadOnlyDocumentScheme).
 	 *
 	 * @param update - the contents to send: `data` as the docType prescribes
 	 *   (JSON text for every kind, empty when an image carries no source),
@@ -115,8 +118,12 @@ export function resolveCanvasWebview(
 		panel.webview.postMessage(message);
 	};
 
+	const isReadOnlyDocument = isReadOnlyDocumentScheme(
+		options.documentUri.scheme,
+	);
+
 	const postUpdate: CanvasWebviewChannel["postUpdate"] = (update) => {
-		post({ type: "update", ...update });
+		post({ type: "update", ...update, isReadOnlyDocument });
 	};
 
 	/**

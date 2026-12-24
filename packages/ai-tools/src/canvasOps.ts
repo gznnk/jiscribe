@@ -292,10 +292,10 @@ export type AiNewObject = { type: string } & AiAddObjectParams;
 /** One element of connect_many: the endpoint pair, anchors, arrowheads, label and route */
 export type AiConnectEntry = ConnectParams;
 
-/** One element of set_positions: an id and the absolute top-left it moves to */
+/** One element of set_positions: an id and the absolute top-left the box it occupies as drawn (rotation included) moves to */
 export type AiSetPositionEntry = SetPositionEntry;
 
-/** One element of resize_objects: an id and the size it takes, either axis optional */
+/** One element of resize_objects: an id and the size it takes, either axis optional — a shape's own before its rotation, a group's that of the box get_object_bounds reports */
 export type AiResizeObjectEntry = ResizeObjectEntry;
 
 /** One element of set_points_many: an id and the whole new outline, in world coordinates */
@@ -361,6 +361,14 @@ export type AiCanvasOpOutcome = {
 	 */
 	textMeasurement?: TextSlotMeasurement;
 };
+
+/**
+ * The smallest width and height in px the tools give a shape's box, creating it
+ * (`add_objects`) or resizing it (`resize_objects`). Below it a shape is drawn as a
+ * line or not at all and can hardly be selected; a host offering a tool of its own
+ * that sizes a box another way (by radii, say) derives its floor from this one.
+ */
+export const MIN_OBJECT_BOX_SIZE = 1;
 
 /**
  * How many characters of document JSON `describe_canvas` hands back before it is

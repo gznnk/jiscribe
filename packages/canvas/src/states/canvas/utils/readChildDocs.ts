@@ -1,5 +1,4 @@
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import type { ObjectDoc, ObjectType } from "@jiscribe/doc";
 
 /** What every node not holding children reads as, shared so a leaf allocates nothing. */
 const NO_CHILD_DOCS: readonly ObjectDoc[] = Object.freeze([]);

@@ -10,6 +10,7 @@ import { RectFeatures } from "../../model/objects/primitives/RectDoc";
 import { TextFeatures } from "../../model/objects/primitives/TextDoc";
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
+import { OVER_ARGUMENT_LIMIT } from "../../ops/__tests__/support/overArgumentLimit";
 import type { ObjectDocValidator } from "../../plugin/ObjectDocValidator";
 import { createDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
 import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
@@ -234,6 +235,7 @@ describe("validateDocKeys on the object itself", () => {
 	it.each([
 		["rect", RectFeatures, { x: 0, y: 0, width: 1, height: 1 }],
 		["poly", PolygonFeatures, { points: [{ x: 0, y: 0 }] }],
+		["route", ConnectorFeatures, { points: [{ x: 0, y: 0 }] }],
 		["point", TextFeatures, { x: 0, y: 0 }],
 		["none", GroupFeatures, {}],
 	])(
@@ -353,6 +355,24 @@ describe("validateDocKeys inside a keyed text", () => {
 		]);
 	});
 
+	it("reports more unknown names in one slot than a call can take as arguments", () => {
+		const runs = Array.from({ length: OVER_ARGUMENT_LIMIT }, () => ({
+			text: "a",
+			zz: 1,
+		}));
+
+		const diagnostics = validateWith(slottedFeatures, {
+			id: "s1",
+			type: "slotted",
+			text: { name: { text: runs } },
+		});
+
+		expect(diagnostics).toHaveLength(OVER_ARGUMENT_LIMIT);
+		expect(diagnostics[OVER_ARGUMENT_LIMIT - 1].path).toBe(
+			`root[0].text.name.text[${OVER_ARGUMENT_LIMIT - 1}].zz`,
+		);
+	});
+
 	it("reports a name inside a run of a row, the rows being arrays of their own", () => {
 		expect(
 			validateWith(slottedFeatures, {
@@ -436,6 +456,48 @@ describe("validateDocKeys inside a poly geometry", () => {
 				points: [{ x: 0, y: 0 }],
 			}),
 		).toEqual([]);
+	});
+});
+
+describe("validateDocKeys inside a poly geometry's handles", () => {
+	it("holds a vertex's handles as known names on a poly type", () => {
+		expect(
+			validateWith(PolygonFeatures, {
+				id: "p1",
+				type: "polygon",
+				points: [
+					{ x: 0, y: 0, handleOut: { x: 30, y: 0 } },
+					{ x: 100, y: 0, handleIn: { x: -30, y: 0 } },
+					{ x: 50, y: 80 },
+				],
+			}),
+		).toEqual([]);
+	});
+
+	it("reports a name inside a handle, located at its position", () => {
+		expect(
+			keyPathsOf(
+				validateWith(PolygonFeatures, {
+					id: "p1",
+					type: "polygon",
+					points: [
+						{ x: 0, y: 0, handleOut: { x: 30, y: 0, z: 1 } },
+						{ x: 100, y: 0 },
+						{ x: 50, y: 80 },
+					],
+				}),
+			),
+		).toEqual([["points", 0, "handleOut", "z"]]);
+	});
+
+	it("reports a connector vertex's handle as unknown, its vertices taking no curve", () => {
+		expect(
+			keyPathsOf(
+				connectorDiagnostics({
+					points: [{ x: 0, y: 0, handleIn: { x: 1, y: 1 } }],
+				}),
+			),
+		).toEqual([["points", 0, "handleIn"]]);
 	});
 });
 

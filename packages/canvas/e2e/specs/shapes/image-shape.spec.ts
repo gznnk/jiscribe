@@ -7,11 +7,12 @@ import type { CanvasDriver } from "../../support/CanvasDriver";
 /**
  * The `image` shape's two halves, which only a real browser has: the host
  * resolver returning a Blob, and the export inlining the bytes. The harness
- * resolves `ok.png` and rejects everything else (see e2e/harness/main.tsx), so
- * both a file that arrives and one that does not are on the one canvas.
+ * resolves `ok.png` to a PNG and `broken.png` to bytes that are no image, and
+ * rejects everything else (see e2e/harness/main.tsx), so a file that draws, one
+ * that arrives undrawable and one that does not arrive are on the one canvas.
  *
- * The shape has no toolbar entry, so the pair is injected through the harness's
- * doc hook.
+ * The shape has no toolbar entry, so the three are injected through the
+ * harness's doc hook.
  */
 
 /** The global mountPluginHarness publishes the default page's handle on. */
@@ -41,6 +42,15 @@ const docText = JSON.stringify({
 			height: 120,
 			src: "nope.png",
 		},
+		{
+			id: "broken-image",
+			type: "image",
+			x: 690,
+			y: 200,
+			width: 200,
+			height: 120,
+			src: "broken.png",
+		},
 	],
 });
 
@@ -60,6 +70,7 @@ const loadDoc = async (canvas: CanvasDriver): Promise<void> => {
 	}, docText);
 	await expect(canvas.objectById("good-image")).toHaveCount(1);
 	await expect(canvas.objectById("missing-image")).toHaveCount(1);
+	await expect(canvas.objectById("broken-image")).toHaveCount(1);
 };
 
 const readCanvasHandle = (
@@ -97,6 +108,24 @@ test.describe("image shape", () => {
 		await expect(
 			canvas.page.locator('image[data-image-src="nope.png"]'),
 		).toHaveCount(0);
+	});
+
+	test("draws a placeholder for a file that arrives but is no image", async ({
+		canvas,
+	}) => {
+		await loadDoc(canvas);
+
+		await expect(imageStatusOf(canvas, "broken-image")).toHaveAttribute(
+			"data-image-status",
+			"error",
+		);
+		await expect(
+			canvas.page.locator('image[data-image-src="broken.png"]'),
+		).toHaveCount(0);
+		// The placeholder's "no image" mark, which only a placeholder draws.
+		await expect(
+			imageStatusOf(canvas, "broken-image").locator("> path"),
+		).toHaveCount(1);
 	});
 
 	test("exports the bytes themselves, never the blob URL", async ({

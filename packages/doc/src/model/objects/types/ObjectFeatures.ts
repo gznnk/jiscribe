@@ -13,8 +13,21 @@ export type ObjectFeatures = {
 	type: ObjectType;
 	/** Which coordinate fields the doc carries (see GeometryType). */
 	geometry: GeometryType;
-	/** Position, rotation, and flip transformation (TransformDoc) */
-	transform?: boolean;
+	/**
+	 * Which transform fields the type carries, and so whether it is turned and
+	 * flipped; read it through readTransformFeatures, never on its own.
+	 *
+	 * - `turnAndFlip`: the doc carries `rotation` / `flipX` / `flipY`, the state
+	 *   `rotation` / `scaleX` / `scaleY`, and the object is turned and flipped by
+	 *   them. A type without it is never turned or flipped: its state carries
+	 *   none of the three, the canvas reads it as unturned, and for a geometry
+	 *   other than `"poly"`, `"route"` and `"none"` a selection or a group holding
+	 *   it at any depth is neither turned nor flipped (isUnturnableFrame).
+	 * - `aspectLock`: the doc and the state carry `lockAspectRatio`, which a resize
+	 *   honours.
+	 * - `true` declares both; omitted, `false` or `{}` declares neither.
+	 */
+	transform?: boolean | { turnAndFlip?: boolean; aspectLock?: boolean };
 	/** Stroke/border styling (StrokeStyleDoc) */
 	stroke?: boolean;
 	/** Fill/background styling (FillStyleDoc) */
@@ -47,7 +60,7 @@ export type ObjectFeatures = {
 	children?: boolean;
 };
 
-/** Boolean flag keys of ObjectFeatures (excludes the structural `type` / `geometry`). */
+/** Boolean flag keys of ObjectFeatures (excludes the structural `type` / `geometry`, and `transform`, which takes an object form as well). */
 export type ObjectFeatureFlag = {
 	[K in keyof ObjectFeatures]-?: ObjectFeatures[K] extends boolean | undefined
 		? K

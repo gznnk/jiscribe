@@ -1,5 +1,4 @@
-import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import type { ExtraConnectPoint, ObjectType } from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";

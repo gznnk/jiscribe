@@ -14,20 +14,35 @@ import { selectors, type ToolTitle } from "../../support/selectors";
  *
  * Drawing mode on/off is observed through each tool button's cursor: only the button of
  * the preset being drawn gets cursor: crosshair (isActive), inactive ones fall back to
- * grab (the style contract of StencilLibraryStyled).
+ * grab (the style contract of StencilLibraryStyled). While a drag is open the canvas
+ * root's drag cursor lock (useDragCursorLock) overrides every descendant's cursor, so
+ * the button's own cursor is read with the lock lifted for that one read.
  *
  * Core supplies no click-placed shape of its own, so Pin comes from the harness's
  * test-only plugin (e2e/plugins/specShapesPlugin).
  */
 
-/** Computed cursor of a tool button. crosshair = drawing mode on / grab = off. */
+/**
+ * Computed cursor of a tool button, as its own style sets it: crosshair = drawing mode
+ * on / grab = off. An open drag's cursor lock on an ancestor is lifted and put back
+ * within the same synchronous read, so the page never renders without it.
+ */
 async function toolCursor(
 	canvas: CanvasDriver,
 	tool: ToolTitle,
 ): Promise<string> {
-	return canvas.page
-		.locator(selectors.toolButton(tool))
-		.evaluate((el) => getComputedStyle(el).cursor);
+	return canvas.page.locator(selectors.toolButton(tool)).evaluate((el) => {
+		const lockedRoot = el.closest("[data-drag-cursor]");
+		if (!lockedRoot) {
+			return getComputedStyle(el).cursor;
+		}
+		lockedRoot.removeAttribute("data-drag-cursor");
+		try {
+			return getComputedStyle(el).cursor;
+		} finally {
+			lockedRoot.setAttribute("data-drag-cursor", "");
+		}
+	});
 }
 
 /** Screen center of a tool button (boundingBox returns screen coordinates). */

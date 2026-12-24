@@ -1,10 +1,6 @@
 import type { Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
-import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
-import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
-import { createDocOps } from "../createDocOps";
-import { DocOperationError } from "../errors";
 import {
 	docOps,
 	emptyDoc,
@@ -21,7 +17,11 @@ import {
 	slantedDefinition,
 	tippedDefinition,
 } from "./support/pluginFixtures";
+import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
+import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import { calcLabelTextRegion } from "../../rules/text/label/calcLabelTextRegion";
+import { createDocOps } from "../createDocOps";
+import { DocOperationError } from "../errors";
 
 describe("layoutObjects", () => {
 	/** Three boxes scattered out of order, joined a → b → c with ends on arbitrary points. */

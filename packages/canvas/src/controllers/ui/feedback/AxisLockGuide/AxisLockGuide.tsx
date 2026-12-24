@@ -3,18 +3,16 @@ import { memo } from "react";
 import { theme } from "../../../../foundation/theme/themeTokens";
 import type { Viewport } from "../../../../rendering/Viewport";
 import type { AxisLockFeedback } from "../../../CanvasTypes";
+import { calcGuideStroke } from "../utils/guideStroke";
 
 type AxisLockGuideProps = {
 	axisLockFeedback: AxisLockFeedback | null;
 	viewport: Viewport;
 };
 
-// Match the appearance of the snap guides (SnapGuides)
-const STROKE_WIDTH = 1;
-const STROKE_DASHARRAY = "4, 3";
-
 /**
- * Axis-lock guide lines for Shift drag.
+ * Axis-lock guide lines for a Shift drag, or for the rubber band of a path being
+ * placed with Shift held.
  * Draws lines across the whole viewport indicating the axis along which
  * movement is allowed.
  * - x (vertical line): shown when locked to X (vertical movement)
@@ -35,6 +33,7 @@ const AxisLockGuideComponent: React.FC<AxisLockGuideProps> = ({
 	const right = minX + width / zoom;
 	const top = minY;
 	const bottom = minY + height / zoom;
+	const { strokeWidth, strokeDasharray } = calcGuideStroke(zoom);
 
 	const { x, y } = axisLockFeedback;
 
@@ -47,8 +46,8 @@ const AxisLockGuideComponent: React.FC<AxisLockGuideProps> = ({
 					y1={top}
 					x2={x}
 					y2={bottom}
-					strokeWidth={STROKE_WIDTH}
-					strokeDasharray={STROKE_DASHARRAY}
+					strokeWidth={strokeWidth}
+					strokeDasharray={strokeDasharray}
 					pointerEvents="none"
 					// The color may hold var(--jiscribe-*), so it is applied via style.
 					style={{ stroke: theme.handleAccent }}
@@ -61,8 +60,8 @@ const AxisLockGuideComponent: React.FC<AxisLockGuideProps> = ({
 					y1={y}
 					x2={right}
 					y2={y}
-					strokeWidth={STROKE_WIDTH}
-					strokeDasharray={STROKE_DASHARRAY}
+					strokeWidth={strokeWidth}
+					strokeDasharray={strokeDasharray}
 					pointerEvents="none"
 					// The color may hold var(--jiscribe-*), so it is applied via style.
 					style={{ stroke: theme.handleAccent }}

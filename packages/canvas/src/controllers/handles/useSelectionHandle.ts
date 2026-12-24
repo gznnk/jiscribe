@@ -7,6 +7,7 @@ import {
 	selectRequestedIds,
 	type RequestedSelection,
 } from "../selection/writers/selectRequestedIds";
+import { isPreviewing } from "../utils/uiState/previewState";
 
 /**
  * Imperative selection API exposed on the `selection` namespace of the Canvas
@@ -27,7 +28,8 @@ export type CanvasSelectionHandle = {
 	 *   can only be selected on its own, so one asked for together with anything
 	 *   else is dropped
 	 * @returns What was applied and which requested ids were dropped
-	 *   (see {@link RequestedSelection}); unknown ids never throw
+	 *   (see {@link RequestedSelection}); unknown ids never throw. In preview
+	 *   nothing is applied and every requested id is reported as dropped
 	 */
 	select(ids: readonly string[]): RequestedSelection;
 };
@@ -52,7 +54,11 @@ export const useSelectionHandle = (
 			},
 			select: (ids) => {
 				dispatch({ type: "SET_SELECTION", ids });
-				// The reducer resolves the same way, so this is what will be applied.
+				// The reducer resolves the same way, refusal in preview included, so
+				// this is what will be applied.
+				if (isPreviewing(canvasStateRef.current)) {
+					return { selectedIds: [], ignoredIds: [...new Set(ids)] };
+				}
 				return selectRequestedIds(ids, canvasStateRef.current.objects);
 			},
 		}),

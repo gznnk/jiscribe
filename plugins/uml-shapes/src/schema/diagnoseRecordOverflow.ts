@@ -1,4 +1,7 @@
-import type { ObjectDocOverflowDiagnoser, TextSlot } from "@jiscribe/doc";
+import type {
+	ObjectDocOverflowDiagnoser,
+	TextSlot,
+} from "@jiscribe/canvas-sdk/doc";
 import { roundToDecimal } from "@jiscribe/geometry";
 
 import { calcRecordContentHeight } from "./calcRecordContentHeight";

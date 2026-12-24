@@ -1,13 +1,15 @@
-import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
-import type { ConnectPointId } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import type {
+	ExtraConnectPoint,
+	ConnectPointId,
+	GeometryType,
+} from "@jiscribe/doc";
 import {
 	calcConnectPoint,
 	calcExtraConnectPoint,
 	calcOutwardVector,
-	type AnchorFrame,
-} from "@jiscribe/doc/rules/connector/calcConnectPoint";
+} from "@jiscribe/doc";
 import { calcNonZeroSign, degreesToRadians } from "@jiscribe/geometry";
-import type { Point, Rect } from "@jiscribe/geometry";
+import type { Point, Rect, TransformedFrame } from "@jiscribe/geometry";
 import { memo } from "react";
 
 import { useCanvasTheme } from "../../../../foundation/theme/CanvasThemeContext";
@@ -27,11 +29,13 @@ type ConnectionAnchorsProps = {
 	 * The object ID that owns these anchors.
 	 */
 	objectId: string;
+	/** The frame of the shape to show connection anchors for, as it is drawn (readTransformedFrame). */
+	frame: TransformedFrame;
 	/**
-	 * The shape to show connection anchors for: its frame, and the features that
-	 * place the dots on an ellipse's arc when no outline polygon is given.
+	 * The type's `features.geometry`, which places the dots on an ellipse's arc
+	 * when no outline polygon is given; undefined reads as a rectangle.
 	 */
-	frame: AnchorFrame;
+	geometry: GeometryType | undefined;
 	/**
 	 * The shape's local outline polygon (from ObjectOutlineRegistry). When present,
 	 * the anchor dots sit on the true edge instead of the bounding box.
@@ -55,6 +59,13 @@ type ConnectionAnchorsProps = {
 	 */
 	connectionAnchors?: ResolvedConnectionAnchors | null;
 	/**
+	 * How far the shape's border reaches outside its edge, in world units
+	 * (resolveBorderOutset); added to every dot's distance, so the dots stand off
+	 * the border's outer side.
+	 * @default 0
+	 */
+	borderOutset?: number;
+	/**
 	 * Zoom level for adjusting handle sizes.
 	 * @default 1
 	 */
@@ -76,10 +87,12 @@ type ConnectionAnchorsProps = {
 const ConnectionAnchorsComponent: React.FC<ConnectionAnchorsProps> = ({
 	objectId,
 	frame,
+	geometry,
 	outline,
 	anchorRegion,
 	extraConnectPoints,
 	connectionAnchors,
+	borderOutset = 0,
 	zoom = 1,
 }) => {
 	const { rotation, scaleX, scaleY } = frame;
@@ -90,7 +103,9 @@ const ConnectionAnchorsComponent: React.FC<ConnectionAnchorsProps> = ({
 	const adjustedStrokeWidth = handleDimensions.anchorStrokeWidth / zoom;
 	const resolveAdjustedOffset = (anchorId: string): number =>
 		(connectionAnchors?.[anchorId]?.offset ??
-			handleDimensions.connectionAnchorOffset) / zoom;
+			handleDimensions.connectionAnchorOffset) /
+			zoom +
+		borderOutset;
 	const topOffset = resolveAdjustedOffset("topCenter");
 	const rightOffset = resolveAdjustedOffset("rightCenter");
 	const bottomOffset = resolveAdjustedOffset("bottomCenter");
@@ -99,7 +114,7 @@ const ConnectionAnchorsComponent: React.FC<ConnectionAnchorsProps> = ({
 	// Anchors sit where a connector would attach (outline + anchor region aware);
 	// the outward-normal offset below is applied on top.
 	const edgePoint = (connectPointId: ConnectPointId): Point =>
-		calcConnectPoint(frame, connectPointId, outline, anchorRegion);
+		calcConnectPoint(frame, connectPointId, geometry, outline, anchorRegion);
 
 	const topEdge = edgePoint("topCenter");
 	const rightEdge = edgePoint("rightCenter");

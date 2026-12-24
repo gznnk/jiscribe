@@ -90,7 +90,8 @@ export const selectors = {
 	 * The toolbar itself: the full-width bar while the chrome is expanded, the
 	 * only element of it carrying data-kind / data-id. While collapsed it is two
 	 * pills instead, each carrying the same pair, so this matches both of them;
-	 * scope to one with `toolbarPill`.
+	 * scope to one with `toolbarPill`. Absent in preview, where only the exit
+	 * (`previewExit`) is drawn.
 	 */
 	toolbar: TOOLBAR,
 
@@ -101,6 +102,13 @@ export const selectors = {
 	 */
 	toolbarPill: (edge: "start" | "end") =>
 		`${TOOLBAR}[data-testid="toolbar-pill:${edge}"]`,
+
+	/**
+	 * The way out of the preview the toolbar's toggle entered, drawn in place of
+	 * every chrome while it lasts: one button carrying its own data-kind /
+	 * data-id / data-action. Absent in the host's `viewOnly` preview.
+	 */
+	previewExit: '[data-kind="menu"][data-id="preview-exit"]',
 
 	/**
 	 * The stencil bar itself. Its own element carries data-kind / data-id, as
@@ -229,6 +237,13 @@ export const selectors = {
 	sidebarsToggle: `${TOOLBAR} [data-action="command:toggleSidebars"]`,
 
 	/**
+	 * Toolbar toggle entering preview, on the bar or in a pill, unpressed
+	 * (aria-pressed="false"). Absent in preview, where the toolbar is not
+	 * drawn; leave through `previewExit`.
+	 */
+	previewToggle: `${TOOLBAR} [data-action="command:togglePreview"]`,
+
+	/**
 	 * Toolbar toggle that opens and closes the properties sidebar, carrying the
 	 * open state on aria-expanded. Scoped to the toolbar so it does not also match
 	 * the panel's own close button, which routes through the same command.
@@ -267,7 +282,7 @@ export const selectors = {
 	propertyPanelDocumentSet: (property: string, value: string) =>
 		`${PROPERTY_PANEL} [data-action="doc:${property}:${value}"]`,
 
-	/** A command button inside the sidebar (the Arrange section's stacking-order and grouping buttons; the Tidy up section's auto layout and redraw buttons). */
+	/** A command button inside the sidebar (the Arrange section's stacking-order, align, distribute and grouping buttons; the Tidy up section's auto layout and redraw buttons). */
 	propertyPanelCommand: (commandId: string) =>
 		`${PROPERTY_PANEL} [data-action="command:${commandId}"]`,
 
@@ -361,7 +376,7 @@ export const selectors = {
 			? `[data-id="transform"][data-action="rotation"]`
 			: `[data-id="transform"][data-action="resize:${handle}"]`,
 
-	/** Connector creation anchor, drawn 20px outside the edge midpoint unless its type declares another distance. */
+	/** Connector creation anchor, drawn 20 screen px out from the outer side of the border at the edge midpoint unless its type declares another distance. */
 	createAnchor: (anchorId: AnchorId) => `[data-action="anchor:${anchorId}"]`,
 
 	/** The floating ObjectMenu container itself, not the buttons inside. */
@@ -405,7 +420,7 @@ export const selectors = {
 	/** The editor shown while editing text; the surface typed into is the contenteditable div inside it. */
 	textEditor: '[data-testid="text-editor"]',
 
-	/** Every context-menu item, command and callback alike; used to test for appearance. */
+	/** The context menu and every item in it, command and callback alike; used to test for appearance. */
 	contextMenuAny:
 		'[data-id="context-menu"], [data-testid^="context-menu-callback:"]',
 

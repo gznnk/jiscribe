@@ -10,11 +10,11 @@ import {
 } from "../../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
+import { createTextSlotPartKindDefinition } from "../../../../parts/kinds/textSlotPartKind";
+import { createVertexPartKindDefinition } from "../../../../parts/kinds/vertexPartKind";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../../../selection/__tests__/support/vertexPartSelection";
 import type { ObjectPartSelection } from "../../../../selection/CanvasSelection";
-import { createTextSlotPartKindDefinition } from "../../../../selection/partKinds/textSlotPartKind";
-import { createVertexPartKindDefinition } from "../../../../selection/partKinds/vertexPartKind";
 import { selectPartByClick } from "../selectPartByClick";
 
 /** A record-like shape: multiple text slots, declared via features.text = "slots". */

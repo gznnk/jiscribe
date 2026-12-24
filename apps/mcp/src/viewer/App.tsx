@@ -20,6 +20,10 @@
 // the AI looks through (?headless=1). The headless one has nobody to close it, so
 // it is the one page that closes itself when the host stays unreachable, or when
 // the canvas it exists to draw has thrown.
+//
+// It is also the drawer (?headless=1&drawer=1): a headless window the host sends
+// no file and asks only to draw a document into an image, which it does off the
+// screen (./drawDocOffScreen).
 
 import {
 	applyHandleOp,
@@ -39,6 +43,7 @@ import type { CSSProperties } from "react";
 import { CanvasErrorBoundary } from "./CanvasErrorBoundary";
 import { CanvasSurface } from "./CanvasSurface";
 import { DRAG_RELEASE_WAIT_MS } from "./dragReleaseWait";
+import { drawDocOffScreen } from "./drawDocOffScreen";
 import { exportCanvasImage } from "./exportCanvasImage";
 import { requestHostAction } from "./files";
 import { isDocEditingDrag } from "./isDocEditingDrag";
@@ -53,8 +58,10 @@ import {
 } from "./useCanvasHostSocket";
 import { useDocSync, type WorkInHand } from "./useDocSync";
 import { viewerTheme } from "./viewerTheme";
+import { createViewOnlySwitch } from "./viewOnlySwitch";
 import {
 	DRAWN_REVISION_WAIT_MS,
+	isDrawerViewerSearch,
 	isHeadlessViewerSearch,
 	type ViewerOp,
 } from "../shared/canvasHostProtocol";
@@ -109,14 +116,24 @@ const DRAWN_REVISION_POLL_MS = 50;
 /** What Ctrl+S is answered with, in place of the browser's save dialog */
 const AUTO_SAVE_NOTICE = "変更は自動で保存されます";
 
+/** What the notice says when view-only was put on over a drag held past the wait */
+const VIEW_ONLY_DRAG_DROPPED_NOTICE =
+	"閲覧専用に切り替わったため、ドラッグ中の操作は取り消されました";
+
 /** What the notice says when the host did not carry an action out, per action */
 const HOST_ACTION_FAILED_NOTICES: Record<HostActionName, string> = {
 	openFile: "ファイルを開くダイアログを出せませんでした",
 	quit: "終了できませんでした",
 };
 
-/** Whether this window is the AI's eye rather than one a person is looking at */
+/**
+ * Whether this window is one nobody looks at: the AI's eye, or the drawer, whose
+ * URL carries the headless query too
+ */
 const isHeadlessWindow = isHeadlessViewerSearch(window.location.search);
+
+/** Whether this window is the drawer rather than a viewer */
+const isDrawerWindow = isDrawerViewerSearch(window.location.search);
 
 const EXTERNAL_URL_PATTERN = /^https?:\/\//i;
 
@@ -130,6 +147,10 @@ export function App() {
 	// Stacked, so that a warning is not pushed out by the next Ctrl+S before it has
 	// been read
 	const [notices, setNotices] = useState<Notice[]>([]);
+	// What the host last asked for once it is on the canvas; see ./viewOnlySwitch
+	// for when that is
+	const [isViewOnly, setIsViewOnly] = useState(false);
+	const [viewOnlySwitch] = useState(createViewOnlySwitch);
 
 	// Each notice's own timer, by its id
 	const noticeTimersRef = useRef(new Map<number, number>());
@@ -300,7 +321,8 @@ export function App() {
 
 	/**
 	 * Answers the queries about the drawn result. Capture and export carry an
-	 * image rather than text, so each has a path of its own
+	 * image rather than text, so each has a path of its own. A drawDoc has nothing
+	 * to do with the canvas on screen, so it is answered before any wait for it
 	 */
 	const runHandleOp = useCallback(
 		async (
@@ -308,6 +330,9 @@ export function App() {
 			expectedRevision: string | undefined,
 		): Promise<ViewerOpOutcome> => {
 			try {
+				if (op.kind === "drawDoc") {
+					return await drawDocOffScreen(op);
+				}
 				if (expectedRevision !== undefined) {
 					const notDrawnReason = await waitForDrawnRevision(expectedRevision);
 					if (notDrawnReason !== null) {
@@ -389,10 +414,48 @@ export function App() {
 		[showNotice],
 	);
 
+	/**
+	 * Takes the view-only state a doc frame carried. Turning it on cancels a drag
+	 * under way, so it waits as a flush does for the drag to be let go and
+	 * committed; one held past the wait is cancelled, and said so in a notice
+	 */
+	const handleViewOnly = useCallback(
+		(isViewOnlyAsked: boolean): void => {
+			const step = viewOnlySwitch.receive(isViewOnlyAsked);
+			if (step.kind === "turn-off") {
+				setIsViewOnly(false);
+				return;
+			}
+			if (step.kind === "none") {
+				return;
+			}
+			void (async () => {
+				await waitForDragRelease();
+				await waitForCanvasCommit();
+				if (!viewOnlySwitch.isTurnOnStillWanted(step.waitId)) {
+					return;
+				}
+				if (readWorkInHand() === "drag") {
+					showNotice(VIEW_ONLY_DRAG_DROPPED_NOTICE, "warning");
+				}
+				setIsViewOnly(true);
+			})();
+		},
+		[
+			readWorkInHand,
+			showNotice,
+			viewOnlySwitch,
+			waitForCanvasCommit,
+			waitForDragRelease,
+		],
+	);
+
 	const { isConnected, hostSession, sendEditsDropped } = useCanvasHostSocket({
 		isHeadlessWindow,
+		isDrawerWindow,
 		onDocFrame: applyIncomingDoc,
 		onDocError: applyDocError,
+		onViewOnly: handleViewOnly,
 		onCloseViewer: closeWindow,
 		onFlushEdits: flushEditsForHost,
 		onHandleOp: runHandleOp,
@@ -420,10 +483,15 @@ export function App() {
 		[showNotice],
 	);
 
+	// The AI's eye has to keep selecting for select_objects / capture_canvas, so a
+	// headless window never shows view-only
+	const isCanvasViewOnly = isViewOnly && !isHeadlessWindow;
+
 	// Ctrl+S is a person asking to save what is already saving itself. Left to the
 	// browser it opens the save dialog, which would write a copy of the page rather
 	// than the canvas, so it is taken over: the buffered edits go out now, and the
-	// notice says the edits did not need the keystroke
+	// notice says the edits did not need the keystroke (not said while view-only,
+	// where there is nothing to edit)
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent): void => {
 			if (
@@ -439,7 +507,7 @@ export function App() {
 				// there is nothing to say, and edits waiting for a gesture to end are
 				// saved once it has; saying it is saved on top of any of them would be
 				// the opposite of the truth
-				if (isSaved) {
+				if (isSaved && !isCanvasViewOnly) {
 					showNotice(AUTO_SAVE_NOTICE, "info");
 				}
 			});
@@ -448,7 +516,7 @@ export function App() {
 		return () => {
 			window.removeEventListener("keydown", handleKeyDown);
 		};
-	}, [flushPendingSave, showNotice]);
+	}, [flushPendingSave, isCanvasViewOnly, showNotice]);
 
 	useEffect(() => {
 		const noticeTimers = noticeTimersRef.current;
@@ -489,6 +557,7 @@ export function App() {
 					relPath={openPath}
 					docLoadId={calcDocLoadId(openDoc)}
 					isConnected={isConnected}
+					isViewOnly={isCanvasViewOnly}
 					hostSession={hostSession}
 					onHostAction={handleHostAction}
 					onCommit={handleCommit}

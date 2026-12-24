@@ -1,4 +1,7 @@
-import { validatePolyFields } from "./validatePolyFields";
+import {
+	validatePolyFields,
+	validateWaypointFields,
+} from "./validatePolyFields";
 import type { GeometryType } from "../../model/objects/types/GeometryType";
 import { GEOMETRY_SIZE_MIN } from "../../model/objects/types/GeometryType";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
@@ -27,39 +30,81 @@ const validateExtent: GeometryFieldValidator = (o, path, key) =>
 	validateRequiredNumber(o, path, key, GEOMETRY_SIZE_MIN);
 
 /**
+ * A rect's height. A type whose box holds its text may leave it out, the height
+ * then following the text (see supportsAutoHeight); every other type owes one.
+ */
+const validateRectHeight: GeometryFieldValidator = (
+	o,
+	path,
+	key,
+	autoHeight,
+) =>
+	autoHeight
+		? validateOptionalNumber(o, path, key, GEOMETRY_SIZE_MIN)
+		: validateRequiredNumber(o, path, key, GEOMETRY_SIZE_MIN);
+
+/** One geometry field: its check, and whether it holds the geometry's size. */
+type GeometryField = {
+	/** The check the field's value goes through. */
+	validate: GeometryFieldValidator;
+	/** Whether the field is an extent (a width, a height, a radius), bounded by `GEOMETRY_SIZE_MIN`. */
+	isExtent: boolean;
+};
+
+const COORDINATE_FIELD: GeometryField = {
+	validate: validateCoordinate,
+	isExtent: false,
+};
+
+const EXTENT_FIELD: GeometryField = {
+	validate: validateExtent,
+	isExtent: true,
+};
+
+/**
  * The coordinate fields each geometry holds, keyed by field name so that the one
- * declaration answers both what to validate and which names the geometry occupies
- * (see {@link collectGeometryKeys}). One entry per GeometryType, so a geometry
+ * declaration answers what to validate, which names the geometry occupies
+ * (see {@link collectGeometryKeys}) and which of them hold its size (see
+ * {@link collectGeometryExtentKeys}). One entry per GeometryType, so a geometry
  * added to the union has to declare its fields here. `point` stores a position
  * only: its box comes from the content, so the doc has no width/height to check.
  * The insertion order is the order the diagnostics come out in.
  */
-const geometryFieldValidators: Record<
+const geometryFields: Record<
 	GeometryType,
-	Readonly<Record<string, GeometryFieldValidator>>
+	Readonly<Record<string, GeometryField>>
 > = {
 	none: {},
 	rect: {
-		x: validateCoordinate,
-		y: validateCoordinate,
-		width: validateExtent,
-		// A type whose box holds its text may leave the height out, the height then
-		// following the text (see supportsAutoHeight); every other type owes one.
-		height: (o, path, key, autoHeight) =>
-			autoHeight
-				? validateOptionalNumber(o, path, key, GEOMETRY_SIZE_MIN)
-				: validateRequiredNumber(o, path, key, GEOMETRY_SIZE_MIN),
+		x: COORDINATE_FIELD,
+		y: COORDINATE_FIELD,
+		width: EXTENT_FIELD,
+		height: { validate: validateRectHeight, isExtent: true },
 	},
 	ellipse: {
-		cx: validateCoordinate,
-		cy: validateCoordinate,
-		rx: validateExtent,
-		ry: validateExtent,
+		cx: COORDINATE_FIELD,
+		cy: COORDINATE_FIELD,
+		rx: EXTENT_FIELD,
+		ry: EXTENT_FIELD,
 	},
-	poly: { points: (o, path) => validatePolyFields(o, path) },
+	// The built-in poly and route types check their own vertices, and a plugin's
+	// type declares neither (checkPluginObjectDefinition); the entries still name
+	// the field each geometry occupies.
+	poly: {
+		points: {
+			validate: (o, path) => validatePolyFields(o, path, 2),
+			isExtent: false,
+		},
+	},
+	route: {
+		points: {
+			validate: (o, path) => validateWaypointFields(o, path),
+			isExtent: false,
+		},
+	},
 	point: {
-		x: validateCoordinate,
-		y: validateCoordinate,
+		x: COORDINATE_FIELD,
+		y: COORDINATE_FIELD,
 	},
 };
 
@@ -72,7 +117,23 @@ const geometryFieldValidators: Record<
  */
 export const collectGeometryKeys = (
 	geometry: GeometryType,
-): readonly string[] => Object.keys(geometryFieldValidators[geometry]);
+): readonly string[] => Object.keys(geometryFields[geometry]);
+
+/**
+ * The doc fields that hold a geometry's size: a rect's `width` / `height`, an
+ * ellipse's `rx` / `ry`.
+ *
+ * @param geometry - The type's `features.geometry`; `"none"`, `"poly"`, `"route"`
+ *   and `"point"` store no size of their own and yield an empty array. A rect's
+ *   `height` is listed even though an auto-height type may leave it out
+ * @returns The names in declaration order, a fresh array
+ */
+export const collectGeometryExtentKeys = (
+	geometry: GeometryType,
+): readonly string[] =>
+	Object.entries(geometryFields[geometry])
+		.filter(([, field]) => field.isExtent)
+		.map(([key]) => key);
 
 /**
  * Validates the coordinate fields `features.geometry` requires.
@@ -90,6 +151,6 @@ export const validateGeometryFields = (
 	geometry: GeometryType,
 	autoHeight: boolean,
 ): SemanticDiagnostic[] =>
-	Object.entries(geometryFieldValidators[geometry]).flatMap(([key, validate]) =>
-		validate(o, path, key, autoHeight),
+	Object.entries(geometryFields[geometry]).flatMap(([key, field]) =>
+		field.validate(o, path, key, autoHeight),
 	);

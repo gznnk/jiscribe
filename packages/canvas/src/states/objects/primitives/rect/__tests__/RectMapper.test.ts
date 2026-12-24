@@ -1,4 +1,4 @@
-import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/RectDoc";
+import type { RectDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { rectToDoc, rectToState } from "../RectMapper";

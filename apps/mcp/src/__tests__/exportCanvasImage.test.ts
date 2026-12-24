@@ -10,10 +10,8 @@ import type {
 } from "@jiscribe/canvas";
 import { describe, expect, it } from "vitest";
 
-import {
-	exportCanvasImage,
-	MAX_EXPORTED_BASE64_LENGTH,
-} from "../viewer/exportCanvasImage";
+import { exportCanvasImage } from "../viewer/exportCanvasImage";
+import { MAX_EXPORTED_BASE64_LENGTH } from "../viewer/exportedImageOutcome";
 
 const SVG_TEXT = '<svg xmlns="http://www.w3.org/2000/svg">é</svg>';
 

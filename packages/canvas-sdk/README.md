@@ -1,8 +1,9 @@
 # @jiscribe/canvas-sdk
 
 canvas プラグイン（図形パッケージ）作者向けの量産キット。canvas 本体の公開 API だけで
-書けるヘルパーと、`@jiscribe/canvas/unstable` / `@jiscribe/doc/unstable` 面の再エクスポートを
-提供する。プラグインは canvas と doc の unstable 系を直接 import しない（eslint ガードで強制）。
+書けるヘルパーと、`@jiscribe/canvas` / `@jiscribe/doc` のうちプラグインに見せる名前の再エクスポートを
+提供する。再エクスポートする名前は `src/index.ts` / `src/doc.ts` で 1 つずつ名指しする。プラグインは
+canvas と doc を直接 import しない（eslint ガードで強制）。
 
 置き場所の 3 層ルールと、プラグイン作成の手順は
 [プラグインの作り方](../canvas/docs/13-authoring-plugins.ja.md) 参照。
@@ -11,8 +12,8 @@ canvas プラグイン（図形パッケージ）作者向けの量産キット�
 
 | エントリ                                         | 用途                                                                                                                |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `@jiscribe/canvas-sdk`                           | UI 部材（React 依存）。unstable 面の再エクスポート + sdk 固有ヘルパー                                               |
-| `@jiscribe/canvas-sdk/doc`                       | headless 部材。`@jiscribe/doc/unstable` 面の再エクスポート + doc 系ヘルパー。React / @emotion を引かない            |
+| `@jiscribe/canvas-sdk`                           | UI 部材（React 依存）。`@jiscribe/canvas` から名指しした再エクスポート + sdk 固有ヘルパー                           |
+| `@jiscribe/canvas-sdk/doc`                       | headless 部材。`@jiscribe/doc` から名指しした再エクスポート + doc 系ヘルパー。React / @emotion を引かない           |
 | `@jiscribe/canvas-sdk/tools`                     | 図形用の AI ツールを書く契約（`defineObjectAiTool` ほか）。`@jiscribe/ai-tools-sdk` の再エクスポート。headless      |
 | `@jiscribe/canvas-sdk/icon-set-generator`        | アイコンセットの生成スクリプト用（Node の `.mjs`、型は手書きの `index.d.mts`）。SVG の変換と 2 モジュールの書き出し |
 | `@jiscribe/canvas-sdk/testing`                   | ユニットテスト専用（vitest 前提）。ランタイム barrel には混ぜない                                                   |
@@ -75,7 +76,7 @@ ESM 専用、など）。1 ファイル 1 エントリで対応させること�
   （`@jiscribe/doc`）で測り、型の文字の既定がそれと違えば第 3 引数で渡す
 - `centeredPolygonOutline` / `OUTLINE_CURVE_SEGMENTS`（`/doc` からも import できる。
   doc 定義の `outline` はこちらで組む。点列を `points` 属性へ書くのは canvas の
-  unstable 面が持つ `formatPolygonPoints`。この sdk からも import できる）
+  `formatPolygonPoints`。この sdk が再エクスポートしている）
 
 ### stencil 部材
 

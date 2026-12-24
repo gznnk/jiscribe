@@ -1,4 +1,4 @@
-import type { SelectionControlDragEvent } from "@jiscribe/canvas";
+import type { SelectionControlDragEvent } from "@jiscribe/canvas-sdk";
 import {
 	calcInverseAffineTransformedPoint,
 	degreesToRadians,

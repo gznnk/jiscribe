@@ -1,9 +1,138 @@
 /**
- * Shape-authoring kit for canvas plugins: the whole of `@jiscribe/canvas/unstable`
- * plus the parts only plugins use. Headless counterpart is `./doc`.
+ * Shape-authoring kit for canvas plugins: the parts of `@jiscribe/canvas` a plugin
+ * may use, named one by one, plus the parts only plugins use. Headless
+ * counterpart is `./doc`.
  */
 
-export * from "@jiscribe/canvas/unstable";
+export type {
+	CanvasControllerState,
+	CanvasHandle,
+	CanvasPlugin,
+	CanvasSelection,
+	Command,
+	ConnectionAnchors,
+	ConnectionAnchorSpec,
+	CreateObjectState,
+	DeclaredStyleEntry,
+	DeclaredStyleTable,
+	ExecutableCommand,
+	ExtraConnectPoint,
+	FillPaintProps,
+	FrameShapeProps,
+	FrameTextOverlayProps,
+	ICanvasRegistries,
+	KeyBinding,
+	LocaleMessages,
+	Mods,
+	ObjectContentResizeContext,
+	ObjectDoc,
+	ObjectExtraConnectPointsCalculator,
+	ObjectGeometryKeyCalculator,
+	ObjectLabelBackdropRegion,
+	ObjectMapperType,
+	ObjectMenuItemProps,
+	ObjectPartKindDefinition,
+	ObjectPartRange,
+	ObjectPartSelection,
+	ObjectState,
+	ObjectStateValidator,
+	ObjectTextEditLineBreaksResolver,
+	ObjectTextEditOverflowResolver,
+	ObjectTextMeasurer,
+	ObjectTextRegionCalculator,
+	ObjectTextSlotRegionsCalculator,
+	ObjectTransformHandles,
+	ObjectTypeDefinition,
+	ObjectVisualBoundsCalculator,
+	PropertyPanelItemProps,
+	PropertyPanelSection,
+	ResizedAxes,
+	ResizeHeldEdge,
+	SelectionControlContext,
+	SelectionControlDefinition,
+	SelectionControlDragEvent,
+	SelectionControlEvent,
+	SelectionControlProps,
+	SelectionControlResult,
+	StateRecord,
+	Stencil,
+	StencilCategory,
+	StencilCategoryBrowseGroup,
+	StencilIconProps,
+	StrokePaintProps,
+	StyleContext,
+	TextEditable,
+	TextOverlayFrameProps,
+	TextSlotMeasurement,
+	TextSlots,
+} from "@jiscribe/canvas";
+export {
+	basicStencilCategory,
+	BODY_TEXT_SLOT_ID,
+	calcFullTextRegion,
+	canvasThemeCssVars,
+	collectObjectPartIds,
+	ColorPreviewIcon,
+	commandAction,
+	commitEdit,
+	createCanvasRegistries,
+	createDefaultPropertyPanel,
+	createFrameBehavior,
+	createFrameMapper,
+	createFrameObject,
+	createFrameStateValidator,
+	createSvgTransform,
+	createTextSlotPartKindDefinition,
+	darkCanvasTheme,
+	declaredFieldEntry,
+	fillPaint,
+	formatPolygonPoints,
+	formatShortcut,
+	getPlatformShortcuts,
+	getResizeCursorForRotation,
+	isTextSlotPart,
+	mapTransformDocToState,
+	mapTransformStateToDoc,
+	measureTextOverlayContent,
+	objectFieldEntry,
+	ObjectMapper,
+	ObjectMenuButton,
+	ObjectMenuColorPickerGrid,
+	ObjectMenuDropdownPanel,
+	ObjectMenuItemPositioner,
+	PRECISION,
+	PropertyColorField,
+	PropertyCommandButton,
+	PropertyCommandGrid,
+	PropertyNumberField,
+	PropertyRow,
+	readActivePartFocusId,
+	readRichTextSlot,
+	readTextSlot,
+	remapConnectorEnds,
+	resolveAutoColor,
+	resolveCommandLabel,
+	resolveLocaleMessages,
+	resolveTextSlotIds,
+	SELECTION_OUTLINE_WIDTH,
+	SelectionControlPill,
+	selectionValueOr,
+	setAction,
+	SHAPE_STYLE_FALLBACK,
+	strokePaint,
+	TEXT_SLOT_PART_KIND,
+	TEXT_STYLE_INTENT_KINDS,
+	TextOverlay,
+	TextOverlayFrame,
+	textSlotPart,
+	toggleAction,
+	useCanvasLocale,
+	useCanvasMessages,
+	useObjectShapeStyleDefaultsRegistry,
+	useObjectTextStyleDefaultsRegistry,
+	useSelectionStyle,
+	useSubmenuPosition,
+} from "@jiscribe/canvas";
 
 // One call per Frame-family shape in place of its mapper / state-validator files.
 // Takes the ObjectDocDefinition built by createFrameObjectDoc in `./doc`.
@@ -18,11 +147,12 @@ export type { FrameObjectDefinitionParams } from "./definition/createFrameObject
 // `data-kind="object"` group so the caption can be grabbed.
 // ---------------------------------------------------------------------------
 export { BelowLabelHitArea } from "./presentation/BelowLabelHitArea";
-// The box the caption's background is painted on is LabelTextFill, in the
-// unstable surface re-exported above: createFrameObject draws it, and a caption
-// shape whose component is written without createFrameObject draws it itself,
-// passing the shape's id as `ownerId` (required), under which an "auto"
-// caption finds the frames it lies on (labelBackdrop).
+// The box the caption's background is painted on is LabelTextFill, exported by
+// the canvas (name it in the list above once a plugin needs it):
+// createFrameObject draws it, and a caption shape whose component is written
+// without createFrameObject draws it itself, passing the shape's id as `ownerId`
+// (required), under which an "auto" caption finds the frames it lies on
+// (labelBackdrop).
 
 // The measurement of a caption, for a `features.text: "label"` / `"innerLabel"`
 // shape that places its caption somewhere of its own (a group marker's, set
@@ -38,8 +168,8 @@ export { calcLabelBoxSize } from "./presentation/calcLabelBoxSize";
 export { FRAME_BORDER_HIT_STROKE_WIDTH } from "./presentation/frameBorderHitStrokeWidth";
 
 // Outline helpers for drawing frame-based plugin shapes and their connector
-// outline. The `points` string they are drawn with is `formatPolygonPoints`, in
-// the unstable surface re-exported above. Headless, and re-exported from `./doc`
+// outline. The `points` string they are drawn with is `formatPolygonPoints`,
+// re-exported from the canvas above. Headless, and re-exported from `./doc`
 // as well, where the shape's doc definition declares its `outline` with them.
 export {
 	centeredPolygonOutline,

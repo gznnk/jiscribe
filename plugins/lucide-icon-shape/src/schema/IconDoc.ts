@@ -1,6 +1,8 @@
-import { AUTO_COLOR } from "@jiscribe/canvas-sdk/doc";
-import { DEFAULT_STROKE_WIDTH } from "@jiscribe/doc";
-import type { CreateObjectType, ObjectFeatures } from "@jiscribe/doc";
+import { AUTO_COLOR, DEFAULT_STROKE_WIDTH } from "@jiscribe/canvas-sdk/doc";
+import type {
+	CreateObjectType,
+	ObjectFeatures,
+} from "@jiscribe/canvas-sdk/doc";
 
 /** Side of the grid the icon drawings are authored on, and so the box a scale of 1 fills. */
 export const ICON_GRID_SIZE = 24;

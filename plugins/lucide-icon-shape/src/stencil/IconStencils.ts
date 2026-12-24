@@ -1,4 +1,4 @@
-import type { Stencil } from "@jiscribe/canvas";
+import type { Stencil } from "@jiscribe/canvas-sdk";
 
 import { createLucideStencilIcon } from "./createLucideStencilIcon";
 import { toIconStencilId } from "./toIconStencilId";

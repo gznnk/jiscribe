@@ -87,18 +87,34 @@ const describeTextSlot = (
 const formatHitTarget = (target: Point | Rect): string =>
 	"width" in target ? formatRect(target) : formatPoint(target);
 
+/** The armed drawing tool, and the vertices placed with it, if any; null for no tool */
+const describeDrawingTool = (
+	drawingShapeType: CanvasInteractionStatus["drawingShapeType"],
+	isDrawingPath: boolean,
+): string | null => {
+	if (drawingShapeType === null) {
+		return null;
+	}
+	return isDrawingPath
+		? `the user is placing the vertices of a ${drawingShapeType}, which exists only on the canvas until it is finished`
+		: `the ${drawingShapeType} drawing tool is armed`;
+};
+
 /**
  * The user's interaction status: the text being edited and the drag first, since
- * those are what an edit written meanwhile can cut off, and the rest only where it
- * is on. The closing note names no drag kind; the drags that change nothing are
- * named in get_interaction_status's declaration
+ * those are what an edit written meanwhile can cut off (as is a polyline or
+ * polygon whose vertices are being placed), and the rest only where it is on.
+ * The closing note names no drag kind; the drags that change nothing are named
+ * in get_interaction_status's declaration
  */
 const describeInteractionStatus = ({
 	drag,
 	isInertialScrolling,
 	editingTextId,
 	drawingShapeType,
+	isDrawingPath,
 	modal,
+	isPreviewing,
 }: CanvasInteractionStatus): string => {
 	const parts = [
 		editingTextId === null
@@ -110,15 +126,16 @@ const describeInteractionStatus = ({
 		isInertialScrolling
 			? "the view is still coasting from a released pan"
 			: null,
-		drawingShapeType === null
-			? null
-			: `the ${drawingShapeType} drawing tool is armed`,
+		describeDrawingTool(drawingShapeType, isDrawingPath),
 		modal === null ? null : `the "${modal}" dialog is open`,
+		isPreviewing
+			? "the canvas is in preview: it pans and zooms only, and the selection stays empty"
+			: null,
 	].filter((part) => part !== null);
 	const holdNote =
-		editingTextId === null && drag === null
+		editingTextId === null && drag === null && !isDrawingPath
 			? ""
-			: " Hold off on edits until the text is closed, or a drag that changes the document has ended, then read this again.";
+			: " Hold off on edits until the text is closed, the shape whose vertices are being placed is finished, or a drag that changes the document has ended, then read this again.";
 	return `${parts.join("; ")}.${holdNote}`;
 };
 
@@ -297,7 +314,7 @@ export const applyHandleOp = async (
 			const ignoredNote =
 				ignoredIds.length === 0
 					? ""
-					: ` (could not select ${quoteIds(ignoredIds)}: not on the canvas, or a connector asked for together with something else)`;
+					: ` (could not select ${quoteIds(ignoredIds)}: not on the canvas, a connector asked for together with something else, or the canvas is in view-only preview, which selects nothing)`;
 			return selectedIds.length === 0
 				? {
 						ok: false,

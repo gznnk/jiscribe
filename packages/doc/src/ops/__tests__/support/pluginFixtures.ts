@@ -56,6 +56,59 @@ export const cellGridDefinition: ObjectDocDefinition = {
 };
 
 /**
+ * A frame never turned or flipped, keeping its aspect lock
+ * (`transform: { aspectLock: true }`), with a factory so a test can create one.
+ */
+export const unturnedGridDefinition: ObjectDocDefinition = {
+	features: {
+		type: "unturned-grid",
+		geometry: "rect",
+		transform: { aspectLock: true },
+	},
+	validateDoc: () => [],
+	factory: createFrameObjectFactory({
+		type: "unturned-grid",
+		width: 200,
+		height: 100,
+		fill: "transparent",
+		stroke: "auto",
+		strokeWidth: 1,
+	}),
+};
+
+/**
+ * A frame never turned or flipped: it declares no `transform`
+ * (isUnturnableFrame), with a factory so a test can create one. Created 100 by 60.
+ */
+export const fixedTileDefinition: ObjectDocDefinition = {
+	features: {
+		type: "fixed-tile",
+		geometry: "rect",
+	},
+	validateDoc: () => [],
+	factory: createFrameObjectFactory({
+		type: "fixed-tile",
+		width: 100,
+		height: 60,
+		fill: "transparent",
+		stroke: "auto",
+		strokeWidth: 1,
+	}),
+};
+
+/**
+ * An ellipse never turned or flipped, declaring no `transform`
+ * (isUnturnableFrame); a test writes its objects by hand, as it has no factory.
+ */
+export const fixedOvalDefinition: ObjectDocDefinition = {
+	features: {
+		type: "fixed-oval",
+		geometry: "ellipse",
+	},
+	validateDoc: () => [],
+};
+
+/**
  * {@link cardDefinition} with a factory, so a test can create one: a slot card
  * holding a `title` and a `body` slot under `text`, the way a record does.
  */
@@ -71,9 +124,9 @@ export const creatableCardDefinition: ObjectDocDefinition = {
 
 /**
  * A body-text shape whose declared region gives up a quarter of the height at
- * the top and nothing at the bottom, the way a cylinder's cap does. Off-centre
- * on purpose: it is the one shape of region on which the two vertical bases
- * derive different heights.
+ * the top and nothing at the bottom, the way a cylinder's cap does. Giving up
+ * part of the height is what makes the two vertical bases derive different
+ * heights.
  */
 export const cappedDefinition: ObjectDocDefinition = {
 	features: {

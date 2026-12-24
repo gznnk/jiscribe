@@ -82,6 +82,73 @@ describe("PolygonObjectFactory", () => {
 			expect(PolygonObjectFactory.createDocFromBounds?.(0, 0, 3, 3)).toBeNull();
 		});
 	});
+
+	describe("createDocFromPoints", () => {
+		const drawnPoints = [
+			{ x: 10, y: 20 },
+			{ x: 40, y: 60 },
+			{ x: 5, y: 90 },
+			{ x: -20, y: 50 },
+		];
+
+		it("uses the points as the vertices, in the given order", () => {
+			const doc = PolygonObjectFactory.createDocFromPoints?.(
+				drawnPoints,
+			) as Record<string, unknown>;
+
+			expect(doc.type).toBe("polygon");
+			expect(doc.id).toEqual(expect.any(String));
+			expect(doc.points).toEqual(drawnPoints);
+		});
+
+		it("carries every field of the registered creation defaults", () => {
+			const doc = PolygonObjectFactory.createDocFromPoints?.(drawnPoints);
+
+			expect(doc).toMatchObject(
+				POLYGON_DOC_DEFAULTS as Record<string, unknown>,
+			);
+		});
+
+		it("returns null below the minimum of 3 points", () => {
+			expect(
+				PolygonObjectFactory.createDocFromPoints?.([
+					{ x: 0, y: 0 },
+					{ x: 10, y: 0 },
+				]),
+			).toBeNull();
+		});
+
+		it("creates a doc at exactly 3 points", () => {
+			const doc = PolygonObjectFactory.createDocFromPoints?.(
+				drawnPoints.slice(0, 3),
+			) as Record<string, unknown>;
+
+			expect(doc.points).toEqual(drawnPoints.slice(0, 3));
+		});
+
+		it("cannot override id and points via overrides (factory-managed)", () => {
+			const doc = PolygonObjectFactory.createDocFromPoints?.(drawnPoints, {
+				id: "forced-id",
+				points: [],
+				stroke: "#00ff00",
+			}) as Record<string, unknown>;
+
+			expect(doc.id).not.toBe("forced-id");
+			expect(doc.points).toEqual(drawnPoints);
+			expect(doc.stroke).toBe("#00ff00");
+		});
+
+		it("copies the points instead of sharing the caller's array", () => {
+			const callerPoints = drawnPoints.map((point) => ({ ...point }));
+			const doc = PolygonObjectFactory.createDocFromPoints?.(
+				callerPoints,
+			) as Record<string, unknown>;
+
+			callerPoints[0].x = 999;
+
+			expect((doc.points as Pt[])[0].x).toBe(10);
+		});
+	});
 });
 
 describe("PolygonObjectFactory nested override aliasing", () => {

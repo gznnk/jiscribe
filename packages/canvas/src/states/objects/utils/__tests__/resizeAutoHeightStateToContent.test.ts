@@ -1,13 +1,14 @@
-import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
-import { AUTO_HEIGHT_COMFORT_PADDING_EM } from "@jiscribe/doc/rules/text/block/autoHeightComfortPadding";
-import { calcFullBoxTextRegion } from "@jiscribe/doc/rules/text/block/calcFullBoxTextRegion";
 import {
+	DEFAULT_FONT_FAMILY,
+	AUTO_HEIGHT_COMFORT_PADDING_EM,
+	calcFullBoxTextRegion,
 	TEXT_BOX_PADDING_X,
 	TEXT_BOX_PADDING_Y,
-} from "@jiscribe/doc/rules/text/block/textBoxPadding";
-import { calcVisualTextHeight } from "@jiscribe/doc/rules/text/layout/calcVisualTextHeight";
-import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
-import type { Rect } from "@jiscribe/geometry";
+	calcVisualTextHeight,
+	TEXT_STYLE_FALLBACK,
+} from "@jiscribe/doc";
+import type { Rect, TransformedFrame } from "@jiscribe/geometry";
+import { calcFrameKeyPoint } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../base/ObjectState";
@@ -224,7 +225,7 @@ describe("resizeAutoHeightStateToContent", () => {
 		).toBe(measuredBefore);
 	});
 
-	it("grows the box for a body switched onto the whole height", () => {
+	it("shrinks the box for a body switched onto the whole height", () => {
 		/** A cap off the top alone, as a cylinder's declared region has. */
 		const cappedRegion = ({
 			width,
@@ -249,12 +250,11 @@ describe("resizeAutoHeightStateToContent", () => {
 			AUTO_HEIGHT_COMFORT_PADDING_EM,
 		);
 
-		// Centred on the whole height, the block reaches the cap first, so the box
-		// has to be taller for it to stay off it.
-		expect(heightOf(onFrame)).toBeGreaterThan(heightOf(onRegion));
+		// On the whole height the cap's share is room for the text too.
+		expect(heightOf(onFrame)).toBeLessThan(heightOf(onRegion));
 	});
 
-	it("derives one height either way where the region is centred on the box", () => {
+	it("derives one height either way where the region is the whole box", () => {
 		expect(
 			heightOf(
 				resizeAutoHeightStateToContent(
@@ -294,5 +294,140 @@ describe("resizeAutoHeightStateToContent", () => {
 				),
 			),
 		);
+	});
+
+	describe("on a shape turned or flipped vertically", () => {
+		/** The shape's own top edge, which a re-measure must leave where it was. */
+		const topCenterOf = (state: ObjectState) =>
+			calcFrameKeyPoint(state as unknown as TransformedFrame, "topCenter");
+
+		it.each([
+			["turned a quarter", { rotation: 90 }],
+			["turned a half", { rotation: 180 }],
+			["flipped vertically", { scaleY: -1 }],
+			[
+				"turned 30° and flipped both ways",
+				{ rotation: 30, scaleX: -1, scaleY: -1 },
+			],
+		])("keeps its own top edge when %s", (_label, transform) => {
+			// The mapper's seed: a zero-height frame centred on the stored anchor.
+			const state = autoHeightState({ cx: 140, cy: 20, ...transform });
+
+			const resized = resizeAutoHeightStateToContent(
+				state,
+				calcFullBoxTextRegion,
+				AUTO_HEIGHT_COMFORT_PADDING_EM,
+			);
+
+			expect(heightOf(resized)).toBeGreaterThan(0);
+			const topCenter = topCenterOf(resized);
+			expect(topCenter.x).toBeCloseTo(140, 9);
+			expect(topCenter.y).toBeCloseTo(20, 9);
+		});
+
+		it("grows from that edge again when its text grows after a first measurement", () => {
+			const measured = resizeAutoHeightStateToContent(
+				autoHeightState({ cx: 140, cy: 20, rotation: 90 }),
+				calcFullBoxTextRegion,
+				AUTO_HEIGHT_COMFORT_PADDING_EM,
+			);
+			const longer = {
+				...measured,
+				text: {
+					body: {
+						text: "a label long enough to take several lines, and a good many more besides",
+						fontSize: 16,
+					},
+				},
+			} as ObjectState;
+
+			const resized = resizeAutoHeightStateToContent(
+				longer,
+				calcFullBoxTextRegion,
+				AUTO_HEIGHT_COMFORT_PADDING_EM,
+			);
+
+			expect(heightOf(resized)).toBeGreaterThan(heightOf(measured));
+			const topCenter = topCenterOf(resized);
+			expect(topCenter.x).toBeCloseTo(140, 9);
+			expect(topCenter.y).toBeCloseTo(20, 9);
+		});
+
+		it("leaves an unturned shape's numbers exact, a horizontal flip included", () => {
+			const plain = resizeAutoHeightStateToContent(
+				autoHeightState({ cx: 100.123, cy: 20.45678 }),
+				calcFullBoxTextRegion,
+				AUTO_HEIGHT_COMFORT_PADDING_EM,
+			);
+			const flippedX = resizeAutoHeightStateToContent(
+				autoHeightState({
+					cx: 100.123,
+					cy: 20.45678,
+					scaleX: -1,
+					rotation: 360,
+				}),
+				calcFullBoxTextRegion,
+				AUTO_HEIGHT_COMFORT_PADDING_EM,
+			);
+
+			const frame = plain as unknown as {
+				cx: number;
+				cy: number;
+				height: number;
+			};
+			expect(frame.cx).toBe(100.123);
+			expect(frame.cy).toBe(20.4568 + frame.height / 2);
+			expect(flippedX).toMatchObject({ cx: frame.cx, cy: frame.cy });
+		});
+	});
+
+	describe("on a shape of a type declaring no turnAndFlip", () => {
+		const unturnedFeatures = {
+			type: "rect",
+			geometry: "rect",
+			transform: {},
+		} as const;
+
+		it("grows from its box's top, carrying no turn fields", () => {
+			const state = autoHeightState({
+				rotation: undefined,
+				scaleX: undefined,
+				scaleY: undefined,
+				features: unturnedFeatures,
+			});
+
+			const resized = resizeAutoHeightStateToContent(
+				state,
+				calcFullBoxTextRegion,
+				AUTO_HEIGHT_COMFORT_PADDING_EM,
+			);
+
+			expect(heightOf(resized)).toBeGreaterThan(0);
+			expect(topOf(resized)).toBe(topOf(state));
+			expect(resized).toMatchObject({ cx: 100 });
+			expect(resized).toMatchObject({
+				rotation: undefined,
+				scaleX: undefined,
+				scaleY: undefined,
+			});
+		});
+
+		it("reads stray turn fields as unturned, keeping its box's top", () => {
+			const state = autoHeightState({
+				rotation: 90,
+				scaleY: -1,
+				features: unturnedFeatures,
+			});
+
+			const resized = resizeAutoHeightStateToContent(
+				state,
+				calcFullBoxTextRegion,
+				AUTO_HEIGHT_COMFORT_PADDING_EM,
+			);
+
+			expect(heightOf(resized)).toBeGreaterThan(0);
+			expect(topOf(resized)).toBe(topOf(state));
+			expect(resized).toMatchObject({ cx: 100 });
+		});
 	});
 });

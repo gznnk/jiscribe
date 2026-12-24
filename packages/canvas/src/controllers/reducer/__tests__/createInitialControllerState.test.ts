@@ -1,8 +1,8 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
+import { resolveDocSnapshot } from "../../history/resolveDocSnapshot";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
-import { resolveDocSnapshot } from "../../utils/resolveDocSnapshot";
 import {
 	createInitialControllerState,
 	INITIAL_VIEWPORT,
@@ -33,6 +33,7 @@ describe("createInitialControllerState", () => {
 		expect(state.drag).toBeNull();
 		expect(state.multiSelectGroup).toBeNull();
 		expect(state.mode).toEqual({ kind: "normal" });
+		expect(state.pathPreview).toBeNull();
 		expect(state.commitVersion).toBe(0);
 		expect(state.saveRequest.version).toBe(0);
 	});
@@ -79,6 +80,22 @@ describe("createInitialControllerState", () => {
 		// Width/height stay the placeholder (host does not control pixel size).
 		expect(state.viewport.width).toBe(base.viewport.width);
 		expect(state.viewport.height).toBe(base.viewport.height);
+	});
+
+	it("starts editing when isViewOnly is left out, and in the host's preview when it is true", () => {
+		expect(
+			createInitialControllerState(docWithRect, registries).previewOwner,
+		).toBeNull();
+		expect(
+			createInitialControllerState(
+				docWithRect,
+				registries,
+				undefined,
+				undefined,
+				undefined,
+				true,
+			).previewOwner,
+		).toBe("host");
 	});
 
 	it("starts collapsed, both sidebars closed and fully expanded, when no initialSidebars is given", () => {

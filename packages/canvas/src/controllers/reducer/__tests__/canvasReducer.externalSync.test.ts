@@ -1,13 +1,13 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { createTestState } from "./support/createTestState";
 import { rectDoc, twoRectsDoc } from "./support/fixtures";
 import { canvasToState } from "../../../states/canvas/CanvasMapper";
 import type { CanvasControllerState } from "../../CanvasTypes";
+import { resolveDocSnapshot } from "../../history/resolveDocSnapshot";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
-import { resolveDocSnapshot } from "../../utils/resolveDocSnapshot";
 import type { CanvasAction } from "../CanvasActions";
 import { createCanvasReducer } from "../canvasReducer";
 
@@ -83,6 +83,13 @@ describe("canvasReducer (integration)", () => {
 			expect(after.historyCoalesce.recorded).toBeNull();
 			expect(after.historyCoalesce.pending).toBeNull();
 		});
+
+		it("lowers isPressHeld, as the press it dropped fires no end gesture", () => {
+			const state = { ...createState(), isPressHeld: true };
+			const after = canvasReducer(state, syncExternal());
+
+			expect(after.isPressHeld).toBe(false);
+		});
 	});
 
 	describe("the host's doc on the entry", () => {
@@ -151,6 +158,13 @@ describe("canvasReducer (integration)", () => {
 			expect(after.historyCoalesce.recorded).toBeNull();
 			expect(after.historyCoalesce.pending).toBeNull();
 			expect(after.viewport).toBe(state.viewport);
+		});
+
+		it("lowers isPressHeld, as the press it dropped fires no end gesture", () => {
+			const state = { ...createState(), isPressHeld: true };
+			const after = canvasReducer(state, loadDocument(otherDoc));
+
+			expect(after.isPressHeld).toBe(false);
 		});
 	});
 });

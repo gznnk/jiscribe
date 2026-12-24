@@ -2,8 +2,8 @@ import type {
 	TextMeasureFont,
 	TextMeasurement,
 	TextWidthMeasurer,
-} from "@jiscribe/doc/unstable";
-import { createEstimateTextMeasurement } from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
+import { createEstimateTextMeasurement } from "@jiscribe/doc";
 import * as fontkit from "fontkit";
 
 import { getFontFaceIndex } from "./fontFaceIndex";

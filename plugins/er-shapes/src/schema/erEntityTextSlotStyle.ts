@@ -1,11 +1,14 @@
-import { DEFAULT_FONT_FAMILY } from "@jiscribe/canvas-sdk/doc";
-import type { TextMeasureFont } from "@jiscribe/canvas-sdk/doc";
-import { readTextSlotStyleDefaults, resolveTextSlotStyle } from "@jiscribe/doc";
+import {
+	DEFAULT_FONT_FAMILY,
+	readTextSlotStyleDefaults,
+	resolveTextSlotStyle,
+} from "@jiscribe/canvas-sdk/doc";
 import type {
+	TextMeasureFont,
 	ObjectTextSlotStyleDefaults,
 	TextSlot,
 	TextSlotStyle,
-} from "@jiscribe/doc";
+} from "@jiscribe/canvas-sdk/doc";
 
 import { parseErEntityColumnTextSlotId } from "./erEntityColumnIds";
 import {
@@ -27,24 +30,21 @@ export type ErEntityTextSlots = Readonly<{
 const ER_ENTITY_NAME_TEXT_SLOT_STYLE = {
 	...ER_ENTITY_TEXT_SLOT_STYLE_DEFAULTS,
 	textAlign: "center",
-	verticalAlign: "middle",
 	fontWeight: "bold",
 } as const satisfies TextSlotStyle;
 
-/** What a column's key draws with: bold and centered on its row over the column defaults. */
+/** What a column's key draws with: bold over the column defaults. */
 const ER_ENTITY_KEY_TEXT_SLOT_STYLE = {
 	...ER_ENTITY_TEXT_SLOT_STYLE_DEFAULTS,
 	fontWeight: "bold",
-	verticalAlign: "middle",
 } as const satisfies TextSlotStyle;
 
 /**
  * The defaults one slot of an entity takes from its role, read off the id alone:
- * the title centered and bold, a column's key bold and centered on its row. A
- * name or a type has no role of its own, whatever its key says. Registered as
- * the type's `byTextSlot`, so it stands in for
- * {@link ER_ENTITY_TEXT_SLOT_STYLE_DEFAULTS} (never merged with it) and sits
- * under the slot's own fields.
+ * the title centered and bold, a column's key bold. A name or a type has no role
+ * of its own, whatever its key says. Registered as the type's `byTextSlot`, so it
+ * stands in for {@link ER_ENTITY_TEXT_SLOT_STYLE_DEFAULTS} (never merged with
+ * it) and sits under the slot's own fields.
  *
  * @param slotId - A slot id of the entity
  * @returns A shared constant, the same object on every call for one role; undefined for a column's name or type and an id that is neither the title nor a column slot

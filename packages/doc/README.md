@@ -11,12 +11,10 @@ model without the UI coming with it.
 
 ## Entry points
 
-| Entry                      | Description                                                                                                       |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `@jiscribe/doc`            | The stable API: doc types, `createCanvasParser`, `createDocOps`, `builtinObjectDocDefinitions`                    |
-| `@jiscribe/doc/unstable`   | Implementation details plugin authors build frame-family types with (doc factories, doc validators, text metrics) |
-| `@jiscribe/doc/png-source` | `.jis.png` iTXt source embedding / extraction                                                                     |
-| `@jiscribe/doc/svg-source` | `.jis.svg` `<metadata>` source extraction / replacement                                                           |
+| Entry                   | Description                                                                                                                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@jiscribe/doc`         | Doc types, `createCanvasParser`, `createDocOps`, `builtinObjectDocDefinitions`, the parts a type is built from (doc factories, doc validators, text metrics), and `.jis.png` / `.jis.svg` source embedding and extraction. There are no deeper entries |
+| `@jiscribe/doc/testing` | Test-only helpers, not part of the runtime API. A shape plugin's parse-check suite reaches them through `@jiscribe/canvas-sdk/testing`                                                                                                                 |
 
 ## Directory structure
 
@@ -27,7 +25,7 @@ Listed from the bottom up: a folder's code imports only from the ones above it i
 | `model/`       | The persisted data structures: types, vocabulary, defaults. Depends on nothing else here — see below                                                                                                                                                                                                                    |
 | `plugin/`      | The doc-side plugin contract, types only: `ObjectDocDefinition` (one type's validator + features + factory) and the types its parts take (`ObjectDocValidator`, `ObjectFactory`, `ObjectDocBounds`, …), `CanvasDocPlugin`                                                                                               |
 | `rules/`       | The calculations the canvas and the headless side both run and have to get the same answer from: text measurement and layout, connector ends and paths, arrowheads, stacking order, rounding, style fallbacks — see below                                                                                               |
-| `validators/`  | The checks anyone runs on a value of the model: one value (`fields/`), one field group (`fieldGroups/`), the view declaration (`canvas/`) — see below                                                                                                                                                                   |
+| `validators/`  | The checks anyone runs on a value of the model: one value (`fields/`), one field group (`fieldGroups/`), the document as a whole (`canvas/`) — see below                                                                                                                                                                |
 | `definitions/` | What a type is defined with: the built-in types' factories and validators and the table that lists them (`builtin/`), the builders a built-in or plugin type is assembled from, and `resolveDocDefinitions`, which merges a preset set with the plugins' into the one map the parser and the ops build from — see below |
 | `registries/`  | The tables those definitions are collected into and looked up by type: the doc validators, the factories, the style defaults                                                                                                                                                                                            |
 | `parse/`       | `createCanvasParser` and the staged validation it runs (`migrate/migrateDoc` → `stripUnknownContent` → `checkStructure` → the registry's per-type validation and `validateDocKeys` → `checkSemantics` → removal of the unknown keys reported → `settleGroupTree`)                                                       |
@@ -75,7 +73,7 @@ types of the plugin contract.
 | `text/`      | Text measurement and visual line layout, working on a `RichText` (plain text, slicing, styling a range or matches, normalizing; `rich/`), reading and writing what a slot holds (`slot/`), resolving a slot's style against its defaults (`resolveTextSlotStyle`), the typography constants display, editing and measurement must agree on, the auto-height rules (`supportsAutoHeight`, `calcAutoShapeHeight`), the text region of a shape whose outline takes nothing off its text (`calcFullBoxTextRegion`), and reading a type's per-slot style defaults off its declaration (`extractTextSlotStyleDefaults`, `readTextSlotStyleDefaults`).                                                      |
 | `connector/` | Where a connector's ends land and how its path runs: connect points and the ids a type declares for them, resolving an `EndpointRef` to a point and a direction, edge-anchor ratios, the edge anchor a connect point amounts to (`toEquivalentEdgeAnchor`), the routing a pair of anchors defaults to (`defaultRoutingForAnchors`), trimming to an outline, aligning a vertex path, the curves a curved line is drawn along between its vertices (`resolveCurvedConnectorPath`), and the whole path resolved from a doc alone (`resolveConnectorDocPath`; for a curved line, the points its curve passes through rather than the curve). The stored shape is `model/objects/connector/ConnectorDoc`. |
 | `arrow/`     | The arrowheads drawn at a line's ends: each head's dimensions, how far it runs back from its tip, the direction it points, how far the line stops short of it, and how a line-drawn head's outline thins. The field group a type carries is `model/objects/base/ArrowStyleDoc` and the kinds are `model/objects/types/ArrowType`.                                                                                                                                                                                                                                                                                                                                                                    |
-| `geometry/`  | The box a doc implies: an object's bounds in world coordinates (`getObjectBounds`) and the frame it is drawn in (`calcObjectTransformedFrame`), a point-geometry doc's corner and center (`calcPointDocCenter`), the transform a doc states, the bounds of a draw drag (`calcDrawBounds`), and whether a type leaves its box unstated (`isMissingBounds`).                                                                                                                                                                                                                                                                                                                                           |
+| `geometry/`  | The box a doc implies: an object's bounds in world coordinates (`getObjectBounds`), the frame it is drawn in (`calcObjectTransformedFrame`) and the box that frame occupies (`getObjectOccupiedBounds`), how far each of a list of boxes moves to align or distribute them (`calcAlignDeltas` / `calcDistributeDeltas`), a point-geometry doc's corner and center (`calcPointDocCenter`), the transform a doc states, the bounds of a draw drag (`calcDrawBounds`), and whether a type leaves its box unstated (`isMissingBounds`).                                                                                                                                                                  |
 | `stacking/`  | Drawing order among siblings: moving objects beneath others (`restackBeneath`) and the edge order an automatic layout reads (`sortEdgesByEndOrder`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `tree/`      | The object tree: which objects an object holds, by its type's `features.children` (`holdsChildren`, `readChildren`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `style/`     | What a shape is drawn with where its doc says nothing (`resolveShapeStyle`'s fallbacks), a type's shape-style defaults read off its declaration (`extractShapeStyleDefaults`), and which style fields a type's features enable (`collectStyleKeys`).                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -90,11 +88,11 @@ types of the plugin contract.
 The checks on a value of the model, usable by anyone: the built-in and plugin types'
 validators, the parser, the ops, the canvas. They read `model/` only.
 
-| Directory      | Description                                                                                                                          |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `fields/`      | The generic checks of one value: number, color, enum, CSS value.                                                                     |
-| `fieldGroups/` | The checks of the field groups a doc carries — geometry, transform, style, text, poly, an endpoint ref, meta — built from `fields/`. |
-| `canvas/`      | The check of the document's own view declaration (`validateViewDoc`).                                                                |
+| Directory      | Description                                                                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fields/`      | The generic checks of one value: number, color, enum, CSS value.                                                                                                                |
+| `fieldGroups/` | The checks of the field groups a doc carries — geometry, transform, style, text, poly, an endpoint ref, meta — built from `fields/`.                                            |
+| `canvas/`      | The checks of the document as a whole: its own view declaration (`validateViewDoc`), and the coordinates and sizes past `GEOMETRY_MAGNITUDE_MAX` (`findGeometryValuesOverMax`). |
 
 Which field _names_ a type may carry is decided by the registry, not here.
 
@@ -137,7 +135,7 @@ classDiagram
     class ObjectFeatures {
         +type: ObjectType
         +geometry: GeometryType
-        +transform: boolean
+        +transform: boolean | object
         +stroke: boolean
         +fill: boolean
     }
@@ -269,7 +267,7 @@ so there is no hook.
 
 To add a new object type:
 
-1. Define `ObjectFeatures`, enabling the required features (including the `type` field).
+1. Define `ObjectFeatures`, enabling the required features (including the `type` field). `transform` is declared per flag: `{ turnAndFlip: true }` gives the type `rotation` / `flipX` / `flipY`, `{ aspectLock: true }` gives it `lockAspectRatio`, and `true` gives both. Leave a flag out for a frame that never turns or keeps no aspect lock.
 2. Declare a brand with a `unique symbol`.
 3. Generate the type using `CreateObjectType`.
 

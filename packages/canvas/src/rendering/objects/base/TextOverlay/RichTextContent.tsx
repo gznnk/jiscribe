@@ -1,8 +1,5 @@
-import type {
-	RichText,
-	TextRun,
-} from "@jiscribe/doc/model/objects/types/text/RichText";
-import { richTextEndsWithNewline } from "@jiscribe/doc/rules/text/rich/richText";
+import type { RichText, TextRun } from "@jiscribe/doc";
+import { richTextEndsWithNewline } from "@jiscribe/doc";
 import type React from "react";
 
 import { resolveAutoColor } from "../../utils/resolveAutoColor";

@@ -1,4 +1,4 @@
-import { embedCanvasSourceInPng } from "@jiscribe/doc/file/pngCanvasSource";
+import { embedCanvasSourceInPng } from "@jiscribe/doc";
 
 import {
 	buildSizedExportSvgWithHtmlOverlays,

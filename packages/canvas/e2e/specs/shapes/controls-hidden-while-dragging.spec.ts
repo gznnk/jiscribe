@@ -9,7 +9,9 @@ import { selectors } from "../../support/selectors";
  * - "transform" hides the anchors only — the handle being dragged has to stay
  *
  * A polyline's vertex and midpoint handles hide on both kinds as well, and stay
- * through a drag of one of them ("vertex").
+ * through a drag of one of them ("vertex"). Its rotation knob is the one control
+ * a "vertex" drag hides: the frame it sits on is the vertices' bounding box,
+ * which the drag changes on every frame.
  *
  * A type's own selection controls hide on both kinds too; this harness registers
  * no type that has any, so the table plugin's suite pins that
@@ -141,5 +143,36 @@ test.describe("selection controls hidden while dragging", () => {
 				await expect(otherVertex).toHaveCount(1);
 			},
 		);
+	});
+
+	test("hides a polyline's rotation knob while a vertex is dragged", async ({
+		canvas,
+	}) => {
+		const id = await canvas.drawShape(
+			"Polyline",
+			{ x: 300, y: 300 },
+			{ x: 600, y: 300 },
+		);
+		const knob = canvas.page.locator(selectors.transformControl("rotation"));
+		await expect(knob).toHaveCount(1);
+		const dragged = await canvas.page
+			.locator(`[data-id="${id}"][data-part="vertex:1"]`)
+			.boundingBox();
+		if (dragged === null) {
+			throw new Error("no vertex handle");
+		}
+
+		await canvas.dragInspecting(
+			canvas.toContent({
+				x: dragged.x + dragged.width / 2,
+				y: dragged.y + dragged.height / 2,
+			}),
+			{ x: 600, y: 420 },
+			async () => {
+				await expect(knob).toHaveCount(0);
+			},
+		);
+
+		await expect(knob).toHaveCount(1);
 	});
 });

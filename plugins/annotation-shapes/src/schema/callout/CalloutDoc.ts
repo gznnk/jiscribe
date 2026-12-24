@@ -1,7 +1,14 @@
 import { isEnum, isNumber, isObject } from "@jiscribe/basic-validators";
-import { AUTO_COLOR, DEFAULT_FONT_FAMILY } from "@jiscribe/canvas-sdk/doc";
-import { DEFAULT_FILL, DEFAULT_STROKE_WIDTH } from "@jiscribe/doc";
-import type { CreateObjectType, ObjectFeatures } from "@jiscribe/doc";
+import {
+	AUTO_COLOR,
+	DEFAULT_FONT_FAMILY,
+	DEFAULT_FILL,
+	DEFAULT_STROKE_WIDTH,
+} from "@jiscribe/canvas-sdk/doc";
+import type {
+	CreateObjectType,
+	ObjectFeatures,
+} from "@jiscribe/canvas-sdk/doc";
 
 /**
  * Depth of the tail band as a fraction of the box's cross dimension (height

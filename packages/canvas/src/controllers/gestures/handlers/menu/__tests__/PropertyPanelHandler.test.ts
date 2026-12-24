@@ -1,4 +1,4 @@
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
+import { RectFeatures } from "@jiscribe/doc";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
@@ -16,6 +16,7 @@ const makeState = (
 ): CanvasControllerState =>
 	({
 		isChromeExpanded: true,
+		previewOwner: null,
 		mode: { kind: "normal" },
 		propertyPanel: { isOpen: true, collapsedSectionIds: [] },
 		stencilLibraryOpenCategory: "flowchart",

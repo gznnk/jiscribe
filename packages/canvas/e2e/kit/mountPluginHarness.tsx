@@ -99,7 +99,8 @@ type HarnessAppProps = {
  * empty one, ?libraryOpen keeps it but mounts expanded with
  * the shape library alone open, and
  * ?defaultToolbar keeps it but gives the canvas its default top bar instead of
- * the page's. The query switches combine.
+ * the page's, and ?viewOnly mounts it with the `viewOnly` prop set. The query
+ * switches combine.
  * Restoring a dropped jiscribe export PNG (with .jis in its iTXt) is a
  * contract scenario/image-export-roundtrip depends on, so the harness provides it too.
  */
@@ -112,6 +113,9 @@ function HarnessApp({
 	parser,
 }: HarnessAppProps) {
 	const [loadedDoc, setLoadedDoc] = useState<CanvasDoc>(emptyDoc);
+	const [isViewOnly, setIsViewOnly] = useState(() =>
+		new URLSearchParams(window.location.search).has("viewOnly"),
+	);
 	const canvasHandleRef = useRef<CanvasHandle>(null);
 
 	// Hook for a spec to trigger external sync (a doc swap from the parent, SYNC_EXTERNAL).
@@ -129,6 +133,16 @@ function HarnessApp({
 			setLoadedDoc(result.doc);
 		};
 	}, [parser]);
+
+	// Hook for a spec to flip the live `viewOnly` prop, as a host would.
+	// ui/preview-view-only.spec depends on it.
+	useEffect(() => {
+		(
+			window as unknown as {
+				__setHarnessViewOnly?: (isViewOnly: boolean) => void;
+			}
+		).__setHarnessViewOnly = setIsViewOnly;
+	}, []);
 
 	// The imperative handle reaches a host through the ref prop and nowhere else:
 	// none of what it answers is readable off the DOM. api/canvas-handle.spec
@@ -236,6 +250,7 @@ function HarnessApp({
 				initialConfig={initialConfig}
 				resolveImage={resolveImage}
 				onOpenReference={handleOpenReference}
+				viewOnly={isViewOnly}
 				toolbar={
 					pageToolbarSections ? { sections: pageToolbarSections } : undefined
 				}

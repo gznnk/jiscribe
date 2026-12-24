@@ -1,6 +1,7 @@
 import type { RichText } from "../types/text/RichText";
 import type { TextEmphasisStyle } from "../types/text/TextEmphasisStyle";
 import type { TextSlot } from "../types/text/TextSlot";
+import type { TextStyleKeyOf } from "../types/text/TextType";
 import type { TextVerticalBasis } from "../types/text/TextVerticalBasis";
 import { exhaustiveKeysOf } from "../utils/exhaustiveKeys";
 
@@ -59,14 +60,16 @@ export const TEXT_BODY_KEYS = exhaustiveKeysOf<
 
 /**
  * The doc form of a body drawn as a caption sized from its own text
- * (features.text: "label" / "innerLabel", isCaptionText): the single-body form less
- * what has no meaning for a box sized from its own text — `verticalAlign` and the
- * basis it is measured against. Derived from {@link TextStyleDoc} rather than
- * copied, like {@link SourceTextStyleDoc}. An `"innerLabel"` caption is this alone.
+ * (features.text: "label" / "innerLabel", isCaptionText): the content and the
+ * caption's style fields (`TEXT_STYLE_KEYS_BY_TYPE`), with none of the body's
+ * placement (`TEXT_BODY_KEYS`) — a box sized from its own text has no
+ * `verticalAlign` for a basis to measure. Picked from {@link TextStyleDoc}
+ * rather than copied, like {@link SourceTextStyleDoc}. An `"innerLabel"` caption
+ * is this alone.
  */
-export type InnerLabelTextStyleDoc = Omit<
+export type InnerLabelTextStyleDoc = Pick<
 	TextStyleDoc,
-	"verticalAlign" | "textVerticalBasis"
+	"text" | TextStyleKeyOf<"innerLabel">
 >;
 
 /**

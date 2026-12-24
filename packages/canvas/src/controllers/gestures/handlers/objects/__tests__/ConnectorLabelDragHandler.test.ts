@@ -1,5 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import type { CanvasDoc, ConnectorLabel } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
@@ -85,13 +84,16 @@ const stateWith = (
 			snapFeedback: null,
 			axisLockFeedback: null,
 			edgeScrollEnabled: false,
+			objectsBeforeDrag: objects,
 			startSnapshot: {
 				objects,
 				keyPoints: {},
 				bboxes: {},
+				bboxEntries: [],
 				snapCandidates,
 				selectedIds: [],
 				selectedIdsWithDescendants: new Set(),
+				allowedSelectionTransforms: { turnAndFlip: true },
 				multiSelectGroup: null,
 				viewport: base.viewport,
 			},

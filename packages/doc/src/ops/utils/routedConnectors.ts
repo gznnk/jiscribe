@@ -10,7 +10,10 @@ import { measureLabelBox } from "./connectorLabelBox";
 import { readOwnerId } from "./layoutConnectorEnds";
 import type { ObjectLocation } from "./objectAccess";
 import { writeDocPoints } from "./polyFields";
-import type { ConnectorDoc } from "../../model/objects/connector/ConnectorDoc";
+import {
+	ConnectorFeatures,
+	type ConnectorDoc,
+} from "../../model/objects/connector/ConnectorDoc";
 import type { OwnedEndpointRef } from "../../model/objects/types/EndpointRef";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import type { EdgeAnchorOutlineShape } from "../../rules/connector/calcEdgeAnchorOutlineRange";
@@ -76,11 +79,11 @@ export const writeRoutedConnector = (
 	connector.source = source;
 	connector.target = target;
 	if (!isRouterPathDrawnAfterReroute(connector.routing)) {
-		writeDocPoints(connector, []);
+		writeDocPoints(connector, [], ConnectorFeatures);
 		writeRoutingAfterReroute(connector);
 		return;
 	}
-	writeDocPoints(connector, points);
+	writeDocPoints(connector, points, ConnectorFeatures);
 	if (
 		connector.label !== undefined &&
 		labelPlacement?.labelPosition !== undefined

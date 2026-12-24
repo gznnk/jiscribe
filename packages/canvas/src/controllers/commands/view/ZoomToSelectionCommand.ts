@@ -1,4 +1,4 @@
-import { calcSelectionFitViewport } from "../../utils/calcSelectionFitViewport";
+import { calcSelectionFitViewport } from "../../utils/camera/calcSelectionFitViewport";
 import type { ExecutableCommand } from "../CommandTypes";
 
 const PADDING_PX = 48;

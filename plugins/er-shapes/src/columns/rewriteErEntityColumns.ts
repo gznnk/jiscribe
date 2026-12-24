@@ -1,4 +1,4 @@
-import type { RichText, TextSlot } from "@jiscribe/doc";
+import type { RichText, TextSlot } from "@jiscribe/canvas-sdk/doc";
 
 import type { ErEntityColumnSource } from "./ErEntityColumnSource";
 import {

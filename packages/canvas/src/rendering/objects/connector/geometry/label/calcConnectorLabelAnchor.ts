@@ -1,4 +1,4 @@
-import { CONNECTOR_LABEL_DEFAULTS } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import { CONNECTOR_LABEL_DEFAULTS } from "@jiscribe/doc";
 import { calcEuclideanDistance, type Point } from "@jiscribe/geometry";
 
 /**

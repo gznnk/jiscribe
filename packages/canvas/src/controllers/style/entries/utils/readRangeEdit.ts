@@ -1,4 +1,4 @@
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { RichText } from "@jiscribe/doc";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { TextSlots } from "../../../../states/objects/types/TextSlots";

@@ -10,9 +10,9 @@ import {
 	TEXT_SLOT_PART_KIND,
 } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
-import { createTextSlotPartRegistry } from "../../../selection/__tests__/support/textSlotPartRegistry";
+import { createTextSlotPartRegistry } from "../../../parts/kinds/__tests__/support/textSlotPartRegistry";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
-import { EMPTY_SELECTION } from "../../../selection/CanvasSelection";
+import { EMPTY_SELECTION } from "../../../utils/uiState/emptySelection";
 import { collectOutlinedPartRegions } from "../collectOutlinedPartRegions";
 
 /** Slot order is the key order of `text`: name → attributes → operations. */
@@ -130,6 +130,32 @@ describe("collectOutlinedPartRegions", () => {
 			{ partId: "attributes", region: WHOLE_BOX, transform: record },
 			{ partId: "operations", region: WHOLE_BOX, transform: record },
 		]);
+	});
+
+	it("places every part by the owner's transform handed in, on the owner handed in", () => {
+		const ownerTransform: ObjectPartPlacementTransform = {
+			cx: 0,
+			cy: 0,
+			scaleX: 1,
+			scaleY: 1,
+			rotation: 0,
+		};
+
+		const outlined = collectOutlinedPartRegions(
+			{},
+			createTextSlotPartRegistry("record"),
+			selectionOf(TEXT_SLOT_PART_KIND, "name", "operations"),
+			{ object: record, transform: ownerTransform },
+		);
+
+		expect(outlined.map(({ partId }) => partId)).toEqual([
+			"name",
+			"attributes",
+			"operations",
+		]);
+		for (const { transform } of outlined) {
+			expect(transform).toBe(ownerTransform);
+		}
 	});
 
 	it("outlines a kind declaring `place` alone, handed the objects, for an owner without a transformed box", () => {

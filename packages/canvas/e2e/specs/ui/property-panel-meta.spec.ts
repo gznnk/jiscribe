@@ -1,5 +1,4 @@
 import type * as CanvasModule from "@jiscribe/canvas";
-import { extractCanvasSourceFromSvgText } from "@jiscribe/doc/svg-source";
 
 import { test, expect } from "../../fixtures";
 import type { CanvasDriver } from "../../support/CanvasDriver";
@@ -67,7 +66,6 @@ const referenceDocText = JSON.stringify({
 
 /** The window globals mountPluginHarness installs that this spec reads. */
 type HarnessWindow = {
-	__canvasHandle?: CanvasModule.CanvasHandle | null;
 	__setHarnessDoc?: (docText: string) => void;
 	__openedReferences?: CanvasModule.OpenReferencePayload[];
 };
@@ -95,30 +93,16 @@ async function openedReferences(
 /**
  * What an SVG export holds of the document's note: the `meta` of the `.jis` source
  * it embeds — the same state-to-document conversion a save goes through — and
- * the `<title>` it opens with.
+ * the `<title>` it opens with. Each is read from an export of its own.
  */
 async function exportedDocumentMeta(canvas: CanvasDriver): Promise<{
 	meta: CanvasModule.CanvasDoc["meta"] | null;
 	title: string | null;
 }> {
-	const svgText = await canvas.page.evaluate(() => {
-		const handle = (window as unknown as HarnessWindow).__canvasHandle;
-		if (!handle) {
-			throw new Error(
-				"__canvasHandle is undefined (harness hook not installed)",
-			);
-		}
-		return handle.export.toSvgString();
-	});
-	if (svgText === null) {
-		throw new Error("the canvas is not mounted");
-	}
-	const sourceText = extractCanvasSourceFromSvgText(svgText);
-	if (sourceText === null) {
-		throw new Error("the export embeds no source");
-	}
+	const savedDoc = await canvas.savedDoc();
+	const svgText = await canvas.exportedSvgText();
 	return {
-		meta: (JSON.parse(sourceText) as CanvasModule.CanvasDoc).meta ?? null,
+		meta: savedDoc.meta ?? null,
 		title: /<title>([^<]*)<\/title>/.exec(svgText)?.[1] ?? null,
 	};
 }

@@ -1,53 +1,10 @@
 import {
-	sampleCubicBezier,
+	calcCubicBezierArcLengths,
+	calcCubicBezierTAtArcLength,
+	calcCubicBezierTAtArcLengthFromEnd,
 	sliceCubicBezier,
 	type CubicBezier,
-	type Point,
 } from "@jiscribe/geometry";
-
-/** The curve's samples and the length travelled up to each, from its start. */
-const measureCurve = (
-	curve: CubicBezier,
-	segments: number,
-): { lengths: number[]; total: number } => {
-	const samples: Point[] = sampleCubicBezier(
-		curve.p0,
-		curve.control1,
-		curve.control2,
-		curve.p3,
-		segments,
-	);
-	const lengths = [0];
-	for (let index = 1; index < samples.length; index++) {
-		lengths.push(
-			lengths[index - 1] +
-				Math.hypot(
-					samples[index].x - samples[index - 1].x,
-					samples[index].y - samples[index - 1].y,
-				),
-		);
-	}
-	return { lengths, total: lengths[lengths.length - 1] };
-};
-
-/** The `t` at which the curve has run `distance` along itself, interpolated between its samples. */
-const calcTAtLength = (
-	lengths: readonly number[],
-	distance: number,
-): number => {
-	const segments = lengths.length - 1;
-	for (let index = 1; index <= segments; index++) {
-		if (lengths[index] >= distance) {
-			const segmentLength = lengths[index] - lengths[index - 1];
-			const within =
-				segmentLength === 0
-					? 0
-					: (distance - lengths[index - 1]) / segmentLength;
-			return (index - 1 + within) / segments;
-		}
-	}
-	return 1;
-};
 
 /** Drops `distance` off the start of the chain, along the curves. */
 const trimChainStart = (
@@ -57,14 +14,21 @@ const trimChainStart = (
 ): CubicBezier[] => {
 	let remaining = distance;
 	for (let index = 0; index < curves.length; index++) {
-		const { lengths, total } = measureCurve(curves[index], segments);
+		const { lengths, total } = calcCubicBezierArcLengths(
+			curves[index],
+			segments,
+		);
 		// The last curve is cut rather than dropped, so cuts that meet leave a point.
 		if (remaining >= total && index < curves.length - 1) {
 			remaining -= total;
 			continue;
 		}
 		return [
-			sliceCubicBezier(curves[index], calcTAtLength(lengths, remaining), 1),
+			sliceCubicBezier(
+				curves[index],
+				calcCubicBezierTAtArcLength(lengths, remaining),
+				1,
+			),
 			...curves.slice(index + 1),
 		];
 	}
@@ -79,7 +43,10 @@ const trimChainEnd = (
 ): CubicBezier[] => {
 	let remaining = distance;
 	for (let index = curves.length - 1; index >= 0; index--) {
-		const { lengths, total } = measureCurve(curves[index], segments);
+		const { lengths, total } = calcCubicBezierArcLengths(
+			curves[index],
+			segments,
+		);
 		if (remaining >= total && index > 0) {
 			remaining -= total;
 			continue;
@@ -89,7 +56,7 @@ const trimChainEnd = (
 			sliceCubicBezier(
 				curves[index],
 				0,
-				calcTAtLength(lengths, Math.max(total - remaining, 0)),
+				calcCubicBezierTAtArcLengthFromEnd(lengths, remaining),
 			),
 		];
 	}
@@ -125,7 +92,8 @@ export const insetCubicBezierChainEnds = (
 		return [...curves];
 	}
 	const totalLength = curves.reduce(
-		(sum, curve) => sum + measureCurve(curve, segmentsPerCurve).total,
+		(sum, curve) =>
+			sum + calcCubicBezierArcLengths(curve, segmentsPerCurve).total,
 		0,
 	);
 	const totalInset = clampedStart + clampedEnd;

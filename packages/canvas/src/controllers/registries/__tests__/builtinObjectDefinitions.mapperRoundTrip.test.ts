@@ -1,4 +1,5 @@
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
+import type { ObjectDoc } from "@jiscribe/doc";
+import { readTransformFeatures } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { BUILTIN_OBJECT_DEFINITIONS } from "../applyObjectDefinition";
@@ -60,7 +61,7 @@ describe("BUILTIN_OBJECT_DEFINITIONS: Doc→State→Doc round trip", () => {
 		});
 
 		it("preserves rotation and flip across the round trip", () => {
-			if (!definition.features.transform) {
+			if (!readTransformFeatures(definition.features).turnAndFlip) {
 				// Poly shapes carry no transform; rotation on their Doc is not a declared field.
 				return;
 			}
@@ -76,5 +77,42 @@ describe("BUILTIN_OBJECT_DEFINITIONS: Doc→State→Doc round trip", () => {
 
 			expect(roundTripped).toEqual(normalizeEmptyText(doc));
 		});
+
+		it("preserves curve handles across the round trip, zero offsets included", () => {
+			if (definition.features.geometry !== "poly") {
+				return;
+			}
+
+			const factoryDoc = factory.createDoc({ x: 120, y: 80 }) as ObjectDoc & {
+				points: { x: number; y: number }[];
+			};
+			const doc = {
+				...factoryDoc,
+				points: factoryDoc.points.map((point, index) =>
+					index === 0
+						? {
+								...point,
+								handleIn: { x: 0, y: 0 },
+								handleOut: { x: 12.5, y: -8 },
+							}
+						: { ...point, handleIn: { x: -3.25, y: 4 } },
+				),
+			};
+
+			const roundTripped = definition.mapper.toDoc(
+				definition.mapper.toState(doc),
+			);
+
+			expect(roundTripped).toEqual(normalizeEmptyText(doc));
+		});
+	});
+
+	it("runs the curve round trip on the polygon and the polyline", () => {
+		expect(
+			withFactory
+				.filter(({ definition }) => definition.features.geometry === "poly")
+				.map(({ type }) => type)
+				.sort(),
+		).toEqual(["polygon", "polyline"]);
 	});
 });

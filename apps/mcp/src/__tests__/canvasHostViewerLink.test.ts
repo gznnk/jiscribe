@@ -419,6 +419,7 @@ describe("the file watch", () => {
 			// The lowercase hex SHA-256 of the text, which the viewer names again
 			// when it writes that text back
 			revision: expect.stringMatching(/^[0-9a-f]{64}$/),
+			viewOnly: false,
 		});
 	});
 
@@ -1063,6 +1064,87 @@ describe("openFile", () => {
 		await waitFor(() => calcChangedTexts(viewer).length > 0);
 		expect(calcChangedTexts(viewer)).toEqual([rewrittenText]);
 	});
+});
+
+describe("view-only", () => {
+	/** The viewOnly of every frame of one type a window was sent, in order */
+	const viewOnlyOf = (
+		viewer: FakeViewer,
+		type: "openCanvas" | "docChanged" | "docError",
+	): (boolean | undefined)[] =>
+		viewer.receivedFrames.flatMap((frame) =>
+			frame.type === type ? [frame.viewOnly] : [],
+		);
+
+	it("is carried on the openCanvas, and on the one a window connecting later is sent", async () => {
+		await writeOpenFile(emptyDocText);
+		const host = await startTestHost();
+		const viewer = await connectFakeViewer(host);
+
+		await host.openFile(OPEN_REL_PATH, { viewOnly: true });
+
+		await waitFor(() => viewOnlyOf(viewer, "openCanvas").length > 0);
+		expect(viewOnlyOf(viewer, "openCanvas")).toEqual([true]);
+		const laterViewer = await connectFakeViewer(host);
+		await waitFor(() => viewOnlyOf(laterViewer, "openCanvas").length > 0);
+		expect(viewOnlyOf(laterViewer, "openCanvas")).toEqual([true]);
+	});
+
+	it("is carried on the docChanged of an outside change and of a person's save", async () => {
+		await writeOpenFile(emptyDocText);
+		const host = await startTestHost();
+		const viewer = await connectFakeViewer(host);
+		await host.openFile(OPEN_REL_PATH, { viewOnly: true });
+		await waitFor(() => viewOnlyOf(viewer, "openCanvas").length > 0);
+
+		await writeOpenFile('{"version":1,"root":[{"type":"rect"}]}\n');
+		await waitFor(() => calcChangedTexts(viewer).length > 0);
+		const saved = await putOpenFile(
+			host,
+			OPEN_REL_PATH,
+			savedDocText,
+			readLatestRevision(viewer),
+		);
+
+		expect(saved.status).toBe(200);
+		await waitFor(() => calcChangedTexts(viewer).length > 1);
+		expect(viewOnlyOf(viewer, "docChanged")).toEqual([true, true]);
+	});
+
+	it("is said again by every open, one leaving it out showing the file editable", async () => {
+		await writeOpenFile(emptyDocText);
+		const host = await startTestHost();
+		const viewer = await connectFakeViewer(host);
+		await host.openFile(OPEN_REL_PATH, { viewOnly: true });
+		await waitFor(() => viewOnlyOf(viewer, "openCanvas").length > 0);
+
+		await host.openFile(OPEN_REL_PATH);
+
+		await waitFor(() => viewOnlyOf(viewer, "openCanvas").length > 1);
+		expect(viewOnlyOf(viewer, "openCanvas")).toEqual([true, false]);
+		await writeOpenFile('{"version":1,"root":[{"type":"rect"}]}\n');
+		await waitFor(() => calcChangedTexts(viewer).length > 0);
+		expect(viewOnlyOf(viewer, "docChanged")).toEqual([false]);
+		const laterViewer = await connectFakeViewer(host);
+		await waitFor(() => viewOnlyOf(laterViewer, "openCanvas").length > 0);
+		expect(viewOnlyOf(laterViewer, "openCanvas")).toEqual([false]);
+	});
+
+	it.each([true, false])(
+		"is carried on the docError of a file that cannot be read as that open asked (%s), not as the open before it did",
+		async (viewOnly) => {
+			await writeOpenFile(emptyDocText);
+			const host = await startTestHost();
+			const viewer = await connectFakeViewer(host);
+			await host.openFile(OPEN_REL_PATH, { viewOnly: !viewOnly });
+
+			await host.openFile("missing.jis.json", { viewOnly });
+
+			// The first is the open's own; the watch may send more after it
+			await waitFor(() => viewOnlyOf(viewer, "docError").length > 0);
+			expect(viewOnlyOf(viewer, "docError")[0]).toBe(viewOnly);
+		},
+	);
 });
 
 describe("flushViewers", () => {

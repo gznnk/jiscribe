@@ -1,4 +1,4 @@
-import type { TextVerticalBasis } from "@jiscribe/doc/model/objects/types/text/TextVerticalBasis";
+import type { TextVerticalBasis } from "@jiscribe/doc";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { TextStyleState } from "../../../states/objects/base/TextStyleState";

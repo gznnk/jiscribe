@@ -4,6 +4,7 @@ import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { createTestPathDrawMode } from "../../__tests__/support/createTestPathDraw";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { createCommandState } from "../../commands/__tests__/support/createCommandState";
 import { twoRectsWithConnectorDoc } from "../../commands/__tests__/support/fixtures";
@@ -17,7 +18,8 @@ import { useKeyboardShortcuts } from "../useKeyboardShortcuts";
  * are walked in registry order (contributed ahead of built-ins), and the first
  * that has a callback or can execute takes the key. Also that the recognizer's
  * pending gestures are dispatched and committed before the key is decided, and
- * that Escape mid-marquee cancels the drag rather than reaching the commands.
+ * that Escape mid-marquee cancels the drag rather than reaching the commands,
+ * and that preview and a held press take only view commands.
  */
 
 // Without this React treats every `act` below as unsupported and warns.
@@ -197,6 +199,23 @@ describe("useKeyboardShortcuts", () => {
 		expect(pressCtrl("KeyZ")).toBe(true);
 		expect(undo).toHaveBeenCalledTimes(1);
 		expect(dispatch).not.toHaveBeenCalled();
+	});
+
+	it("takes back a path's last vertex on Ctrl+Z ahead of an undo callback", () => {
+		const undo = vi.fn();
+		const { dispatch, pressCtrl } = mountShortcuts(
+			createTestRegistries(),
+			{ undo },
+			undefined,
+			{ ...initialCanvasState, mode: createTestPathDrawMode() },
+		);
+
+		expect(pressCtrl("KeyZ")).toBe(true);
+		expect(dispatch).toHaveBeenCalledWith({
+			type: "COMMAND",
+			commandId: "removeLastPathPoint",
+		});
+		expect(undo).not.toHaveBeenCalled();
 	});
 
 	it("leaves the key to the browser when no matching command can execute", () => {
@@ -379,5 +398,177 @@ describe("useKeyboardShortcuts", () => {
 
 		expect(pressCtrl("KeyQ")).toBe(false);
 		expect(processPendingGestures).not.toHaveBeenCalled();
+	});
+
+	describe("in preview", () => {
+		const previewCanvasState: CanvasControllerState = {
+			...initialCanvasState,
+			previewOwner: "toggle",
+		};
+
+		it("swallows a key a non-view command would take, without running it", () => {
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{},
+				undefined,
+				previewCanvasState,
+			);
+
+			expect(pressCtrl("KeyA")).toBe(true);
+			expect(dispatch).not.toHaveBeenCalled();
+		});
+
+		it("swallows a callback-executed command's key without calling it", () => {
+			const undo = vi.fn();
+			const paste = vi.fn();
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{ undo, paste },
+				undefined,
+				previewCanvasState,
+			);
+
+			expect(pressCtrl("KeyZ")).toBe(true);
+			expect(pressCtrl("KeyV")).toBe(true);
+			expect(undo).not.toHaveBeenCalled();
+			expect(paste).not.toHaveBeenCalled();
+			expect(dispatch).not.toHaveBeenCalled();
+		});
+
+		it("still runs a view command", () => {
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{},
+				undefined,
+				previewCanvasState,
+			);
+
+			expect(pressCtrl("Equal")).toBe(true);
+			expect(dispatch).toHaveBeenCalledWith({
+				type: "COMMAND",
+				commandId: "zoomIn",
+			});
+		});
+
+		it("runs a view command sharing the key of a non-view one offered ahead of it", () => {
+			const registries = createTestRegistries();
+			registries.command.register(
+				{
+					id: "plugin.zoomKeyEdit",
+					label: "Edit on the zoom key",
+					category: "edit",
+					shortcuts: { default: [{ code: "Equal", ctrl: true }] },
+					canExecute: () => true,
+					execute: (state) => state,
+				},
+				"contributed",
+			);
+			const { dispatch, pressCtrl } = mountShortcuts(
+				registries,
+				{},
+				undefined,
+				previewCanvasState,
+			);
+
+			expect(pressCtrl("Equal")).toBe(true);
+			expect(dispatch).toHaveBeenCalledWith({
+				type: "COMMAND",
+				commandId: "zoomIn",
+			});
+			expect(dispatch).toHaveBeenCalledTimes(1);
+		});
+
+		it("leaves a key no command would take while editing to the browser", () => {
+			// Nothing to undo: the same key is left to the browser while editing.
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{},
+				undefined,
+				previewCanvasState,
+			);
+
+			expect(pressCtrl("KeyZ")).toBe(false);
+			expect(dispatch).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("while a press is held", () => {
+		const pressHeldState: CanvasControllerState = {
+			...initialCanvasState,
+			isPressHeld: true,
+		};
+
+		it("swallows a key a non-view command would take, without running it", () => {
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{},
+				undefined,
+				pressHeldState,
+			);
+
+			expect(pressCtrl("KeyA")).toBe(true);
+			expect(dispatch).not.toHaveBeenCalled();
+		});
+
+		it("swallows a callback-executed command's key without calling it", () => {
+			const undo = vi.fn();
+			const paste = vi.fn();
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{ undo, paste },
+				undefined,
+				pressHeldState,
+			);
+
+			expect(pressCtrl("KeyZ")).toBe(true);
+			expect(pressCtrl("KeyV")).toBe(true);
+			expect(undo).not.toHaveBeenCalled();
+			expect(paste).not.toHaveBeenCalled();
+			expect(dispatch).not.toHaveBeenCalled();
+		});
+
+		it("still runs a view command", () => {
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{},
+				undefined,
+				pressHeldState,
+			);
+
+			expect(pressCtrl("Equal")).toBe(true);
+			expect(dispatch).toHaveBeenCalledWith({
+				type: "COMMAND",
+				commandId: "zoomIn",
+			});
+		});
+
+		it("leaves a key no command claims to the browser", () => {
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{},
+				undefined,
+				pressHeldState,
+			);
+
+			expect(pressCtrl("KeyZ")).toBe(false);
+			expect(dispatch).not.toHaveBeenCalled();
+		});
+
+		it("runs the command once the pending gestures release the press", () => {
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{},
+				(setCanvasState) => {
+					setCanvasState(initialCanvasState);
+				},
+				pressHeldState,
+			);
+
+			expect(pressCtrl("KeyA")).toBe(true);
+			expect(dispatch).toHaveBeenCalledWith({
+				type: "COMMAND",
+				commandId: "selectAll",
+			});
+		});
 	});
 });

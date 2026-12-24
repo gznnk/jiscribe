@@ -18,7 +18,6 @@ export const RecordCompartment = styled.rect<FillPaintProps>`
 	${fillPaint}
 	stroke: none;
 	pointer-events: all;
-	cursor: grab;
 `;
 
 /**
@@ -39,7 +38,6 @@ export const RecordDivider = styled.line<StrokePaintProps>`
 export const RecordOutline = styled.rect<StrokePaintProps>`
 	fill: none;
 	${strokePaint}
-	cursor: grab;
 
 	&:focus {
 		outline: none;

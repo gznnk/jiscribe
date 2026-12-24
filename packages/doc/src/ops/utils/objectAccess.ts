@@ -136,6 +136,43 @@ export const requireGroup = (
 	return { ...location, children: object.children as ObjectDoc[] };
 };
 
+/** How many objects one `splice` call is handed: well under what a call can carry. */
+const SPLICE_CHUNK_SIZE = 10_000;
+
+/**
+ * Replace a run of a parent array in place, since the doc tree holds the array itself:
+ * what `splice` does, except that `splice` takes each object put in as an argument and
+ * throws once there are more of them than one call can carry, so they go in by chunks.
+ *
+ * @param siblings - `doc.root`, or a parent's `children`
+ * @param start - Index the run starts at, 0 to `siblings.length`
+ * @param deleteCount - How many objects from `start` on are taken out; 0 only inserts
+ * @param replacements - What goes in there, in order; not `siblings` itself
+ */
+export const replaceSiblingRange = (
+	siblings: ObjectDoc[],
+	start: number,
+	deleteCount: number,
+	replacements: readonly ObjectDoc[],
+): void => {
+	siblings.splice(
+		start,
+		deleteCount,
+		...replacements.slice(0, SPLICE_CHUNK_SIZE),
+	);
+	for (
+		let chunkStart = SPLICE_CHUNK_SIZE;
+		chunkStart < replacements.length;
+		chunkStart += SPLICE_CHUNK_SIZE
+	) {
+		siblings.splice(
+			start + chunkStart,
+			0,
+			...replacements.slice(chunkStart, chunkStart + SPLICE_CHUNK_SIZE),
+		);
+	}
+};
+
 /**
  * Walk every object in the tree, an object holding children visited before them.
  * `definitions` decides which objects hold children to descend into (readChildren).
@@ -167,20 +204,61 @@ export const listObjectIdsInTreeOrder = (
 	return treeOrderIds;
 };
 
+/** Add to `ids` the id of `object` and of all it holds (see {@link collectObjectIds}). */
+const appendObjectIds = (object: ObjectDoc, ids: string[]): void => {
+	ids.push(object.id);
+	const children = (object as ObjectRecord).children;
+	if (Array.isArray(children)) {
+		for (const child of children as ObjectDoc[]) {
+			appendObjectIds(child, ids);
+		}
+	}
+};
+
 /**
  * Ids of `object` and of every descendant reachable through `children`. Unlike
  * {@link readChildren} this goes inside an opaque object too, since a connector may be
  * attached to what it holds and has to go when it does.
  */
 export const collectObjectIds = (object: ObjectDoc): string[] => {
-	const ids = [object.id];
-	const children = (object as ObjectRecord).children;
-	if (Array.isArray(children)) {
-		for (const child of children as ObjectDoc[]) {
-			ids.push(...collectObjectIds(child));
-		}
-	}
+	const ids: string[] = [];
+	appendObjectIds(object, ids);
 	return ids;
+};
+
+/**
+ * The ids among `ids` that sit inside another of `ids`, by the tree readChildren
+ * describes, so an op moving each id can leave them to the ancestor that carries them.
+ *
+ * @param doc - Searched but not modified
+ * @param ids - Ids to look at; one the doc does not hold is never nested
+ * @param definitions - Decides which objects hold children to descend into (readChildren)
+ * @returns Each nested id with the outermost of `ids` it sits inside, in tree order
+ */
+export const findNestedIds = (
+	doc: CanvasDoc,
+	ids: readonly string[],
+	definitions: DocDefinitions,
+): Map<string, string> => {
+	const listedIds = new Set(ids);
+	const listedAncestorByNestedId = new Map<string, string>();
+	const visit = (
+		siblings: readonly ObjectDoc[],
+		listedAncestorId: string | undefined,
+	): void => {
+		for (const object of siblings) {
+			const isListed = listedIds.has(object.id);
+			if (isListed && listedAncestorId !== undefined) {
+				listedAncestorByNestedId.set(object.id, listedAncestorId);
+			}
+			visit(
+				readChildren(object, definitions),
+				listedAncestorId ?? (isListed ? object.id : undefined),
+			);
+		}
+	};
+	visit(doc.root, undefined);
+	return listedAncestorByNestedId;
 };
 
 /** Ids listed more than once, each named once, in the order they were first repeated. */

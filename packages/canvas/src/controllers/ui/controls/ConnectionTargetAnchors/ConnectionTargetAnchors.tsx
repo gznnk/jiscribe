@@ -1,11 +1,10 @@
-import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
-import type { ConnectPointId } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import {
-	calcConnectPoint,
-	calcExtraConnectPoint,
-	type AnchorFrame,
-} from "@jiscribe/doc/rules/connector/calcConnectPoint";
-import type { Point, Rect } from "@jiscribe/geometry";
+import type {
+	ExtraConnectPoint,
+	ConnectPointId,
+	GeometryType,
+} from "@jiscribe/doc";
+import { calcConnectPoint, calcExtraConnectPoint } from "@jiscribe/doc";
+import type { Point, Rect, TransformedFrame } from "@jiscribe/geometry";
 import { memo } from "react";
 
 import { useCanvasTheme } from "../../../../foundation/theme/CanvasThemeContext";
@@ -13,11 +12,13 @@ import { theme } from "../../../../foundation/theme/themeTokens";
 import type { ConnectionAnchors as ResolvedConnectionAnchors } from "../../../../rendering/objects/registry/ObjectConnectionAnchorsRegistry";
 
 type ConnectionTargetAnchorsProps = {
+	/** The target shape's frame, as it is drawn (readTransformedFrame). */
+	frame: TransformedFrame;
 	/**
-	 * The target shape: its frame, and the features that place the dots on an
-	 * ellipse's arc when no outline polygon is given.
+	 * The target type's `features.geometry`, which places the dots on an
+	 * ellipse's arc when no outline polygon is given; undefined reads as a rectangle.
 	 */
-	frame: AnchorFrame;
+	geometry: GeometryType | undefined;
 	/**
 	 * The shape's local outline polygon (from ObjectOutlineRegistry). When present,
 	 * the edge anchors sit on the true edge instead of the bounding box.
@@ -76,6 +77,7 @@ const ConnectionTargetAnchorsComponent: React.FC<
 	ConnectionTargetAnchorsProps
 > = ({
 	frame,
+	geometry,
 	outline,
 	anchorRegion,
 	extraConnectPoints,
@@ -92,7 +94,7 @@ const ConnectionTargetAnchorsComponent: React.FC<
 
 	// Edge anchors sit where a connector would attach (outline + anchor region aware).
 	const edgePoint = (connectPointId: ConnectPointId): Point =>
-		calcConnectPoint(frame, connectPointId, outline, anchorRegion);
+		calcConnectPoint(frame, connectPointId, geometry, outline, anchorRegion);
 
 	const top = edgePoint("topCenter");
 	const right = edgePoint("rightCenter");

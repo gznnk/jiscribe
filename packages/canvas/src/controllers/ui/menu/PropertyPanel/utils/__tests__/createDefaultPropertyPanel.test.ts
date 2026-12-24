@@ -1,7 +1,7 @@
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
+import type { ObjectFeatures } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
-import { hasSelectedLabelText } from "../../../../../utils/hasSelectedLabelText";
+import { hasSelectedLabelText } from "../../../utils/hasSelectedLabelText";
 import { createDefaultPropertyPanel } from "../createDefaultPropertyPanel";
 
 const features = (extra: Partial<ObjectFeatures>): ObjectFeatures => ({
@@ -108,7 +108,7 @@ describe("createDefaultPropertyPanel", () => {
 		expect(itemsOf(sections, "layout")).toEqual(["position", "rotation"]);
 	});
 
-	it("offers no vertical alignment for a point, which has no slack to move through", () => {
+	it("offers no vertical alignment for a point holding one body, which has no slack to move through", () => {
 		const sections = createDefaultPropertyPanel(
 			features({ geometry: "point", transform: true, text: "body" }),
 		);
@@ -119,6 +119,21 @@ describe("createDefaultPropertyPanel", () => {
 			"fontColor",
 			"textFormat",
 			"textAlign",
+		]);
+	});
+
+	it("offers the vertical alignment for a point holding slots, whose rows may be taller than their text", () => {
+		const sections = createDefaultPropertyPanel(
+			features({ geometry: "point", text: "slots" }),
+		);
+
+		expect(itemsOf(sections, "text")).toEqual([
+			"fontFamily",
+			"fontSize",
+			"fontColor",
+			"textFormat",
+			"textAlign",
+			"verticalAlign",
 		]);
 	});
 
@@ -193,7 +208,7 @@ describe("createDefaultPropertyPanel", () => {
 		const sections = createDefaultPropertyPanel(
 			features({
 				type: "connector",
-				geometry: "poly",
+				geometry: "route",
 				stroke: true,
 				arrow: true,
 				text: "pathLabel",
@@ -210,8 +225,70 @@ describe("createDefaultPropertyPanel", () => {
 		]);
 	});
 
-	it("derives nothing from a type that declares no feature at all", () => {
-		expect(createDefaultPropertyPanel(features({}))).toEqual([]);
+	it("derives the position and size rows from a frame type that declares no other feature", () => {
+		const sections = createDefaultPropertyPanel(features({}));
+
+		expect(sectionIds(sections)).toEqual(["layout"]);
+		expect(itemsOf(sections, "layout")).toEqual(["position", "size"]);
+	});
+
+	it("derives nothing from a type with no frame that declares no feature at all", () => {
+		expect(createDefaultPropertyPanel(features({ geometry: "none" }))).toEqual(
+			[],
+		);
+	});
+
+	it.each(["poly", "route"] as const)(
+		'derives no layout section from a geometry "%s" type declaring no transform',
+		(geometry) => {
+			expect(
+				itemsOf(createDefaultPropertyPanel(features({ geometry })), "layout"),
+			).toBeUndefined();
+		},
+	);
+
+	it("keeps the layout rows of a type with no frame that declares a transform, as the group does", () => {
+		expect(
+			itemsOf(
+				createDefaultPropertyPanel(
+					features({ geometry: "none", transform: true }),
+				),
+				"layout",
+			),
+		).toEqual(["position", "size", "rotation", "lockAspectRatio"]);
+	});
+
+	it("adds the aspect lock row, without the rotation, for a type declaring only aspectLock", () => {
+		expect(
+			itemsOf(
+				createDefaultPropertyPanel(
+					features({ transform: { aspectLock: true } }),
+				),
+				"layout",
+			),
+		).toEqual(["position", "size", "lockAspectRatio"]);
+	});
+
+	it("adds the rotation row, without the aspect lock, for a type declaring only turnAndFlip", () => {
+		expect(
+			itemsOf(
+				createDefaultPropertyPanel(
+					features({ transform: { turnAndFlip: true } }),
+				),
+				"layout",
+			),
+		).toEqual(["position", "size", "rotation"]);
+	});
+
+	it("leaves the size and aspect lock rows out of a point type, whatever it declares", () => {
+		expect(
+			itemsOf(
+				createDefaultPropertyPanel(
+					features({ geometry: "point", transform: { aspectLock: true } }),
+				),
+				"layout",
+			),
+		).toEqual(["position"]);
 	});
 
 	it("labels the core sections with their English wording", () => {

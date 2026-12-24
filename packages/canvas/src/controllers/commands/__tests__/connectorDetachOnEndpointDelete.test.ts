@@ -1,4 +1,4 @@
-import { isFreeEndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import { isFreeEndpointRef } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { createCommandState } from "./support/createCommandState";

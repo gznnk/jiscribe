@@ -1,6 +1,10 @@
 import styled from "@emotion/styled";
 
 import type { CanvasGestureHandling } from "./CanvasGestureHandling";
+import {
+	DRAG_CURSOR_ATTRIBUTE,
+	DRAG_CURSOR_PROPERTY,
+} from "./hooks/useDragCursorLock";
 import { theme } from "../foundation/theme/themeTokens";
 
 type CanvasRootProps = {
@@ -9,6 +13,12 @@ type CanvasRootProps = {
 
 type ViewportProps = {
 	cursor?: string;
+	/**
+	 * Whether everything in the viewport a press would pan from shows `grab`
+	 * over its own cursor: all but a menu and an element carrying any
+	 * `data-gesture` token (a text edit surface included), which keep theirs.
+	 */
+	isGrabCursorForced: boolean;
 };
 
 /**
@@ -70,6 +80,13 @@ export const CanvasRoot = styled.div<CanvasRootProps>`
 		font-family: inherit;
 	}
 
+	/* The cursor a drag holds (useDragCursorLock), over every element the pointer
+	   crosses until release. Important, since nearly every element names its own. */
+	&[${DRAG_CURSOR_ATTRIBUTE}],
+	&[${DRAG_CURSOR_ATTRIBUTE}] * {
+		cursor: var(${DRAG_CURSOR_PROPERTY}) !important;
+	}
+
 	/* The per-element claim. Effective as-is for the HTML pieces (menus); for the
 	   SVG shape elements Chromium and WebKit ignore touch-action, so the working
 	   claim for those is the touchstart guard in useCooperativeTouchClaim. */
@@ -117,8 +134,8 @@ export const CanvasBody = styled.div`
  * useContainerResize) and the screen position of the contained SVG
  * (getScreenCTM). Constraining it below the full-width toolbar makes the top
  * edge band align with the "visible top of the canvas"; the collapsed toolbar's
- * pills and the stencil bar are positioned inside it instead, over the
- * canvas.
+ * pills (the preview's exit too) and the stencil bar are positioned inside
+ * it instead, over the canvas.
  */
 export const Viewport = styled.div<ViewportProps>`
 	position: relative;
@@ -129,6 +146,20 @@ export const Viewport = styled.div<ViewportProps>`
 	min-width: 0;
 	overflow: hidden;
 	${(props) => props.cursor && `cursor: ${props.cursor};`}
+
+	/* Important, as for the drag cursor in CanvasRoot. The outermost menu or
+	   data-gesture element would pass the grab around it on to whatever inside it
+	   names no cursor, so it is put back to auto, below any cursor it names
+	   itself (:where adds no specificity). */
+	${(props) =>
+		props.isGrabCursorForced
+			? `& *:not([data-kind="menu"], [data-kind="menu"] *, [data-gesture], [data-gesture] *) {
+		cursor: grab !important;
+	}
+	:where(&) :where([data-kind="menu"], [data-gesture]):not(:where([data-kind="menu"], [data-gesture]) *) {
+		cursor: auto;
+	}`
+			: ""}
 `;
 
 /**

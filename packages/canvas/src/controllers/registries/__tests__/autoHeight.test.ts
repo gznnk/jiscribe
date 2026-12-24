@@ -1,5 +1,10 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
+import type { CanvasDoc, ObjectDoc } from "@jiscribe/doc";
+import {
+	calcObjectTransformedFrame,
+	resolveDocDefinitions,
+} from "@jiscribe/doc";
+import type { TransformedFrame } from "@jiscribe/geometry";
+import { calcFrameKeyPoint } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -12,6 +17,10 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import { ToggleAutoHeightCommand } from "../../commands/shape/ToggleAutoHeightCommand";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { reconcileObjectContentSizes } from "../../utils/reconcileObjectContentSizes";
+import {
+	applyObjectDefinition,
+	BUILTIN_OBJECT_DEFINITIONS,
+} from "../applyObjectDefinition";
 import { createCanvasRegistries } from "../createCanvasRegistries";
 
 const registries = createCanvasRegistries();
@@ -220,5 +229,108 @@ describe("toggleAutoHeight", () => {
 				registries,
 			),
 		).toBe(false);
+	});
+});
+
+describe("toggleAutoHeight on a type never turned", () => {
+	const fixedRegistries = createCanvasRegistries();
+	const rectDefinition = BUILTIN_OBJECT_DEFINITIONS.rect;
+	const { transform: _transform, ...unturnedFeatures } =
+		rectDefinition.features;
+	applyObjectDefinition(fixedRegistries, "fixed-note", {
+		...rectDefinition,
+		features: { ...unturnedFeatures, type: "fixed-note" },
+	});
+
+	it("is offered, the switch not hanging on the transform declaration", () => {
+		expect(fixedRegistries.objectAutoHeight.supports("fixed-note")).toBe(true);
+	});
+
+	it("can run on a selection holding one", () => {
+		const note = {
+			...toState(autoHeightDoc({ height: 80 })),
+			type: "fixed-note",
+		} as ObjectState;
+
+		expect(
+			ToggleAutoHeightCommand.canExecute(
+				controllerStateOf(note),
+				fixedRegistries,
+			),
+		).toBe(true);
+	});
+});
+
+describe("a turned or flipped document stating no height, brought into the canvas", () => {
+	const definitions = resolveDocDefinitions(undefined);
+
+	const transformedFrameOf = (state: ObjectState): TransformedFrame => {
+		const { cx, cy, width, height, rotation, scaleX, scaleY } =
+			state as unknown as TransformedFrame;
+		return { cx, cy, width, height, rotation, scaleX, scaleY };
+	};
+
+	it.each([
+		["turned a quarter", { rotation: 90 }],
+		["turned a half", { rotation: 180 }],
+		["turned 30°", { rotation: 30 }],
+		["flipped vertically", { flipY: true }],
+		[
+			"flipped both ways and turned",
+			{ flipX: true, flipY: true, rotation: 250 },
+		],
+	])(
+		"is framed where the document layer frames it, %s",
+		(_label, transform) => {
+			const doc = autoHeightDoc(transform);
+			const docFrame = calcObjectTransformedFrame(
+				doc.root[0] as unknown as Record<string, unknown> & ObjectDoc,
+				definitions,
+			)!;
+
+			const stateFrame = transformedFrameOf(toState(doc));
+
+			expect(stateFrame.rotation).toBe(docFrame.rotation);
+			expect(stateFrame.scaleX).toBe(docFrame.scaleX);
+			expect(stateFrame.scaleY).toBe(docFrame.scaleY);
+			expect(stateFrame.width).toBe(docFrame.width);
+			expect(stateFrame.height).toBeCloseTo(docFrame.height, 9);
+			expect(stateFrame.cx).toBeCloseTo(docFrame.cx, 9);
+			expect(stateFrame.cy).toBeCloseTo(docFrame.cy, 9);
+		},
+	);
+
+	it("goes back out at the x / y it came in with", () => {
+		const state = toState(autoHeightDoc({ rotation: 90 }));
+
+		const [object] = canvasToDoc(
+			{ objects: { auto: state }, rootIds: ["auto"] },
+			registries.objectMapper,
+		).root as unknown as Record<string, unknown>[];
+
+		expect(object.height).toBeUndefined();
+		expect(object).toMatchObject({ x: 40, y: 20, width: 200, rotation: 90 });
+	});
+
+	it("keeps its own top edge when switched to a height that follows the text", () => {
+		const fixedState = toState(autoHeightDoc({ rotation: 90, height: 300 }));
+		const topBefore = calcFrameKeyPoint(
+			transformedFrameOf(fixedState),
+			"topCenter",
+		);
+		const state = controllerStateOf(fixedState);
+
+		const auto = ToggleAutoHeightCommand.execute(state, registries);
+		const reconciled = reconcileObjectContentSizes(
+			auto,
+			state,
+			registries.objectContentResizer,
+		);
+
+		const resized = transformedFrameOf(reconciled.objects.auto);
+		expect(resized.height).not.toBe(300);
+		const topAfter = calcFrameKeyPoint(resized, "topCenter");
+		expect(topAfter.x).toBeCloseTo(topBefore.x, 9);
+		expect(topAfter.y).toBeCloseTo(topBefore.y, 9);
 	});
 });

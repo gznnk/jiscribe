@@ -13,6 +13,170 @@ how it is registered. The canvas it draws on — the shapes, the styles, what a
 [engine's changelog](https://github.com/gznnk/jiscribe/blob/main/CHANGELOG.md)
 covers that.
 
+## [Unreleased]
+
+### Added
+
+- **`diagnose_canvas` warns about a shape holding a coordinate or size past
+  1,000,000 px either way** (a position, a size, a vertex or its handle, a
+  connector's corner or free end, a label's offset), naming the tool that
+  brings it back: `set_positions` / `resize_objects`, `set_points_many` for a
+  polygon or polyline, `update_connectors` for a connector, or deleting and
+  adding it again for an ellipse whose box is not even finite. The file still
+  opens as before.
+- **`diagnose_canvas` warns about a shape stored with a width or height of 0**
+  (an ellipse's `rx` / `ry`). Since `resize_objects` cannot scale a shape up
+  from 0, the warning says to delete it and add it again at a size,
+  reconnecting its connectors, or, for a type `add_objects` cannot make (an
+  `svg`, an `image`), to keep it and size it by editing the file. The file
+  still opens and writes as before.
+- **`add_objects` and `set_points_many` take curve handles.** A vertex of a
+  polygon's or a polyline's `points` may carry `handleIn` / `handleOut`, offsets
+  from the vertex that bend the segment beside it into a cubic Bézier. Handles
+  on a connector's points are refused.
+- **The tools that work on the document alone take a `.jis.png` / `.jis.svg`.**
+  Give one as the `path` and the tool reads the diagram embedded in the image;
+  a change draws the image again and replaces it with the drawing and the
+  document together, so the picture and the diagram it carries never part. No
+  `open_canvas` is needed first: the server starts its local host itself, with
+  nothing on display, and draws in a window-less Chromium of its own beside any
+  viewer, which goes after five minutes without a draw. Where no browser can be
+  started the call fails and the image is left as it was. An `image` shape
+  that could not be drawn, its file missing or no picture, is drawn as a
+  placeholder, and the reply counts it.
+  A missing image is created by `open_canvas`, as a missing `.jis` is.
+- **`open_canvas` shows a `.jis.png` / `.jis.svg`, and a person's edits in the
+  viewer are saved into it.** The viewer shows the document the image carries;
+  a save draws the image again in the same window-less Chromium (put up as the
+  image is opened) and replaces it with the drawing and the document together,
+  or, when it cannot be drawn, writes nothing and says why in the viewer's
+  error bar without sending it again. A missing image is created carrying an
+  empty canvas, drawn in that Chromium; where it cannot be drawn nothing is
+  created and the call fails. One carrying no valid document is refused as a
+  broken `.jis` is.
+- **`export_image` writes a `.jis.png` / `.jis.svg`.** Named so, the output is
+  the file on display as last saved (edits still being saved in the viewer are
+  not in it), drawn in that window-less Chromium and written carrying its
+  diagram, so `open_canvas` and the document tools can edit it. It is drawn
+  whole, as the document tools redraw an image, beside the file on display, and replaces what is
+  at the output; `scale`, `ids` and `isolate`, the file on display itself and
+  any other directory are refused. It used to refuse every such name.
+- **`open_canvas` takes `viewOnly`.** With `viewOnly: true` the user's window
+  shows the file to look at only: it pans and zooms, draws no toolbar, and
+  puts the file name, the "閲覧専用" mark and the host menu in a bar of its own
+  above the canvas. Nothing in the window turns it back; the next
+  `open_canvas` without it does (as does the desktop app's Open…). A drag under
+  way is let go first, within a short wait. A window-less viewer ignores
+  it, so the screen tools still select through one, but while the user's
+  window is view-only `select_objects` and `capture_canvas`'s selection region
+  are unreliable, and the reply says so. A viewer tab from an older build stays
+  editable.
+- **`get_interaction_status` says when the canvas that answered is in
+  preview**, whoever put it there: it only pans and zooms, and its selection
+  stays empty.
+- **`get_interaction_status` says when the user is placing a polyline's or
+  polygon's vertices** one click at a time in the viewer, which the canvas now
+  lets them do. Those vertices exist only in the viewer until the shape is
+  finished, so the viewer holds a file arriving meanwhile, as it does during a
+  drag, and takes it in once the shape is placed, which joins it as a new
+  object. The AI may go on editing in the meantime.
+
+### Changed
+
+- **A screen tool call on a large file is faster.** Before each call the server
+  checks that the file on display is not caught half written, and it ran the
+  whole document parser to find that out. It now checks the JSON syntax alone:
+  on a file of 5,000 shapes and 5,000 connectors a `get_view` takes about 18 ms
+  instead of 60. What counts as half written is unchanged.
+- **A document tool refuses to take a shape past 1,000,000 px either way**,
+  the write refused as a `diagnose_canvas` finding is, naming each value. It
+  is judged by shape, so in a file already holding one, the other shapes and
+  that shape itself (put back step by step, or moved further out) are still
+  edited; `undo` is not checked, so a fix to one can be undone. The arguments
+  that write a coordinate, size, offset or spacing say the same up front, and
+  `add_ellipses` holds `cx` / `cy` / `rx` / `ry` to it.
+- **`add_objects` refuses a `width` or `height` below 1, and `add_ellipses` an
+  `rx` or `ry` below 0.5**, so neither makes a zero-size shape any more;
+  `resize_objects` already held sizes to 1.
+- **A shape with no `height`, turned or flipped vertically, stores `x` / `y`
+  on its own top edge** (the side its first line is on), so a growing text
+  moves its own bottom edge alone. `add_objects` still takes `x` / `y` as the
+  top-left of the box before the turn and converts them; `set_rotation`,
+  `resize_objects` and `set_height_mode` rewrite them so the shape stays where
+  it is drawn. An existing file holding such a shape draws it somewhere else
+  (see the engine's changelog).
+- **`list_types` reports a connector's `geometry` as `"route"`.** It was
+  `"poly"`, which now names the polygon and the polyline alone, the types
+  whose `points` take curve handles.
+- **`get_object_bounds`, `get_combined_bounds`, `list_objects`,
+  `find_objects` and `set_positions` work on the box a rotated object occupies
+  as drawn**, as `align_objects` / `distribute_objects` already did. A rotated
+  shape used to be reported, found and placed by its box before the rotation;
+  a box read back from `get_object_bounds` now leaves it where it is when handed
+  to `set_positions`. Unrotated objects are measured as before, the box
+  reported now rounded as stored coordinates are.
+- **`resize_objects` keeps the top-left of the box `get_object_bounds`
+  reports.** A rotated shape still takes `width` / `height` as its own before
+  the rotation, but now stays where `get_object_bounds` put it instead of
+  drifting; a group takes them as the size of the box it reports; a rotated or
+  flipped text in `textLayout: "block"` no longer shifts when widened. The box
+  a group ends at can miss the size asked for when it holds a shape rotated
+  other than by a quarter turn, or a text, table or ER entity, which only
+  move; read it back with `get_object_bounds`.
+- **A host started only to draw an image counts as no canvas open.** The tools
+  that need a viewer and `export_image` answer it as they answer no host at
+  all, asking for `open_canvas` first.
+- **`list_types` tells which transform fields each type carries.** Every type
+  carries `transform: { turnAndFlip, aspectLock }`. `set_rotation` skips an
+  object whose type has `turnAndFlip` false, and refuses a group holding one,
+  unless it is a polygon or a polyline, which turns by its points, or a
+  connector, which follows what it joins.
+
+### Fixed
+
+- **A resize in the viewer no longer leaves a shape 0 wide or 0 tall.** A
+  handle dragged onto the opposite edge stops the shape at 1px.
+- **`set_height_mode` keeps a rotated shape where it is drawn.** A rect turned
+  90° and made taller used to slide sideways; the shape's own top edge, turned
+  and flipped with it, now stays where it was.
+- **`resize_objects` on a group scales its rotated shapes along their own
+  axes.** A shape turned 90° in a group made twice as wide grew taller instead
+  of wider, and moved off its place in the layout.
+- **An image whose file is not a picture draws its placeholder in the viewer.**
+  An `image` shape naming a file that was there but could not be decoded (text
+  saved as `.png`, an SVG named `.png`, an empty file) drew nothing at all,
+  where a missing file draws the placeholder box; it now draws the placeholder
+  too. `diagnose_canvas` reports such a file as an error, judging it by its
+  first bytes.
+- **A window-less Chromium's throwaway profile is removed when it goes.** The
+  removal ran as the browser's own process exited, while the processes it had
+  started were still writing into the profile, so it failed and left about
+  half a megabyte under the temporary directory each time, until a launch by
+  a later server swept it. It is now tried again for a few seconds, and a server
+  shutting down waits for it.
+- **A path of the wrong kind is refused naming every kind the tools take.** The
+  refusal listed only `.jis`, `.jis.json`, `.jiscribe` and `.jiscribe.json`; it
+  now names `.jis.png` and `.jis.svg` too, and for a plain `.png` / `.svg` says
+  that an image is read and edited only under those names.
+- **`get_changes` says why its record does not reach back.** Every such answer
+  blamed a restart or too many writes. A `since` that is no position it gave
+  (`"bogus"`, say) is now answered as that; one from before what it still keeps
+  says how many changes it keeps; and one of another epoch names the ways that
+  comes about, `export_image` writing over the file among them.
+- **A file that cannot be read is named in the error.** A directory where the
+  file should be was answered `failed to read file: EISDIR: illegal operation on
+a directory, read`, naming nothing; the path is now in the message whenever
+  Node's own message leaves it out.
+- **`diagnose_canvas` reports a shape whose text no height holds.** A shape
+  stating no height — a `delay` too narrow for its text, say, which the engine
+  used to derive thousands of pixels tall — is now an error naming the type,
+  the width and the font size, so widen it or shorten the text.
+- **Such a shape reads as the one-line box the viewer first draws it at.**
+  `get_object_bounds`, `list_objects`, `get_combined_bounds` and the tools that
+  place shapes by their boxes read its height as 0, and `resize_objects`
+  refused to widen it ("both sides must be greater than 0"); they now read the
+  one-line box, and widening it works.
+
 ## [0.13.0] - 2026-12-08
 
 ### Security

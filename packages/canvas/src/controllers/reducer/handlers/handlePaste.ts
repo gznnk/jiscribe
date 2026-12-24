@@ -10,15 +10,17 @@ import {
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
 import { getSelectionCenter } from "../../selection/readers/getSelectionCenter";
-import { calcObjectsBoundingBox } from "../../utils/calcObjectBoundingBox";
-import { calcVisibleWorldRect } from "../../utils/calcVisibleWorldRect";
+import { calcVisibleWorldRect } from "../../utils/camera/calcVisibleWorldRect";
 import { cloneObjects } from "../../utils/cloneObjects";
+import { calcObjectsBoundingBox } from "../../utils/extent/calcObjectBoundingBox";
 
 /**
  * Decides where the clipboard set lands and which step the next paste should chain by.
  *
  * The center is taken from the clipboard's own objects rather than from the stored
- * `data.center`, which is untrusted input and need not match them.
+ * `data.center`, which is untrusted input and need not match them. A repeated paste
+ * is never re-centered: it lands a step on from the copy it chains off wherever that
+ * is, and the reducer pans the view to it instead.
  *
  * @returns `offset` is added to every cloned object's position; `step` is what gets
  *   recorded in lastDuplicate, which is the walk of a repeated paste rather than the
@@ -51,22 +53,25 @@ const computePastePlacement = (
 	const chainedCenter = isLastDuplicateStillSelected(state)
 		? getSelectionCenter(state, state.selection.objectIds)
 		: null;
-	const offset: Point = chainedCenter
-		? {
+	if (chainedCenter) {
+		return {
+			offset: {
 				x: chainedCenter.cx + step.x - clipboardCenter.x,
 				y: chainedCenter.cy + step.y - clipboardCenter.y,
-			}
-		: step;
+			},
+			step,
+		};
+	}
 
 	const visibleRect = calcVisibleWorldRect(state.viewport);
 	// An unmeasured container gives an empty rect; there is no view to fall back to yet.
 	if (visibleRect.width <= 0 || visibleRect.height <= 0) {
-		return { offset, step };
+		return { offset: step, step };
 	}
 
 	const center = {
-		x: clipboardCenter.x + offset.x,
-		y: clipboardCenter.y + offset.y,
+		x: clipboardCenter.x + step.x,
+		y: clipboardCenter.y + step.y,
 	};
 	const isCenterVisible =
 		center.x >= visibleRect.x &&
@@ -74,7 +79,7 @@ const computePastePlacement = (
 		center.y >= visibleRect.y &&
 		center.y <= visibleRect.y + visibleRect.height;
 	if (isCenterVisible) {
-		return { offset, step };
+		return { offset: step, step };
 	}
 
 	return {
@@ -94,7 +99,9 @@ const computePastePlacement = (
  *
  * Placement: the clipboard's own position plus DUPLICATE_OFFSET, or the middle of the
  * view when that would put the set's center off screen. A paste whose result is still
- * selected chains off it instead, so repeated pastes walk rather than stack.
+ * selected chains off it instead, so repeated pastes walk rather than stack, and is
+ * left where the walk puts it even off screen (the reducer's PASTE case pans to it
+ * once the copies are settled).
  */
 export const handlePaste = (
 	state: CanvasControllerState,

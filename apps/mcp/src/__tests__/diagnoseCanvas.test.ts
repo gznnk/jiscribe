@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { TextSlotMeasurement } from "@jiscribe/canvas";
+import type * as docToolsModule from "@jiscribe/doc-tools";
 import {
 	afterAll,
 	afterEach,
@@ -36,6 +37,10 @@ const mocked = vi.hoisted(() => ({
 	 * canvasStore). Empty leaves the read as it is
 	 */
 	diagnosedTextSuffix: "",
+	/** What diagnoseDoc returns in place of its own findings; undefined leaves them */
+	docFindings: undefined as docToolsModule.Diagnostic[] | undefined,
+	/** The same for diagnoseImageSources */
+	imageFindings: undefined as docToolsModule.Diagnostic[] | undefined,
 }));
 
 vi.mock("../canvasStore", async (importActual) => {
@@ -44,6 +49,18 @@ vi.mock("../canvasStore", async (importActual) => {
 		...actual,
 		readCanvasFileText: async (path: string) =>
 			(await actual.readCanvasFileText(path)) + mocked.diagnosedTextSuffix,
+		diagnoseImageSources: async (
+			...args: Parameters<typeof actual.diagnoseImageSources>
+		) => mocked.imageFindings ?? (await actual.diagnoseImageSources(...args)),
+	};
+});
+
+vi.mock("@jiscribe/doc-tools", async (importActual) => {
+	const actual = await importActual<typeof docToolsModule>();
+	return {
+		...actual,
+		diagnoseDoc: (...args: Parameters<typeof actual.diagnoseDoc>) =>
+			mocked.docFindings ?? actual.diagnoseDoc(...args),
 	};
 });
 
@@ -123,6 +140,10 @@ const labelOverflowingDoc: CanvasFileContent = {
 	],
 };
 
+/** A 1x1 PNG, real encoder output. */
+const ONE_PIXEL_PNG_BASE64 =
+	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
 /** One image, named relative to the diagram's directory. */
 const imageDoc = (src: string): CanvasFileContent => ({
 	version: 1,
@@ -142,6 +163,35 @@ beforeAll(async () => {
 afterAll(async () => {
 	await client.close();
 	await workspace.remove();
+});
+
+describe("diagnose_canvas with more findings than a call can take as arguments", () => {
+	const findings: docToolsModule.Diagnostic[] = Array.from(
+		{ length: 200_000 },
+		() => ({
+			severity: "warning",
+			message: "made up",
+		}),
+	);
+
+	afterEach(() => {
+		mocked.docFindings = undefined;
+		mocked.imageFindings = undefined;
+	});
+
+	it.each(["docFindings", "imageFindings"] as const)(
+		"lists every one of the %s",
+		async (source) => {
+			mocked[source] = findings;
+			const path = await workspace.writeDoc(
+				"manyFindings.jis.json",
+				fittingDoc,
+			);
+			const result = await client.callTool("diagnose_canvas", { path });
+			expect(result.text).toMatch(/^valid: true\n200000 issue\(s\):\n/);
+			expect(result.text.split("\n")).toHaveLength(200_002);
+		},
+	);
 });
 
 describe("diagnose_canvas", () => {
@@ -204,13 +254,33 @@ describe("diagnose_canvas", () => {
 
 	it("reports nothing for an image whose file is in place", async () => {
 		await mkdir(join(workspace.dirPath, "images"), { recursive: true });
-		await writeFile(join(workspace.dirPath, "images", "present.png"), "");
+		await writeFile(
+			join(workspace.dirPath, "images", "present.png"),
+			Buffer.from(ONE_PIXEL_PNG_BASE64, "base64"),
+		);
 		const path = await workspace.writeDoc(
 			"presentImage.jis.json",
 			imageDoc("images/present.png"),
 		);
 		const result = await client.callTool("diagnose_canvas", { path });
 		expect(result.text).toBe("valid: true");
+	});
+
+	it("reports an image whose file is not an image", async () => {
+		await mkdir(join(workspace.dirPath, "images"), { recursive: true });
+		await writeFile(
+			join(workspace.dirPath, "images", "broken.png"),
+			"not a png",
+		);
+		const path = await workspace.writeDoc(
+			"brokenImage.jis.json",
+			imageDoc("images/broken.png"),
+		);
+		const result = await client.callTool("diagnose_canvas", { path });
+		expect(result.text).toMatch(/^valid: false\n1 issue\(s\):\n/);
+		expect(result.text).toContain(
+			'- error photo: src "images/broken.png" names a file that is not a PNG, JPEG, GIF, WebP, BMP or AVIF image, so the canvas draws a placeholder box in its place; replace the file with a real image, or correct src to name one',
+		);
 	});
 
 	it("returns a file it cannot read as error text, not as an exception", async () => {
@@ -221,7 +291,10 @@ describe("diagnose_canvas", () => {
 			path: directoryPath,
 		});
 		expect(result.isError).toBe(false);
-		expect(result.text).toContain("error: failed to read file:");
+		// Reading what was opened fails with no path of Node's own in the message
+		expect(result.text).toBe(
+			`error: failed to read ${directoryPath}: EISDIR: illegal operation on a directory, read`,
+		);
 	});
 });
 

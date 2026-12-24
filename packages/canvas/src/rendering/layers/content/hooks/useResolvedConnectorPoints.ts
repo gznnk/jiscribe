@@ -1,4 +1,4 @@
-import type { CurvedConnectorPath } from "@jiscribe/doc/rules/connector/resolveCurvedConnectorPath";
+import type { CurvedConnectorPath } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 import { useMemo } from "react";
 

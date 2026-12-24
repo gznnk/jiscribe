@@ -1,5 +1,5 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { Point, TransformedFrame } from "@jiscribe/geometry";
+import type { CanvasDoc } from "@jiscribe/doc";
+import type { Point, Transform, TransformedFrame } from "@jiscribe/geometry";
 import { calcFrameKeyPoints } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
@@ -7,6 +7,7 @@ import { createTestState } from "./support/createTestState";
 import { rectDoc, twoRectsDoc } from "./support/fixtures";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../CanvasTypes";
+import { MIN_RESIZE_DIMENSION } from "../../gestures/handlers/controls/transform/utils/enforceResizeDimensions";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { collectCowChangedKeys, isCowObjects } from "../../utils/cowObjects";
@@ -198,6 +199,26 @@ describe("canvasReducer / TRANSFORM_PROPERTY_UPDATE", () => {
 			const next = update(constrained, "height", 4);
 
 			expect(frameOf(next, "rect-1").height).toBe(25);
+		});
+
+		it("floors a stated width below 1 at MIN_RESIZE_DIMENSION for a shape with no minWidth", () => {
+			const next = update(singleRectState(), "width", 0.25);
+
+			expect(frameOf(next, "rect-1").width).toBe(MIN_RESIZE_DIMENSION);
+			// Top-left held at (0, 0).
+			expect(frameOf(next, "rect-1").cx).toBe(MIN_RESIZE_DIMENSION / 2);
+		});
+
+		it("floors a stated height below 1 the same way", () => {
+			const next = update(singleRectState(), "height", 0.25);
+
+			expect(frameOf(next, "rect-1").height).toBe(MIN_RESIZE_DIMENSION);
+		});
+
+		it("does not write the floor back to the object as its minWidth", () => {
+			const next = update(singleRectState(), "width", 0.25);
+
+			expect(next.objects["rect-1"]).not.toHaveProperty("minWidth");
 		});
 
 		it("stops a stated height from following the text any longer", () => {
@@ -422,6 +443,114 @@ describe("canvasReducer / TRANSFORM_PROPERTY_UPDATE", () => {
 		it("leaves it alone for a size at or below zero", () => {
 			expectNoOp(singleRectState(), "width", 0);
 			expectNoOp(singleRectState(), "height", -5);
+		});
+	});
+
+	describe("a selection holding a type without turnAndFlip", () => {
+		/** rect-1 declared aspect-locked but never turned: no turn fields. */
+		const asUnturned = (
+			state: CanvasControllerState,
+		): CanvasControllerState => {
+			const {
+				rotation: _rotation,
+				scaleX: _scaleX,
+				scaleY: _scaleY,
+				...rect
+			} = state.objects["rect-1"] as ObjectState & Transform;
+			return {
+				...state,
+				objects: {
+					...state.objects,
+					"rect-1": {
+						...rect,
+						features: {
+							...rect.features,
+							transform: { aspectLock: true },
+						},
+					} as ObjectState,
+				},
+			};
+		};
+
+		it("refuses a stated rotation of the object, recording nothing", () => {
+			const unturned = asUnturned(singleRectState());
+
+			const next = update(unturned, "rotation", 30);
+
+			expect(next.objects["rect-1"]).not.toHaveProperty("rotation");
+			expect(next.history.past).toHaveLength(unturned.history.past.length);
+		});
+
+		it("refuses one of a group holding it, turning none of the members", () => {
+			const grouped = groupedState();
+			const unturned = asUnturned(grouped);
+
+			const next = update(unturned, "rotation", 30);
+
+			expect(next.history.past).toHaveLength(unturned.history.past.length);
+			expect(frameOf(next, "rect-2").rotation).toBe(0);
+		});
+
+		it("still takes a stated width, writing no turn fields back", () => {
+			const next = update(asUnturned(singleRectState()), "width", 30);
+
+			expect(next.objects["rect-1"]).toMatchObject({ width: 30 });
+			expect(next.objects["rect-1"]).not.toHaveProperty("rotation");
+			expect(next.objects["rect-1"]).not.toHaveProperty("scaleX");
+			expect(next.objects["rect-1"]).not.toHaveProperty("scaleY");
+		});
+	});
+
+	describe("a selection holding a type declaring no transform", () => {
+		/** `id` declaring no transform: never turned, so carrying no turn fields. */
+		const asUndeclared = (
+			state: CanvasControllerState,
+			id = "rect-1",
+		): CanvasControllerState => {
+			const {
+				rotation: _rotation,
+				scaleX: _scaleX,
+				scaleY: _scaleY,
+				...object
+			} = state.objects[id] as ObjectState & Transform;
+			const { transform: _transform, ...features } = object.features ?? {};
+			return {
+				...state,
+				objects: {
+					...state.objects,
+					[id]: { ...object, features } as ObjectState,
+				},
+			};
+		};
+
+		it.each(["width", "height"] as const)(
+			"takes a stated %s of the object, recording it",
+			(property) => {
+				const undeclared = asUndeclared(singleRectState());
+
+				const next = update(undeclared, property, 30);
+
+				expect(next.objects["rect-1"]).toMatchObject({ [property]: 30 });
+				expect(next.history.past).toHaveLength(
+					undeclared.history.past.length + 1,
+				);
+			},
+		);
+
+		it("resizes a group holding it, the member scaled with the rest", () => {
+			// The group spans 0..110 on x; doubling it about its top-left doubles
+			// every centre's x and every width.
+			const next = update(asUndeclared(groupedState()), "width", 220);
+
+			expect(frameOf(next, "rect-1")).toMatchObject({ cx: 10, width: 20 });
+			expect(frameOf(next, "rect-2")).toMatchObject({ cx: 210, width: 20 });
+		});
+
+		it("resizes a multi-selection holding it the same way", () => {
+			const next = update(asUndeclared(multiSelectState()), "width", 220);
+
+			expect(frameOf(next, "rect-1")).toMatchObject({ cx: 10, width: 20 });
+			expect(frameOf(next, "rect-2")).toMatchObject({ cx: 210, width: 20 });
 		});
 	});
 

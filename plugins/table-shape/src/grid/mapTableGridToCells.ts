@@ -1,4 +1,4 @@
-import { TEXT_SLOT_STYLE_KEYS } from "@jiscribe/doc";
+import { TEXT_SLOT_STYLE_KEYS } from "@jiscribe/canvas-sdk/doc";
 
 import type { TableGrid } from "./TableGrid";
 import { tableCellTextSlotId } from "../schema/TableDoc";

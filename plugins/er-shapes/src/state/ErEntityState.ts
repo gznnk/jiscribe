@@ -1,5 +1,5 @@
-import type { CreateObjectState } from "@jiscribe/canvas";
-import type { RichText, TextSlot } from "@jiscribe/doc";
+import type { CreateObjectState } from "@jiscribe/canvas-sdk";
+import type { RichText, TextSlot } from "@jiscribe/canvas-sdk/doc";
 
 import type { ErEntityFeatures } from "../schema/ErEntityDoc";
 

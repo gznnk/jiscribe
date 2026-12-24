@@ -1,4 +1,4 @@
-import type { ViewDoc } from "@jiscribe/doc/model/canvas/ViewDoc";
+import type { ViewDoc } from "@jiscribe/doc";
 
 import type { OpaqueObjectPlacement } from "./OpaqueObjectPlacement";
 import type { MetaState } from "../objects/base/MetaState";

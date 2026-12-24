@@ -16,7 +16,10 @@
 ブラウザがページ全体をズームしてしまうため。トラックパッドのピンチも同じイベントで届く。
 
 ジェスチャーの種類の正本は `GestureType`（`controllers/gestures/recognizer/GestureRecognizerTypes.ts`）。
-押下・ドラッグの開始／途中／終了・click / doubleClick のほか、wheel・pinch・longPress・慣性スクロールなどがある。
+押下・ドラッグの開始／途中／終了・click / doubleClick のほか、wheel・pinch・longPress・pressCancel・慣性スクロール・hover などがある。
+recognizer が取った押下（`pressed`）は、`click` / `doubleClick` / `dragEnd` / `longPress` / `pressCancel` の
+ちょうど 1 つで終わる。`pressCancel` は、ドラッグを確定していない押下が離されずに終わったとき（ポインターが
+キャンセルされた、または 2 本目のタッチでピンチになった）に出る。例外は `cancelPendingGesture` が捨てた押下で、何も出ない。
 
 `Gesture` は SVG 座標とクライアント座標の両方（`start` / `last` / `delta`）、修飾キー
 （`mods`）、ホバー要素（`getHovered()`：遅延評価＋メモ化のヒットテスト）、`targetId` / `targetKind`、
@@ -40,8 +43,18 @@
   ただし予算を超えるフレームが続いたら（重い文書）コミットを React のスケジューラへ戻し、1 フレームの遅れと
   引き換えにフレームレートを保つ。その間も一定フレームごとに同期コミットを試して収まれば戻り、フレームが閾値より
   長く途切れたときも同期コミットへ戻る（閾値は `createAdaptiveFrameCommit` の定数）。
+- **ホバー（マウス／ペン）**: ボタンが 1 つも押されておらず（DOM の `buttons` が 0）、押下もピンチも
+  無いときの pointermove は捨てる。ただし利用側が注入する `shouldEmitHover` が、そのイベントを
+  処理する時点で真を返したときだけ `hover` を出す。`drag` と同じ間引きに乗るので、1 フレームに続いた移動は最後の位置の `hover` 1 つになる。
+  タッチの移動からは出ない。`button` は `-1`（ボタン無し）、`start` と `last` はどちらもポインタの位置で
+  `delta` は 0。ターゲット（`target` / `targetId` / `targetKind` / `targetPart` / `targetAction`）は
+  その移動の要素から、pointerdown と同じ解決で求める。上の「離すごとに 1 つ」の規則にも、ダブルクリックの
+  組み合わせ・長押し・慣性スクロールにも関わらない。`Canvas` が hover を求めるのは頂点を置いている描画
+  （下の `mode.path`）の間だけで、CanvasEventHandler が着地点を問わず全ての hover を受け
+  （per-target ハンドラは `isPerTargetInteraction` で拒否）、他の何よりも先に処理する。hover が動かすのは
+  その描画のラバーバンドだけである。
 - **2本指ピンチ（タッチ）**: 1本目のタッチがドラッグ確定する前に2本目の pointerdown が来ると、
-  保留中の press を破棄してピンチモードに入る。`pinch` は `zoomScale`（指間距離比）と
+  保留中の press を `pressCancel` で閉じてピンチモードに入る。`pinch` は `zoomScale`（指間距離比）と
   `scrollDelta`（中点移動）を載せ、1フレーム1発火に集約される（`settleBatch`）。
   キャンバスのパンドラッグ中は2本目で `dragEnd` を発火してパンを閉じ、ピンチへ移行する。
   図形ドラッグ中・シェイプ描画中およびマウス／ペンでは追加の pointerdown を単に無視する
@@ -52,13 +65,15 @@
   右クリック相当としてコンテキストメニューを開く。どちらも開く前に着地した図形
   （またはコネクター）を選択する。判定は左クリックと同じ `determineClickSelection` なので、
   メニューは指した対象に効く。既に選択に含まれる対象なら選択はそのまま保たれ、
-  背景では何も変わらない（`selectContextMenuTarget`）。
-- **慣性スクロール**: 中／右ボタンのパンを動かしたまま離すと、view が滑り続ける。recognizer は
+  背景では選択が外れる（描画ツールを構えている間は外れない。`selectContextMenuTarget`）。
+  メニューの項目は、選択が空ならキャンバス向け、そうでなければ選択向けになる（`ContextMenu`）。
+- **慣性スクロール**: 中／右ボタンのパン（プレビュー中と Space を押している間はマウス／ペンの主ボタンのパンも）を動かしたまま離すと、view が滑り続ける。recognizer は
   生のポインタ座標を `enqueue` で記録し（`feed` は1フレーム1移動しか見ないのでフリックの計測には粗い）、
   `FLING_VELOCITY_WINDOW_MS` 分の区間から離した瞬間の速度を求め（`calcFlingVelocity`）、
   専用の RAF で毎フレーム `inertialScroll` を発火する。速度は指数減衰し、`FLING_STOP_SPEED` を
   下回ったら停止。どのドラッグが滑るかは利用側の知識として `shouldFlingFromDrag`
-  （中／右ボタン）で注入する（`shouldPinchFromDrag` と同じ分担）。離す前に静止していた場合
+  （中／右ボタン。プレビュー中と Space パンではメニュー以外の上で始めたマウス／ペンの主ボタンも。`isFlingablePanDrag`）で
+  注入する（`shouldPinchFromDrag` と同じ分担。どちらも押下時に決まった事実（ボタン・ポインター種別・`targetKind`）だけを受け取る）。離す前に静止していた場合
   （`FLING_RELEASE_IDLE_MS`）はその場で止まり、新しい pointerdown やホイールは滑走を即座に打ち切る。
   どの止まり方でも最後に `inertialScrollEnd` が1回だけ出る（出口はすべて `stopFling` を通る）。
   最終フレームは他のフレームと見分けが付かないので、終了を state に伝えるのはこのジェスチャーの役目。
@@ -77,11 +92,30 @@
 `handleGesture`（`controllers/gestures/handlers/handleGesture.ts`）がルーター。
 `Gesture` を `CanvasEvent` に変換し（`wheel` は `ctrl` の有無で `zoom` / `scroll` に分岐、
 `inertialScroll` は常に `scroll`、`pinch` は `zoom` → `scroll` の順に分解、
-`inertialScrollEnd` は状態遷移として消費しどこにも渡さない）、
+`inertialScrollEnd` と `pressCancel` は状態遷移として消費しどこにも渡さない）、
 `gestureHandlerRegistry` 経由で対象ハンドラへ渡す。各ハンドラは `targetKind` で
 自分が処理すべきイベントかを判定する。registry には `targetKind` ごとに 1 ハンドラだけを
 登録する（`controllers/registries/initializeGestureHandlerRegistry.ts`）。さらに細かい分岐（`targetId` / `data-action` / `data-part` / イベント種）が要る kind では、
 そのハンドラがルーターになり、同じフォルダ内のサブハンドラへ委譲する。
+
+プレビュー中（`previewOwner !== null`。閲覧専用でパンとズームしかしない）は、`handleGesture` が
+`targetKind` が `"menu"` 以外のイベントを背景（`targetKind: "canvas"`、`targetPart` / `targetAction` なし）への
+ものに書き換えてから振り分ける。図形やコントロールの上の押下も背景のものとして届くので、図形ごとのハンドラは
+プレビューを知らない。メニューだけは元のハンドラへ通す（プレビュー中に出ているのは出口 `preview-exit` だけ）。
+`CanvasEventHandler` は冒頭の `hover` / `zoom` / `scroll` の処理の直後でプレビューを分け（`handlePanOnlyGesture`）、
+どのボタンのドラッグもパンにし、それ以外（押下・click・doubleClick・longPress）では何もしない
+（選択・コンテキストメニュー・テキスト編集の確定も起きない）。タッチの 2 本目でピンチへ移るパンの判定
+（`isViewportPanDrag`）と、スクロールの壁（`limitViewScroll`）もこれに揃え、プレビュー中はメニュー以外の
+上のドラッグを全てパンとして扱う。
+
+キャンバスにフォーカスがある状態で Space を押している間（`isPanKeyHeld`。`usePanKeyHold` が保つ）は、
+プレビュー外でもマウス／ペンの主ボタンの押下を同じに扱う。`handleGesture` が背景へ振り分け、
+`CanvasEventHandler` が同じ位置で `handlePanOnlyGesture` へ渡す。描画ツールや描きかけの path より先に
+取るので、置いた頂点はそのまま残る。ラバーバンドは Space を押した時点で消え（`SET_PAN_KEY_HELD` が
+`pathPreview` を消し、ホバーも出さない）、離した後にポインターが動くと戻る。始まったパンは、途中で Space を離しても離すまでパンのまま。
+この規則を書くのは `isPanKeyPan` の 1 か所で、ルーター・キャンバスのハンドラ・慣性の方針
+（`isFlingablePanDrag`）・壁（`limitViewScroll`）がこれを読む。タッチの押下は Space パンにならないので、
+ピンチの方針は変えない。Space はドラッグが開いておらずモーダルも出ていない間だけ立つ。
 
 | ハンドラ群  | 対象                                                                                                | 主なファイル                                                                                                                                                     |
 | ----------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -97,6 +131,9 @@
 `drag.startSnapshot` は操作開始時の objects / keyPoints / snapCandidates 等で、ドラッグ中の計算はこれを基準にする。
 ドラッグ単位のもの（スナップと軸ロックのガイド、端スクロールの可否、範囲選択の矩形、引き出し中のコネクター、
 StencilLibrary から運ぶプリセット、描画中の範囲）もすべて `drag` に載るので、締めで `drag` を落とせば全部終わる。
+`isPressHeld` はドラッグを挟む押下 1 回分で、`handleGesture` が `pressed` で立て、押下を終えるジェスチャーで倒す。
+立て倒しはハンドラの後に行うので、ハンドラが走らせたコマンドが別の値を残すことはない。キーボードショートカットが
+これを読む（[コマンドシステム](./05-command-system.ja.md)）。
 
 2 軸をまたぐ規則が 1 つあり、型ではなく各ハンドラが守る: 図形に触れるドラッグは、開いているテキスト編集と
 並走しない。キャンバスの内容を変えうるジェスチャーを扱うハンドラが、先に `commitTextEditIntoDragSnapshot` で編集を確定する。
@@ -127,6 +164,9 @@ COW ビューは履歴と永続化に届く前に平坦化される。
 （`controllers/ui/utils/readSelectionDragKind.ts`）である。テキスト編集中は変形フレーム・接続アンカー・型固有のセレクションコントロールが隠れ、移動中は変形フレームを、
 移動中と変形中は接続アンカー・頂点ハンドル・型固有のセレクションコントロールを隠す。
 それらのコントロール自身のドラッグは別の kind なので隠れない。
+変形フレームの層はさらに自分用の prop を 2 つ受け取る。単体の polygon / polyline のフレームの角度
+（`selectionPolyRotation`。選択している間 state に保つ。図形は角度を持たず、頂点が回る）と、頂点をドラッグ中かどうか
+（その図形のフレームは頂点を囲む枠（曲線を持つなら曲線を囲む枠。`readPolyFrame`）で頂点と一緒に動くので、頂点のドラッグ中は回転ノブを隠す）である。
 ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のドロップダウンが開いている間
 （`objectMenuOpenId !== null`）はスライダーを使えるようにドラッグ中でも隠さない
 （`controllers/ui/menu/ObjectMenu/hooks/useObjectMenuPosition.ts`）。
@@ -138,6 +178,84 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 `isBusy` に反映する。別々の状態である以上、パン→滑走・滑走→次のパンの受け渡しにはどちらも false になる隙間が1フレーム
 以上できる。そこでメニューの条件は `useLingeringFlag` を通し、隠すのは即時、戻すのはビューが
 `REAPPEAR_DELAY_MS` 静止してからにしている。これが受け渡しでのちらつきを防いでいる。
+
+`dragStart` が `drag.startSnapshot` に凍結する keyPoints とスナップ候補は、`resolveSnapCandidates`
+（`gestures/handlers/utils/snap/`）から取る。この関数は `dragStartCaches` で呼び出しをまたいで両者を持ち越す
+（何を使い回すかはその JSDoc）。ドラッグを前提にしないので、ドラッグを開かずにスナップするジェスチャーも同じ関数から候補を取れる。
+そのときも返ったキャッシュを `dragStartCaches` に書き戻す。
+
+`mode.path`（`DrawPath`）と `pathPreview`（`PathPreview`）は、polyline / polygon の頂点をクリックで 1 つずつ
+置いていく描画の状態である。置いた頂点と、1 点目を置いたときに 1 回だけ取ったスナップ候補は
+`mode` に載せ、頂点が増減するときだけ変わる。ラバーバンドの先・そのスナップと軸ロックのガイド・そこで押すと
+始点で閉じるかどうかはポインタが動くたびに変わるので、別の一時フィールドに置く。`mode` に載せると、
+`state.mode` の参照をキーにするもの（プロパティパネルのラッチ `usePropertyPanelState`、テキスト編集の
+`useTextEditSession`、`TextEditorLayer`）が毎フレーム再計算される。`pathPreview` は `mode.path` があるときだけ
+読み、`mode` を置き換える書き手はどれも一緒に `null` へ戻す。
+
+ツールを構えた状態で背景を左クリックすると、頂点を 1 つずつ置ける型（`supportsPathDrawing`）なら path を
+開き、そうでなければツールを解除する。path を開いていないときのドラッグは今までどおり範囲から図形を描く。
+path を開いた後は、`CanvasEventHandler` が背景での左ボタンのイベントと全ての hover を
+`handlePathDrawGesture`（`canvas/utils/`。イベントごとの動きはその JSDoc）に渡す。click とドラッグを離した
+位置で頂点を置き、ダブルクリックか始点の押下で確定し、hover とマウスのドラッグでラバーバンドを動かす。
+頂点がどこに落ちるか（始点の上か、Shift で直前の頂点を通る軸に拘束してスナップした位置か）は、ラバーバンドと
+押下で同じ 1 つの関数が決める。パン（Space パンを含む）・ホイールのスクロール・ズーム・ピンチは path を保ったまま
+`pathPreview` を `null` に戻し、次のポインタ移動で戻る。確定は `finishPathDraw`（`controllers/utils/`）で、
+頂点から図形を置いて選択し、ツールを解除するまでを 1 回のコミットで行う。頂点が型の下限に満たなければ
+何も置かない。ジェスチャーを前提にしないので、path を終わらせる他の経路もこれを呼ぶ。path を開いたまま
+StencilLibrary の項目を使うと、構える・解除する・置く・ドラッグを始める前に確定する
+（`StencilLibraryItemHandler`）。path を確定するキーと、直前の頂点を取り消すキーはコマンドである
+（[コマンドシステム](./05-command-system.ja.md)の「path を開いている間のキー」）。
+
+path の見た目は `mode.path` と `pathPreview` だけから描く。`DrawingPreviewOverlay` は置いた頂点からラバーバンドの
+先までを、その点列で図形が作れるようになったら図形自身のゴーストで（`createDocFromPoints`。描画ドラッグと同じゴースト）、
+2 点では型に足りない間（polygon の最初の辺）はゴーストと同じ線で描き、始点にマーカーを置く（`isClosing` の間は塗る）。
+SnapGuides と AxisLockGuide はドラッグのフィードバックを描き、それが無いときは `pathPreview` のものを描く。頂点を置く
+ドラッグは inert のままで、自分のフィードバックを書かないためである。どちらも `pathPreview` を読むのは `mode.path` が
+あるときだけである。hover が変えるのは `pathPreview` だけなので、図形の memo は hover の間も保たれる。
+
+### Alt ドラッグで選択を複製する
+
+図形の上で Alt を押して始めた移動ドラッグは、選択の複製を動かし、元はその場に残す
+（`duplicateSelectionOnAltDrag`。`ObjectEventHandler` が `dragStart` で選択を確定した後に呼ぶ）。
+見るのは `dragStart` の Alt だけで、ドラッグの途中で押しても離しても変わらない。タッチのドラッグは
+複製しない。何を複製し、複製をどこへ入れ、参照をどう張り替えるかは複製コマンドと同じ
+（`insertSelectionDuplicates`）だが、複製は元とぴったり重なった位置から始まり、選択になる。複製は
+`objects` と一緒に `startSnapshot.objects` にも書き、スナップショットの選択まわりの項目は複製に合わせて
+作り直す。スナップ候補は複製の前に固めたものをそのまま使うので、複製が吸着する相手は元の図形である。
+コミットは `dragEnd` まで行わず、複製と移動が 1 つの履歴になる。ただし複製が始めた位置のまま離したとき
+（スナップと軸固定を掛けた後の移動量が `EPSILON` の範囲で 0。元へスナップで戻したときに残る浮動小数の誤差を
+吸収する）は、複製を取り消す（`discardUnmovedAltDragCopies`）。objects は、ドラッグが開いた
+時点のもの（`drag.objectsBeforeDrag`。どのドラッグも持ち、誰も書き換えない）に戻り、ルートの並び・選択・
+複数選択グループは `stateBeforeCopies` に持っている複製前のものに戻る。コミットはしない。group の structure の
+settle ステップは、ドラッグの objects が開いた時点のものに戻った遷移では何もしないので、戻した子 1 つの
+グループは解体されない。見るのは
+離した時点だけで、大きく動かしてから元へ戻して離せば複製せず、1px でもずれていれば複製する。コネクター自身・コネクターのラベル・
+コントロール（リサイズ・回転・頂点）のドラッグは複製しない。
+
+### polygon / polyline の頂点と曲線ハンドルの編集
+
+単体で選択した polygon・polyline・connector の頂点のコントロールは、`controls/vertex/` の 3 つの
+ストラテジが扱う。どれも `"vertex"` のドラッグである。
+
+- 頂点のノブ（`data-part="vertex:<index>"`、`VertexControlHandler`）: クリックで頂点を選ぶ
+  （`selection.part`）。ドラッグで頂点をハンドルごと動かし、頂点の選択は外れる。`geometry` が
+  `"poly"` の型（polygon と polyline。connector は `"route"`）では、Alt を押して始めたドラッグは頂点を
+  動かさず、対称な 2 本のハンドルを引き出す（ドラッグの `vertexMode: "pullHandles"`。`dragStart` で
+  決めて最後まで変えない）。開始時に頂点を選び、開いた線の端では描画に使われない側を書かず（持っていれば
+  落とし）、頂点が開始時と変わったときだけ commit する。
+- ハンドルのノブ（`data-action="vertex-handle:<index>:<in|out>"`、`VertexHandleDragHandler`。書式の
+  置き場所は `vertexHandleAction.ts` 1 か所）: 選択中の頂点のものだけを描き、ドラッグ中も頂点の選択は
+  残る。ドラッグでハンドルの先端を動かし、開始時に 2 本が一直線だったなら、反対側を長さを保ったまま
+  反対向きに追従させる（Alt を押しているフレームは追従させない）。ダブルクリックでそのハンドルを消す。
+- 挿入ハンドル（`data-action="vertex-insert:<segment>"`、`VertexInsertHandler`）: 区間の中ほど、
+  曲がった区間では曲線上に描く。ドラッグでその点で区間を分割し（`@jiscribe/geometry` の
+  `splitPolySegment`）、曲がった区間も形を変えずに頂点を足して、新しい頂点をハンドルごと動かす。
+  connector の挿入ハンドルは `waypoint-insert:` で、ハンドルの無い点を足す。
+
+引き出しもハンドルのドラッグも他の図形にはスナップしない（ハンドルはオフセットで、キャンバス上の位置では
+ない）。Shift で頂点を通る軸に固定する。`VertexControlsLayer` は下から順に、他の頂点・挿入ハンドル・
+選択中の頂点のハンドル・選択中の頂点を描く。ハンドルのノブは他のコントロールの上でも掴め、選択中の頂点は
+自分のハンドルの上でも掴める。
 
 ## 連携属性 `data-gesture` / `data-kind` / `data-id` / `data-part` / `data-action`
 
@@ -199,7 +317,7 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
   ジェスチャー対象外」はハンドラ無しの kind ではなく `data-gesture="none"` で表現する
 - `menu` kind の action 文法（`command:` などの接頭辞とその意味）の正本は
   `controllers/gestures/handlers/menu/utils/menuActions.ts` の 1 箇所。書く側は同ファイルの組み立て関数
-  （`commandAction` など。プラグイン向けに `@jiscribe/canvas/unstable` からも公開）で文字列を
+  （`commandAction` など。プラグイン向けに `@jiscribe/canvas` からも公開）で文字列を
   組み、menu 系ハンドラは `parseMenuAction` で分解する。接頭辞をどこにも二度書かない
 
 例: コネクターのラベルボックスは `data-kind="connector" data-id={connectorId}

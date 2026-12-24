@@ -10,12 +10,10 @@ jiscribe キャンバスのドキュメントモデル。保存される `Canvas
 
 ## エントリポイント
 
-| エントリ                   | 説明                                                                                              |
-| -------------------------- | ------------------------------------------------------------------------------------------------- |
-| `@jiscribe/doc`            | 安定 API: doc の型、`createCanvasParser`、`createDocOps`、`builtinObjectDocDefinitions`           |
-| `@jiscribe/doc/unstable`   | プラグイン作者が frame 族の型を作るための実装詳細（doc ファクトリ・doc バリデータ・テキスト計測） |
-| `@jiscribe/doc/png-source` | `.jis.png` の iTXt へのソース埋め込み・取り出し                                                   |
-| `@jiscribe/doc/svg-source` | `.jis.svg` の `<metadata>` からのソース取り出し・差し替え                                         |
+| エントリ                | 説明                                                                                                                                                                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@jiscribe/doc`         | doc の型、`createCanvasParser`、`createDocOps`、`builtinObjectDocDefinitions`、型を組み立てる部品（doc ファクトリ・doc バリデータ・テキスト計測）、`.jis.png` / `.jis.svg` へのソース埋め込みと取り出し。これより深いエントリは無い |
+| `@jiscribe/doc/testing` | テスト専用のヘルパー。実行時の API には含まれない。図形プラグインのパース検査は `@jiscribe/canvas-sdk/testing` 経由で使う                                                                                                           |
 
 ## ディレクトリ構成
 
@@ -135,7 +133,7 @@ classDiagram
     class ObjectFeatures {
         +type: ObjectType
         +geometry: GeometryType
-        +transform: boolean
+        +transform: boolean | object
         +stroke: boolean
         +fill: boolean
     }
@@ -252,7 +250,7 @@ export const CALLOUT_EXTRA_KEYS = [
 
 新しいオブジェクト型を足すには:
 
-1. `ObjectFeatures` を定義し、必要な feature を有効にする（`type` フィールドを含む）。
+1. `ObjectFeatures` を定義し、必要な feature を有効にする（`type` フィールドを含む）。`transform` はフラグごとに宣言する。`{ turnAndFlip: true }` で `rotation` / `flipX` / `flipY` を、`{ aspectLock: true }` で `lockAspectRatio` を持ち、`true` は両方を意味する。回転しない枠・縦横比を固定しない枠はそのフラグを省く。
 2. `unique symbol` でブランドを宣言する。
 3. `CreateObjectType` で型を生成する。
 

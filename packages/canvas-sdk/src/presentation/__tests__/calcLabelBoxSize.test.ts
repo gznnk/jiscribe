@@ -1,11 +1,11 @@
 import { BODY_TEXT_SLOT_ID } from "@jiscribe/canvas";
-import type { TextSlots } from "@jiscribe/canvas/unstable";
-import { LABEL_TEXT_STYLE_DEFAULTS } from "@jiscribe/doc";
+import type { TextSlots } from "@jiscribe/canvas";
 import {
+	LABEL_TEXT_STYLE_DEFAULTS,
 	TEXT_BOX_PADDING_X,
 	TEXT_BOX_PADDING_Y,
 	TEXT_LINE_HEIGHT,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { calcLabelBoxSize } from "../calcLabelBoxSize";

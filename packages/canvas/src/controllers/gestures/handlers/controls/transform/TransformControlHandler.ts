@@ -1,9 +1,8 @@
-import type { FrameKeyPoints, TransformedFrame } from "@jiscribe/geometry";
+import type { FrameKeyPoints } from "@jiscribe/geometry";
 import {
 	calcAffineTransformedPoint,
 	calcFrameKeyPoints,
 	degreesToRadians,
-	isTransformedFrame,
 } from "@jiscribe/geometry";
 
 import type { TransformAnchorType } from "./TransformAnchorType";
@@ -12,30 +11,36 @@ import { calcAnchorResize } from "./utils/calcAnchorResize";
 import { calcMultiSelectGroupBounds } from "./utils/calcMultiSelectGroupBounds";
 import { calcTransformDragResize } from "./utils/calcTransformDragResize";
 import { dropAutoHeightOnResize } from "./utils/dropAutoHeightOnResize";
+import { floorResizeMinimums } from "./utils/enforceResizeDimensions";
 import { handleRotationDrag } from "./utils/handleRotationDrag";
+import { isUnchangedSinceDragStart } from "./utils/isUnchangedSinceDragStart";
 import {
 	calcMultiSelectGroupBoundsFromCache,
 	createMultiSelectResizeBoundsCache,
 } from "./utils/multiSelectResizeBoundsCache";
 import { updateSingleGroupBounds } from "./utils/updateSingleGroupBounds";
-import type { TransformState } from "../../../../../states/objects/base/TransformState";
-import { isTransformState } from "../../../../../states/objects/base/TransformState";
+import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
+import type { ResizeFloorState } from "../../../../../states/objects/base/TransformState";
 import type { GroupState } from "../../../../../states/objects/primitives/group/GroupState";
-import { MIN_GROUP_DIMENSION } from "../../../../../states/utils/groupDimensions";
+import { keepTurnAndFlip } from "../../../../../states/objects/utils/hasTurnAndFlip";
+import {
+	readFrameWithResizeLimits,
+	type FrameWithResizeLimits,
+} from "../../../../../states/objects/utils/readFrameWithResizeLimits";
 import { transformChildren } from "../../../../behaviors/base/GroupChildrenTransform";
 import type {
 	CanvasControllerState,
 	SnapFeedback,
 } from "../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../registries/ICanvasRegistries";
-import { claimDrag } from "../../../../utils/claimDrag";
-import { closeStencilPopups } from "../../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
-import { writeDragFeedback } from "../../../../utils/writeDragFeedback";
+import { closeStencilPopups } from "../../../../utils/uiState/closeStencilPopups";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../../utils/claimDrag";
 import { isSnapSuppressed } from "../../utils/snap/isSnapSuppressed";
+import { writeDragFeedback } from "../../utils/writeDragFeedback";
 
 /**
  * Handles transform-control operations (resize and rotation).
@@ -101,7 +106,9 @@ export class TransformControlHandler extends ControlStrategy {
 		// height of whatever was following its text, before the snapshot below is
 		// read from for the rest of the gesture.
 		const resize = calcTransformDragResize(state, event, anchorType);
-		state = dropAutoHeightOnResize(state, resize);
+		const fixedHeightState = dropAutoHeightOnResize(state, resize);
+		const autoHeightDropped = fixedHeightState !== state;
+		state = fixedHeightState;
 
 		// For a multi-select resize, cache what the per-frame bounds derivation
 		// needs so it never re-collects every leaf vertex (#215)
@@ -121,13 +128,31 @@ export class TransformControlHandler extends ControlStrategy {
 			};
 		}
 
+		// The rotation writes the frame's angle every frame, so the angle it
+		// started from is kept here for each frame to turn the vertices from
+		// (handleRotationDrag)
+		if (
+			anchorType === "rotation" &&
+			startSnapshot &&
+			state.selectionPolyRotation != null
+		) {
+			startSnapshot = {
+				...startSnapshot,
+				selectionPolyRotation: state.selectionPolyRotation,
+			};
+		}
+
 		return claimDrag(
 			{
 				...state,
 				objectMenuOpenId: null,
 				...closeStencilPopups(),
 			},
-			{ kind: "transform", ...(resize && { resize }) },
+			{
+				kind: "transform",
+				...(resize && { resize }),
+				...(autoHeightDropped && { autoHeightDropped: true }),
+			},
 			{ edgeScroll: true, startSnapshot },
 		);
 	}
@@ -153,7 +178,7 @@ export class TransformControlHandler extends ControlStrategy {
 		}
 
 		// Determine the target frame (multiSelectGroup for multi-selection, the selected object for single selection)
-		let startFrame: (TransformedFrame & TransformState) | null = null;
+		let startFrame: FrameWithResizeLimits | null = null;
 		let selectedId: string | null = null;
 		let isGroupTarget = false;
 		const isMultiSelect = state.selection.objectIds.length > 1;
@@ -161,26 +186,16 @@ export class TransformControlHandler extends ControlStrategy {
 		if (isMultiSelect) {
 			// For multi-selection, use multiSelectGroup
 			const multiSelectGroup = dragStartSnapshot.multiSelectGroup;
-			if (
-				multiSelectGroup &&
-				isTransformedFrame(multiSelectGroup) &&
-				isTransformState(multiSelectGroup)
-			) {
-				startFrame = multiSelectGroup as TransformedFrame & TransformState;
-				isGroupTarget = true;
-			}
+			startFrame = multiSelectGroup
+				? readFrameWithResizeLimits(multiSelectGroup)
+				: null;
+			isGroupTarget = startFrame !== null;
 		} else if (state.selection.objectIds.length === 1) {
 			// For single selection
 			selectedId = state.selection.objectIds[0];
 			const startObject = dragStartSnapshot.objects[selectedId];
-			if (
-				startObject &&
-				isTransformedFrame(startObject) &&
-				isTransformState(startObject)
-			) {
-				startFrame = startObject as TransformedFrame & TransformState;
-				isGroupTarget = startObject.type === "group";
-			}
+			startFrame = startObject ? readFrameWithResizeLimits(startObject) : null;
+			isGroupTarget = startObject?.type === "group";
 		}
 
 		if (!startFrame) {
@@ -193,8 +208,10 @@ export class TransformControlHandler extends ControlStrategy {
 		// One that rose this frame is the type's to hold, from the edge the drag
 		// keeps (ObjectContentResizeContext.resizedAxes).
 		if (selectedId !== null) {
-			const liveObject = state.objects[selectedId];
-			if (liveObject && isTransformState(liveObject)) {
+			// Read apart from the turn fields, which a frame never turned lacks.
+			const liveObject = state.objects[selectedId] as
+				(ObjectState & ResizeFloorState) | undefined;
+			if (liveObject) {
 				startFrame = {
 					...startFrame,
 					minWidth: liveObject.minWidth,
@@ -203,16 +220,8 @@ export class TransformControlHandler extends ControlStrategy {
 			}
 		}
 
-		// GroupState invariant: a group's width/height are divisors when scaling
-		// its children (transformFrameByGroup), so a resize must never drive them
-		// to 0 — floor the minimum dimensions before enforceResizeDimensions runs.
-		if (isGroupTarget) {
-			startFrame = {
-				...startFrame,
-				minWidth: Math.max(startFrame.minWidth ?? 0, MIN_GROUP_DIMENSION),
-				minHeight: Math.max(startFrame.minHeight ?? 0, MIN_GROUP_DIMENSION),
-			};
-		}
+		// The floors only bound the resize; they are not written back to the object.
+		const flooredStartFrame = floorResizeMinimums(startFrame, isGroupTarget);
 
 		// Compute the inverse affine-transformed cursor position (in the object's local space)
 		const radians = degreesToRadians(startFrame.rotation);
@@ -233,17 +242,22 @@ export class TransformControlHandler extends ControlStrategy {
 		const lockAspectRatio = startFrame.lockAspectRatio ?? false;
 		const doKeepProportion =
 			(lockAspectRatio || event.mods.shift) && aspectRatio !== undefined;
+		// A selection holding an object never turned is not flipped either: the
+		// drag stops at the floor instead of crossing the opposite edge.
+		const { turnAndFlip: canFlip } =
+			dragStartSnapshot.allowedSelectionTransforms;
 
 		// Anchor-specific resize calculation
 		let resizeResult = calcAnchorResize(
 			anchorType,
-			startFrame,
+			flooredStartFrame,
 			event.last.x,
 			event.last.y,
 			startFrameKeyPoints,
 			radians,
 			aspectRatio,
 			doKeepProportion,
+			canFlip,
 		);
 
 		if (!resizeResult) {
@@ -258,13 +272,14 @@ export class TransformControlHandler extends ControlStrategy {
 			// exclusions (selection + all descendants) are passed to findSnap as a Set and filtered internally.
 			const snapped = applyResizeSnap({
 				anchorType,
-				startFrame,
+				startFrame: flooredStartFrame,
 				cursorX: event.last.x,
 				cursorY: event.last.y,
 				startFrameKeyPoints,
 				radians,
 				aspectRatio,
 				doKeepProportion,
+				canFlip,
 				resizeResult,
 				snapCandidates: dragStartSnapshot.snapCandidates,
 				excludeIds: dragStartSnapshot.selectedIdsWithDescendants,
@@ -371,10 +386,10 @@ export class TransformControlHandler extends ControlStrategy {
 				return state;
 			}
 
-			const updatedObject = {
+			const updatedObject = keepTurnAndFlip(startObject, {
 				...startObject,
 				...updatedFrame,
-			};
+			});
 			updatedObjects[selectedId] = updatedObject;
 
 			// If it is a group, also transform the child objects
@@ -405,7 +420,10 @@ export class TransformControlHandler extends ControlStrategy {
 	}
 
 	/**
-	 * Handles drag end on a transform-control anchor.
+	 * Handles drag end on a transform-control anchor. A release that leaves the
+	 * document where the drag started (isUnchangedSinceDragStart) puts the objects back
+	 * to the snapshot and commits nothing, unless the dragStart already edited the document
+	 * (`autoHeightDropped`).
 	 */
 	private handleDragEnd(
 		state: CanvasControllerState,
@@ -414,6 +432,18 @@ export class TransformControlHandler extends ControlStrategy {
 		registries: ICanvasRegistries,
 	): CanvasControllerState {
 		const draggedState = this.handleDrag(state, event, anchorType, registries);
+		const drag = state.drag;
+		if (
+			drag?.kind === "transform" &&
+			!drag.autoHeightDropped &&
+			isUnchangedSinceDragStart(draggedState, drag.startSnapshot, anchorType)
+		) {
+			return {
+				...draggedState,
+				objects: drag.startSnapshot.objects,
+				multiSelectGroup: drag.startSnapshot.multiSelectGroup,
+			};
+		}
 		return commitEditIfChanged(state, draggedState);
 	}
 }

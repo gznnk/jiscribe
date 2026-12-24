@@ -1,19 +1,14 @@
 import { isObject } from "@jiscribe/basic-validators";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import type { TextSlot } from "@jiscribe/doc/model/objects/types/text/TextSlot";
+import type { RichText, TextSlot } from "@jiscribe/doc";
 import {
 	isTextRows,
 	isTextSlot,
-} from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import {
 	normalizeRichText,
 	remapRichText,
 	richTextToPlain,
-} from "@jiscribe/doc/rules/text/rich/richText";
-import {
 	readTextSlotContent,
 	writeTextSlotContent,
-} from "@jiscribe/doc/rules/text/slot/textSlotContent";
+} from "@jiscribe/doc";
 
 /**
  * A shape's text in its normal form: slot id → slot. These keys ARE the set of

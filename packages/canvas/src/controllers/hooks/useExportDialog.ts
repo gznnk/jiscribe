@@ -15,15 +15,15 @@ import type {
 import type { CanvasControllerState } from "../CanvasTypes";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries";
+import { resolveExportOptions } from "./utils/resolveExportOptions";
+import type {
+	CanvasExportOptions,
+	ResolvedCanvasExport,
+} from "./utils/resolveExportOptions";
 import type {
 	ExportImageFormat,
 	ExportSubmitValues,
 } from "../ui/modal/ExportDialog";
-import { resolveExportOptions } from "../utils/resolveExportOptions";
-import type {
-	CanvasExportOptions,
-	ResolvedCanvasExport,
-} from "../utils/resolveExportOptions";
 import type { SnapshotRenderScope } from "../utils/SnapshotRenderScope";
 
 /**

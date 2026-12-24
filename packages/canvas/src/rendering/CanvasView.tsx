@@ -18,7 +18,12 @@ type CanvasViewProps = {
 	textEditObjectId?: string | null;
 	/** Slot the open editor targets, so only that slot's text is hidden (see ObjectsRenderer). */
 	editingTextSlotId?: string | null;
-	isDrawMode?: boolean;
+	/**
+	 * Lets no press reach a drawn shape, foreignObject HTML included, so every
+	 * one lands on the viewport behind (default false). Set in draw mode and in
+	 * preview.
+	 */
+	isContentPointerInert?: boolean;
 	/**
 	 * Hides the drawn scene while leaving it laid out (default false). Set while
 	 * the document's faces are being fetched, so the first frame anyone sees is
@@ -58,7 +63,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 	children,
 	textEditObjectId,
 	editingTextSlotId,
-	isDrawMode = false,
+	isContentPointerInert = false,
 	isContentHidden = false,
 	renderedObjectIds,
 	movePreview,
@@ -111,7 +116,10 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 					height={height / zoom}
 				/>
 			)}
-			<ContentGroup isDrawMode={isDrawMode} isContentHidden={isContentHidden}>
+			<ContentGroup
+				isContentPointerInert={isContentPointerInert}
+				isContentHidden={isContentHidden}
+			>
 				{/* Traverse rootIds (in z-order) and render objects and connectors interleaved */}
 				<ObjectsRenderer
 					objects={objects}

@@ -1,5 +1,8 @@
-import { LABEL_TEXT_STYLE_DEFAULTS } from "@jiscribe/doc";
-import type { CreateObjectType, ObjectFeatures } from "@jiscribe/doc";
+import { LABEL_TEXT_STYLE_DEFAULTS } from "@jiscribe/canvas-sdk/doc";
+import type {
+	CreateObjectType,
+	ObjectFeatures,
+} from "@jiscribe/canvas-sdk/doc";
 
 /** The icon drawn when `icon` is omitted: the one a Google Cloud diagram places most. */
 export const DEFAULT_GCP_ICON_NAME = "compute-engine";

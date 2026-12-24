@@ -22,6 +22,11 @@ export type GestureType =
 	// Touch only: a press held for LONG_PRESS_DURATION_MS within the drag slop.
 	// Ends the gesture — the pointerup that follows fires nothing (no click).
 	| "longPress"
+	// Ends a press that had not confirmed a drag without a release: its pointer
+	// was cancelled, or a second touch turned it into a pinch (fired before the
+	// first pinch). Never fired for a press that got a dragEnd. Never becomes a
+	// CanvasEvent: handleGesture only lowers isPressHeld on it.
+	| "pressCancel"
 	// One per frame while the fling left by a released pan drag decays
 	// (shouldFlingFromDrag).
 	// No pointer is down: it carries scrollDelta only, and handleGesture converts
@@ -30,7 +35,13 @@ export type GestureType =
 	// Fired once when the fling ends, however it ends (decayed away, interrupted by
 	// fresh input, aborted). Moves nothing — it exists so consumers can tell the
 	// fling is over, which no single frame reveals. Never becomes a CanvasEvent.
-	| "inertialScrollEnd";
+	| "inertialScrollEnd"
+	// Mouse / pen only: a pointermove with no button held and no press or pinch
+	// under way, thinned to one per frame as drag is, and only while
+	// shouldEmitHover returns true. button is
+	// -1; start and last are both the pointer position; the target is the element
+	// under it, resolved as at pointerdown.
+	| "hover";
 
 export type HoveredElement = {
 	id: string;
@@ -65,7 +76,8 @@ export type ClickSnapshot = {
 
 export type Gesture = {
 	type: GestureType;
-	// "mouse" | "pen" | "touch"; fixed at pointerdown. Absent on wheel gestures.
+	// "mouse" | "pen" | "touch"; fixed at pointerdown, or on a hover taken from the
+	// move itself. Absent on wheel gestures.
 	// Consumers branch on it where an operation's meaning differs by input device
 	// (e.g. a touch canvas drag pans instead of area-selecting).
 	pointerType?: string;
@@ -138,20 +150,39 @@ export type GestureRecognizerConfig = {
 	 * recognizer (the canvas injects handlers/canvas/utils/isViewportPanDrag).
 	 * Any state the decision needs is closed over by the injecting side.
 	 *
-	 * @param targetKind - The drag's target kind fixed at pointerdown.
+	 * @param targetKind - The drag's data-kind target fixed at pointerdown;
+	 *   undefined for a press with no [data-kind] ancestor.
 	 */
 	shouldPinchFromDrag?: (targetKind: string | undefined) => boolean;
 	/**
 	 * Policy consulted when a confirmed drag is released: return true when it was
 	 * a viewport pan that should fling on (inertialScroll gestures until the speed
 	 * decays away), false to stop where it was released. Omitted = never fling. Keeps "which drags are pans" with the consumer's routing, like
-	 * shouldPinchFromDrag (the canvas injects its middle-/right-button test in
-	 * useGestureRecognizer).
+	 * shouldPinchFromDrag (the canvas injects
+	 * handlers/canvas/utils/isFlingablePanDrag).
 	 *
 	 * @param button - DOM button number fixed at pointerdown (0 left / 1 middle /
 	 *   2 right).
+	 * @param pointerType - The press's pointer type fixed at pointerdown
+	 *   (`"mouse"` / `"pen"` / `"touch"`); undefined when the event carried none.
+	 * @param targetKind - The drag's data-kind target fixed at pointerdown;
+	 *   undefined for a press with no [data-kind] ancestor.
 	 */
-	shouldFlingFromDrag?: (button: number) => boolean;
+	shouldFlingFromDrag?: (
+		button: number,
+		pointerType: string | undefined,
+		targetKind: string | undefined,
+	) => boolean;
+	/**
+	 * Policy consulted on each mouse / pen pointermove that arrives with no
+	 * button held (DOM `buttons` 0) and no press or pinch under way: return true
+	 * to fire it as a hover gesture. Omitted =
+	 * never hover, and such moves are dropped. Called when the move is
+	 * processed (in the frame's batch), after the cheaper checks have passed.
+	 * Any state the decision needs is closed over by the injecting side, like
+	 * shouldFlingFromDrag.
+	 */
+	shouldEmitHover?: () => boolean;
 	/**
 	 * Wraps everything the recognizer dispatches from one animation frame (an event
 	 * batch, or one fling frame), so the consumer can commit it synchronously before

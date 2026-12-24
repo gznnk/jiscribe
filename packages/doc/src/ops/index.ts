@@ -1,7 +1,6 @@
 // docOps aggregation; the public entry is src/index.ts.
 // Layout, naming and the argument-order rule are in ./README.md.
 export { createDocOps, type DocOps } from "./createDocOps";
-export { type AlignEdge, type DistributeAxis } from "./arrange";
 export {
 	type ConnectParams,
 	type RemappedConnectorEnd,
@@ -62,4 +61,4 @@ export type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 export type { EdgeAnchorSide } from "../model/objects/types/EndpointRef";
 // Re-exported so a consumer can name what getCombinedBounds returns, and the vertices
 // setPoints takes, without taking a dependency on @jiscribe/geometry.
-export type { Point, Rect } from "@jiscribe/geometry";
+export type { Point, PolyVertex, Rect } from "@jiscribe/geometry";

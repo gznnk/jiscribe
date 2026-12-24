@@ -1,30 +1,35 @@
-import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
+import { isClosedPoly, isPoly } from "@jiscribe/doc";
 import {
 	calcFrameCornerPoints,
 	degreesToRadians,
-	isTransformedFrame,
+	hasPolyCurve,
 } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../../../../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../../../../../states/objects/primitives/group/GroupState";
 import type { GroupState } from "../../../../../../states/objects/primitives/group/GroupState";
+import { readTransformedFrame } from "../../../../../../states/objects/utils/readTransformedFrame";
 import { MIN_GROUP_DIMENSION } from "../../../../../../states/utils/groupDimensions";
 import type { MultiSelectResizeBoundsCache } from "../../../../../CanvasTypes";
 import { classifyChildRelativeRotation } from "../../../../../utils/classifyChildRelativeRotation";
-import { collectObjectPoints } from "../../../../../utils/collectObjectPoints";
-import type { ConnectorRouteRegistries } from "../../../../../utils/VisualExtentRegistries";
+import { collectObjectPoints } from "../../../../../utils/extent/collectObjectPoints";
+import type { ConnectorRouteRegistries } from "../../../../../utils/extent/VisualExtentRegistries";
 
 /**
  * Builds the dragStart cache for multi-select resize bounds (#215).
  *
- * Leaves whose group transform is an exact affine map (polys and axis-aligned
- * frames — see classifyChildRelativeRotation) are folded once into extents in
- * the start group's rotation-aligned local space; the remaining leaves
- * (connectors and oblique frames) are listed for per-frame re-collection.
+ * Leaves whose group transform is an exact affine map (straight polys and
+ * axis-aligned frames — see classifyChildRelativeRotation) are folded once into
+ * extents in the start group's rotation-aligned local space; the remaining
+ * leaves (connectors, oblique frames and curved polys) are listed for per-frame
+ * re-collection. A curved poly's extent is measured from its outline flattened
+ * afresh as it is scaled (readPolyBoundsPoints), whose points are not the
+ * start outline's mapped, so folding it once would leave the frame off the one
+ * calcMultiSelectGroupBounds draws.
  *
  * Dispatch order mirrors collectObjectPoints (connector before isPoly,
- * group before isTransformedFrame).
+ * group before readTransformedFrame).
  */
 export function createMultiSelectResizeBoundsCache(
 	selectedIds: readonly string[],
@@ -79,14 +84,15 @@ export function createMultiSelectResizeBoundsCache(
 			return;
 		}
 
-		if (isTransformedFrame(obj)) {
+		const frame = readTransformedFrame(obj);
+		if (frame) {
 			if (
-				classifyChildRelativeRotation(obj.rotation, startGroup.rotation) ===
+				classifyChildRelativeRotation(frame.rotation, startGroup.rotation) ===
 				"oblique"
 			) {
 				nonAffineLeafIds.push(obj.id);
 			} else {
-				for (const corner of calcFrameCornerPoints(obj)) {
+				for (const corner of calcFrameCornerPoints(frame)) {
 					foldPointIntoExtents(corner.x, corner.y);
 				}
 			}
@@ -94,6 +100,11 @@ export function createMultiSelectResizeBoundsCache(
 		}
 
 		if (isPoly(obj)) {
+			const closed = obj.features !== undefined && isClosedPoly(obj.features);
+			if (hasPolyCurve(obj.points, closed)) {
+				nonAffineLeafIds.push(obj.id);
+				return;
+			}
 			for (const point of obj.points) {
 				foldPointIntoExtents(point.x, point.y);
 			}

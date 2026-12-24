@@ -17,7 +17,7 @@ function updateFromWebview(data: string): WebviewToExtensionMessage {
 
 /** An update as the extension posts one. */
 function updateToWebview(data: string): ExtensionToWebviewMessage {
-	return { type: "update", data, docType: "json" };
+	return { type: "update", data, docType: "json", isReadOnlyDocument: false };
 }
 
 /** An endpoint that only records what it was handed, standing in for a panel. */

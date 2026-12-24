@@ -1,4 +1,4 @@
-import type { Stencil } from "@jiscribe/canvas";
+import type { Stencil } from "@jiscribe/canvas-sdk";
 import { createTypeStencils } from "@jiscribe/canvas-sdk";
 
 import { MarkdownIcon } from "./MarkdownIcon";

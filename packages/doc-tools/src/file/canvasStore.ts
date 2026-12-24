@@ -1,30 +1,22 @@
-import { access, mkdir, readFile } from "node:fs/promises";
-import { basename, dirname, isAbsolute, resolve } from "node:path";
+import { access, readFile } from "node:fs/promises";
+import { basename, isAbsolute, resolve } from "node:path";
 
 import type { CanvasDoc, CanvasParseResult } from "@jiscribe/doc";
 
 import { formatDiagnostics } from "../formatDiagnostics";
 import { getStandardCanvasParser } from "../standardCanvasParser";
-import {
-	prepareAtomicWrite,
-	readFileSnapshot,
-	type FileIdentity,
-} from "./atomicWrite";
+import { readFileSnapshot, type FileIdentity } from "./atomicWrite";
+import { CanvasFileError, IntroducedDiagnosticsError } from "./canvasFileError";
 import { findIntroducedDiagnostics } from "./introducedDiagnostics";
+import {
+	findIntroducedGeometryValuesOverMax,
+	formatGeometryValuesOverMax,
+} from "./introducedGeometryValuesOverMax";
+import { describeReadFailure } from "./readFailure";
 import { realpathDeepestExisting } from "./realpathDeepestExisting";
+import { writeCanvasContents } from "./writeCanvasContents";
 
-/**
- * An error thrown by the canvas file functions here (path checks, file I/O and
- * validation), carrying a message fit to show as it is to whoever named the file.
- */
-export class CanvasFileError extends Error {}
-
-/**
- * The {@link CanvasFileError} {@link saveCanvasFile} throws when the document
- * would carry a finding the file it was loaded from did not, for a caller that
- * answers that refusal apart from a failed or overtaken write.
- */
-export class IntroducedDiagnosticsError extends CanvasFileError {}
+export { CanvasFileError, IntroducedDiagnosticsError };
 
 /**
  * The extensions a canvas document is allowed to carry. A path ending in none of
@@ -37,8 +29,16 @@ export const CANVAS_FILE_EXTENSIONS = [
 	".jiscribe.json",
 ] as const;
 
-/** Whether a path's file name carries a canvas extension and something before it */
-const hasCanvasExtension = (path: string): boolean => {
+/**
+ * Whether a path is named as a canvas file: its file name ends in one of
+ * {@link CANVAS_FILE_EXTENSIONS} with something before it.
+ *
+ * The name is the whole test, the one {@link toCanvasFilePath} refuses a path by;
+ * `isCanvasImageName` is the test for an image carrying a diagram.
+ *
+ * @param path - Path or bare file name; only its last segment is read, with case ignored (`Notes.JIS` matches), and the file need not exist. A name that is the extension alone (`.jis`) does not match, where `isCanvasImageName` takes a bare `.jis.png`
+ */
+export const hasCanvasFileExtension = (path: string): boolean => {
 	const fileName = basename(path).toLowerCase();
 	return CANVAS_FILE_EXTENSIONS.some(
 		(extension) =>
@@ -74,7 +74,7 @@ export async function toCanvasFilePath(path: string): Promise<string> {
 			`path must be an absolute path, but got: ${path}`,
 		);
 	}
-	if (!hasCanvasExtension(path)) {
+	if (!hasCanvasFileExtension(path)) {
 		throw new CanvasFileError(
 			`path must name a canvas file (${CANVAS_FILE_EXTENSIONS.join(", ")}), but got: ${path}`,
 		);
@@ -90,7 +90,7 @@ export async function toCanvasFilePath(path: string): Promise<string> {
 	// A link named like a canvas can lead anywhere; reading through it would put
 	// the target's first line into the parse error, and writing would overwrite it.
 	// The target is not named, so the refusal reveals nothing about it either
-	if (!hasCanvasExtension(canonicalPath)) {
+	if (!hasCanvasFileExtension(canonicalPath)) {
 		throw new CanvasFileError(
 			`path must name a canvas file (${CANVAS_FILE_EXTENSIONS.join(", ")}), but ${path} is a link to another kind of file`,
 		);
@@ -115,8 +115,7 @@ export async function readCanvasFileText(path: string): Promise<string> {
 	try {
 		return await readFile(filePath, "utf8");
 	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error);
-		throw new CanvasFileError(`failed to read file: ${reason}`, {
+		throw new CanvasFileError(describeReadFailure(path, error), {
 			cause: error,
 		});
 	}
@@ -127,8 +126,9 @@ export type LoadedCanvasFile = {
 	/** The document the parser made of it. */
 	doc: CanvasDoc;
 	/**
-	 * The file's text exactly as read, which is what a write-back compares its
-	 * result against ({@link saveCanvasFile}).
+	 * The document's text exactly as read — the file's own text, or for an image
+	 * the text embedded in it — which is what a write-back compares its result
+	 * against ({@link saveCanvasFile}).
 	 */
 	text: string;
 	/**
@@ -162,8 +162,7 @@ export async function loadCanvasFile(path: string): Promise<LoadedCanvasFile> {
 		text = snapshot.contents.toString("utf8");
 		identity = snapshot.identity;
 	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error);
-		throw new CanvasFileError(`failed to read file: ${reason}`, {
+		throw new CanvasFileError(describeReadFailure(path, error), {
 			cause: error,
 		});
 	}
@@ -186,6 +185,14 @@ export type SaveCanvasFileOptions = {
 	 * would add this to what <validatorName> reports for the file)`.
 	 */
 	validatorName: string;
+	/**
+	 * Whether the document holds only values the file, or the image it came
+	 * from, already held — an undo putting back what the file held before, an
+	 * extract copying out what an image carries — so a coordinate or size past
+	 * `GEOMETRY_MAGNITUDE_MAX` is not held against it. The findings check runs
+	 * all the same. Omitted as false.
+	 */
+	skipsGeometryMaxCheck?: boolean;
 } & (
 	| {
 			/**
@@ -212,6 +219,53 @@ export type SaveCanvasFileOptions = {
 );
 
 /**
+ * The checks every write-back starts with, for a canvas file and for an image
+ * carrying one alike: refuses a document that adds a finding or takes a shape
+ * that held no coordinate or size past `GEOMETRY_MAGNITUDE_MAX` past it
+ * (findIntroducedGeometryValuesOverMax), and says what the file must still be
+ * for the write to land.
+ *
+ * @param serialized The document as a canvas file's text
+ *   ({@link serializeCanvasFile}), which is what the findings are read from
+ * @param options The validator's name for the refusal message, the file as
+ *   the document was loaded from it, and whether the bound on coordinates is
+ *   checked
+ * @returns What writeCanvasContents takes as `expectedIdentity`: the loaded
+ *   file's identity, null for a file that must still be missing, undefined to
+ *   replace whatever is there
+ * @throws IntroducedDiagnosticsError when the document carries a finding the
+ *   loaded text did not, or a shape past the bound that held none in it (with
+ *   no `loaded`, any shape past it)
+ */
+export const checkCanvasWrite = (
+	serialized: string,
+	options: SaveCanvasFileOptions,
+): FileIdentity | null | undefined => {
+	const { loaded, validatorName, isNewFile, skipsGeometryMaxCheck } = options;
+	const introduced = findIntroducedDiagnostics(loaded?.text, serialized);
+	if (introduced.length > 0) {
+		throw new IntroducedDiagnosticsError(
+			`refused to write (the edit would add this to what ${validatorName} reports for the file):\n${formatDiagnostics(introduced)}`,
+		);
+	}
+	if (skipsGeometryMaxCheck !== true) {
+		const overMax = findIntroducedGeometryValuesOverMax(
+			loaded?.text,
+			serialized,
+		);
+		if (overMax.length > 0) {
+			throw new IntroducedDiagnosticsError(
+				formatGeometryValuesOverMax(overMax),
+			);
+		}
+	}
+	if (loaded !== undefined) {
+		return loaded.identity;
+	}
+	return isNewFile === true ? null : undefined;
+};
+
+/**
  * Validate a CanvasDoc and then write it back to the file.
  *
  * The text about to be written goes through `validateDoc`, and a document
@@ -222,9 +276,11 @@ export type SaveCanvasFileOptions = {
  * warning is refused too: a field the parser only warns about is one it drops on
  * the next save, so a write carrying one would otherwise succeed and leave the
  * value to vanish. A finding counts as the one already there when it names the
- * same object id, property and complaint, wherever the object moved.
+ * same object id, property and complaint, wherever the object moved. A shape
+ * taken past `GEOMETRY_MAGNITUDE_MAX` is refused as well, unless it was past it
+ * already (see checkCanvasWrite).
  *
- * The replacement is atomic ({@link prepareAtomicWrite}), so a watcher and
+ * The replacement is atomic (prepareAtomicWrite), so a watcher and
  * outside editors never see it half written. A file written since it was loaded,
  * by a writer outside the caller's own serialisation (an editor, another
  * process), is not written over: the write is refused and that change kept. The
@@ -235,8 +291,8 @@ export type SaveCanvasFileOptions = {
  *   ({@link toCanvasFilePath}). The parent directory is created when missing
  * @param doc Serialised with {@link serializeCanvasFile}; it is that text that is
  *   validated and written
- * @param options The validator's name for the refusal message, and the file as
- *   `doc` was loaded from it
+ * @param options The validator's name for the refusal message, the file as
+ *   `doc` was loaded from it, and whether the bound on coordinates is checked
  * @throws CanvasFileError when the document is refused (an
  *   {@link IntroducedDiagnosticsError}), the file changed after it was loaded,
  *   or the write fails; the file is left as it was
@@ -248,59 +304,12 @@ export async function saveCanvasFile(
 ): Promise<void> {
 	const filePath = await toCanvasFilePath(path);
 	const serialized = serializeCanvasFile(doc);
-	const { loaded, validatorName, isNewFile } = options;
-
-	const introduced = findIntroducedDiagnostics(loaded?.text, serialized);
-	if (introduced.length > 0) {
-		throw new IntroducedDiagnosticsError(
-			`refused to write (the edit would add this to what ${validatorName} reports for the file):\n${formatDiagnostics(introduced)}`,
-		);
-	}
-
-	let expectedIdentity: FileIdentity | null | undefined;
-	if (loaded !== undefined) {
-		expectedIdentity = loaded.identity;
-	} else if (isNewFile === true) {
-		expectedIdentity = null;
-	}
-	await writeCanvasText(filePath, serialized, expectedIdentity);
+	await writeCanvasContents(
+		filePath,
+		serialized,
+		checkCanvasWrite(serialized, options),
+	);
 }
-
-/**
- * Writes a canvas file's text as it is, creating the parent directory when
- * missing. Validating it is the caller's business.
- *
- * @param expectedIdentity The file as it was read, which it must still be for
- *   the write to land; null when it was found missing and must still be.
- *   Omitted, whatever is there is replaced
- */
-const writeCanvasText = async (
-	filePath: string,
-	text: string,
-	expectedIdentity?: FileIdentity | null,
-): Promise<void> => {
-	let isCommitted: boolean;
-	try {
-		await mkdir(dirname(filePath), { recursive: true });
-		const prepared = await prepareAtomicWrite(filePath, text);
-		if (expectedIdentity === undefined) {
-			await prepared.commit();
-			isCommitted = true;
-		} else {
-			isCommitted = await prepared.commitIfUnchanged(expectedIdentity);
-		}
-	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error);
-		throw new CanvasFileError(`failed to write file: ${reason}`);
-	}
-	if (!isCommitted) {
-		throw new CanvasFileError(
-			expectedIdentity === null
-				? `refused to write: ${filePath} was created by something else while this edit was being made, and that file is kept. Read it and redo the edit`
-				: `refused to write: ${filePath} was changed by something else while this edit was being made, and that change is kept. Read the file again and redo the edit`,
-		);
-	}
-};
 
 /**
  * Bring the target `.jis` into a state where it can be opened. A missing one
@@ -324,7 +333,7 @@ export async function ensureCanvasFile(path: string): Promise<boolean> {
 		await access(filePath);
 	} catch {
 		// Not through saveCanvasFile: an empty canvas has nothing to validate
-		await writeCanvasText(
+		await writeCanvasContents(
 			filePath,
 			serializeCanvasFile(createEmptyCanvasDoc()),
 		);

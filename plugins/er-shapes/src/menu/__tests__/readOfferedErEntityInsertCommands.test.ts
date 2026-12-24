@@ -1,4 +1,4 @@
-import type { CanvasSelection } from "@jiscribe/canvas";
+import type { CanvasSelection } from "@jiscribe/canvas-sdk";
 import { TEXT_SLOT_PART_KIND } from "@jiscribe/canvas-sdk";
 import { describe, expect, it } from "vitest";
 

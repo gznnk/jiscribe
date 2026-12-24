@@ -8,10 +8,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import WebSocket from "ws";
 
 import { readSessionToken } from "./hostSession";
 import { connectMcpTestClient, type McpTestClient } from "./mcpTestClient";
 import { VIEWER_STUB_HTML } from "./viewerStubHtml";
+import {
+	HEADLESS_VIEWER_QUERY,
+	type CanvasHostServerMessage,
+} from "../shared/canvasHostProtocol";
 import { REVISION_HEADER, SESSION_TOKEN_HEADER } from "../shared/fileApiRoute";
 
 /**
@@ -27,6 +32,58 @@ let otherWorkspaceRoot: string;
 const previousEnv: Record<string, string | undefined> = {};
 
 const emptyDocText = '{"version":1,"root":[]}\n';
+
+/** What a reply ends with when a person's window shows the file view-only */
+const VIEW_ONLY_NOTE_PATTERN = / \(view-only: .*select_objects.*\)$/;
+
+/** The sockets standing in for windows, closed after each test */
+const openSockets: WebSocket[] = [];
+
+/** The URL a reply names, read the way the e2e suite reads it */
+const viewerUrlOf = (text: string): string => {
+	const url = /viewer: (\S+)/.exec(text)?.[1];
+	if (url === undefined) {
+		throw new Error(`no viewer URL in the reply: ${text}`);
+	}
+	return url;
+};
+
+/**
+ * Connects in place of a window, recording what the host sends it. It closes
+ * when the host asks, as a real window does, so close_canvas folds the host.
+ *
+ * @param viewerUrl The host's own URL
+ * @param isHeadless Whether it stands in for a window nobody sees
+ * @returns The frames it was sent, in order, filled in as they arrive
+ */
+const connectWindow = async (
+	viewerUrl: string,
+	isHeadless: boolean,
+): Promise<CanvasHostServerMessage[]> => {
+	const socket = new WebSocket(
+		`${viewerUrl.replace("http", "ws")}/ws?token=${await readSessionToken(viewerUrl)}${isHeadless ? `&${HEADLESS_VIEWER_QUERY}` : ""}`,
+	);
+	openSockets.push(socket);
+	const frames: CanvasHostServerMessage[] = [];
+	socket.on("message", (data) => {
+		const frame = JSON.parse(String(data)) as CanvasHostServerMessage;
+		frames.push(frame);
+		if (frame.type === "closeViewer") {
+			socket.close();
+		}
+	});
+	await new Promise<void>((resolve, reject) => {
+		socket.once("open", resolve);
+		socket.once("error", reject);
+	});
+	return frames;
+};
+
+/** The viewOnly of the openCanvas frames a window was sent, in order */
+const openedViewOnly = (frames: CanvasHostServerMessage[]): unknown[] =>
+	frames.flatMap((frame) =>
+		frame.type === "openCanvas" ? [frame.viewOnly] : [],
+	);
 
 beforeAll(async () => {
 	viewerRoot = await mkdtemp(join(tmpdir(), "jiscribe-mcp-viewer-"));
@@ -49,6 +106,9 @@ beforeAll(async () => {
 afterEach(async () => {
 	// Leaves no host holding a port for the next test
 	await client.callTool("close_canvas", {});
+	for (const socket of openSockets.splice(0)) {
+		socket.close();
+	}
 });
 
 afterAll(async () => {
@@ -159,6 +219,95 @@ describe("open_canvas", () => {
 		);
 		expect(result.text).toContain("no headless viewer could be opened");
 		expect(result.text).toContain(MISSING_BROWSER_PATH);
+	});
+});
+
+describe("open_canvas with viewOnly", () => {
+	it("carries it to the windows, and an open without it takes it back", async () => {
+		const path = join(workspaceRoot, "view-only.jis.json");
+		const opened = await client.callTool("open_canvas", { path });
+		const frames = await connectWindow(viewerUrlOf(opened.text), false);
+		await expect.poll(() => openedViewOnly(frames)).toEqual([false]);
+
+		await client.callTool("open_canvas", { path, viewOnly: true });
+		await expect.poll(() => openedViewOnly(frames)).toEqual([false, true]);
+		await client.callTool("open_canvas", { path });
+
+		await expect
+			.poll(() => openedViewOnly(frames))
+			.toEqual([false, true, false]);
+	});
+
+	it("says so after the URL when it puts the user's window up", async () => {
+		// The window is not connected yet when the reply is made, so what decides
+		// it is that a window was asked for
+		const result = await client.callTool("open_canvas", {
+			path: join(workspaceRoot, "view-only-new.jis.json"),
+			viewOnly: true,
+		});
+
+		expect(result.text).toMatch(
+			/^created and opened view-only-new\.jis\.json — viewer: http:\/\/127\.0\.0\.1:\d+ \(view-only: /,
+		);
+		expect(result.text).toMatch(VIEW_ONLY_NOTE_PATTERN);
+		expect(viewerUrlOf(result.text)).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+	});
+
+	it("says so on a headless open the user's window already connected shows", async () => {
+		const path = join(workspaceRoot, "view-only-headless.jis.json");
+		const opened = await client.callTool("open_canvas", { path });
+		await connectWindow(viewerUrlOf(opened.text), false);
+
+		const result = await client.callTool("open_canvas", {
+			path,
+			headless: true,
+			viewOnly: true,
+		});
+
+		expect(result.text).toMatch(/in the viewer window already open/);
+		expect(result.text).toMatch(VIEW_ONLY_NOTE_PATTERN);
+	});
+
+	it("says nothing of it on a headless open no window of the user's shows", async () => {
+		const path = join(workspaceRoot, "view-only-eye.jis.json");
+		const opened = await client.callTool("open_canvas", { path });
+		await connectWindow(viewerUrlOf(opened.text), true);
+
+		const result = await client.callTool("open_canvas", {
+			path,
+			headless: true,
+			viewOnly: true,
+		});
+
+		expect(result.text).toMatch(
+			/^opened view-only-eye\.jis\.json in the viewer window already open — viewer: http:\/\/127\.0\.0\.1:\d+$/,
+		);
+	});
+
+	it("leaves the reply as it was when false", async () => {
+		const path = join(workspaceRoot, "view-only-false.jis.json");
+		await writeFile(path, emptyDocText, "utf8");
+		const omitted = await client.callTool("open_canvas", { path });
+
+		const result = await client.callTool("open_canvas", {
+			path,
+			viewOnly: false,
+		});
+
+		expect(result.text).toBe(omitted.text);
+		expect(result.text).toMatch(
+			/^opened view-only-false\.jis\.json — viewer: \S+$/,
+		);
+	});
+
+	it("still refuses an argument it does not know", async () => {
+		const result = await client.callTool("open_canvas", {
+			path: join(workspaceRoot, "view-only-typo.jis.json"),
+			viewonly: true,
+		});
+
+		expect(result.isError).toBe(true);
+		expect(result.text).toContain("Unrecognized key");
 	});
 });
 

@@ -1,11 +1,14 @@
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
+import type { ObjectFeatures } from "@jiscribe/doc";
 import {
+	isUnturnableFrame,
+	readTransformFeatures,
 	acceptsTextEmphasisStyle,
 	hasLabelFill,
 	textStyleKeysOf,
-} from "@jiscribe/doc/model/objects/types/text/TextType";
+} from "@jiscribe/doc";
 
-import { hasSelectedLabelText } from "../../../../utils/hasSelectedLabelText";
+import { hasSelectedLabelText } from "../../utils/hasSelectedLabelText";
+import { offersVerticalAlign } from "../../utils/offersVerticalAlign";
 import { PROPERTY_PANEL_SECTIONS } from "../propertyPanelSections";
 import type {
 	PropertyPanelItem,
@@ -24,30 +27,40 @@ import type {
  *
  * @param features - The type's declaration; `transform`, `geometry`, `fill`, `stroke`, `radius`, `arrow` and `text` are read
  * @returns The sections in display order, each labelled with the English wording
- *   its message key carries; the text section leaves the format row out for a
- *   type accepting no emphasis field ({@link acceptsTextEmphasisStyle}) and an
- *   alignment row out for a type whose text takes no such field
- *   ({@link textStyleKeysOf}), and a `text: "label"` type (hasLabelFill) gets its
- *   caption's background under `label-style` ahead of the text section
+ *   its message key carries; the layout section, offered for a type declaring
+ *   `turnAndFlip` or `aspectLock` and for any type whose geometry is not `"poly"`,
+ *   `"route"` or `"none"`, holds the position row, the size row unless the geometry
+ *   is `"point"`, the rotation row for a type declaring `turnAndFlip` and the
+ *   aspect-lock row for one declaring `aspectLock` whose geometry is not `"point"`;
+ *   the text section leaves the format row out for a type accepting no emphasis
+ *   field ({@link acceptsTextEmphasisStyle}), the horizontal alignment row out for
+ *   a type whose text takes no `textAlign` ({@link textStyleKeysOf}) and the vertical
+ *   one out where {@link offersVerticalAlign} says no, and a
+ *   `text: "label"` type (hasLabelFill) gets its caption's background under
+ *   `label-style` ahead of the text section
  */
 export const createDefaultPropertyPanel = (
 	features: ObjectFeatures,
 ): PropertyPanelSection[] => {
 	const sections: PropertyPanelSection[] = [];
 
-	if (features.transform) {
-		// A point's box is measured from its content and offers no resize, so
-		// neither a stated size nor the aspect-ratio lock would govern anything;
-		// it still sits and turns somewhere.
-		const items: PropertyPanelItem[] =
-			features.geometry === "point"
-				? [{ type: "position" }, { type: "rotation" }]
-				: [
-						{ type: "position" },
-						{ type: "size" },
-						{ type: "rotation" },
-						{ type: "lockAspectRatio" },
-					];
+	const { turnAndFlip, aspectLock } = readTransformFeatures(features);
+	// A polygon, a polyline or a connector is placed by its points and a group
+	// by what it holds, so without a turn or a lock to state they get no section;
+	// a frame type that never turns (isUnturnableFrame) still has a position.
+	if (turnAndFlip || aspectLock || isUnturnableFrame(features)) {
+		// A point's box is measured from its content, so neither a stated size nor
+		// the aspect-ratio lock would govern anything, whatever it declares; it
+		// still sits and turns somewhere.
+		const takesStatedSize = features.geometry !== "point";
+		const items: PropertyPanelItem[] = [
+			{ type: "position" },
+			...(takesStatedSize ? [{ type: "size" } as const] : []),
+			...(turnAndFlip ? [{ type: "rotation" } as const] : []),
+			...(takesStatedSize && aspectLock
+				? [{ type: "lockAspectRatio" } as const]
+				: []),
+		];
 		sections.push({ ...PROPERTY_PANEL_SECTIONS.layout, items });
 	}
 	if (features.fill) {
@@ -102,13 +115,7 @@ export const createDefaultPropertyPanel = (
 		if (textStyleKeys.includes("textAlign")) {
 			items.push({ type: "textAlign" });
 		}
-		// A point's height is measured from its own text, so no vertical value has
-		// slack to move through; the horizontal row stays because a short line
-		// still shifts inside the box its longest line widened.
-		if (
-			features.geometry !== "point" &&
-			textStyleKeys.includes("verticalAlign")
-		) {
+		if (offersVerticalAlign(features)) {
 			items.push({ type: "verticalAlign" });
 		}
 		sections.push({ ...PROPERTY_PANEL_SECTIONS.text, items });

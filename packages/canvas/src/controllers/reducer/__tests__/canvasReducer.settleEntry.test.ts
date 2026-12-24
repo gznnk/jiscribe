@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it, vi } from "vitest";
 
 import { createTestState } from "./support/createTestState";
@@ -8,19 +8,27 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { TextSlots } from "../../../states/objects/types/TextSlots";
 import { readRichTextSlot } from "../../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../../CanvasTypes";
+import { createTextSlotPartKindDefinition } from "../../parts/kinds/textSlotPartKind";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../selection/__tests__/support/textSlotPartSelection";
-import { createTextSlotPartKindDefinition } from "../../selection/partKinds/textSlotPartKind";
+import type * as SettleTransitionModule from "../../settle/settleTransition";
 import { settleTransition } from "../../settle/settleTransition";
 import type { CanvasAction } from "../CanvasActions";
 import { createCanvasReducer } from "../canvasReducer";
 
 /**
  * Every action that edits goes through the settling (settleTransition), once:
- * no case settles on its own or skips it. Pinned per action type, with the
- * settling swapped for a spy the reducer is built with.
+ * no case skips it or settles twice. Pinned per action type, with the settling
+ * wrapped in a spy that still runs it.
  */
+
+vi.mock("../../settle/settleTransition", async (importOriginal) => {
+	const actual = await importOriginal<typeof SettleTransitionModule>();
+	return { ...actual, settleTransition: vi.fn(actual.settleTransition) };
+});
+
+const settle = vi.mocked(settleTransition);
 
 const registries = createTestRegistries();
 // STEP_TEXT_EDIT needs a type of several slots; "rect" is handed the kind
@@ -28,7 +36,7 @@ const registries = createTestRegistries();
 registries.objectPartKind.register("rect", [
 	createTextSlotPartKindDefinition(),
 ]);
-const preparingReducer = createCanvasReducer(registries);
+const reducer = createCanvasReducer(registries);
 
 const baseState = createTestState(twoRectsDoc, {
 	selection: selectionOf(["rect-1"]),
@@ -92,7 +100,7 @@ const marqueeState = (): CanvasControllerState =>
 	[
 		canvasGesture("pressed", { x: -20, y: -20 }, { x: -20, y: -20 }),
 		canvasGesture("dragStart", { x: -20, y: -20 }, { x: 30, y: 30 }),
-	].reduce(preparingReducer, baseState);
+	].reduce(reducer, baseState);
 
 const payloadOf = (doc: CanvasDoc) =>
 	canvasToState(doc, registries.objectMapper, registries.objectContentResizer);
@@ -110,6 +118,7 @@ const SETTLING_BY_ACTION_TYPE = {
 	REVERT_HISTORY: "settled",
 	REMEASURE_TEXT: "settled",
 	SET_SELECTION: "settled",
+	SET_HOST_VIEW_ONLY: "settled",
 	STYLE_INTENT: "settled",
 	TRANSFORM_PROPERTY_UPDATE: "settled",
 	DOCUMENT_PROPERTY_UPDATE: "settled",
@@ -132,6 +141,7 @@ const SETTLING_BY_ACTION_TYPE = {
 	CLOSE_CONTEXT_MENU: { bypassed: "touches a menu only" },
 	CLOSE_MODAL: { bypassed: "touches a modal only" },
 	CLOSE_OTHER_SHAPES_POPOVER: { bypassed: "touches a popover only" },
+	SET_PAN_KEY_HELD: { bypassed: "touches the pan key flag only" },
 } satisfies Record<CanvasAction["type"], "settled" | { bypassed: string }>;
 
 /** A state and an action of each type that reaches the branch that rewrites. */
@@ -149,7 +159,7 @@ const SCENARIO_BY_ACTION_TYPE = {
 		action: { type: "RUN_PENDING_COMMAND" },
 	}),
 	REVERT_HISTORY: () => {
-		const movedState = preparingReducer(baseState, {
+		const movedState = reducer(baseState, {
 			type: "COMMAND",
 			commandId: "move-right",
 		});
@@ -168,6 +178,10 @@ const SCENARIO_BY_ACTION_TYPE = {
 	SET_SELECTION: () => ({
 		state: baseState,
 		action: { type: "SET_SELECTION", ids: ["rect-2"] },
+	}),
+	SET_HOST_VIEW_ONLY: () => ({
+		state: baseState,
+		action: { type: "SET_HOST_VIEW_ONLY", isViewOnly: true },
 	}),
 	STYLE_INTENT: () => ({
 		state: baseState,
@@ -213,7 +227,7 @@ const SCENARIO_BY_ACTION_TYPE = {
 		action: { type: "STEP_TEXT_EDIT", step: 1 },
 	}),
 	PASTE: () => {
-		const copiedState = preparingReducer(baseState, {
+		const copiedState = reducer(baseState, {
 			type: "COMMAND",
 			commandId: "copy",
 		});
@@ -283,15 +297,19 @@ const SCENARIO_BY_ACTION_TYPE = {
 		state: { ...baseState, isOtherShapesPopoverOpen: true },
 		action: { type: "CLOSE_OTHER_SHAPES_POPOVER" },
 	}),
+	SET_PAN_KEY_HELD: () => ({
+		state: baseState,
+		action: { type: "SET_PAN_KEY_HELD", isHeld: true },
+	}),
 } satisfies Record<CanvasAction["type"], () => Scenario>;
 
 describe("canvasReducer settling entry", () => {
 	it.each(Object.keys(SETTLING_BY_ACTION_TYPE) as CanvasAction["type"][])(
 		"%s goes through settleTransition as its row says",
 		(actionType) => {
-			const settle = vi.fn(settleTransition);
-			const reducer = createCanvasReducer(registries, settle);
 			const { state, action } = SCENARIO_BY_ACTION_TYPE[actionType]();
+			// Building the scenario dispatched through the same spy.
+			settle.mockClear();
 
 			const nextState = reducer(state, action);
 
@@ -308,18 +326,16 @@ describe("canvasReducer settling entry", () => {
 	);
 
 	it("settles a transition against the state the reducer was called with", () => {
-		const settle = vi.fn(settleTransition);
-		const reducer = createCanvasReducer(registries, settle);
+		settle.mockClear();
 
 		reducer(baseState, { type: "COMMAND", commandId: "move-right" });
 
 		expect(settle.mock.calls[0][1]).toBe(baseState);
-		expect(settle.mock.calls[0][3]).toEqual({ forceRemeasure: undefined });
+		expect(settle.mock.calls[0][3]?.forceRemeasure ?? false).toBe(false);
 	});
 
 	it("settles RUN_PENDING_COMMAND against the state with the pending id cleared", () => {
-		const settle = vi.fn(settleTransition);
-		const reducer = createCanvasReducer(registries, settle);
+		settle.mockClear();
 		const pendingState = { ...baseState, pendingBusyCommandId: "move-right" };
 
 		reducer(pendingState, { type: "RUN_PENDING_COMMAND" });
@@ -331,8 +347,7 @@ describe("canvasReducer settling entry", () => {
 	});
 
 	it("forces the re-measure for REMEASURE_TEXT, against the state itself", () => {
-		const settle = vi.fn(settleTransition);
-		const reducer = createCanvasReducer(registries, settle);
+		settle.mockClear();
 
 		reducer(baseState, { type: "REMEASURE_TEXT" });
 
@@ -342,9 +357,8 @@ describe("canvasReducer settling entry", () => {
 	});
 
 	it("settles a STEP_TEXT_EDIT with the next slot's edit already open", () => {
-		const settle = vi.fn(settleTransition);
-		const reducer = createCanvasReducer(registries, settle);
 		const state = editingState();
+		settle.mockClear();
 
 		reducer(state, { type: "STEP_TEXT_EDIT", step: 1 });
 

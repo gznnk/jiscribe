@@ -1,24 +1,19 @@
-import {
-	isCenterPoint,
-	isTransformedFrame,
-	type Point,
-	type Rect,
-} from "@jiscribe/geometry";
+import type { Point, Rect, TransformedFrame } from "@jiscribe/geometry";
 
 import {
 	calcConnectPoint,
 	calcEdgeAnchorPoint,
 	calcExtraConnectPoint,
 } from "./calcConnectPoint";
-import type { EndpointOwner } from "../../model/objects/connector/EndpointOwner";
 import type { ExtraConnectPoint } from "../../model/objects/connector/ExtraConnectPoint";
 import type { EndpointRef } from "../../model/objects/types/EndpointRef";
 import { isConnectPointId } from "../../model/objects/types/EndpointRef";
+import type { GeometryType } from "../../model/objects/types/GeometryType";
 
 /**
- * Resolves an EndpointRef to a Point coordinate. It takes a single target
- * object rather than the whole objects map, so memoization keyed only on that
- * shape works.
+ * Resolves an EndpointRef to a Point coordinate. It takes the one shape the
+ * endpoint references, already resolved to its frame, rather than the whole
+ * objects map, so memoization keyed only on that shape works.
  *
  * Supported anchor kinds:
  * - free: returns the specified point as-is
@@ -35,8 +30,10 @@ import { isConnectPointId } from "../../model/objects/types/EndpointRef";
  *
  * @param endpoint - The endpoint reference to resolve. Carries the anchor kind
  *   (free / center / connectPoint)
- * @param obj - The shape the endpoint references. null/undefined when
- *   unreferenced (free) or not found
+ * @param frame - The frame of the shape the endpoint references, as it is drawn.
+ *   null/undefined when unreferenced (free), not found, or not a frame
+ * @param geometry - The shape's `features.geometry`, which picks the outline an
+ *   anchor lands on when no outline polygon is given; undefined reads as a rectangle
  * @param outline - The shape's local outline polygon (the type's `outline`).
  *   When present, a connectPoint or edge anchor snaps onto the true edge; omitted =
  *   the edge the shape's geometry draws (the box for a rect, the arc for an
@@ -48,11 +45,12 @@ import { isConnectPointId } from "../../model/objects/types/EndpointRef";
  * @param extraConnectPoints - The shape's declared extra anchors, in local
  *   coordinates; omitted = the four
  *   edge anchors only
- * @returns The resolved coordinate, or null if it cannot be resolved
+ * @returns The resolved coordinate, or null for an owned endpoint with no frame
  */
 export const resolveEndpoint = (
 	endpoint: EndpointRef,
-	obj: EndpointOwner | null | undefined,
+	frame: TransformedFrame | null | undefined,
+	geometry: GeometryType | undefined,
 	outline?: readonly Point[] | null,
 	anchorRegion?: Rect | null,
 	extraConnectPoints?: readonly ExtraConnectPoint[] | null,
@@ -62,53 +60,44 @@ export const resolveEndpoint = (
 		return endpoint.anchor.point;
 	}
 
-	// For owned endpoints, the owner object must be provided
-	if (!obj) {
+	// For owned endpoints, the owner's frame must be provided
+	if (!frame) {
 		return null;
 	}
 
-	// CenterAnchor: use the object's center point
+	// CenterAnchor: use the shape's center point
 	if (endpoint.anchor.kind === "center") {
-		if (isCenterPoint(obj)) {
-			return { x: obj.cx, y: obj.cy };
-		}
+		return { x: frame.cx, y: frame.cy };
 	}
 
-	// EdgeAnchor: a free position along one of the object's local edges. Only a
-	// frame has edges; anything else degrades to the center rather than dropping
-	// the connector, the way an undeclared connectPoint id does.
+	// EdgeAnchor: a free position along one of the shape's local edges
 	if (endpoint.anchor.kind === "edge") {
-		if (isTransformedFrame(obj)) {
-			return calcEdgeAnchorPoint(obj, endpoint.anchor, outline, anchorRegion);
-		}
-		if (isCenterPoint(obj)) {
-			return { x: obj.cx, y: obj.cy };
-		}
+		return calcEdgeAnchorPoint(
+			frame,
+			endpoint.anchor,
+			geometry,
+			outline,
+			anchorRegion,
+		);
 	}
 
-	// ConnectPointAnchor: a named point on the object — an edge anchor or one the
-	// object's type declares. The center is never a connectPoint id (it is its own
+	// ConnectPointAnchor: a named point on the shape — an edge anchor or one the
+	// shape's type declares. The center is never a connectPoint id (it is its own
 	// kind === "center" anchor).
 	if (endpoint.anchor.kind === "connectPoint") {
 		const anchorId = endpoint.anchor.id;
-
-		// Check if the object has transform properties (Frame-based)
-		if (isTransformedFrame(obj)) {
-			if (isConnectPointId(anchorId)) {
-				return calcConnectPoint(obj, anchorId, outline, anchorRegion);
-			}
-			const declared = extraConnectPoints?.find(
-				(candidate) => candidate.id === anchorId,
-			);
-			if (declared) {
-				return calcExtraConnectPoint(obj, declared);
-			}
+		if (isConnectPointId(anchorId)) {
+			return calcConnectPoint(frame, anchorId, geometry, outline, anchorRegion);
+		}
+		const declared = extraConnectPoints?.find(
+			(candidate) => candidate.id === anchorId,
+		);
+		if (declared) {
+			return calcExtraConnectPoint(frame, declared);
 		}
 
 		// Undeclared id: degrade to the center instead of dropping the connector.
-		if (isCenterPoint(obj)) {
-			return { x: obj.cx, y: obj.cy };
-		}
+		return { x: frame.cx, y: frame.cy };
 	}
 
 	return null;

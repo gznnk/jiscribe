@@ -1,14 +1,9 @@
-import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
-import type { EndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { calcEdgeAnchorDirection } from "@jiscribe/doc/rules/connector/calcConnectPoint";
-import { resolveEndpoint } from "@jiscribe/doc/rules/connector/resolveEndpoint";
-import {
-	isTransformedFrame,
-	snapToDirection,
-	type Point,
-} from "@jiscribe/geometry";
+import type { ExtraConnectPoint, EndpointRef } from "@jiscribe/doc";
+import { calcEdgeAnchorDirection, resolveEndpoint } from "@jiscribe/doc";
+import { snapToDirection, type Point } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
+import { readTransformedFrame } from "../../../../../../states/objects/utils/readTransformedFrame";
 
 /**
  * Aligns a dragged **free** endpoint onto the fixed end's exit axis so a nearly-straight
@@ -43,9 +38,9 @@ export const snapFreeEndpointStraight = (
 	fixedExtraConnectPoints?: readonly ExtraConnectPoint[] | null,
 ): Point => {
 	const fixedAnchor = fixedEndpoint.anchor;
+	const fixedFrame = fixedObj ? readTransformedFrame(fixedObj) : null;
 	if (
-		!fixedObj ||
-		!isTransformedFrame(fixedObj) ||
+		!fixedFrame ||
 		(fixedAnchor.kind !== "connectPoint" && fixedAnchor.kind !== "edge")
 	) {
 		return cursor;
@@ -53,7 +48,8 @@ export const snapFreeEndpointStraight = (
 
 	const fixedPoint = resolveEndpoint(
 		fixedEndpoint,
-		fixedObj,
+		fixedFrame,
+		fixedObj?.features?.geometry,
 		null,
 		null,
 		fixedExtraConnectPoints,
@@ -62,7 +58,7 @@ export const snapFreeEndpointStraight = (
 	// that would snap to an arbitrary axis.
 	if (
 		!fixedPoint ||
-		(fixedPoint.x === fixedObj.cx && fixedPoint.y === fixedObj.cy)
+		(fixedPoint.x === fixedFrame.cx && fixedPoint.y === fixedFrame.cy)
 	) {
 		return cursor;
 	}
@@ -71,8 +67,11 @@ export const snapFreeEndpointStraight = (
 	// center, so its axis has to come from the side's own normal instead.
 	const direction =
 		fixedAnchor.kind === "edge"
-			? calcEdgeAnchorDirection(fixedObj, fixedAnchor.side)
-			: snapToDirection(fixedPoint.x - fixedObj.cx, fixedPoint.y - fixedObj.cy);
+			? calcEdgeAnchorDirection(fixedFrame, fixedAnchor.side)
+			: snapToDirection(
+					fixedPoint.x - fixedFrame.cx,
+					fixedPoint.y - fixedFrame.cy,
+				);
 
 	if (direction === "left" || direction === "right") {
 		return Math.abs(cursor.y - fixedPoint.y) <= thresholdSvg

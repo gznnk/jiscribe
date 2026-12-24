@@ -5,7 +5,7 @@ import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessages
 import { resolveCommandLabel } from "../../../../commands/CommandUtils";
 import { ResetConnectorRouteCommand } from "../../../../commands/connector/ResetConnectorRouteCommand";
 import { commandAction } from "../../../../gestures/handlers/menu/utils/menuActions";
-import { hasSelectedConnectorShapedRoute } from "../../../../utils/hasSelectedConnectorShapedRoute";
+import { hasSelectedConnectorShapedRoute } from "../../../../selection/readers/hasSelectedConnectorShapedRoute";
 import { PropertyCommandButton } from "../common/PropertyControlsStyled";
 import { PropertyRow } from "../common/PropertyRow";
 import type { PropertyPanelItemProps } from "../PropertyPanelTypes";

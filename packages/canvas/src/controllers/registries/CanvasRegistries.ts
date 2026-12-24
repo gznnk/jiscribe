@@ -1,4 +1,4 @@
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import type { ObjectType } from "@jiscribe/doc";
 
 import type { ICanvasRegistries } from "./ICanvasRegistries";
 import type { CanvasPlugin } from "../../plugin/CanvasPlugin";
@@ -132,8 +132,8 @@ export type CanvasConfig = CanvasCapabilities & {
 	 * decides for itself, and one that declares nothing is the infinite canvas.
 	 *
 	 * The limit applies to the deliberate view scrolls — the wheel, the
-	 * middle-/right-button grab pan and the one-finger touch pan — and to nothing
-	 * else. Zooming, a camera set through `ref.current.viewport` (or `viewport`
+	 * middle-/right-button grab pan, the Space pan, the one-finger touch pan and
+	 * the pan of a press in preview — and to nothing else. Zooming, a camera set through `ref.current.viewport` (or `viewport`
 	 * above), a container resize, and the scroll a drag carries with it (the wheel
 	 * turned mid-drag, a drag held at the container edge) all move the view freely,
 	 * outside the range included. A view left outside is never yanked back: it can

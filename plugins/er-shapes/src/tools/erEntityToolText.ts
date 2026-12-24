@@ -5,7 +5,7 @@ import {
 	isRichText,
 	richTextToPlain,
 	TEXT_SLOT_STYLE_KEYS,
-} from "@jiscribe/doc";
+} from "@jiscribe/canvas-sdk/doc";
 
 import type { ErEntityColumnDoc, ErEntityTextDoc } from "../schema/ErEntityDoc";
 

@@ -1,4 +1,8 @@
 import { isSingleBodyText } from "../model/objects/types/text/TextType";
+import {
+	readTransformFeatures,
+	type TransformFeatures,
+} from "../model/objects/types/TransformFeatures";
 import type { DocDefinitions } from "../plugin/DocDefinitions";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
 
@@ -22,10 +26,22 @@ export type ObjectTypeSummary = {
 	text: "single" | "slots" | null;
 	/**
 	 * How the shape is stored: "rect" (x/y/width/height), "ellipse" (cx/cy/rx/ry), "poly"
-	 * (a `points` array, the only kind `setPoints` takes), "point" (a coordinate, the size
-	 * coming from the content), or "none" for a type measured from its children.
+	 * (a `points` array, the only kind `setPoints` takes), "route" (a connector's waypoints),
+	 * "point" (a coordinate, the size coming from the content), or "none" for a type measured
+	 * from its children.
 	 */
 	geometry: string;
+	/**
+	 * Which transform fields the type carries (ObjectFeatures.transform), given for every
+	 * type. `turnAndFlip`: the shape carries `rotation` / `flipX` / `flipY`; without it
+	 * `setRotation` skips an object of the type, reporting it in `ignoredIds`. A group
+	 * holding one is still turned when the type is a "poly" geometry (a polygon turns by
+	 * its points) or a "route" one (a connector follows what it joins); only a type of
+	 * another geometry without it makes `setRotation` refuse a group holding it.
+	 * `aspectLock`: the shape carries `lockAspectRatio`, which a resize on the canvas
+	 * honours and `resizeObjects` does not read
+	 */
+	transform: TransformFeatures;
 	/**
 	 * What the type is for, in one line, as its definition states it; absent for a type
 	 * whose definition says nothing.
@@ -69,6 +85,7 @@ export const listTypes = (definitions: DocDefinitions): ObjectTypeSummary[] =>
 		connectable: definition.features.connectable === true,
 		text: textKindOf(definition),
 		geometry: definition.features.geometry,
+		transform: readTransformFeatures(definition.features),
 		...(definition.summary === undefined
 			? {}
 			: { summary: definition.summary }),

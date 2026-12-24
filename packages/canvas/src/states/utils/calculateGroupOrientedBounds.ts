@@ -1,14 +1,16 @@
-import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
+import { isPoly } from "@jiscribe/doc";
 import {
 	calcFrameCornerPoints,
 	calcOrientedFrameFromPoints,
-	isTransformedFrame,
+	isFrame,
 } from "@jiscribe/geometry";
 import type { Point, Transform, TransformedFrame } from "@jiscribe/geometry";
 
 import { MIN_GROUP_DIMENSION } from "./groupDimensions";
+import { readPolyBoundsPoints } from "./readPolyBoundsPoints";
 import type { ObjectState } from "../objects/base/ObjectState";
 import type { GroupState } from "../objects/primitives/group/GroupState";
+import { readTransformedFrame } from "../objects/utils/readTransformedFrame";
 
 /**
  * Computes an Oriented Bounding Box (OBB) that contains all of a group's children.
@@ -117,7 +119,7 @@ function calcClampedOrientedBounds(
 
 /**
  * Recursively collects all points of the children.
- * Frame-based shapes contribute corner points; Poly-based shapes contribute vertices.
+ * Frame-based shapes contribute corner points; Poly-based shapes contribute the points their extent is measured from (readPolyBoundsPoints).
  */
 function collectChildPoints(
 	objects: Record<string, ObjectState>,
@@ -125,7 +127,17 @@ function collectChildPoints(
 	pointCache?: Map<string, Point[]>,
 ): Point[] {
 	const points: Point[] = [];
+	appendChildPoints(objects, childIds, pointCache, points);
+	return points;
+}
 
+/** Adds the points {@link collectChildPoints} returns to `points`. */
+function appendChildPoints(
+	objects: Record<string, ObjectState>,
+	childIds: string[],
+	pointCache: Map<string, Point[]> | undefined,
+	points: Point[],
+): void {
 	for (const childId of childIds) {
 		const child = objects[childId];
 		if (!child) {
@@ -139,20 +151,21 @@ function collectChildPoints(
 			const nestedGroup = child as GroupState;
 			const cached = pointCache?.get(nestedGroup.id);
 			if (cached) {
-				points.push(...cached);
+				for (const point of cached) {
+					points.push(point);
+				}
 			} else {
-				points.push(
-					...collectChildPoints(objects, nestedGroup.childIds, pointCache),
-				);
+				appendChildPoints(objects, nestedGroup.childIds, pointCache, points);
 			}
-		} else if (isTransformedFrame(child)) {
-			// For objects with a TransformedFrame, add their corner points
-			points.push(...calcFrameCornerPoints(child));
+		} else if (isFrame(child)) {
+			// For objects with a frame, add the corner points of the frame they are turned by
+			const frame = readTransformedFrame(child);
+			if (frame) {
+				points.push(...calcFrameCornerPoints(frame));
+			}
 		} else if (isPoly(child)) {
-			// For Poly-based shapes, add the points array directly
-			points.push(...child.points);
+			// The vertices, or the outline flattened where a segment curves
+			points.push(...readPolyBoundsPoints(child));
 		}
 	}
-
-	return points;
 }

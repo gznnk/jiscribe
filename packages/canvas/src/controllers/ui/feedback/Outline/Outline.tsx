@@ -3,14 +3,14 @@ import { memo } from "react";
 
 import { theme } from "../../../../foundation/theme/themeTokens";
 import { createSvgTransform } from "../../../../rendering/objects/utils/createSvgTransform";
-import { SELECTION_OUTLINE_WIDTH } from "../utils/selectionOutline";
 
 type OutlineProps = {
 	frame: TransformedFrame;
 };
 
 /**
- * Renders a selection outline around a transformed frame.
+ * Renders a selection outline around a transformed frame. It sets no stroke
+ * width of its own: the group it is drawn in states it (SelectionOverlay).
  */
 const OutlineComponent: React.FC<OutlineProps> = ({ frame }) => {
 	const { cx, cy, width, height, scaleX, scaleY, rotation } = frame;
@@ -24,7 +24,6 @@ const OutlineComponent: React.FC<OutlineProps> = ({ frame }) => {
 			height={height}
 			transform={transformAttr}
 			fill="none"
-			strokeWidth={SELECTION_OUTLINE_WIDTH}
 			pointerEvents="none"
 			// The color may hold var(--jiscribe-*), so it is applied via style.
 			style={{ stroke: theme.handleAccent }}

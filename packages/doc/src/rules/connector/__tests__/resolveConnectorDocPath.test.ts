@@ -5,6 +5,7 @@ import type { ObjectRecord } from "../../../model/objects/base/ObjectRecord";
 import type { ConnectorDoc } from "../../../model/objects/connector/ConnectorDoc";
 import type { EndpointRef } from "../../../model/objects/types/EndpointRef";
 import type { ObjectDocDefinition } from "../../../plugin/ObjectDocDefinition";
+import { resolveArrowHeadPath } from "../../arrow/arrowHeadAim";
 import { calcObjectTransformedFrame } from "../../geometry/calcObjectTransformedFrame";
 import { getObjectBounds } from "../../geometry/objectBounds";
 import { resolveConnectorDocPath } from "../resolveConnectorDocPath";
@@ -21,9 +22,13 @@ const portedDefinition: ObjectDocDefinition = {
 	extraConnectPointIds: () => ["east", "west"],
 };
 
-/** A rect-geometry type that cannot be turned, so its canvas state carries no transform. */
-const untransformedDefinition: ObjectDocDefinition = {
-	features: { type: "untransformed", geometry: "rect", connectable: true },
+/** A rect-geometry type declaring no transform: never turned or flipped, its canvas state carrying no turn. */
+const unturnedDefinition: ObjectDocDefinition = {
+	features: {
+		type: "unturned",
+		geometry: "rect",
+		connectable: true,
+	},
 	validateDoc: () => [],
 };
 
@@ -33,7 +38,7 @@ const definitions = resolveDocDefinitions({
 			id: "fixtures",
 			objects: {
 				ported: portedDefinition,
-				untransformed: untransformedDefinition,
+				unturned: unturnedDefinition,
 			},
 		},
 	],
@@ -106,10 +111,35 @@ describe("calcObjectTransformedFrame", () => {
 		expect(frame?.height).toBe(getObjectBounds(auto, definitions)?.height);
 	});
 
+	it("frames a type never turned unturned and unflipped, whatever its doc writes", () => {
+		expect(
+			calcObjectTransformedFrame(
+				rect("u", { type: "unturned", rotation: 30, flipX: true }),
+				definitions,
+			),
+		).toEqual({
+			cx: 50,
+			cy: 30,
+			width: 100,
+			height: 60,
+			rotation: 0,
+			scaleX: 1,
+			scaleY: 1,
+		});
+	});
+
 	it("frames nothing for a type without a transform, a connector or an unknown type", () => {
 		expect(
 			calcObjectTransformedFrame(
-				rect("u", { type: "untransformed" }),
+				record({
+					id: "p",
+					type: "polygon",
+					points: [
+						{ x: 0, y: 0 },
+						{ x: 10, y: 0 },
+						{ x: 0, y: 10 },
+					],
+				}),
 				definitions,
 			),
 		).toBeNull();
@@ -237,7 +267,7 @@ describe("resolveConnectorDocPath", () => {
 		).toEqual({ x: 50, y: 30 });
 	});
 
-	it("answers null for an owner that is missing, unknown or unframed", () => {
+	it("answers null for an owner that is missing or unknown", () => {
 		const connector = bottomToTop([{ x: 50, y: 130 }]);
 
 		expect(
@@ -251,14 +281,22 @@ describe("resolveConnectorDocPath", () => {
 				definitions,
 			),
 		).toBeNull();
+	});
+
+	it("keeps the path of an end on a type never turned, as on a rect of its box", () => {
+		const connector = {
+			...bottomToTop([{ x: 50, y: 130 }]),
+			routing: "straight" as const,
+		};
+
 		expect(
 			resolveConnectorDocPath(
 				connector,
-				rect("a", { type: "untransformed" }),
+				rect("a", { type: "unturned", rotation: 90 }),
 				target,
 				definitions,
 			),
-		).toBeNull();
+		).toEqual(resolveConnectorDocPath(connector, source, target, definitions));
 	});
 
 	it("takes a free end where it stands", () => {
@@ -278,5 +316,22 @@ describe("resolveConnectorDocPath", () => {
 			{ x: 250, y: -40 },
 			{ x: 250, y: 200 },
 		]);
+	});
+
+	it("passes on a stored vertex's x / y alone, dropping a handle left in it", () => {
+		const strayVertex = { x: 250, y: -40, handleIn: null, handleOut: { x: 9 } };
+		const path = resolveConnectorDocPath(
+			{
+				source: { anchor: { kind: "free", point: { x: -40, y: -40 } } },
+				target: owned("b", { kind: "connectPoint", id: "topCenter" }),
+				points: [strayVertex as unknown as { x: number; y: number }],
+				routing: "straight",
+			},
+			undefined,
+			target,
+			definitions,
+		);
+		expect(path?.[1]).toStrictEqual({ x: 250, y: -40 });
+		expect(() => resolveArrowHeadPath(path ?? [])).not.toThrow();
 	});
 });

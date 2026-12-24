@@ -57,9 +57,14 @@ The headless half is written first, because the UI half takes it as input:
 
 ```ts
 // src/doc.ts
-import { createFrameObjectDoc } from "@jiscribe/canvas-sdk/doc";
-import type { CanvasDocPlugin, ObjectDocDefinition } from "@jiscribe/doc";
-import { calcFullBoxTextRegion } from "@jiscribe/doc";
+import type {
+	CanvasDocPlugin,
+	ObjectDocDefinition,
+} from "@jiscribe/canvas-sdk/doc";
+import {
+	calcFullBoxTextRegion,
+	createFrameObjectDoc,
+} from "@jiscribe/canvas-sdk/doc";
 
 import { STICKY_DOC_DEFAULTS, StickyFeatures } from "./schema/StickyDoc";
 
@@ -86,7 +91,7 @@ for them.
 
 ```ts
 // src/definition.ts
-import type { ObjectTypeDefinition } from "@jiscribe/canvas";
+import type { ObjectTypeDefinition } from "@jiscribe/canvas-sdk";
 import { createFrameObjectDefinition } from "@jiscribe/canvas-sdk";
 // plus this package's own parts from ./doc, ./presentation, ./stencil …
 
@@ -102,7 +107,7 @@ export const stickyDefinition: ObjectTypeDefinition<StickyDoc, StickyState> =
 
 ```ts
 // src/plugin.ts
-import type { CanvasPlugin } from "@jiscribe/canvas";
+import type { CanvasPlugin } from "@jiscribe/canvas-sdk";
 
 import { stickyDefinition } from "./definition";
 
@@ -119,7 +124,7 @@ Three layers, with a test for each.
 | Layer                        | Holds                                                                                       | The test                                                                                                             |
 | ---------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `packages/canvas`            | `createFrame*` family, the `ObjectTypeDefinition` contract, registries                      | **Touches engine internals** — the state model, registries, theme, internal validator vocabulary. Add conservatively |
-| `packages/canvas-sdk`        | Authoring helpers, plugin-only parts, re-exports of canvas `unstable`                       | **Writable with the canvas public API alone.** Promote once the same shape appears in two plugins                    |
+| `packages/canvas-sdk`        | Authoring helpers, plugin-only parts, the canvas and doc names plugins may use              | **Writable with the canvas public API alone.** Promote once the same shape appears in two plugins                    |
 | a plugin's `<layer>/shared/` | Family-specific bases (pictogram in `general-shapes`, group markers in `annotation-shapes`) | **Vocabulary of that shape family only.** Move to the SDK once another family starts using it                        |
 
 Two things pull a helper back into `packages/canvas` even when it looks like SDK
@@ -129,9 +134,10 @@ physically moving them would widen the canvas public surface instead of narrowin
 
 ## What the authoring kit gives you
 
-`@jiscribe/canvas-sdk` re-exports the whole of `@jiscribe/canvas/unstable`
-(and `/doc` re-exports `@jiscribe/doc/unstable`), so it is a superset — you never
-need to reach past it. On top of that it adds, among others, the following (the
+`@jiscribe/canvas-sdk` re-exports, name by name, the parts of `@jiscribe/canvas` a
+plugin may use (and `/doc` those of `@jiscribe/doc`); a plugin reaches neither
+package past it. When a plugin needs a name the kit does not pass on yet, add it to
+the list in `src/index.ts` or `src/doc.ts`. On top of that it adds, among others, the following (the
 exports of `index.ts` / `doc.ts` / `testing.ts` under `packages/canvas-sdk/src/` are
 the full list):
 
@@ -162,7 +168,7 @@ defaults where they are not `LABEL_TEXT_STYLE_DEFAULTS`), and the core registers
 them in place of its own; one without the other, or a `"textSlot"` part kind
 placing nothing, is refused at registration. Such a shape draws its own grab area
 over the caption. A component written
-without `createFrameObject` draws `LabelTextFill` (part of the unstable surface the kit re-exports) itself, ahead of the caption's
+without `createFrameObject` draws `LabelTextFill` (`@jiscribe/canvas`; name it in the kit's list when a plugin first needs it) itself, ahead of the caption's
 text, as it draws the text, and passes it the shape's id as `ownerId` (required), under
 which an `"auto"` caption finds the frames it lies on. The default menus offer the caption's background under
 the `label-style` section; a type stating its own `menu` puts
@@ -420,11 +426,11 @@ harness alone with `dev:harness` to look at it by eye. `vitest.config.ts` includ
 
 `eslint.config.js` fails the build on all of these.
 
-- Nothing under a plugin's `src/` may import `@jiscribe/canvas/unstable` or
-  `@jiscribe/doc/unstable`. Use `@jiscribe/canvas-sdk`, or
-  `@jiscribe/canvas-sdk/doc` for the headless side.
+- Nothing under a plugin's `src/` or `e2e/` may import `@jiscribe/canvas` or
+  `@jiscribe/doc`. Use `@jiscribe/canvas-sdk`, or `@jiscribe/canvas-sdk/doc` for
+  the headless side.
 - A plugin's `src/schema/`, `src/doc.ts` and `src/tools.ts` (or `src/tools/`) are
-  headless. Of the canvas and doc entries they may use `@jiscribe/doc` and
+  headless. Of the canvas and doc entries they may use
   `@jiscribe/canvas-sdk/doc` (`/tools`) only — not
   the UI entries, not `react` / `react-dom` / `@emotion/*`, and not the package's
   own UI-side layers (`presentation/`, `state/`, `menu/` and the rest;
@@ -433,8 +439,8 @@ harness alone with `dev:harness` to look at it by eye. `vitest.config.ts` includ
   `@jiscribe/geometry/src/...`.
 - `packages/canvas-sdk`, like a plugin, sees only the canvas public entries — never
   canvas's `src/`. It is allowed more of them than a plugin, though:
-  `@jiscribe/canvas/unstable`, `@jiscribe/canvas/testing*` and
-  `@jiscribe/doc/unstable` are open to it, since re-exporting them is the SDK's job.
+  `@jiscribe/canvas`, `@jiscribe/canvas/testing*` and `@jiscribe/doc` are open to
+  it, since re-exporting them is the SDK's job.
 
 Reuse `@jiscribe/geometry` before writing geometry of your own — it already has the
 types, distance and rotation helpers, affine transforms, intersection tests, shape
@@ -445,8 +451,9 @@ conversions and their validators.
 The playbook for moving a built-in shape into a plugin.
 
 1. **Audit what the shape uses from the engine.** If everything is already exported,
-   no API change is needed. If not, add the missing pieces to canvas's `unstable` /
-   doc's `unstable` first, in their own commit.
+   no API change is needed. If not, export the missing pieces from canvas's or
+   doc's `index.ts` and name them in the SDK's `src/index.ts` / `src/doc.ts` first,
+   in their own commit.
 2. **Move the files before editing them**, so git records renames. The target
    layout is one folder per shape: `schema/<id>/`, `state/<id>/`,
    `presentation/<Pascal>/`.

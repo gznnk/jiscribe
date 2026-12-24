@@ -21,6 +21,36 @@ const toDocDirSegments = (docRelPath: string): readonly string[] =>
 	docRelPath.split("/").slice(0, -1);
 
 /**
+ * Builds a resolver reading an image `src` joined onto a directory, through the
+ * URL the caller builds for the joined path.
+ *
+ * @param docDirSegments The directory's segments, relative to what the URL's
+ *   path is read against
+ * @param buildUrl The URL to fetch one joined path from
+ */
+const createImageResolver =
+	(
+		docDirSegments: readonly string[],
+		buildUrl: (relPath: string) => string,
+	): ((src: string) => Promise<Blob>) =>
+	async (src: string): Promise<Blob> => {
+		const srcSegments = splitDocRelativePath(src);
+		if (srcSegments === null) {
+			throw new Error(
+				`an image src has to be a path relative to the diagram's own directory: ${src}`,
+			);
+		}
+		const relPath = [...docDirSegments, ...srcSegments].join("/");
+		const response = await fetch(buildUrl(relPath));
+		if (!response.ok) {
+			throw new Error(
+				`could not read the image ${relPath}: ${response.status} ${response.statusText}`,
+			);
+		}
+		return await response.blob();
+	};
+
+/**
  * Builds the image resolver the canvas is given for one open document.
  *
  * @param docRelPath Workspace-relative path of the open `.jis`, exactly as the host
@@ -33,21 +63,25 @@ const toDocDirSegments = (docRelPath: string): readonly string[] =>
 export function createDocImageResolver(
 	docRelPath: string,
 ): (src: string) => Promise<Blob> {
-	const docDirSegments = toDocDirSegments(docRelPath);
-	return async (src: string): Promise<Blob> => {
-		const srcSegments = splitDocRelativePath(src);
-		if (srcSegments === null) {
-			throw new Error(
-				`an image src has to be a path relative to the diagram's own directory: ${src}`,
-			);
-		}
-		const workspaceRelPath = [...docDirSegments, ...srcSegments].join("/");
-		const response = await fetch(buildFileApiUrl(workspaceRelPath));
-		if (!response.ok) {
-			throw new Error(
-				`could not read the image ${workspaceRelPath}: ${response.status} ${response.statusText}`,
-			);
-		}
-		return await response.blob();
-	};
+	return createImageResolver(toDocDirSegments(docRelPath), (relPath) =>
+		buildFileApiUrl(relPath),
+	);
+}
+
+/**
+ * Builds the image resolver for a document drawn into an image for a document
+ * tool, whose `src`s are relative to that image's own directory: the one the
+ * host's draw grant names.
+ *
+ * @param drawGrant The grant the drawDoc request carried; the host reads under
+ *   its directory only while that draw is in the air
+ * @returns A resolver as createDocImageResolver's, which also rejects once the
+ *   grant has expired
+ */
+export function createDrawGrantImageResolver(
+	drawGrant: string,
+): (src: string) => Promise<Blob> {
+	return createImageResolver([], (relPath) =>
+		buildFileApiUrl(relPath, drawGrant),
+	);
 }

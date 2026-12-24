@@ -4,6 +4,7 @@ import {
 	ARROW_SCALE_MAX,
 	ARROW_SCALE_MIN,
 	AUTO_COLOR,
+	collectTransformKeys,
 	DEFAULT_ARROW_SCALE,
 	DEFAULT_FILL,
 	DEFAULT_FILL_OPACITY,
@@ -21,7 +22,7 @@ import {
 	TEXT_EMPHASIS_STYLE_KEYS,
 	TEXT_SLOT_STYLE_KEYS,
 	textStyleKeysOf,
-	TRANSFORM_STYLE_KEYS,
+	readTransformFeatures,
 	type ObjectDocDefinition,
 } from "@jiscribe/doc";
 import { AWS_GROUP_KINDS } from "@jiscribe/plugin-aws-shapes/doc";
@@ -239,19 +240,23 @@ const STYLE_PROP_SOURCES: ReadonlyArray<{
 		props: (features) => ["text", ...textStyleKeysOf(features.text)],
 	},
 	{
+		// Per flag the type declares: the rotation and the flips for `turnAndFlip`,
+		// the aspect lock for `aspectLock`.
 		feature: "transform",
 		styleDef: "TransformStyle",
-		props: () => TRANSFORM_STYLE_KEYS,
+		props: (features) => collectTransformKeys(features),
 	},
 ];
 
 /**
  * What the BoxShapeDoc variants are assembled for: a `"body"` text, whose styling
- * is the whole slot set (TEXT_SLOT_STYLE_KEYS).
+ * is the whole slot set (TEXT_SLOT_STYLE_KEYS), and a frame turned and flipped with an
+ * aspect lock, which carries the whole transform group.
  */
 const BOX_SHAPE_FEATURES: ObjectDocDefinition["features"] = {
 	type: "box",
 	geometry: "rect",
+	transform: true,
 	text: "body",
 };
 
@@ -316,8 +321,8 @@ function buildDefaultOverrideNode(
 }
 
 const RECT_GEOMETRY_DESCRIPTIONS = {
-	x: "Left-edge X coordinate of the bounding box.",
-	y: "Top-edge Y coordinate of the bounding box.",
+	x: "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
+	y: "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 	width: "Bounding-box width in pixels.",
 	height: "Bounding-box height in pixels.",
 } as const;
@@ -328,7 +333,7 @@ const RECT_GEOMETRY_DESCRIPTIONS = {
  * text" (see supportsAutoHeight).
  */
 const AUTO_HEIGHT_NOTE =
-	"Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes.";
+	"Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. x / y then anchor the shape's own top edge (the side its first line is on), so the height grows from it however the shape is turned or flipped.";
 
 /**
  * Properties of the rect geometry (x/y/width/height).
@@ -581,10 +586,15 @@ function isBoxShapeCompatible(
 ): boolean {
 	// An `"innerLabel"` caption has no shared $def to extend: BoxShapeDoc gives it a
 	// `verticalAlign` and LabelBoxShapeDoc a `labelFill`, neither of which it takes.
+	// Nor has a type declaring fewer than both transform flags: BoxShapeDoc
+	// carries the rotation, the flips and the aspect lock alike.
+	const { turnAndFlip, aspectLock } = readTransformFeatures(features);
 	if (
 		features.geometry !== "rect" ||
 		features.radius ||
-		features.text === "innerLabel"
+		features.text === "innerLabel" ||
+		!turnAndFlip ||
+		!aspectLock
 	) {
 		return false;
 	}
@@ -983,6 +993,7 @@ export function generateSchema(
 	};
 
 	const sharedStructureDefNames = [
+		"PolyVertex",
 		"MetaDoc",
 		"StrokeStyle",
 		"FillStyle",

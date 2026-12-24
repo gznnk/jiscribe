@@ -1,4 +1,4 @@
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
+import type { ObjectFeatures } from "@jiscribe/doc";
 import { describe, it, expect } from "vitest";
 
 import { coreStyleTable } from "../coreStyleTable";
@@ -46,6 +46,13 @@ describe("coreStyleTable", () => {
 
 	it("the transform group brings the aspect-ratio lock", () => {
 		expect(kindsOf({ transform: true })).toEqual(["lockAspectRatio"]);
+	});
+
+	it("brings the aspect-ratio lock for aspectLock, and not for turnAndFlip alone", () => {
+		expect(kindsOf({ transform: { aspectLock: true } })).toEqual([
+			"lockAspectRatio",
+		]);
+		expect(kindsOf({ transform: { turnAndFlip: true } })).toEqual([]);
 	});
 
 	// The body group alone does not bring it: a type whose region is its whole box

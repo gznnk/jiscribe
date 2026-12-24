@@ -1,4 +1,4 @@
-import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
+import type { ExtraConnectPoint } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
@@ -93,6 +93,26 @@ describe("calcNearestAnchor", () => {
 				}),
 			).toEqual({ kind: "connectPoint", id: "topCenter" });
 		});
+	});
+
+	it("judges an ellipse's edge midpoints on its arc, not on its box", () => {
+		// The band centers topCenter at local x = 60, where the arc sits at y = -40:
+		// (260, 160) in world, the cursor's own point; the box's edge is at (260, 150).
+		const ellipse = {
+			...roomyFrame,
+			features: { type: "ellipse", geometry: "ellipse" } as const,
+		};
+		const context = {
+			anchorRegion: { x: 20, y: -50, width: 80, height: 100 },
+			zoom: 4,
+		};
+		expect(calcNearestAnchor(ellipse, 260, 160, undefined, context)).toEqual({
+			kind: "connectPoint",
+			id: "topCenter",
+		});
+		expect(
+			calcNearestAnchor(roomyFrame, 260, 160, undefined, context),
+		).not.toEqual({ kind: "connectPoint", id: "topCenter" });
 	});
 
 	describe("center for a cursor deep inside", () => {

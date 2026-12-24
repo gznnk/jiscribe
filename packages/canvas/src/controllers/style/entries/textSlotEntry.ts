@@ -1,7 +1,4 @@
-import type {
-	TextSlot,
-	TextSlotStyle,
-} from "@jiscribe/doc/model/objects/types/text/TextSlot";
+import type { TextSlot, TextSlotStyle } from "@jiscribe/doc";
 
 import { resolveTextSlotIds } from "./utils/resolveTextSlotIds";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";

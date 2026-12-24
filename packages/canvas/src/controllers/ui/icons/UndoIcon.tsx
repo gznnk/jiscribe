@@ -10,7 +10,7 @@ type UndoIconProps = {
  * Mirror image of {@link RedoIcon}, so the pair reads as one direction each.
  *
  * Drawn at 24px with whole-number coordinates so the stroke-width 2 lines cover
- * whole pixels, like every other icon on the bar; scaled to 20px the straight
+ * whole pixels, like the bar's other hand-drawn icons; scaled to 20px the straight
  * runs land on fractions and blur.
  */
 const UndoIconComponent: React.FC<UndoIconProps> = ({

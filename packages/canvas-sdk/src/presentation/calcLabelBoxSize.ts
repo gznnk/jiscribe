@@ -1,4 +1,4 @@
-import type { TextSlots } from "@jiscribe/canvas/unstable";
+import type { TextSlots } from "@jiscribe/canvas";
 import type { TextSlotStyle } from "@jiscribe/doc";
 import { calcLabelTextBoxSize, LABEL_TEXT_STYLE_DEFAULTS } from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";

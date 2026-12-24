@@ -1,4 +1,4 @@
-import type { ObjectState } from "@jiscribe/canvas";
+import type { ObjectState } from "@jiscribe/canvas-sdk";
 import type { TransformedFrame } from "@jiscribe/geometry";
 
 import type {

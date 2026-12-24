@@ -1,6 +1,6 @@
 import type { FrameTextOverlayProps } from "@jiscribe/canvas-sdk";
 import { TextOverlayFrame } from "@jiscribe/canvas-sdk";
-import { richTextToPlain } from "@jiscribe/doc";
+import { richTextToPlain } from "@jiscribe/canvas-sdk/doc";
 import type React from "react";
 import { memo, useEffect, useMemo, useRef } from "react";
 

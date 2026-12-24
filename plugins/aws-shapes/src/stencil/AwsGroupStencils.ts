@@ -1,6 +1,5 @@
-import type { Stencil } from "@jiscribe/canvas";
+import type { Stencil, LocaleMessages } from "@jiscribe/canvas-sdk";
 import { createIconSetStencilIcon } from "@jiscribe/canvas-sdk";
-import type { LocaleMessages } from "@jiscribe/canvas-sdk";
 
 import { createAwsGroupFrameIcon } from "./createAwsGroupFrameIcon";
 import { AWS_ICON_DRAWINGS } from "../drawing/iconDrawings.generated";

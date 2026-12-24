@@ -68,4 +68,36 @@ describe("dedupePoints", () => {
 		expect(points).toEqual(snapshot);
 		expect(result[0]).not.toBe(points[0]);
 	});
+
+	it("keeps the ends of a curved segment however close they are", () => {
+		const points = [
+			{ x: 0, y: 0 },
+			{ x: 0.1, y: 0, handleIn: { x: 0, y: -20 } },
+			{ x: 50, y: 0 },
+		];
+		expect(dedupePoints(points)).toEqual(points);
+	});
+
+	it("hands a dropped point's handleOut on to the point kept before it", () => {
+		expect(
+			dedupePoints([
+				{ x: 0, y: 0, handleIn: { x: 1, y: 1 } },
+				{ x: 0.2, y: 0, handleOut: { x: 0, y: 20 } },
+				{ x: 50, y: 0 },
+			]),
+		).toEqual([
+			{ x: 0, y: 0, handleIn: { x: 1, y: 1 }, handleOut: { x: 0, y: 20 } },
+			{ x: 50, y: 0 },
+		]);
+	});
+
+	it("copies the handles it keeps rather than sharing them", () => {
+		const handleOut = { x: 0, y: 20 };
+		const result = dedupePoints([
+			{ x: 0, y: 0, handleOut },
+			{ x: 50, y: 0 },
+		]);
+		expect(result[0].handleOut).toEqual(handleOut);
+		expect(result[0].handleOut).not.toBe(handleOut);
+	});
 });

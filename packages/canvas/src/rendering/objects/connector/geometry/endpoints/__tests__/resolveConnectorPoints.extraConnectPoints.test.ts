@@ -1,5 +1,5 @@
-import { createFrameObjectFactory } from "@jiscribe/doc/definitions/factories/createFrameObjectFactory";
-import type { EndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import { createFrameObjectFactory } from "@jiscribe/doc";
+import type { EndpointRef } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { createCanvasRegistries } from "../../../../../../controllers/registries/createCanvasRegistries";

@@ -1,4 +1,8 @@
-import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import {
+	PolygonFeatures,
+	PolylineFeatures,
+	type ConnectorLabel,
+} from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -13,15 +17,15 @@ import type {
 	CanvasControllerState,
 	TextEditDraft,
 } from "../../../CanvasTypes";
+import { createConnectorLabelTextSlotPartKind } from "../../../parts/kinds/connectorLabelTextSlotPartKind";
+import { createTextSlotPartKindDefinition } from "../../../parts/kinds/textSlotPartKind";
+import { createVertexPartKindDefinition } from "../../../parts/kinds/vertexPartKind";
 import { createCanvasRegistries } from "../../../registries/createCanvasRegistries";
-import { readTextEditDraft } from "../../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../../utils/uiState/readTextEditDraft";
 import { connectorLabelPartSelection } from "../../__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../__tests__/support/vertexPartSelection";
 import type { ObjectPartSelection } from "../../CanvasSelection";
-import { createConnectorLabelTextSlotPartKind } from "../../partKinds/connectorLabelTextSlotPartKind";
-import { createTextSlotPartKindDefinition } from "../../partKinds/textSlotPartKind";
-import { createVertexPartKindDefinition } from "../../partKinds/vertexPartKind";
 import { reconcileSelection } from "../reconcileSelection";
 
 /** A record-like shape: multiple text slots, declared via features.text = "slots". */
@@ -80,7 +84,12 @@ const connector = (id: string, label?: ConnectorLabel): ObjectState =>
 
 /** An object holding no text and declaring no part. */
 const line = (id: string): ObjectState =>
-	({ id, type: "polyline", points: [] }) as unknown as ObjectState;
+	({
+		id,
+		type: "polyline",
+		features: PolylineFeatures,
+		points: [],
+	}) as unknown as ObjectState;
 
 /**
  * The registry every case here reconciles against: "record" and "rect" take part
@@ -474,6 +483,101 @@ describe("reconcileSelection", () => {
 			const after = reconcileSelection(state, objectPartKind);
 			expect(after.selection.part).toBeNull();
 			expect(readTextEditDraft(after)).toBeNull();
+		});
+	});
+
+	describe("selectionPolyRotation", () => {
+		const polygon = (id: string, offset = 0): ObjectState =>
+			({
+				id,
+				type: "polygon",
+				features: PolygonFeatures,
+				points: [
+					{ x: offset, y: 0 },
+					{ x: offset + 100, y: 0 },
+					{ x: offset + 50, y: 50 },
+				],
+			}) as unknown as ObjectState;
+
+		const turned = (
+			state: CanvasControllerState,
+			objectId = "poly-1",
+		): CanvasControllerState => ({
+			...state,
+			selectionPolyRotation: { objectId, rotation: 30 },
+		});
+
+		it.each([
+			["polygon", polygon("poly-1")],
+			[
+				"polyline",
+				{
+					...polygon("poly-1"),
+					type: "polyline",
+					features: PolylineFeatures,
+				} as ObjectState,
+			],
+		])(
+			"keeps the angle (same reference) while the %s is the sole selection",
+			(_type, object) => {
+				const state = turned(makeState({ "poly-1": object }, ["poly-1"], null));
+				expect(reconcileSelection(state, objectPartKind)).toBe(state);
+			},
+		);
+
+		it("keeps the angle over vertices that moved since it was written", () => {
+			const state = turned(
+				makeState({ "poly-1": polygon("poly-1", 40) }, ["poly-1"], null),
+			);
+			expect(
+				reconcileSelection(state, objectPartKind).selectionPolyRotation,
+			).toEqual({ objectId: "poly-1", rotation: 30 });
+		});
+
+		it.each([
+			["another object is selected", ["poly-2"]],
+			["the selection grew past it", ["poly-1", "poly-2"]],
+			["nothing is selected", []],
+		])("drops the angle once %s", (_case, selectedIds) => {
+			const state = turned(
+				makeState(
+					{ "poly-1": polygon("poly-1"), "poly-2": polygon("poly-2") },
+					selectedIds,
+					null,
+				),
+			);
+			expect(
+				reconcileSelection(state, objectPartKind).selectionPolyRotation,
+			).toBeNull();
+		});
+
+		it("drops the angle once its object is gone", () => {
+			const state = turned(makeState({}, ["poly-1"], null));
+			expect(
+				reconcileSelection(state, objectPartKind).selectionPolyRotation,
+			).toBeNull();
+		});
+
+		it("drops the angle once its object is no polygon or polyline", () => {
+			const state = turned(
+				makeState({ "poly-1": connector("poly-1") }, ["poly-1"], null),
+			);
+			expect(
+				reconcileSelection(state, objectPartKind).selectionPolyRotation,
+			).toBeNull();
+		});
+
+		it("drops the angle along with a dead part selection", () => {
+			const state = turned(
+				makeState(
+					{ "poly-1": polygon("poly-1"), "poly-2": polygon("poly-2") },
+					["poly-2"],
+					textSlot("rows"),
+				),
+			);
+			const after = reconcileSelection(state, objectPartKind);
+			expect(after.selection.part).toBeNull();
+			expect(after.selectionPolyRotation).toBeNull();
 		});
 	});
 });

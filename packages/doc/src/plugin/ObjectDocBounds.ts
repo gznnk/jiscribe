@@ -2,9 +2,10 @@ import type { Rect } from "@jiscribe/geometry";
 
 /**
  * How a type answers for the box its document implies: the axis-aligned rectangle
- * in world coordinates, top-left form, with the object's rotation ignored — the
- * same box `getObjectBounds` answers with, which is what placement, alignment,
- * distribution and overlap checks work on.
+ * in world coordinates, top-left form, with the object's rotation ignored — the box
+ * before the object turns. The ops working on where it is drawn turn this box by the
+ * object's own transform and take the box around the result
+ * (`getObjectOccupiedBounds`, which names them).
  *
  * Only a type whose geometry does not settle the box declares one, which today
  * means every `geometry: "point"` type: such a doc stores the corner the shape is

@@ -13,6 +13,634 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ## [Unreleased]
 
+### Added
+
+- **`ObjectFeatures.transform` takes an object form, one flag per part
+  (`@jiscribe/doc`).** `{ turnAndFlip?: boolean; aspectLock?: boolean }`:
+  `turnAndFlip` gives the type's doc `rotation` / `flipX` / `flipY` and its
+  state `rotation` / `scaleX` / `scaleY`; `aspectLock` gives both
+  `lockAspectRatio`. `true` still means both; omitted, `false` or `{}` means
+  neither. A frame type without `turnAndFlip` is a frame on the canvas all the
+  same: it is resized, snapped, hit, anchored by connectors (edge anchors and
+  outline snapping included) and exported as an unturned one is, its state
+  carries no turn fields and none is written back. A selection holding such an
+  object at any depth offers no rotation knob or field, refuses a rotation
+  gesture and a stated rotation, and stops a resize at the opposite edge
+  instead of flipping; `docOps.setRotation` skips such an object into
+  `ignoredIds` and refuses a group holding one, naming it (a polyline, a
+  polygon or a connector, which declare no `transform`, are skipped too, but a
+  group holding one still turns). `readTransformFeatures` reads the
+  declaration as a `TransformFeatures` (`{ turnAndFlip, aspectLock }`),
+  `collectTransformKeys` gives the transform fields a doc of the type may
+  carry, and `isUnturnableFrame` tells a type a selection or a group holding it
+  may not be turned for. `docOps.listTypes` gives every type's `transform`
+  flags.
+- **A coordinate or size past 1,000,000 px either way is held off.**
+  `@jiscribe/doc` exports the bound as `GEOMETRY_MAGNITUDE_MAX`, and
+  `findGeometryValuesOverMax` (with its result types `GeometryValueOverMax` /
+  `GeometryValueOverMaxKind`) lists every stored value past it: a geometry's
+  position and size, each vertex and handle of `points`, a connector's free
+  end and its label's offset, a block text's width, group children included.
+  `diagnoseDoc` warns about each shape holding one, naming the tool that
+  brings it back (`jiscribe diagnose` reports it), and doc-tools'
+  `saveCanvasFile` / `saveCanvasImageFile` refuse, with
+  `IntroducedDiagnosticsError`, a write that takes a shape past it — judged by
+  shape (id and type), so a file already holding one stays editable, the shape
+  itself included. The option `skipsGeometryMaxCheck` lets a write that puts
+  back only what a file held (an undo) through; `jiscribe extract` writes with
+  it, the image already carrying the values. The parser does not check the
+  bound, so such a file opens as before, and the JSON schema does not state
+  it. A capture or an export of the whole canvas has to take such a shape in,
+  and draws the rest too small to read or not at all.
+- **`diagnoseDoc` warns about a shape stored with a width or height of 0**
+  (an `ellipse`'s `rx` / `ry`), which is drawn as a line or not at all and
+  leaves next to no box to select; `jiscribe diagnose` reports it. The parser
+  still takes 0, so such a file opens as before. Which fields count is decided
+  by the type's `features.geometry` (`rect` and `ellipse` only), so a rect's
+  corner radius of 0 or a horizontal polyline is not reported.
+- **`@jiscribe/doc` exports `collectGeometryExtentKeys`**: the doc fields that
+  hold a geometry's size (a rect's `width` / `height`, an ellipse's `rx` /
+  `ry`), read off the same declaration the parser validates them by.
+- **`@jiscribe/ai-tools` exports `MIN_OBJECT_BOX_SIZE`**: the smallest width
+  and height `add_objects` and `resize_objects` give a shape's box, for a host
+  whose own tools size a box another way to derive its floor from.
+- **`@jiscribe/geometry` exports `calcRotatedFrameScaleFactors`** (and its
+  result type `RotatedFrameScaleFactors`): what a rotated frame's own width and
+  height are multiplied by when the space it sits in is stretched along the
+  axes, the rule the canvas resizes a group's rotated children by and the doc
+  ops `resizeObject(s)` now do too.
+- **`@jiscribe/geometry` exports `IDENTITY_TRANSFORM`**: the `Transform` of a
+  frame never turned or flipped (rotation 0, scale 1), frozen and shared.
+- **Canvas: Alt-dragging a shape duplicates it.** A move drag that starts with
+  Alt held drags a copy of the selection and leaves the original in place; the
+  copy is selected, and one undo takes it away. Released where it started (a
+  short drag snapping back onto the original included), the drag copies
+  nothing and leaves no history entry. What is copied and where the copy goes
+  match Duplicate (Ctrl/Cmd+D): the selection with its descendants, and the
+  connectors attached only to copied shapes. Only the Alt at the start of the
+  drag counts, and touch drags never copy. `CanvasDrag` gains
+  `objectsBeforeDrag`, a required field: the objects the drag opened on.
+- **Canvas: a polyline or polygon can be drawn one vertex at a time.** With
+  either tool armed, a click on the canvas places the first vertex, and each
+  click after it places the next, over shapes already there as well; once one
+  is placed, a drag places a vertex where it is let go. With a mouse or pen, a
+  rubber band runs from the last vertex to the pointer, under the same Shift
+  axis lock and snap guides as drawing by dragging, and the first vertex
+  carries a marker that fills in where a press would close the path on it. A
+  double click, Enter, Escape or a click on the first vertex finishes the
+  path: a polygon closes, and a polyline closed on its first vertex ends on a
+  copy of it. The shape is placed and selected and the tool disarmed in one
+  history entry; too few vertices for the type place nothing and disarm the
+  tool. Backspace, Delete and Ctrl/Cmd+Z take back the last vertex, and taking
+  back the only one leaves the tool armed. On touch, a tap places a vertex and
+  a double tap finishes, with no rubber band. While a path is open, undo and
+  redo are out of reach, the toolbar's buttons and the history handle's `undo`
+  / `redo` / `revertTo` included. Dragging with no vertex placed still draws a
+  line or a regular pentagon as before, but a click with these tools no longer
+  disarms them. The keys are two new commands, `finishPathDraw` and
+  `removeLastPathPoint`: a host whose `initialConfig.commands` lists the
+  commands it enables has to add both, or Escape, Enter, Backspace and Delete
+  do nothing while a path is open (a double click and a click on the first
+  vertex still finish it), and Ctrl/Cmd+Z goes to its `onUndo`, if it has one.
+  A shape type takes part through `ObjectFactory.createDocFromPoints`, an
+  optional method building a doc from vertices: a type whose factory has it
+  beside `createDocFromBounds` is drawn this way
+  (`ObjectFactoryRegistry.supportsPathDrawing` / `createDocFromPoints`). The
+  state gains `CanvasControllerState.pathPreview`, a required field, and the
+  `"draw"` `CanvasMode` an optional `path`. `interaction.getStatus()` reports
+  an open path as `isDrawingPath` and counts it toward `isBusy`, beside a
+  drag, a coasting pan and an open text editor.
+- **Canvas: a preview where only panning and zooming happen.** A toggle (the
+  `previewToggle` toolbar item and the `togglePreview` command) at the end of
+  `DEFAULT_TOOLBAR_VIEW_SECTION`, set off from zoom to fit by a divider, enters it:
+  the chrome is hidden — the toolbar, the stencil bar, both sidebars, the
+  ObjectMenu and the context menu — and the only control left is an exit at
+  the top right, a faint icon that shows as a pressed toggle in a pill while
+  hovered or keyboard-focused; Escape leaves too. A drag with any button pans, a mouse or pen drag coasting on after release, and the wheel,
+  pinch and zoom commands zoom; nothing is selected, edited, drawn or pasted,
+  and the shortcuts outside the view category do nothing. Leaving brings back
+  the chrome in the form and with the panels it had. It is not persisted with
+  the sidebars. A host showing the default view section gets the toggle with
+  no change; one passing its own sections adds the item to offer it. A host
+  can also hold the canvas in preview itself with the new `viewOnly` prop on
+  `Canvas`: from the first paint, with no chrome at all and no way out on the
+  canvas (`togglePreview` is refused while it is set). It is live; turning it
+  on mid-drag cancels the drag and commits an open text edit, and turning it
+  off returns to editing, not to a preview the toggle had entered before. In
+  preview the selection handle selects nothing, and an AI's `select_objects`
+  names preview among the reasons an id was not selected.
+  `interaction.getStatus()` reports it as `isPreviewing`, whoever entered it,
+  and leaves it out of `isBusy`. `CanvasMessages` gains `toolbarPreview` (the
+  toggle) and `previewExit` (the exit).
+- **Canvas: Space and a left drag pan.** While the canvas has focus and Space
+  is held, a mouse or pen left drag pans the view wherever it starts, over a
+  shape, a handle or with a drawing tool armed included, and coasts on after
+  release like a middle-button pan; it changes nothing else, and a click does
+  nothing. Everything in the canvas area shows `grab` meanwhile, and the drag
+  `grabbing`. Letting go of Space mid-drag keeps the pan to the release. A
+  polyline or polygon being placed keeps its vertices and hides its rubber
+  band while Space is held. Space
+  stays a typed space in a text field or a text edit, is left alone with a
+  modifier held or under `gestureHandling: "cooperative"`, and yields to a
+  command bound to it. The state gains `CanvasControllerState.isPanKeyHeld`, a
+  required field.
+- **CLI: an image can be the only file a diagram is kept in.** `validate`,
+  `diagnose`, `render` and `preview` take a `.png` or `.svg` with a document
+  embedded (one `render` or an editor's export wrote) wherever they take a
+  document, so `jiscribe render fig.jis.png -o fig.jis.png` draws a diagram
+  again in place. `jiscribe extract <image> -o <out.jis.json>` writes the
+  embedded document out as a canvas file. An image carrying no
+  document is an error, where it used to be reported as a JSON syntax error.
+- **CLI: `op` edits a `.jis.png` / `.jis.svg` in place.** The tools run on the
+  document embedded in the image, and the image is written back as a fresh
+  drawing of the result, taking `render`'s `--scale`, `--region`, `--background`
+  and `--browser`. Drawing needs a Chromium: without one the run fails and the
+  image is left as it was, so the picture and the document it carries never
+  part. Where there is no browser, `extract` the document and edit that.
+- **`@jiscribe/doc-tools/file`: reading and writing an image that carries its
+  diagram** — `toCanvasImagePath`, `loadCanvasImageFile`, `saveCanvasImageFile`
+  (the caller supplies the drawing), and the embedding on bytes
+  (`imageFormatOfPath`, `readCanvasImageSource`, `embedCanvasImageSource`).
+  `readCanvasImageFileText` reads the embedded document as text, unparsed. How
+  an image is drawn when nothing else is asked for — `RENDER_DEFAULT_SCALE`,
+  `RENDER_CONTENT_MARGIN`, `resolveRenderContentMargin`,
+  `resolveRenderBackground` — is exported from here too, so `jiscribe render`
+  and jiscribe-mcp draw alike.
+  `embedCanvasImageSourceText` embeds a text as given,
+  `readCanvasImageDocText` reads the embedded text in the one form a PNG and
+  an SVG give alike (trimmed, one line break after it), and
+  `CANVAS_IMAGE_EXTENSIONS` names the two extensions. `writeCanvasImageFile`
+  draws and writes a document read from elsewhere into an image, replacing
+  what is there without the findings check `saveCanvasImageFile` applies.
+  `hasCanvasFileExtension` tells a path named as a canvas file, the test
+  `toCanvasFilePath` refuses a path by.
+- **Canvas: a single polygon or polyline turns on a rotation knob.** Selecting
+  one shows the knob beside its vertex handles, with no resize handles. The
+  shape keeps no angle: turning it moves its vertices. Its frame and knob stay
+  turned while it stays selected, so the next turn starts from where the knob
+  was left; selecting it anew or undo frames it upright again. The canvas holds
+  that angle in `CanvasControllerState.selectionPolyRotation`, which is never
+  saved.
+- **Canvas: a polygon's or a polyline's curve handles can be edited by hand.**
+  Picking a vertex shows a knob at the tip of each handle it holds; dragging
+  one reshapes the curve, the opposite handle turning along while the two are
+  in one line (hold Alt to move one alone), and a double click removes it.
+  An Alt-drag on a vertex pulls a symmetric pair of handles out of it, the
+  vertex staying put. A curved segment's insert handle sits on the curve and
+  splits it without changing its shape.
+- **`.jis`: a polygon or a polyline can curve.** A vertex in `points` may carry
+  `handleIn` / `handleOut`, offsets from the vertex that make the segment to
+  its neighbour a cubic Bézier; a polygon's closing segment takes the last
+  vertex's `handleOut` and the first vertex's `handleIn`. The canvas draws such
+  a shape as a path, measures its box and its hit area by the curve, aims an
+  arrowhead on a curved end from the point the head's length back along the
+  curve to the end, so the head runs along the stretch of curve it covers, and
+  keeps the handles through a move, a
+  rotation, a group resize, a vertex drag, copy and paste. `add_objects` and `set_points_many` (MCP, and `jiscribe op`) take
+  them. A connector's waypoints stay plain points.
+- **`@jiscribe/geometry`: lengths along a cubic Bézier, and where a poly line's
+  arrowheads are aimed from.** `calcCubicBezierArcLengths` measures a curve at
+  equal steps of t, and `calcCubicBezierTAtArcLength` reads from that one
+  measurement the t a distance along the curve is reached at;
+  `calcCubicBezierTAtArcLengthFromEnd` does the same for a distance back from
+  the curve's end. `POLY_CURVED_END_LENGTH_STEPS` is the step count a poly line's curved
+  end segment is measured over, both where the canvas stops the line under a
+  head and where the head is aimed from. `calcPolyEndAimPoints` gives the point
+  each end aims its head from: on a curved end segment the point a given
+  distance back along the curve, otherwise the tangent point
+  `calcPolyEndTangentPoints` gives. `@jiscribe/doc`'s `calcArrowHeadRadians`
+  takes an optional second argument, `headLengths` (`{ start, end }`, world
+  units), and aims a curved end from that point when it is given; left out, both
+  ends aim along the tangent as before. `calcCubicBezierPointAtArcLength` and
+  `calcCubicBezierPointAtArcLengthFromEnd` give the point a distance along a
+  curve from its start and back from its end. `@jiscribe/doc`'s
+  `calcCurvedConnectorArrowHeadRadians` aims the heads of a curved connector
+  the same way, from its spans.
+- **Canvas: the state says whether a pointer press is held.**
+  `CanvasControllerState.isPressHeld`, a required field, is true from a press
+  on the canvas until it is let go, cancelled, held into a long press or turned
+  into a pinch, whether or not it has started a drag.
+- **Canvas: align and distribute the selection from the sidebar.** Eight new
+  commands, `alignLeft`, `alignHorizontalCenter`, `alignRight`, `alignTop`,
+  `alignVerticalCenter`, `alignBottom`, `distributeHorizontally` and
+  `distributeVertically`, sit as icon buttons in two new rows of the properties
+  sidebar's Arrange section, labelled by the new messages `propertyPanelAlign`
+  and `propertyPanelDistribute`. Each selected object moves as one block along
+  one axis only: a group with its children, measured by the box around the
+  shapes in it (a connector among them left out); a rotated shape by the
+  axis-aligned box it occupies; a container shape without what lies inside it.
+  Align brings every object's edge or centre onto that of the box around them
+  all (two objects or more); distribute takes the objects in the order of their
+  leading (left or top) edge, keeps the first and the last in that order and
+  spaces the ones between with equal gaps (three or more). One press is
+  one undo step, and a press that moves nothing records nothing. They have no
+  shortcut and no menu entry; a command a host's `commands` leave out gets no
+  button, and a row left with none is not drawn. The Japanese label of the
+  Arrange section is 「重なり・整列・グループ」 instead of 「重なりとグループ」.
+- **`@jiscribe/doc`: `calcAlignDeltas` and `calcDistributeDeltas`.** How far
+  each of a list of boxes moves to align it on an edge or to spread the list
+  along an axis, the calculation behind both the doc ops `alignObjects` /
+  `distributeObjects` and the canvas's align and distribute commands.
+  `isHorizontalAlignEdge` tells which axis an edge's deltas are along.
+  `AlignEdge` and `DistributeAxis` are exported from the root as before.
+
+### Changed
+
+- **A shape with its text on the whole height and no stored height is drawn
+  only as tall as its text (`@jiscribe/doc`).** With
+  `textVerticalBasis: "frame"` (Text box: Full height) and no `height` (Fit
+  Height to Text), the derived height made room for the type's own decoration
+  on both sides of the centred text, which left wide blank bands above and
+  below it. It is now the text plus its padding, what a plain box derives, and
+  the same whatever `verticalAlign` is. In existing documents such shapes are
+  drawn shorter: 200px wide with three 16px lines, a `browserWindow` goes from
+  250px to 100px and a `db` from 193px to 100px, and so do the types whose
+  region is centred, a `diamond` from 200px to 100px. A single line
+  aligned to the middle still clears the decoration; one aligned to the top or
+  bottom, or taller text, runs over it, and in a long text the
+  first and last lines can leave the outline of a `diamond`, `cloud` or
+  `shield`. `diagnose` reports both as before. A row of mixed types read as
+  one line of text wants a stated height. A `shield` on this basis, which had
+  no derivable height, now gets one.
+- **A shield lays its text out lower and narrower
+  (`@jiscribe/plugin-general-shapes`).** The text region ran from 7% to 45% of
+  the height at 86% of the width, which left the box's centre outside it; it
+  now runs from 7% to 70% at 76% of the width, clear of the tip. A line placed
+  on the whole height (`textVerticalBasis: "frame"`) of a shield with a stated
+  height therefore lands inside the region, where `diagnose` warned about it
+  at every height. In existing documents a shield's text sits lower, and one with no
+  stored height is drawn shorter (200px wide with one 14px line: 122px before,
+  74px now). A narrow shield wraps sooner, so a low one with a stated height
+  may now report its text as overflowing.
+- **Breaking: connection anchors stand off a shape's border, not its edge.**
+  The dots around a selected shape were placed a fixed distance on screen from
+  its edge, so a thick border, or an ordinary one zoomed far in, ran under
+  them. The distance is now measured from the border's outer side on every
+  side of every shape: `ConnectionAnchorSpec.offset` and the theme's
+  `handleDimensions.connectionAnchorOffset` keep their values, and a dot moves
+  out by half the border's width. A type that added the border to its own
+  `offset` leaves it out. An ER entity's grips and a table's stand off the
+  border the same way, and so does the menu below a selected shape, which
+  would otherwise cover the dot under it. At the pointed corners of a shape
+  such as a diamond the border reaches further than half its width, so a thick
+  one still comes closer to the dots there.
+- **Breaking: the selection outline keeps its width on screen, and
+  `SELECTION_OUTLINE_WIDTH` is in screen px.** The outline around a selected
+  object, and around a part picked inside one, was stroked in world units and
+  grew with the zoom; it is now 1.5 px on screen at any zoom, what it was at
+  100%. The constant (`@jiscribe/canvas`, `@jiscribe/canvas-sdk`) keeps its
+  value, so a control stroked with it to match the outline divides it by its
+  `zoom` prop. A table's grips keep their border in world units, as the grips
+  themselves are.
+- **Batch text and vertex edits look their objects up once (`@jiscribe/doc`).**
+  `setTexts`, `setInlineTextStyles` and `setPointsMany` walked the tree from the
+  top for every entry; they now find every entry's object in one walk, as the
+  other batch ops do. Retexting all 5,000 shapes of a document in one call
+  takes about 4 ms instead of 520. What the ops write, and the errors they
+  give, are unchanged.
+- **Routing connectors around shapes is faster (`@jiscribe/layout`).** The
+  search worked out a state's estimate of the cost left again each time it
+  queued the state at a lower cost; it now works it out once per search. A
+  hundred connectors among a hundred shapes route in roughly 15 to 20% less
+  time. The routes are unchanged.
+- **Ordering a few shapes by depth no longer costs an entry for every root of
+  the document (`@jiscribe/canvas`).** A hit test over two overlapping shapes,
+  run on every pointer event while a connector end is dragged, indexed all the
+  roots to compare those two; with far fewer shapes than roots it now indexes
+  only the roots they sit under. Among 5,000 roots, ordering two shapes takes
+  about 0.05 ms instead of 0.45 at worst, and next to nothing when both are
+  near the back. Ordering most of the document costs what it did.
+- **Dragging a connector end or a marquee is faster on a large document
+  (`@jiscribe/canvas`).** Every pointer event of either drag looked at the box
+  of every object by walking a record of them; the drag now also holds the
+  boxes as an array, listed once as it starts, and walks that. Among 5,000
+  shapes, finding the one under a connector end takes about 0.02 ms an event
+  instead of 0.6, and collecting what a marquee encloses about 0.01 ms instead
+  of 1.2; listing the boxes adds about 0.6 ms to the start of every drag. What
+  is found, and its order, are unchanged. The snapshot in
+  `CanvasDrag.startSnapshot` gains a required `bboxEntries`, which only code
+  building a snapshot itself has to set.
+- **Panning, zooming, dragging and nudging are faster on a large document
+  (`@jiscribe/canvas`).** Working out which objects are on screen went through
+  the whole document on every frame and every edit; it now re-measures only
+  what changed and compares the boxes it kept with the view. Among 5,000
+  objects, in Chromium, that takes about 0.1 ms a frame instead of 1.1 for a
+  pan, 0.2 ms instead of 1.8 for a drag of one shape, and 0.4 ms instead of 1.1
+  for a nudge with the arrow keys; a drag of most of the document costs what it
+  did. What is drawn is unchanged.
+- **Adding to a large selection with a marquee is faster (`@jiscribe/canvas`).**
+  Each time what the marquee encloses changed, every enclosed shape was looked
+  up in the selection it started from by walking that selection. With 5,000
+  shapes selected and 5,000 more enclosed, such an event takes about 4 ms
+  instead of 40 to 60; a plain marquee costs what it did.
+- **Resizing or rotating a group of nested groups is faster (`@jiscribe/canvas`).**
+  Each frame of the drag built the changed objects of every nested group as a
+  record of its own and copied it into its parent's, so an object was copied
+  once for every group above it. They are now written into one record. For
+  2,000 objects nested four deep, gathering them takes about 0.15 ms a frame
+  instead of 1.1, the shapes' own transforms aside; a group holding its objects
+  directly costs what it did.
+- **The properties sidebar offers the vertical alignment for a table and an ER
+  entity**, as their floating menu already did. The sidebar and the menu
+  derived from a type's features (`createDefaultPropertyPanel`, and the menu of
+  a type declaring none) left it out of every `geometry: "point"` type; they
+  now leave it out only where such a type holds a single body, which its box is
+  measured from. A plugin type of `geometry: "point"` and `text: "slots"` gains
+  the row on both; one that does not want it declares its own `propertyPanel` /
+  `menu`.
+- **An ER entity's column names and types are centered on their row by
+  default** (`verticalAlign: "middle"`, formerly `"top"`), as its keys were. In
+  a row whose texts differ in size, a smaller name or type that states no
+  `verticalAlign` moves to the row's middle, in saved documents too. One holding
+  a line break is cut at the row's top and bottom edges instead of keeping its
+  first line, and `jiscribe diagnose` words it so.
+- **An ER entity's row and lane grips are thin bars.** The numbered heading
+  cells down the left edge and the named ones (Key / Name / Type) across the
+  top are replaced by a rounded bar per row and per lane, standing a little
+  clear of the entity and painted in the canvas's handle paints: the handle
+  fill outlined in the accent, the two swapped while picked. They carry no
+  label, and keep their thickness and their distance from the entity on screen
+  at any zoom, as the handles do. They are drawn over the selection outline.
+  What is pressed is wider than the bar: from the entity's border to past the
+  bar, the full length of the row or lane. The connection points on the top
+  and left edges move in with them, the grips reaching less far out, and stand
+  the same distance out at any zoom.
+- **Breaking: `mapTransformDocToState` and `mapTransformStateToDoc`
+  (`@jiscribe/canvas`, `@jiscribe/canvas-sdk`) take the type's
+  features as a second argument.** They map the fields of each flag its
+  `transform` declares and no others, so a type without `turnAndFlip` gets no
+  `rotation` / `scaleX` / `scaleY` on its state and writes no `rotation` /
+  `flipX` / `flipY` back. Pass the type's own features constant. The doc or
+  state argument may be of a type that declares none of the transform fields.
+- **`createFrameObject` and `createFrameBehavior` (`@jiscribe/canvas`,
+  `@jiscribe/canvas-sdk`) take any frame state.** `createFrameObject`'s state
+  was required to carry `rotation` / `scaleX` / `scaleY` and now needs only the
+  frame (`cx` / `cy` / `width` / `height`); `createFrameBehavior`'s was
+  required to be a `TransformedFrame` and now is an `ObjectState & Frame`. A
+  state of a type without `turnAndFlip` is drawn and computed with unturned,
+  and written back with its frame alone.
+- **Wrapping a long line of text measures it far fewer times
+  (`@jiscribe/doc`).** A visual line was measured from its start once for
+  every word or CJK character added to it; where it ends is now searched for,
+  so a 600-character Japanese paragraph wraps in about a third of the time and
+  an English one in about two thirds, in the browser and in the Node tools
+  alike. Only a line made up entirely of characters whose width never shrinks
+  as the stretch grows (Latin, Greek, Cyrillic, kana, Han, Hangul syllables,
+  digits, punctuation and plain symbols) is searched; a line holding anything
+  else (emoji, Arabic, combining marks) is wrapped piece by piece as before.
+  Where lines break is unchanged, with one caveat in Chrome: `measureText` can
+  report a slightly different width for the same string depending on what was
+  measured before it, so a break that sits exactly on the edge can move (2 of
+  28,152 lines in a sweep over eight fonts).
+- **The AI tools refuse a coordinate, size, offset or spacing past
+  `GEOMETRY_MAGNITUDE_MAX` in their arguments**: `add_objects`,
+  `set_positions`, `resize_objects`, `set_height_mode`, `translate_objects`,
+  `distribute_objects`' `spacing`, `layout_objects`' `nodeSpacing` /
+  `rankSpacing`, `set_points_many`, and `connect_many` / `update_connectors`'
+  points and `labelOffset` (`hit_test`'s point shares the schema). An edit
+  whose arguments are inside the bound but whose result is not is refused by
+  the write-back instead.
+- **The doc op `resizeObject(s)` refuses a shape whose box is too large to be
+  finite** (an ellipse whose radius doubles past the largest number), which it
+  used to scale by 0 into a shape 0 wide.
+- **The AI tool `add_objects` refuses a `width` or `height` below 1**, as
+  `resize_objects` already did; it used to take 0 and leave a zero-size shape.
+- **A shape that states no `height` and is turned or flipped vertically is
+  anchored by its own top edge.** Its stored `x` / `y` now put the middle of
+  the side its first line of text is on at `(x + width / 2, y)`, rotation and
+  flips applied, so a growing text moves its own bottom edge alone: typing
+  into a rect turned 90° no longer widens it on both sides and slides it down,
+  and one turned 180° or flipped vertically no longer pushes its first line
+  away. A shape that states its height, and one neither turned nor flipped
+  vertically, keeps reading `x` / `y` as its box's top-left before the turn, so
+  its numbers do not change. The canvas (its mapper and the height derivation)
+  and the doc layer (`getObjectBounds`, the frame it is turned in, connector
+  paths, and the ops that turn, scale, resize, create or switch the height mode
+  of such a shape) follow the same rule. `resizeObject(s)` keeps the top-left
+  of the box such a shape, or a group holding one, reports. **An existing
+  document holding a turned or vertically flipped shape with no `height` draws
+  it somewhere else**: where its stored pair now puts its top edge.
+  `@jiscribe/geometry` exports `calcFrameCenterFromTopCenter`, the inverse of
+  the `topCenter` key point.
+- **Canvas: a right click on the background drops the selection, and the
+  context menu follows what is selected.** A right click (or a touch long
+  press) on empty canvas now clears the selection as a left click there does,
+  except while a drawing tool is armed. The menu then lists the canvas's own
+  commands (Undo, Redo, Paste, Select All, Export); over a selection it lists
+  the selection's commands as before, the ones that cannot run drawn disabled.
+  A press on the menu between its items, or on a disabled item, stays with the
+  menu: it no longer closes it or reaches the canvas underneath.
+- **The doc ops `alignObjects` / `distributeObjects` and the AI tools
+  `align_objects` / `distribute_objects` measure each object by the box it
+  occupies as drawn**, rotation and flips applied, a group by the union of what
+  its shapes occupy, as the canvas measures them. A rotated shape used to be
+  aligned by its untransformed box. Both ops also refuse an id given more than
+  once.
+- **The doc ops `getObjectBounds` / `getCombinedBounds` / `listObjects` /
+  `findObjects` / `setPosition(s)` and the AI tools `get_object_bounds`,
+  `get_combined_bounds`, `list_objects`, `find_objects` and `set_positions` work
+  on the box an object occupies as drawn**, as align and distribute do: the
+  axis-aligned box around its frame turned by its own rotation. A 160x60 rect
+  turned 90° now reports 60 x 160 where it is drawn, `find_objects` `within`
+  tests that box, and `set_positions` puts that box's top-left where it is told,
+  so a box read back from `get_object_bounds` and handed to it leaves the shape
+  where it is. An unrotated object (a flipped one or one turned 180° included)
+  is measured as before, the reported box now rounded to 4 decimals;
+  `layout_objects` and `add_objects` still take the box before the rotation, and
+  `resize_objects` a shape's size before it (see below).
+- **The doc ops `resizeObject(s)` and the AI tool `resize_objects` keep the
+  top-left of the box `getObjectBounds` / `get_object_bounds` reports.** A
+  rotated shape still takes the size as its own extents before the rotation,
+  but used to be scaled about its untransformed corner, moving all four drawn
+  corners and its centre; it is now put back so the box it occupies as drawn
+  starts where it did. A group takes the size as that of the box it reports and
+  is scaled about that box's top-left, which for a group holding a rotated
+  shape used to be its untransformed union. A block text in `textLayout:
+"block"` that is rotated or flipped keeps that top-left too: its stored corner
+  is the one drawn top-left, so a wider wrap used to shift the box it reports.
+  An object neither rotated (off a multiple of 180°, or for a block text at all)
+  nor holding one is resized exactly as before.
+- **Breaking: the connector's geometry is `"route"`.** `GeometryType` gains
+  `"route"`, the waypoints a line passes through, and `ConnectorFeatures.geometry`
+  is `"route"` where it was `"poly"`; `"poly"` is now the polygon and the
+  polyline alone, whose vertices may carry handles. Code that picked out the
+  connector by `features.geometry === "poly"` no longer does. A plugin's type
+  cannot declare `"poly"` or `"route"`: the mapper and state validator such a
+  type is built from are not exported. The `.jis` format is unchanged.
+- **Breaking: `@jiscribe/doc`'s `Poly` holds `PolyVertex[]`, and `isPoly`
+  refuses a vertex whose handle is not an offset of finite numbers.** The
+  plain-point form is `Route` / `isRoute`, new exports beside
+  `isPointsGeometry` (whether a geometry holds `points`: `"poly"` or
+  `"route"`). `CurvedPoly`, `isCurvedPoly` and `checkCurveFeature` are gone, as
+  is `ObjectFeatures.curve`: whether a vertex may carry handles follows from
+  `geometry: "poly"`.
+- **CLI: `render` embeds the document only in an output named `.jis.png` /
+  `.jis.svg`.** It used to embed it in every image it wrote, which nothing
+  documented, so a picture handed to someone carried the whole diagram. Any
+  other `.png` / `.svg` is now only a picture; rename the output to keep an
+  image that reopens as a diagram. When it did, the line `render` prints ends in
+  `document embedded`.
+- **CLI: the document `render` embeds is the one it read.** The background the
+  render paints — `--background`, or white for a document naming none — used to
+  be written into the embedded document, so an image reopened with a
+  `background` its source never had.
+
+- **Canvas: resize cursors point both ways.** Every resize handle and
+  boundary (the transform handles, table and ER boundaries and trailing edges,
+  a container's header height) shows one of the four two-way cursors
+  (`ew-resize`, `ns-resize`, `nwse-resize`, `nesw-resize`), since each is
+  dragged both ways along its axis. `getResizeCursorForRotation` returns these
+  four in place of the eight one-way names.
+- **Canvas: shapes show the plain arrow.** A shape's body, a plugin shape's
+  included, and a connector's label (which showed `move`) no longer show
+  `grab`, which now means panning (Space and a left drag). Handles keep their
+  own cursors, the rotation knob its `grab`.
+- **Canvas: Duplicate and a repeated Paste pan to copies that land off
+  screen.** The view moves just far enough to show them with a margin, keeps
+  its zoom, and stops at the scroll wall. A repeated Paste no longer jumps its
+  copy to the middle of the view when the next step would leave it: the copy
+  keeps its spacing from the one before, and the view follows it.
+- **A commit converts to a doc only the objects it changed and the groups and
+  containers holding them (`@jiscribe/canvas`).** Every commit used to rebuild
+  the whole document for `onCommit`; the conversion now reuses the object
+  nodes of the conversion before it for everything else. With 5,000 objects, a
+  commit that moves one of them converts in about 2 ms instead of 18 ms; a
+  commit that changes every object costs what it did. Two contracts are now
+  stated where they were assumed: the doc handed to `onCommit` is read-only,
+  because its nodes are shared with other docs the canvas builds (copy it
+  before editing), and a plugin mapper's `toDoc` depends on its state alone
+  and never writes to a node it has returned.
+
+### Removed
+
+- **Breaking: `ObjectTransformHandles.rotate` (`@jiscribe/canvas`) is gone.**
+  Whether the rotation knob is drawn follows the selection: it is drawn unless
+  the selection holds, at any depth, an object of a frame type whose
+  `features.transform` gives no `turnAndFlip`.
+- **Breaking: `@jiscribe/canvas/unstable`, `@jiscribe/doc/unstable` and every
+  deeper `@jiscribe/doc` path are gone.** What they exported is on the package
+  roots: import from `@jiscribe/canvas` and `@jiscribe/doc` instead. That
+  includes `@jiscribe/doc/parse`, `@jiscribe/doc/ops`, `@jiscribe/doc/png-source`,
+  `@jiscribe/doc/svg-source` and the module paths the canvas reached into
+  (`@jiscribe/doc/rules/…` and the like); only `./testing` stays. A plugin's `src/` and `e2e/` now take the canvas and
+  the document layer only through `@jiscribe/canvas-sdk` and
+  `@jiscribe/canvas-sdk/doc`, which name the parts they pass on one by one
+  instead of re-exporting everything; ESLint rejects `@jiscribe/canvas` and
+  `@jiscribe/doc` there.
+
+### Fixed
+
+- **Canvas: a resize no longer leaves a shape 0 wide or 0 tall.** Dragging a
+  handle onto the opposite edge stops the shape at 1px, the floor a group
+  already had; the size the property panel states is floored at the same
+  1px. A type's own larger minimum (a table, an ER entity) still wins, and
+  dragging past the opposite edge still flips the shape as before.
+- **The doc op `setHeightMode` and the AI tool `set_height_mode` keep a rotated
+  shape where it is drawn.** Its height was changed about its untransformed
+  corner, so a rect turned 90° and made taller slid sideways; the shape's own
+  top edge, turned and flipped with it, now stays where it was, as the canvas's
+  Auto Height switch keeps it.
+- **A group's rotated shapes are scaled along their own axes when the group is
+  resized by `resizeObject(s)` / `resize_objects`.** Every member took the
+  world-axis factors on its own width and height and was scaled about its
+  stored corner, so a member turned 90° in a group widened grew taller on
+  screen and drifted. A member rotated off a multiple of 180° now has its
+  centre scaled and its own width and height multiplied by the factors its
+  rotation gives them, as the canvas scales one (exact at a quarter turn, the
+  canvas's approximation in between), its height written even where it stated
+  none. The group's own stored rotation is left out, as the reported box leaves
+  it out, so a rotated group's members are scaled along the world axes rather
+  than the group's, unlike on the canvas. The box a group ends at can miss the
+  size asked for when it holds a member rotated other than by a quarter turn or
+  one sized by its content (a text, table or ER entity, whose centre alone
+  moves).
+- **Canvas: a context menu opened while a drawing tool is armed closes on the
+  next press.** A right click mid-path, or before dragging out a shape, used to
+  leave the menu open over the canvas while the vertices or the shape went on
+  being placed.
+- **The doc ops `alignObjects` / `distributeObjects` and the AI tools
+  `align_objects` / `distribute_objects` no longer move an object twice when
+  its group is listed with it.** An id inside another listed id now moves only
+  with that one, as on the canvas; when too few ids are left to move on their
+  own, the error names the ones set aside.
+- **A shortcut pressed with the button held, before the pointer moves far
+  enough to drag, no longer acts on what the press is about to drag.** Delete,
+  Ctrl/Cmd+D, an arrow nudge, Enter opening a text edit, undo and the rest
+  went through and the press then dragged the state they left. The keyboard
+  now refuses the same commands it refuses mid-drag until the button is let
+  go; the view commands still run, and in preview Escape no longer leaves it
+  while the button is held. A key pressed with the release itself applies.
+- **Repeated Duplicate and Paste keep the spacing you set.** After moving a
+  copy and duplicating or pasting again, the next copy was spaced by only how
+  far the copy had been moved, leaving out the step it had already been placed
+  at, so each correction became the next spacing and the copies drifted. The
+  next copy is now spaced by the whole gap between the moved copy and the shape
+  it was copied from.
+- **A drag keeps the cursor it started with.** The cursor followed whatever
+  passed under the pointer, so turning the rotation knob, pulling a resize
+  handle sideways or re-anchoring a connector end dropped to the arrow or to
+  another shape's cursor. The canvas now holds the pressed element's cursor
+  until release; the rotation knob and a pan show `grabbing`.
+- **Operations on a very large document no longer fail with "Maximum call stack
+  size exceeded".** With well over a hundred thousand objects in the document,
+  in one group or in one call, operations such as adding objects, dissolving a
+  group, Bring to Front and Duplicate threw instead of doing their work, and a
+  file holding one shape with that many invalid entries, such as a polyline
+  whose vertices each carry an unknown value, failed to open with that error.
+- **A connector's arrowheads show the line's cursor.** They showed `grab` though
+  the connector as a whole cannot be dragged; they now show `pointer` like the
+  line. A polyline's arrowheads show what its line shows.
+- **An arrowhead on a curved connector follows the curve into it.** The head
+  faced along the tangent at its tip while the line stopped short along the
+  curve, so where the curve turned tightly into an end (a vertex near the
+  target) the line met the head at its shoulder. The head now faces from the
+  point its own length back along the curve to its tip, as a head on a curved
+  polyline does.
+- **Text a browser keeps joined no longer wraps between characters.** Where a
+  line breaks was computed as if private-use characters, scripts such as Lisu
+  and Vai, mathematical alphanumerics and emoji like 🔴 💯 🎵 could be parted
+  anywhere, where the browser moves a run of them to the next line whole, so the
+  line count, the auto height and the exported SVG could differ from the drawing.
+  CJK, kana, Hangul syllables and the emoji the browser breaks between wrap as
+  before.
+- **Letting go of the rotation knob or a resize handle where the drag started
+  no longer adds an undo step.** A turn brought back to its starting angle, or
+  a resize brought back to its starting frame (at the precision the document
+  stores), used to leave a history entry that undid nothing; polygons and
+  polylines included. A resize that took a shape's height off its text at the start still records
+  one, since that changed the document.
+- **A shape sized from its text no longer stalls on a styled paragraph.** Where
+  the text region narrows as the box grows (`stadium`, `delay`,
+  `multiDocument`, `note`), a text with any run setting its own size, family,
+  weight or style was laid out once for every pixel of height tried: a
+  900-character paragraph with styled runs took 8 to 18 seconds to derive one
+  height, and now takes about 0.1. Plain text in those four types derives two to
+  three times faster as well. The heights derived are unchanged.
+- **A `delay` sized from its text no longer shoots thousands of pixels tall.**
+  Its rounded side takes width as the box grows, and once the side took all of
+  it before the text fit, the height was derived from the text set a character
+  per line in no width at all: 604px for 26 characters 120px wide, 1,564px for
+  71 characters 160px wide, with the text drawn outside the shape. A text with
+  any character in it, a space or a newline included, now fits no height that
+  leaves it no width, so such a shape has no derived height. The canvas draws it
+  as a one-line box, or at the height it was last drawn at; the document ops now
+  read it as that same one-line box (`calcOneLineAutoHeight`, exported from
+  `@jiscribe/doc`) where they read a height of 0; and `diagnose` reports it as
+  an error naming the type, the width and the font size.
+- **CLI: `op` names a file it cannot read.** A directory where the file should
+  be was answered `failed to read file: EISDIR: illegal operation on a
+directory, read`, naming nothing; the path is now in the message whenever
+  Node's own message leaves it out.
+- **An image whose file is not a picture draws its placeholder, and is
+  reported.** An `image` whose `src` named a file that was there but could not
+  be decoded (text saved as `.png`, an SVG named `.png`, an empty file) drew
+  nothing at all, where a missing file draws the placeholder box. The canvas
+  now decodes the bytes `resolveImage` hands it before drawing them, and draws
+  the placeholder when they are no image. `diagnose` reports such a file as an
+  error, judging it by its first bytes as Chromium does (a raster image draws
+  whatever raster extension it carries, an SVG only as `.svg`); `render` and
+  `op`, redrawing a `.jis.png` / `.jis.svg`, warn of it by its `src`.
+
 ## [0.13.0] - 2026-12-08
 
 ### Security

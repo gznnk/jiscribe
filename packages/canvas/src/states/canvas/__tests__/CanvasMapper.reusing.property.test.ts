@@ -1,24 +1,23 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import { createCanvasParser } from "@jiscribe/doc/parse";
-import type { TextMeasurement } from "@jiscribe/doc/rules/text/measure/TextMeasurement";
+import type { CanvasDoc, TextMeasurement } from "@jiscribe/doc";
 import {
+	createCanvasParser,
 	advanceTextMeasurementGeneration,
 	offerTextMeasurement,
 	readTextMeasurementGeneration,
 	resetTextMeasurementForTests,
-} from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
+} from "@jiscribe/doc";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { deepFreezeState } from "../../../controllers/__tests__/support/deepFreezeState";
 import type { CanvasControllerState } from "../../../controllers/CanvasTypes";
+import {
+	createDocSnapshotFromState,
+	resolveDocSnapshot,
+} from "../../../controllers/history/resolveDocSnapshot";
 import type { CanvasAction } from "../../../controllers/reducer/CanvasActions";
 import { createCanvasReducer } from "../../../controllers/reducer/canvasReducer";
 import { createInitialControllerState } from "../../../controllers/reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../controllers/registries/createCanvasRegistries";
-import {
-	createDocSnapshotFromState,
-	resolveDocSnapshot,
-} from "../../../controllers/utils/resolveDocSnapshot";
 import type { ObjectState } from "../../objects/base/ObjectState";
 import {
 	canvasToDoc,
@@ -666,5 +665,58 @@ describe("canvasToStateReusing after local commits (property)", () => {
 			).length;
 		}
 		expect(remeasuredCount).toBeGreaterThan(0);
+	});
+});
+
+/** Freezes every node of `doc`, so a later conversion writing into a node it keeps throws. */
+const deepFreezeDoc = (doc: CanvasDoc): CanvasDoc => {
+	const freeze = (value: unknown): void => {
+		if (typeof value === "object" && value !== null) {
+			Object.values(value).forEach(freeze);
+			Object.freeze(value);
+		}
+	};
+	freeze(doc);
+	return doc;
+};
+
+describe("canvasToDoc across local commits (property)", () => {
+	const TRIALS = 150;
+	const COMMITS = 6;
+	// Its own registry, so the reference conversion leaves what objectMapper kept alone
+	const referenceMapper = createTestRegistries().objectMapper;
+
+	it("converts each committed state to what a conversion that kept no node gives", () => {
+		let keptNodeCount = 0;
+		for (let seed = 1; seed <= TRIALS; seed += 1) {
+			const random = createRandom(seed);
+			let state = createInitialControllerState(
+				parse(createBaseDoc(random)),
+				registries,
+			);
+			let previousRoot: CanvasDoc["root"] = [];
+			for (let commit = 0; commit < COMMITS; commit += 1) {
+				state = applyRandomLocalCommit(state, random);
+				const { source } = state.history.present;
+				const convertedDoc = deepFreezeDoc(canvasToDoc(source, objectMapper));
+				// Every state a new identity, so nothing converted before can be kept
+				const freshObjects = Object.fromEntries(
+					Object.entries(source.objects).map(([id, objState]) => [
+						id,
+						{ ...objState },
+					]),
+				);
+
+				expect(convertedDoc, `seed ${seed}, commit ${commit}`).toStrictEqual(
+					canvasToDoc({ ...source, objects: freshObjects }, referenceMapper),
+				);
+				keptNodeCount += convertedDoc.root.filter((node) =>
+					previousRoot.includes(node),
+				).length;
+				previousRoot = convertedDoc.root;
+			}
+		}
+		// Not vacuous: commits leave most root nodes alone
+		expect(keptNodeCount).toBeGreaterThan(TRIALS * COMMITS);
 	});
 });

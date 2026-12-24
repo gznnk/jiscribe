@@ -3,13 +3,10 @@ import {
 	CONNECTOR_LABEL_KEYS,
 	ConnectorFeatures,
 	CONNECTOR_LABEL_TEXT_SLOT_ID,
-} from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type {
-	ConnectorDoc,
-	ConnectorLabel,
-} from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { pickDefined } from "@jiscribe/doc/model/objects/utils/pickDefined";
-import { normalizeRichText } from "@jiscribe/doc/rules/text/rich/richText";
+	pickDefined,
+	normalizeRichText,
+} from "@jiscribe/doc";
+import type { ConnectorDoc, ConnectorLabel } from "@jiscribe/doc";
 
 import {
 	omitConnectorLabelPlacement,

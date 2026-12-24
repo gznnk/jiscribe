@@ -2,15 +2,15 @@ import {
 	AUTO_COLOR,
 	TEXT_BOX_PADDING_Y,
 	TEXT_LINE_HEIGHT,
+	DEFAULT_STROKE_WIDTH,
 } from "@jiscribe/canvas-sdk/doc";
-import { DEFAULT_STROKE_WIDTH } from "@jiscribe/doc";
 import type {
 	CreateObjectType,
 	ObjectFeatures,
 	RichText,
 	TextSlot,
 	TextSlotStyle,
-} from "@jiscribe/doc";
+} from "@jiscribe/canvas-sdk/doc";
 
 /**
  * An entity of an ER diagram (IE notation): a title band over the columns'
@@ -154,15 +154,15 @@ export const calcErEntityRowHeight = (fontSize: number): number =>
 
 /**
  * What every slot's omitted typography resolves to last: the values the column
- * texts share (left-aligned, top-packed so an overlong text clips after its first
- * line). Declared as `everyTextSlot` because the column slots are as many as the
- * entity has columns, so there is no fixed set of ids to key them by; the title
- * and the keys have a role of their own instead
+ * texts share, left-aligned and centered on the row so texts of different sizes
+ * line up on its middle. Declared as `everyTextSlot` because the column slots are
+ * as many as the entity has columns, so there is no fixed set of ids to key them
+ * by; the title and the keys have a role of their own instead
  * (readErEntityTextSlotStyleDefaults).
  */
 export const ER_ENTITY_TEXT_SLOT_STYLE_DEFAULTS = {
 	textAlign: "left",
-	verticalAlign: "top",
+	verticalAlign: "middle",
 	fontColor: AUTO_COLOR,
 	fontSize: ER_ENTITY_FONT_SIZE,
 	fontWeight: "normal",

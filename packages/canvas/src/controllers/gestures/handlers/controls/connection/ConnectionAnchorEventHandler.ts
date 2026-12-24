@@ -1,14 +1,12 @@
 import {
 	CONNECTOR_DOC_DEFAULTS,
 	ConnectorFeatures,
-} from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
-import {
 	isFreeEndpointRef,
 	isSameEndpoint,
-} from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { defaultRoutingForAnchors } from "@jiscribe/doc/rules/connector/defaultRoutingForAnchors";
-import { isTransformedFrame, type Point } from "@jiscribe/geometry";
+	defaultRoutingForAnchors,
+} from "@jiscribe/doc";
+import type { ExtraConnectPoint } from "@jiscribe/doc";
+import { isFrame, type Point } from "@jiscribe/geometry";
 
 import { isAnchorHandleId } from "./ConnectionAnchorTypes";
 import type { AnchorSnapContext } from "./utils/calcNearestAnchor";
@@ -27,14 +25,14 @@ import type {
 	DragStartSnapshot,
 } from "../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../registries/ICanvasRegistries";
-import { EMPTY_SELECTION } from "../../../../selection/CanvasSelection";
-import { claimDrag } from "../../../../utils/claimDrag";
-import { closeStencilPopups } from "../../../../utils/closeStencilPopups";
 import { commitEdit, commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
 import { isConnectableObject } from "../../../../utils/isConnectableObject";
+import { closeStencilPopups } from "../../../../utils/uiState/closeStencilPopups";
+import { EMPTY_SELECTION } from "../../../../utils/uiState/emptySelection";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../../utils/claimDrag";
 import { SNAP_THRESHOLD_PX } from "../../utils/snap/findSnap";
 
 /**
@@ -95,7 +93,7 @@ export class ConnectionAnchorEventHandler extends ControlStrategy {
 		obj: ObjectState | null | undefined,
 		registries: ICanvasRegistries,
 	): readonly ExtraConnectPoint[] {
-		if (!obj || !isTransformedFrame(obj)) {
+		if (!obj || !isFrame(obj)) {
 			return [];
 		}
 		return registries.objectExtraConnectPoints.get(obj.type)?.(obj) ?? [];
@@ -112,7 +110,7 @@ export class ConnectionAnchorEventHandler extends ControlStrategy {
 		registries: ICanvasRegistries,
 		zoom: number,
 	): AnchorSnapContext {
-		if (!obj || !isTransformedFrame(obj)) {
+		if (!obj || !isFrame(obj)) {
 			return { zoom };
 		}
 		return {
@@ -269,7 +267,7 @@ export class ConnectionAnchorEventHandler extends ControlStrategy {
 		// The same object stays a candidate, so a self-loop can land back on its own shape.
 		const hoveredTarget = findConnectableTargetAt({
 			point: event.last,
-			bboxes: snapshot.bboxes,
+			bboxEntries: snapshot.bboxEntries,
 			objects: state.objects,
 			rootIds: state.rootIds,
 			registries,

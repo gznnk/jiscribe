@@ -1,14 +1,14 @@
-import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
+import { isPoly } from "@jiscribe/doc";
 import {
 	calcDistanceToSegment,
 	calcInverseAffineTransformedPoint,
 	convertRectToBoundingBox,
 	degreesToRadians,
 	isPointInPolygon,
-	isTransformedFrame,
 } from "@jiscribe/geometry";
 import type {
 	BoundingBox,
+	Frame,
 	Point,
 	Rect,
 	TransformedFrame,
@@ -17,14 +17,16 @@ import type {
 import {
 	calcConnectorPathBoundingBox,
 	collectDrawnConnectorPoints,
-} from "./calcConnectorBoundingBox";
-import { calcObjectBoundingBox } from "./calcObjectBoundingBox";
-import { sortObjectIdsByZOrder } from "./sortObjectIdsByZOrder";
-import type { ConnectorRouteRegistries } from "./VisualExtentRegistries";
+} from "./extent/calcConnectorBoundingBox";
+import { calcObjectBoundingBox } from "./extent/calcObjectBoundingBox";
+import type { ConnectorRouteRegistries } from "./extent/VisualExtentRegistries";
+import { sortObjectIdsByZOrder } from "./tree/sortObjectIdsByZOrder";
 import { readCachedObjectOutline } from "../../rendering/objects/connector/geometry/endpoints/readCachedObjectOutline";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../states/objects/primitives/group/GroupState";
+import { readTransformedFrame } from "../../states/objects/utils/readTransformedFrame";
+import { readPolyBoundsPoints } from "../../states/utils/readPolyBoundsPoints";
 
 /** Extra reach (world px) a line-like shape is hit from, beyond half its stroke. */
 export const DEFAULT_HIT_TOLERANCE = 4;
@@ -59,7 +61,8 @@ const isPointNearPath = (
  */
 const isPointOnFrame = (
 	point: Point,
-	object: ObjectState & TransformedFrame,
+	object: ObjectState & Frame,
+	frame: TransformedFrame,
 	registries: ConnectorRouteRegistries,
 ): boolean => {
 	// The flips are ±1 and the rotation is always present (TransformedFrame), so
@@ -67,11 +70,11 @@ const isPointOnFrame = (
 	const local = calcInverseAffineTransformedPoint(
 		point.x,
 		point.y,
-		object.scaleX,
-		object.scaleY,
-		degreesToRadians(object.rotation),
-		object.cx,
-		object.cy,
+		frame.scaleX,
+		frame.scaleY,
+		degreesToRadians(frame.rotation),
+		frame.cx,
+		frame.cy,
 	);
 
 	const outline = readCachedObjectOutline(object, registries.objectOutline);
@@ -79,8 +82,8 @@ const isPointOnFrame = (
 		return isPointInPolygon(local, outline);
 	}
 
-	const halfWidth = Math.abs(object.width) / 2;
-	const halfHeight = Math.abs(object.height) / 2;
+	const halfWidth = Math.abs(frame.width) / 2;
+	const halfHeight = Math.abs(frame.height) / 2;
 	if (halfWidth === 0 || halfHeight === 0) {
 		return false;
 	}
@@ -126,17 +129,19 @@ export const isPointOnObject = (
 	// carries points of its own) is already resolved above.
 	if (isPoly(object)) {
 		const isClosed = object.features?.fill === true;
-		const path = isClosed
-			? [...object.points, object.points[0]]
-			: object.points;
+		// A curved outline is tested flattened, well within the reach a hit allows.
+		const outline = readPolyBoundsPoints(object);
+		const path = isClosed ? [...outline, outline[0]] : outline;
 		return (
-			(isClosed && isPointInPolygon(point, object.points)) ||
+			(isClosed && isPointInPolygon(point, outline)) ||
 			isPointNearPath(point, path, resolveLineReach(object, tolerance))
 		);
 	}
 
-	return isTransformedFrame(object)
-		? isPointOnFrame(point, object, registries)
+	const frame = readTransformedFrame(object);
+	// The outline cache is keyed by the object itself, so it is handed on as it is.
+	return frame
+		? isPointOnFrame(point, object as ObjectState & Frame, frame, registries)
 		: false;
 };
 

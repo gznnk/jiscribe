@@ -1,13 +1,13 @@
 import { bench, describe } from "vitest";
 
+import type { EndpointRef } from "../../model/objects/types/EndpointRef";
+import type { UpdateConnectorEntry } from "../connectors";
+import type { AddObjectEntry } from "../create";
 import { createDocOps } from "../createDocOps";
 import {
 	buildConnectedDoc,
 	buildConnectManyEntries,
 } from "./support/buildConnectedDoc";
-import type { EndpointRef } from "../../model/objects/types/EndpointRef";
-import type { UpdateConnectorEntry } from "../connectors";
-import type { AddObjectEntry } from "../create";
 
 const docOps = createDocOps();
 
@@ -115,6 +115,16 @@ describe("addObjects: every shape at once", () => {
 			docOps.addObjects(doc, entries);
 			// Drop what was pushed, so every run starts from the same document.
 			doc.root.length = rootLength;
+		});
+	}
+});
+
+// Every id is located in the tree before any text is written.
+describe("setTexts: every shape at once", () => {
+	for (const { shapeCount, doc, shapeIds } of docsBySize) {
+		const entries = shapeIds.map((id) => ({ id, text: "label" }));
+		bench(`${shapeCount} shapes, ${shapeCount} connectors`, () => {
+			docOps.setTexts(doc, entries);
 		});
 	}
 });

@@ -3,15 +3,13 @@
 import {
 	DEFAULT_FILL,
 	DEFAULT_FILL_OPACITY,
-} from "@jiscribe/doc/model/objects/base/FillStyleDoc";
-import {
 	DEFAULT_STROKE_OPACITY,
 	DEFAULT_STROKE_WIDTH,
-} from "@jiscribe/doc/model/objects/base/StrokeStyleDoc";
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import { AUTO_COLOR } from "@jiscribe/doc/model/objects/utils/autoColor";
-import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
-import { createObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
+	BODY_TEXT_SLOT_ID,
+	AUTO_COLOR,
+	createObjectShapeStyleDefaultsRegistry,
+} from "@jiscribe/doc";
+import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -21,13 +19,14 @@ import { createLabelBackdropStore } from "../../../../controllers/hooks/utils/cr
 import {
 	createTextSlotPartKindDefinition,
 	placeTextSlotRegions,
-} from "../../../../controllers/selection/partKinds/textSlotPartKind";
+} from "../../../../controllers/parts/kinds/textSlotPartKind";
 import { theme } from "../../../../foundation/theme/themeTokens";
 import type { FillStyleState } from "../../../../states/objects/base/FillStyleState";
 import type { LabelTextStyleState } from "../../../../states/objects/base/LabelTextStyleState";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { StrokeStyleState } from "../../../../states/objects/base/StrokeStyleState";
 import type { TextStyleState } from "../../../../states/objects/base/TextStyleState";
+import { readTransformedFrame } from "../../../../states/objects/utils/readTransformedFrame";
 import { FontsLoadedNonceContext } from "../../FontsLoadedNonceContext";
 import type { LabelBackdropStore } from "../../LabelBackdropStoreContext";
 import { LabelBackdropStoreContext } from "../../LabelBackdropStoreContext";
@@ -35,6 +34,7 @@ import { createObjectPartKindRegistry } from "../../registry/ObjectPartKindRegis
 import type { ObjectPartKindRegistry } from "../../registry/ObjectPartKindRegistry";
 import { ObjectPartKindRegistryContext } from "../../registry/ObjectPartKindRegistryContext";
 import { ObjectShapeStyleDefaultsRegistryContext } from "../../registry/ObjectShapeStyleDefaultsRegistryContext";
+import { createSvgTransform } from "../../utils/createSvgTransform";
 import { createFrameObject } from "../createFrameObject";
 import type {
 	FrameShapeProps,
@@ -73,6 +73,22 @@ vi.mock("../TextOverlay", async (importOriginal) => {
 		}),
 	};
 });
+
+// Spied on to see that a render reads the transform without building the frame,
+// which may copy the whole state (for a type without turnAndFlip holding stray
+// turn fields, say).
+vi.mock(
+	"../../../../states/objects/utils/readTransformedFrame",
+	async (importOriginal) => {
+		const actual = await importOriginal<
+			{ readTransformedFrame: typeof readTransformedFrame } & object
+		>();
+		return {
+			...actual,
+			readTransformedFrame: vi.fn(actual.readTransformedFrame),
+		};
+	},
+);
 
 type ProbeState = ObjectState &
 	TransformedFrame &
@@ -326,6 +342,63 @@ describe("createFrameObject", () => {
 		shape.render(1);
 		expect(regions).toHaveBeenCalledTimes(2);
 		shape.unmount();
+	});
+
+	describe("the transform it is drawn with", () => {
+		const turnedState: ProbeState = {
+			...probeState,
+			cx: 10,
+			cy: 20,
+			rotation: 30,
+			scaleX: -1,
+			scaleY: 1,
+		};
+
+		/** The `transform` the shape was handed for one render of `state`. */
+		const drawTransformOf = (state: ProbeState): string | undefined => {
+			const shape = renderFrameShape({ state });
+			shape.render(0);
+			const transform = shape.drawnShape.value?.transform;
+			shape.unmount();
+			return transform;
+		};
+
+		it("turns and flips a type with turnAndFlip by its own fields", () => {
+			expect(
+				drawTransformOf({
+					...turnedState,
+					features: { type: "rect", geometry: "rect", transform: true },
+				}),
+			).toBe(createSvgTransform(-1, 1, 30, 10, 20));
+		});
+
+		it("draws a type without turnAndFlip unturned, whatever stray turn fields it holds", () => {
+			expect(
+				drawTransformOf({
+					...turnedState,
+					features: {
+						type: "tile",
+						geometry: "point",
+						transform: {},
+					},
+				}),
+			).toBe(createSvgTransform(1, 1, 0, 10, 20));
+		});
+
+		it("reads it without building the frame, which may copy the state", () => {
+			vi.mocked(readTransformedFrame).mockClear();
+
+			drawTransformOf({
+				...turnedState,
+				features: {
+					type: "tile",
+					geometry: "point",
+					transform: {},
+				},
+			});
+
+			expect(readTransformedFrame).not.toHaveBeenCalled();
+		});
 	});
 
 	describe("a label text type", () => {

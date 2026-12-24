@@ -1,4 +1,4 @@
-import { createCanvasRegistries } from "@jiscribe/canvas";
+import { createCanvasRegistries } from "@jiscribe/canvas-sdk";
 import { describe, expect, it } from "vitest";
 
 import { generalPlugin } from "../plugin";

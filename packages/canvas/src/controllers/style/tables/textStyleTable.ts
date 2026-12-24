@@ -1,6 +1,5 @@
-import type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import type { TextType } from "@jiscribe/doc/model/objects/types/text/TextType";
-import { textStyleKeysOf } from "@jiscribe/doc/model/objects/types/text/TextType";
+import type { TextSlotStyle, TextType } from "@jiscribe/doc";
+import { textStyleKeysOf } from "@jiscribe/doc";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { runOrTextSlotEntry } from "../entries/runOrTextSlotEntry";

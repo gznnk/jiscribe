@@ -11,7 +11,7 @@ type ZoomToFitIconProps = {
  * box between the arms without its hole shrinking to a dot, and a filled one
  * read as an unrelated mark rather than the drawing.
  *
- * Drawn at 24px like every other icon on the bar: every coordinate is a whole
+ * Drawn at 24px like the bar's other hand-drawn icons: every coordinate is a whole
  * number, so the stroke-width 2 lines (butt caps, mitre joins) cover whole
  * pixels, where a scaled-down size lands every edge on a fraction and the
  * straight arms blur.

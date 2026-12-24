@@ -17,6 +17,7 @@ jiscribe validate <files...>   read it with the canvas parser; exit 1 on any err
 jiscribe diagnose <files...>   validate, then report what a reader cannot see
 jiscribe measure  <text>       how a string lays out in a given box
 jiscribe render   <file>       draw the document to a .png or .svg
+jiscribe extract  <image>      write the document embedded in a .png or .svg out as a canvas file
 jiscribe preview  <file>       write the document into one HTML file that draws it
 jiscribe tools    [<tool>]     list the editing tools, or describe one
 jiscribe op       <file> ...   run editing tools on the document, writing it back once
@@ -29,11 +30,12 @@ as one object. Globs are the shell's: `jiscribe validate 'diagrams/**/*.jis'`.
 
 `diagnose` adds to validation what `diagnoseDoc` finds — text overflowing its
 shape or opening a line on a closing mark, a connector label wider than its gap,
-an svg whose reference may resolve to another svg's id, a font measured only by estimate — and what
+an svg whose reference may resolve to another svg's id, a shape stored with a width or height of 0 or holding a coordinate or size past 1,000,000 px, a font measured only by estimate — and what
 `diagnoseImageSources` finds on disk: an `image` whose `src` names no file beside
-the document (an error, the canvas drawing a placeholder box), or one reached
-through a link out of the document's directory (a warning, the MCP viewer alone
-refusing it). It runs only on a file that validates.
+the document, or a file that is not an image (both errors, the canvas drawing a
+placeholder box), or one reached through a link out of the document's directory
+(a warning, the MCP viewer alone refusing it). It runs only on a file that
+validates.
 
 ## render
 
@@ -48,6 +50,53 @@ jiscribe render <file> -o <out.png|out.svg>
 The format comes from the output extension. The document is validated first: a
 file the canvas would refuse to open is not worth a browser launch, and the
 diagnostics say more than a blank image would.
+
+### An image named `.jis.png` / `.jis.svg` carries the document
+
+The output's name decides it. Into an output ending in `.jis.png` or `.jis.svg`
+`render` embeds the document: a PNG in an `iTXt` chunk under the keyword
+`jiscribe`, an SVG in a `jiscribe:source` element inside its `<metadata>`. It is
+the same embedding the editors' export writes, and those are the names the
+VSCode extension opens as a diagram; everywhere else the file is a plain picture.
+The line `render` prints ends in `document embedded` when it did.
+
+Any other `.png` / `.svg` is only a picture, so the diagram goes to whoever is
+given the image only when the name says so.
+
+What is embedded is the document as it was read, not as it was drawn: the
+background `render` paints (`--background`, or white for a document that names
+none) is not written into it.
+
+### One file for a diagram
+
+`validate`, `diagnose`, `render` and `preview` take such an image wherever they
+take a document, and read the document out of it. Reading goes by the extension
+alone — a `.png` or `.svg` is read for its embedded document, whatever the name
+before it — and an image carrying none is an error. So the image can be the only file a
+diagram is kept in, beside the Markdown that shows it:
+
+```bash
+jiscribe render fig.jis.png -o fig.jis.png          # draw it again, in place
+jiscribe diagnose fig.jis.png
+
+jiscribe op fig.jis.png set_texts --args '...'      # edit it, picture and document together
+```
+
+`op` takes an image named `.jis.png` / `.jis.svg` too (see [op](#op)): it edits
+the embedded document and draws the image again, which takes a browser. Where
+there is none, take the document out, edit that, and draw it back on a machine
+that has one:
+
+```bash
+jiscribe extract fig.jis.png -o fig.jis.json
+jiscribe op fig.jis.json set_texts --args '...'
+jiscribe render fig.jis.json -o fig.jis.png
+```
+
+`extract` validates the embedded document and writes it in the form every canvas
+file is saved in; `-o` must name a canvas file (`.jis`, `.jis.json`, `.jiscribe`,
+`.jiscribe.json`), so it cannot be pointed back at the image. A shape past the
+1,000,000 px bound `op` holds edits to is written out as the image carries it.
 
 ### It draws with the real canvas
 
@@ -66,12 +115,14 @@ in order: the browser `--browser` names (a channel such as `chrome` / `msedge`,
 or a path to an executable), then the `chrome` channel, then `msedge`, then
 playwright's own downloaded Chromium. Finding none, it says what to install.
 
-`playwright-core` is imported only when `render` runs, so every other command
-works on a machine with no browser at all.
+`playwright-core` is imported only when an image is drawn — by `render`, or by
+`op` writing back a `.jis.png` / `.jis.svg` — so every other command works on a
+machine with no browser at all.
 
 ### The output is repeatable
 
-Two renders of one document give byte-identical files. What it takes:
+Two renders of one document give byte-identical files — a render of an image
+onto itself included. What it takes:
 
 - **Fonts are waited for.** Faces are fetched per unicode-range as text needs
   them, so `document.fonts.ready` before the first paint means nothing. The page
@@ -181,9 +232,34 @@ jiscribe op <file> --batch <@path | -> [--create] [--text]
 ```
 
 `<file>` is relative to the working directory or absolute, and must carry a
-canvas extension (`.jis`, `.jis.json`, `.jiscribe`, `.jiscribe.json`). `--args`
+canvas extension (`.jis`, `.jis.json`, `.jiscribe`, `.jiscribe.json`) or be an
+image named `.jis.png` / `.jis.svg` (below). `--args`
 is the tool's arguments as one JSON object, `{}` when left out; `@path` reads it
 from a file and `-` from stdin.
+
+#### An image as the file
+
+```
+jiscribe op fig.jis.png <tool> ...   [--scale <n>] [--region content|viewbox]
+                                     [--background <css color>] [--browser <channel|path>]
+```
+
+For a `.jis.png` / `.jis.svg`, the tools run on the document embedded in the
+image, and a run that changes it writes the image back as a fresh drawing of the
+result with that document embedded — one write, so the picture and the document
+it carries never part. `--create` starts a missing image from an empty document.
+
+- Drawing takes a Chromium, as `render` does. When none can be launched, or the
+  drawing fails, the run fails and the image is left as it was; the document is
+  never written into the old picture. A run that only reads launches no browser.
+- The four options mean what they do for [render](#render)
+  and are refused for a canvas file. The image does not record how it was drawn,
+  so each write draws with the options of that run: an image first rendered with
+  `--scale 2` comes back at scale 1 unless `--scale 2` is given again.
+- An image `src` in the document is resolved against the directory the image is
+  in, as `render` resolves it against its input's.
+- Only the name `.jis.png` / `.jis.svg` is taken. Another `.png` / `.svg` is
+  refused even when it carries a document: rename it, or `extract` the document.
 
 A batch is a JSON array of entries, run in order:
 
@@ -236,8 +312,9 @@ written back once — only if some entry changed the document, so a read-only
 tool never touches the file. **The first entry that fails ends the run and
 nothing is written**, whatever ran before it. The write-back goes through the
 same check as jiscribe-mcp's: it is refused when the edit would add a finding
-`jiscribe validate` does not already report for the file, or when the file was
-changed by something else meanwhile. Text overflowing its shape is not part of
+`jiscribe validate` does not already report for the file, when it would take a
+shape that held no coordinate or size past 1,000,000 px either way past it, or
+when the file was changed by something else meanwhile. Text overflowing its shape is not part of
 that check; run `jiscribe diagnose` for it.
 
 Without `--create` a missing file is a failure. With it, a missing file starts

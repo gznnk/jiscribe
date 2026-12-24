@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 
 import type { Viewport } from "../../rendering/Viewport";
 import { canvasToState } from "../../states/canvas/CanvasMapper";
@@ -8,10 +8,10 @@ import type {
 	CanvasInitialSidebars,
 	ScrollBoundsConfig,
 } from "../CanvasTypes";
+import { createDocSnapshotFromState } from "../history/resolveDocSnapshot";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
-import { resetUiState } from "../utils/resetUiState";
-import { createDocSnapshotFromState } from "../utils/resolveDocSnapshot";
-import { seedChromeSidebars } from "../utils/sidebarsState";
+import { resetUiState } from "../utils/uiState/resetUiState";
+import { seedChromeSidebars } from "../utils/uiState/sidebarsState";
 
 /**
  * Viewport a canvas starts at, before anything has been measured or the host's
@@ -49,6 +49,10 @@ export const INITIAL_VIEWPORT: Viewport = {
  * `initialSidebars` seeds the chrome's form and the two sidebars the same way
  * (see `seedChromeSidebars`); omitted, the chrome starts collapsed and both
  * sidebars closed with every section expanded.
+ *
+ * `isViewOnly` true starts the canvas in the host's preview
+ * (`previewOwner: "host"`); omitted or false, it starts editing. Nothing else
+ * needs closing at construction, so the seed is the owner alone.
  */
 export const createInitialControllerState = (
 	initialDoc: CanvasDoc,
@@ -56,6 +60,7 @@ export const createInitialControllerState = (
 	initialCamera?: Camera,
 	scrollBoundsConfig?: ScrollBoundsConfig,
 	initialSidebars?: CanvasInitialSidebars,
+	isViewOnly = false,
 ): CanvasControllerState => {
 	const seededChromeSidebars = seedChromeSidebars(initialSidebars);
 	const baseState = canvasToState(
@@ -87,6 +92,8 @@ export const createInitialControllerState = (
 		// Outside resetUiState: the chrome is persistent, so a doc swap must not
 		// collapse it or close a sidebar (see CanvasControllerState).
 		...seededChromeSidebars,
+		previewOwner: isViewOnly ? "host" : null,
+		isPanKeyHeld: false,
 		activeModal: null,
 		commitVersion: 0,
 		saveRequest: { version: 0, nonce: "" },

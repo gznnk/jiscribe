@@ -1,18 +1,23 @@
+import type { Poly } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
 import {
 	calcVectorAngleRad,
-	isTransformedFrame,
 	normalizeAngleDeg,
 	radiansToDegrees,
 	roundToDecimal,
 } from "@jiscribe/geometry";
 
 import { updateSingleGroupBounds } from "./updateSingleGroupBounds";
+import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../../../states/objects/primitives/group/GroupState";
+import { isPolyGeometryState } from "../../../../../../states/objects/utils/isPolyGeometryState";
+import { readTransformedFrame } from "../../../../../../states/objects/utils/readTransformedFrame";
 import { rotateChildren } from "../../../../../behaviors/base/GroupChildrenTransform";
+import { rotatePolyAboutCenter } from "../../../../../behaviors/base/PolyTransform";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../../registries/ICanvasRegistries";
 import { createCowObjects } from "../../../../../utils/cowObjects";
+import { readPolyFrame } from "../../../../../utils/extent/readPolyFrame";
 import type { CanvasEvent } from "../../../../registry/GestureHandlerTypes";
 
 /** Angle step the rotation snaps to while Shift is held, in degrees */
@@ -26,7 +31,15 @@ const snapAngleToStepDeg = (degrees: number): number =>
 	Math.round(degrees / ROTATION_SNAP_STEP_DEG) * ROTATION_SNAP_STEP_DEG;
 
 /**
- * Handles dragging on the rotation anchor (rotation handle).
+ * Handles dragging on the rotation anchor (rotation handle). A selection that may
+ * not be turned (the snapshot's `allowedSelectionTransforms`) is left as it is, the knob being absent
+ * for it and a drag reaching here anyway changing nothing.
+ *
+ * A single polygon or polyline stores no angle: its frame is drawn at
+ * `selectionPolyRotation` (readPolyFrame), which the drag writes as the frame's
+ * new angle, and its vertices and their handles turn by the change from the
+ * angle at dragStart (`startSnapshot.selectionPolyRotation`) about the center
+ * of the frame they started in.
  */
 export function handleRotationDrag(
 	state: CanvasControllerState,
@@ -34,27 +47,43 @@ export function handleRotationDrag(
 	registries: ICanvasRegistries,
 ): CanvasControllerState {
 	const dragStartSnapshot = state.drag?.startSnapshot;
-	if (!dragStartSnapshot) {
+	if (
+		!dragStartSnapshot ||
+		!dragStartSnapshot.allowedSelectionTransforms.turnAndFlip
+	) {
 		return state;
 	}
 
 	// Determine the target frame (multiSelectGroup for multi-selection, the selected object for single selection)
 	let startFrame: TransformedFrame | null = null;
 	let selectedId: string | null = null;
+	let startPoly: (ObjectState & Poly) | null = null;
+	let startPolyRotation = 0;
 	const isMultiSelect = state.selection.objectIds.length > 1;
 
 	if (isMultiSelect) {
 		// For multi-selection, use multiSelectGroup
 		const multiSelectGroup = dragStartSnapshot.multiSelectGroup;
-		if (multiSelectGroup && isTransformedFrame(multiSelectGroup)) {
-			startFrame = multiSelectGroup;
-		}
+		startFrame = multiSelectGroup
+			? readTransformedFrame(multiSelectGroup)
+			: null;
 	} else if (state.selection.objectIds.length === 1) {
 		// For single selection
 		selectedId = state.selection.objectIds[0];
 		const startObject = dragStartSnapshot.objects[selectedId];
-		if (startObject && isTransformedFrame(startObject)) {
-			startFrame = startObject;
+		const startObjectFrame = startObject
+			? readTransformedFrame(startObject)
+			: null;
+		if (startObjectFrame) {
+			startFrame = startObjectFrame;
+		} else if (isPolyGeometryState(startObject)) {
+			const startSelectionPolyRotation =
+				dragStartSnapshot.selectionPolyRotation;
+			if (startSelectionPolyRotation?.objectId === selectedId) {
+				startPolyRotation = startSelectionPolyRotation.rotation;
+			}
+			startFrame = readPolyFrame(startObject, startPolyRotation);
+			startPoly = startObject;
 		}
 	}
 
@@ -125,6 +154,22 @@ export function handleRotationDrag(
 		// Single selection: rotate the selected object itself
 		if (!selectedId) {
 			return state;
+		}
+
+		if (startPoly) {
+			updatedObjects[selectedId] = rotatePolyAboutCenter(
+				startPoly,
+				{ x: startFrame.cx, y: startFrame.cy },
+				newRotation - startPolyRotation,
+			);
+			return {
+				...state,
+				objects: updatedObjects,
+				selectionPolyRotation:
+					newRotation === 0
+						? null
+						: { objectId: selectedId, rotation: newRotation },
+			};
 		}
 
 		const startObject = dragStartSnapshot.objects[selectedId];

@@ -138,6 +138,23 @@ with no config gives the default configuration: every built-in type and nothing 
   children. Holding children is open to the built-in types only. So are the
   field names the core keeps children under: a plugin's type naming `children`
   or `childIds` in its `extraKeys` throws the same way.
+- **A plugin's type declaring `geometry: "poly"` or `"route"` throws at
+  construction** too. Both hold the type's coordinates as a `points` array:
+  `"poly"` is a shape whose vertices may carry `handleIn` / `handleOut`, bending
+  its segments into cubic Béziers (the polygon and the polyline), and `"route"`
+  the waypoints a line passes through, bare points (the connector). The mapper
+  and state validator such a type is built from are the canvas's own and are not
+  exported through `@jiscribe/canvas-sdk`, so a type held as points is open to
+  the built-in types only.
+- **A frame type turns only if it declares `turnAndFlip`.** `features.transform`
+  is read per flag (`readTransformFeatures`): `{ turnAndFlip: true }` or `true`
+  gives the type `rotation` / `flipX` / `flipY`; left out, its doc and state
+  carry none, it is drawn, resized, snapped and anchored as an unturned frame,
+  and a selection holding one, at any depth, offers no rotation and stops a
+  resize at the opposite edge instead of flipping. `aspectLock` gives the
+  `lockAspectRatio` switch, and `true` gives both flags. A polyline or a
+  polygon turns by its points and the group by its members, whatever they
+  declare.
 - **A shared key binding is resolved by `canExecute`, contributed commands
   first.** Several commands may claim the same keystroke; it goes to the first one
   that reports itself available, and to the browser when none does. Commands a
@@ -151,36 +168,36 @@ with no config gives the default configuration: every built-in type and nothing 
   place documents are checked, and everything past it assumes valid input
   ([Design Philosophy](./01-design-philosophy.md)).
 
-## The public surface and its tiers
+## The public surface
 
-The main entries, by tier. The full set, `./testing*` and the like included, is each
+The main entries. The full set, `./testing*` and the like included, is each
 package's `package.json` `exports`.
 
 ```
-@jiscribe/canvas              stable: type vocabulary, registration, Canvas props
-@jiscribe/doc                 stable, headless: the document model, parser and doc ops
-@jiscribe/canvas/unstable     tier 2: base implementations, presentation parts
-@jiscribe/doc/unstable        tier 2, headless
-@jiscribe/canvas-sdk          the plugin-facing surface (re-exports unstable + kit)
-@jiscribe/canvas-sdk/doc      headless counterpart
+@jiscribe/canvas              Canvas and its props, the type vocabulary, registration,
+                              the base implementations and presentation parts
+@jiscribe/doc                 headless: the document model, parser and doc ops, and the
+                              doc-side parts shapes are built from
+@jiscribe/canvas-sdk          the plugin-facing surface (names what it passes on from
+                              @jiscribe/canvas + kit)
+@jiscribe/canvas-sdk/doc      headless counterpart (names what it passes on from
+                              @jiscribe/doc + kit)
 @jiscribe/canvas-sdk/tools    headless: the contract a plugin offers AI tools through
                               (re-exports @jiscribe/ai-tools-sdk)
 ```
 
 The two headless entries are a package of their own. `@jiscribe/canvas` has no
-headless subpath of its own: a plugin or Node tool that wants the document layer
-names `@jiscribe/doc` (or `@jiscribe/canvas-sdk/doc`), which is where ESLint points
-it.
+headless subpath of its own: a Node tool that wants the document layer names
+`@jiscribe/doc`, and a plugin `@jiscribe/canvas-sdk/doc`, which is where ESLint
+points them.
 
-The `unstable` subpaths carry the frame-family base implementations and the
-presentation parts that shapes are built from. They are outside the semver
-guarantee, and the import path says so at every call site.
-
-**Plugins never import them directly.** `@jiscribe/canvas-sdk` re-exports the whole
-of `unstable` and adds the parts only plugins use, so it is the single supported
-surface for shape authoring — and the one place to look when deciding what a plugin
-is allowed to depend on. ESLint rejects `@jiscribe/canvas/unstable` from
-`plugins/*/src/**`.
+**Plugins never import `@jiscribe/canvas` or `@jiscribe/doc` directly.**
+`@jiscribe/canvas-sdk` names, one by one, the parts of them a plugin may use, and
+adds the parts only plugins use, so it is the single supported surface for shape
+authoring — and the one place to look when deciding what a plugin is allowed to
+depend on. A name the two packages export for plugins but the SDK does not pass on
+yet is added to its list (`src/index.ts` / `src/doc.ts`) when a plugin first needs
+it. ESLint rejects both packages from `plugins/*/src/**` and `plugins/*/e2e/**`.
 
 ## State ownership: uncontrolled, with handles
 
@@ -296,12 +313,12 @@ is `PropertyPanelItemProps` and nothing else: the slice of the selection, plus
 frame (both types live in
 `packages/canvas/src/controllers/ui/menu/PropertyPanel/PropertyPanelTypes.ts`) —
 never the controller state the built-in rows read. What it may import is the
-properties sidebar UI kit published through `@jiscribe/canvas/unstable` (and so
-through `@jiscribe/canvas-sdk`): `PropertyRow` for the label column every row
+properties sidebar UI kit `@jiscribe/canvas` exports (to a plugin, through
+`@jiscribe/canvas-sdk`): `PropertyRow` for the label column every row
 shares, input controls such as `PropertyNumberField` / `PropertyColorField` for the
 control beside it, and `PropertyCheckbox`, which is a row of its own (the box with
 its label to the right, from the section's left edge). The exports of
-`packages/canvas/src/unstable.ts` are the authority on what the kit holds. The
+`packages/canvas/src/index.ts` are the authority on what the kit holds. The
 value the row _states_ comes from the kit's one read API,
 `useSelectionStyle(name)`: it answers what the whole selection says about that
 property — over exactly the objects a write of the same name would reach — which
@@ -380,7 +397,7 @@ kind of its own.
 
 **Commands.** A contributed command's `execute` is the whole of its transition,
 and that includes saying it edited the document: return the state through
-`commitEdit(state)` (from `@jiscribe/canvas/unstable`, so through
+`commitEdit(state)` (from `@jiscribe/canvas`, so through
 `@jiscribe/canvas-sdk`). The reducer records a history entry and raises a save
 off the `commitVersion` it advances. The settling after `execute` fits the ancestor
 group frames, the content-sized boxes and the part selection
@@ -438,7 +455,7 @@ derives from other objects — the built-in connector registers one aligning its
 vertices to the shapes it joins, and the built-in group one removing a group an edit
 emptied and dissolving one an edit left with a single member, and one fitting a
 group's frame to its children. Each is a `SettleStep` (`kind` plus `settle(state,
-context)`, typed in `@jiscribe/canvas/unstable`); the reducer runs every registered
+context)`, typed in `@jiscribe/canvas`); the reducer runs every registered
 step after each transition, kind by kind in `SETTLE_KINDS` order, on every drag frame
 too (see [State Update Flow](./06-state-update-flow.md#settling)). A step sees the
 whole state, not only its type's objects. It returns the state it received when
@@ -567,7 +584,7 @@ builder is `textSlotPart`, exported from `@jiscribe/canvas`.
 `data-part` carries nothing but such addresses. An element whose press starts
 something — a menu row, a selection-control handle — carries a `data-action`
 instead, built for menus with `commandAction` / `toggleAction` / `setAction` /
-`sliderAction` from `@jiscribe/canvas/unstable` (the grammar is in
+`sliderAction` from `@jiscribe/canvas` (the grammar is in
 `04-gesture-system.md`).
 
 ## What is not extensible yet
@@ -590,5 +607,4 @@ outline/snap behaviour, type-specific
 selection controls, shared SVG defs, commands of their own, and their own i18n —
 all from an external package. A command is written against `Command` from
 `@jiscribe/canvas-sdk`, which carries the controller state and the registry
-bundle it is handed; those live on the unstable surface because a command reads
-and returns the canvas's working state rather than a settled contract.
+bundle it is handed.

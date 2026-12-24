@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
@@ -7,7 +7,9 @@ import {
 	connectorLabelToState,
 } from "../../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
+import { createTestPathDrawMode } from "../../../__tests__/support/createTestPathDraw";
 import { deepFreezeState } from "../../../__tests__/support/deepFreezeState";
+import { createTextSlotPartKindDefinition } from "../../../parts/kinds/textSlotPartKind";
 import { createInitialControllerState } from "../../../reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { connectorLabelPartSelection } from "../../../selection/__tests__/support/connectorLabelPartSelection";
@@ -15,9 +17,9 @@ import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../../selection/__tests__/support/textSlotPartSelection";
 import { vertexPartSelection } from "../../../selection/__tests__/support/vertexPartSelection";
 import type { ObjectPartSelection } from "../../../selection/CanvasSelection";
-import { createTextSlotPartKindDefinition } from "../../../selection/partKinds/textSlotPartKind";
-import { commitTextEditIfNeeded } from "../../../utils/commitTextEditIfNeeded";
-import { readTextEditDraft } from "../../../utils/readTextEditDraft";
+import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
+import type { Stencil } from "../../../ui/objects/Stencil";
+import { readTextEditDraft } from "../../../utils/uiState/readTextEditDraft";
 import { StartTextEditCommand } from "../StartTextEditCommand";
 
 const registries = createTestRegistries();
@@ -102,6 +104,28 @@ describe("StartTextEditCommand", () => {
 			expect(after.stencilLibraryOpenCategory).toBeNull();
 		},
 	);
+
+	it("leaves Enter to finishPathDraw while a path is open, over a selection that could edit", () => {
+		const state = deepFreezeState({
+			...stateWithSelection("rect-1"),
+			mode: createTestPathDrawMode(),
+		});
+		expect(StartTextEditCommand.canExecute(state, registries)).toBe(false);
+	});
+
+	it("replaces an armed tool with no path open", () => {
+		const state = deepFreezeState({
+			...stateWithSelection("rect-1"),
+			mode: {
+				kind: "draw",
+				preset: { id: "polyline", objectType: "polyline" } as Stencil,
+			},
+		});
+		expect(StartTextEditCommand.canExecute(state, registries)).toBe(true);
+		const after = StartTextEditCommand.execute(state, registries);
+		expect(after.mode.kind).toBe("textEdit");
+		expect(after.pathPreview).toBeNull();
+	});
 
 	it("keeps the selection reference when the rect's body is already picked", () => {
 		const state = deepFreezeState({

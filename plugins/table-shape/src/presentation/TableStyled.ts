@@ -33,7 +33,6 @@ export const TableCellBody = styled.rect<FillPaintProps>`
 	${fillPaint}
 	stroke: none;
 	pointer-events: all;
-	cursor: grab;
 `;
 
 /**
@@ -54,7 +53,6 @@ export const TableRule = styled.line<StrokePaintProps>`
 export const TableOutline = styled.rect<StrokePaintProps>`
 	fill: none;
 	${strokePaint}
-	cursor: grab;
 
 	&:focus {
 		outline: none;

@@ -1,7 +1,7 @@
 import {
 	type ObjectShapeStyleDefaultsRegistry,
 	createObjectShapeStyleDefaultsRegistry,
-} from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
+} from "@jiscribe/doc";
 import { createContext, useContext } from "react";
 
 /**

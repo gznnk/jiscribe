@@ -1,10 +1,10 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import type {
+	CanvasDoc,
 	ViewOpenMode,
 	ViewPaddingDoc,
 	ViewScrollMode,
-} from "@jiscribe/doc/model/canvas/ViewDoc";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+	RichText,
+} from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 
 import type { Viewport } from "../../rendering/Viewport";
@@ -108,11 +108,36 @@ export type SetViewportAction = {
 /**
  * Set selection action - replaces the selection with the given ids (an empty
  * list clears it). Dispatched by the imperative `ref.current.selection.select`
- * (useSelectionHandle) so a host can select programmatically.
+ * (useSelectionHandle) so a host can select programmatically. Ignored in
+ * preview.
  */
 export type SetSelectionAction = {
 	type: "SET_SELECTION";
 	ids: readonly string[];
+};
+
+/**
+ * Set host view-only action - follows the host's `viewOnly` prop, dispatched by
+ * Canvas whenever the prop and `previewOwner === "host"` disagree, after the
+ * gesture recognizer has been reset. true enters the host's preview, taking
+ * over one the toggle entered; false leaves only the host's preview, so a
+ * toggled one is never left by it, nor remembered under the host's.
+ */
+export type SetHostViewOnlyAction = {
+	type: "SET_HOST_VIEW_ONLY";
+	/** The prop's new value; a value that changes nothing returns the state as it is. */
+	isViewOnly: boolean;
+};
+
+/**
+ * Set pan key held action - follows Space being held for a pan
+ * (`isPanKeyHeld`), dispatched by usePanKeyHold. true is ignored while a drag
+ * is open or a modal is up; false always goes through.
+ */
+export type SetPanKeyHeldAction = {
+	type: "SET_PAN_KEY_HELD";
+	/** Whether Space is now held; a value that changes nothing returns the state as it is. */
+	isHeld: boolean;
 };
 
 /**
@@ -142,7 +167,8 @@ export type RunPendingCommandAction = {
  * lands on, so repeating it would do that work once per entry when only the
  * last one is ever seen. This lands on the target directly and moves the
  * entries it passed over to the redo stack in one go, leaving exactly the
- * stacks the repeated undos would have.
+ * stacks the repeated undos would have. Ignored in preview, like the undo
+ * command.
  */
 export type RevertHistoryAction = {
 	type: "REVERT_HISTORY";
@@ -428,6 +454,8 @@ export type CanvasAction =
 	| SetCameraAction
 	| SetViewportAction
 	| SetSelectionAction
+	| SetHostViewOnlyAction
+	| SetPanKeyHeldAction
 	| CommandAction
 	| RunPendingCommandAction
 	| RevertHistoryAction

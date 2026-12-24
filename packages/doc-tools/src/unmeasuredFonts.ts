@@ -9,11 +9,9 @@ import {
 	STROKE_STYLE_KEYS,
 	TEXT_SLOT_STYLE_KEYS,
 	TRANSFORM_STYLE_KEYS,
-} from "@jiscribe/doc";
-import {
 	CONNECTOR_LABEL_DEFAULTS,
 	DEFAULT_FONT_FAMILY,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 
 import { resolveConnectorLabel } from "./connectorLabelFit";

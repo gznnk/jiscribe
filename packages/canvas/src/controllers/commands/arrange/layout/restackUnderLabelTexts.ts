@@ -1,8 +1,8 @@
-import {
-	type RestackBeneathRequest,
-	restackBeneath,
-} from "@jiscribe/doc/rules/stacking/restackBeneath";
-import type { ConnectorUnderLabelText } from "@jiscribe/doc/rules/text/label/calcLabelTextLayoutMargin";
+import type {
+	ConnectorUnderLabelText,
+	RestackBeneathRequest,
+} from "@jiscribe/doc";
+import { restackBeneath } from "@jiscribe/doc";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import {
@@ -72,7 +72,9 @@ export const restackUnderLabelTexts = (
 			const { orderedIds, movedIds } = restackBeneath(rootIds, requests);
 			if (movedIds.length > 0) {
 				restackedRootIds = orderedIds;
-				restackedConnectorIds.push(...movedIds);
+				for (const movedId of movedIds) {
+					restackedConnectorIds.push(movedId);
+				}
 			}
 			continue;
 		}
@@ -85,7 +87,9 @@ export const restackUnderLabelTexts = (
 			const restacked: ParentState = { ...parent, childIds: orderedIds };
 			objects[parentId] = restacked;
 			restackedParentIds.push(parentId);
-			restackedConnectorIds.push(...movedIds);
+			for (const movedId of movedIds) {
+				restackedConnectorIds.push(movedId);
+			}
 		}
 	}
 	return {

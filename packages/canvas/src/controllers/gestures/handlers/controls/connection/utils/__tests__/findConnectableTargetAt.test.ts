@@ -1,11 +1,10 @@
-import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import { ConnectorFeatures, RectFeatures } from "@jiscribe/doc";
+import type { ObjectFeatures, ObjectType } from "@jiscribe/doc";
 import type { BoundingBox } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../../../states/objects/base/ObjectState";
+import { listObjectBBoxEntries } from "../../../../../../utils/extent/listObjectBBoxEntries";
 import { findConnectableTargetAt } from "../findConnectableTargetAt";
 
 // Connectability comes from the registered features of the type
@@ -58,7 +57,7 @@ describe("findConnectableTargetAt", () => {
 		const objects = { a: rect("a", 0, 0) };
 		const result = findConnectableTargetAt({
 			point: { x: 10, y: 10 },
-			bboxes: { a: box(0, 0) },
+			bboxEntries: listObjectBBoxEntries({ a: box(0, 0) }),
 			objects,
 			rootIds: ["a"],
 			registries,
@@ -70,7 +69,7 @@ describe("findConnectableTargetAt", () => {
 		const objects = { a: rect("a", 0, 0) };
 		const result = findConnectableTargetAt({
 			point: { x: 400, y: 400 },
-			bboxes: { a: box(0, 0) },
+			bboxEntries: listObjectBBoxEntries({ a: box(0, 0) }),
 			objects,
 			rootIds: ["a"],
 			registries,
@@ -89,7 +88,7 @@ describe("findConnectableTargetAt", () => {
 		};
 		const result = findConnectableTargetAt({
 			point: { x: 0, y: 0 },
-			bboxes: { c: box(0, 0) },
+			bboxEntries: listObjectBBoxEntries({ c: box(0, 0) }),
 			objects,
 			rootIds: ["c"],
 			registries,
@@ -103,7 +102,7 @@ describe("findConnectableTargetAt", () => {
 		};
 		const result = findConnectableTargetAt({
 			point: { x: 0, y: 0 },
-			bboxes: { u: box(0, 0) },
+			bboxEntries: listObjectBBoxEntries({ u: box(0, 0) }),
 			objects,
 			rootIds: ["u"],
 			registries,
@@ -115,7 +114,7 @@ describe("findConnectableTargetAt", () => {
 		const objects = { a: rect("a", 0, 0) };
 		const result = findConnectableTargetAt({
 			point: { x: 0, y: 0 },
-			bboxes: { ghost: box(0, 0), a: box(0, 0) },
+			bboxEntries: listObjectBBoxEntries({ ghost: box(0, 0), a: box(0, 0) }),
 			objects,
 			rootIds: ["a"],
 			registries,
@@ -127,9 +126,27 @@ describe("findConnectableTargetAt", () => {
 		const objects = { back: rect("back", 0, 0), front: rect("front", 20, 0) };
 		const result = findConnectableTargetAt({
 			point: { x: 10, y: 0 },
-			bboxes: { back: box(0, 0), front: box(20, 0) },
+			bboxEntries: listObjectBBoxEntries({
+				back: box(0, 0),
+				front: box(20, 0),
+			}),
 			objects,
 			// Later in rootIds paints on top.
+			rootIds: ["back", "front"],
+			registries,
+		});
+		expect(result?.id).toBe("front");
+	});
+
+	it("picks the front-most shape even when its box is listed first", () => {
+		const objects = { back: rect("back", 0, 0), front: rect("front", 20, 0) };
+		const result = findConnectableTargetAt({
+			point: { x: 10, y: 0 },
+			bboxEntries: listObjectBBoxEntries({
+				front: box(20, 0),
+				back: box(0, 0),
+			}),
+			objects,
 			rootIds: ["back", "front"],
 			registries,
 		});
@@ -141,7 +158,7 @@ describe("findConnectableTargetAt", () => {
 		// so its corners lie well outside the shape the user sees.
 		const objects = { a: rect("a", 0, 0, { rotation: 45 }) };
 		const args = {
-			bboxes: { a: box(0, 0, 70.71) },
+			bboxEntries: listObjectBBoxEntries({ a: box(0, 0, 70.71) }),
 			objects,
 			rootIds: ["a"],
 			registries,

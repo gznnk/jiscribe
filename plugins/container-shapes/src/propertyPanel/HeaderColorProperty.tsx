@@ -1,4 +1,4 @@
-import type { PropertyPanelItemProps } from "@jiscribe/canvas";
+import type { PropertyPanelItemProps } from "@jiscribe/canvas-sdk";
 import {
 	PropertyColorField,
 	PropertyRow,

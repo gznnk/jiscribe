@@ -1,4 +1,4 @@
-import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/unstable";
+import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc";
 import { expect, it, vi } from "vitest";
 
 import { diagnoseDoc } from "../diagnoseDoc";

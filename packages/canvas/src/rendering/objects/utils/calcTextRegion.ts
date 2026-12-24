@@ -1,4 +1,4 @@
-import { applyTextVerticalBasis } from "@jiscribe/doc/rules/text/block/applyTextVerticalBasis";
+import { applyTextVerticalBasis } from "@jiscribe/doc";
 import type { Dimensions, Rect } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";

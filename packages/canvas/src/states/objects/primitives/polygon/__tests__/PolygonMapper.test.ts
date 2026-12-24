@@ -1,4 +1,4 @@
-import type { PolygonDoc } from "@jiscribe/doc/model/objects/primitives/PolygonDoc";
+import type { PolygonDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { polygonToDoc, polygonToState } from "../PolygonMapper";

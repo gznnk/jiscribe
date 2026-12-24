@@ -14,7 +14,9 @@ export const CURVED_CONNECTOR_MAX_CONTROL_DISTANCE = 150;
 /**
  * How many equal steps of `t` each span of a curved connector is flattened into
  * (flattenCurvedConnectorSpans), for whatever reads the line as a polyline: the hit test, the
- * label, the bounds and the arrowheads' aim.
+ * label, the bounds and where the arrowheads are drawn. Also the steps a span's length is
+ * measured over where the line is cut short under a head and where the head is aimed from
+ * (calcCurvedConnectorArrowHeadRadians).
  */
 export const CURVED_CONNECTOR_SPAN_SUBDIVISIONS = 16;
 

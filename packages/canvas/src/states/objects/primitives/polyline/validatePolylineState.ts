@@ -1,7 +1,4 @@
-import {
-	POLYLINE_MIN_POINTS,
-	PolylineFeatures,
-} from "@jiscribe/doc/model/objects/primitives/PolylineDoc";
+import { POLYLINE_MIN_POINTS, PolylineFeatures } from "@jiscribe/doc";
 
 import type { ObjectStateValidator } from "../../../registry/ObjectStateValidatorRegistry";
 import { createPolyStateValidator } from "../../utils/createPolyStateValidator";

@@ -4,9 +4,14 @@
 // diagnostics of the VSCode extension, and the like. It imports only ./schema/** and
 // @jiscribe/doc / @jiscribe/canvas-sdk/doc, and never pulls in
 // presentation / state / stencil.
-import { createFrameObjectDoc } from "@jiscribe/canvas-sdk/doc";
-import type { CanvasDocPlugin, ObjectDocDefinition } from "@jiscribe/doc";
-import { calcFullBoxTextRegion } from "@jiscribe/doc";
+import {
+	createFrameObjectDoc,
+	calcFullBoxTextRegion,
+} from "@jiscribe/canvas-sdk/doc";
+import type {
+	CanvasDocPlugin,
+	ObjectDocDefinition,
+} from "@jiscribe/canvas-sdk/doc";
 
 import { diagnoseRecordOverflow } from "./schema/diagnoseRecordOverflow";
 import {

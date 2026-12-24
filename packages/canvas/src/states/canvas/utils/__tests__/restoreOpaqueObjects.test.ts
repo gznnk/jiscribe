@@ -1,8 +1,7 @@
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
-import type { OpaqueObjectDoc } from "@jiscribe/doc/model/objects/base/OpaqueObjectDoc";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import type { ObjectDoc, OpaqueObjectDoc, ObjectType } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
+import { OVER_ARGUMENT_LIMIT } from "../../../../controllers/__tests__/support/overArgumentLimit";
 import { rebrand } from "../../../objects/utils/rebrand";
 import type {
 	OpaqueObjectLoadedPlace,
@@ -157,7 +156,7 @@ describe("restoreOpaqueObjects", () => {
 		expect(idsOf(root)).toEqual(["r1", "h1", "c1"]);
 	});
 
-	it("returns the root it was given, spliced in place", () => {
+	it("returns the root it was given, rewritten in place", () => {
 		const root = [rect("r1")];
 
 		expect(
@@ -167,5 +166,25 @@ describe("restoreOpaqueObjects", () => {
 				isParentType,
 			),
 		).toBe(root);
+	});
+});
+
+describe("restoreOpaqueObjects into a large root", () => {
+	it("puts one back among more siblings than a call can take as arguments", () => {
+		const root: ObjectDoc[] = [];
+		for (let index = 0; index < OVER_ARGUMENT_LIMIT; index += 1) {
+			root.push(rect(`r${index}`));
+		}
+
+		const restored = restoreOpaqueObjects(
+			root,
+			[placement(opaque("h1"), place(["r0"], 1))],
+			isParentType,
+		);
+
+		expect(restored).toBe(root);
+		expect(root).toHaveLength(OVER_ARGUMENT_LIMIT + 1);
+		expect(idsOf(root.slice(0, 3))).toEqual(["r0", "h1", "r1"]);
+		expect(root[OVER_ARGUMENT_LIMIT].id).toBe(`r${OVER_ARGUMENT_LIMIT - 1}`);
 	});
 });

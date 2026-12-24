@@ -66,13 +66,19 @@ foreignObject に `display="none"` を付ける。テキストオーバーレイ
   持ち主が動いても動かない）と片端だけが動いたものは毎回経路を引き直す。直交ルーティングは折れ目を
   整数に丸めるので、ずらした直交経路はドロップで引き直すまで実際の経路から最大 0.5（ワールド単位）
   ずれることがある。
-- ビューポートカリング（`controllers/utils/calcVisibleObjectIds.ts`）は、ずらすコネクターを描くとおりに
+- ビューポートカリング（`controllers/hooks/utils/calcVisibleObjectIds.ts`）は、ずらすコネクターを描くとおりに
   判定する。開始時の経路の箱を差分だけ動かしたもの（`isConnectorShiftedWithOwners` を `ObjectsRenderer`
   と共有）。開始時の持ち主は参照が変わらないので、その箱の経路はドラッグ 1 回につき 1 度しか引かない。
   それ以外のコネクターは、まず経路を引かずに求まる外接範囲（`calcConnectorExtentBound`。端点・保存
   された頂点・持ち主の箱をルーターのマージン分広げ、ラベルの届く範囲を足したもの）で判定し、それが
   画面にかかるものだけ経路を引いて正確な箱を求める。画面外へ伸びるコネクターは、持ち主をドラッグ
   しても経路を引かない。
+- カリングは箱を、キャンバスと同じ寿命のインデックス（`controllers/hooks/utils/visibilityIndex.ts`）に
+  持ち続ける。ドラッグのフレームでは、コピーオンライトの objects から変わった id が分かるので
+  （`collectCowChangedKeys`）、その id と、それらや `movePreview` に載った図形に付いたコネクターの箱だけを
+  計算し直す。パンとズームで計算し直すのは、控えめな箱が画面にかかったコネクターだけ。それ以外の編集は
+  普通のレコードで届くので、変わった id は、インデックスの持つオブジェクトと比べて見つける。文書を
+  たどり直すのは、木が変わったとき（`rootIds`、グループの子、オブジェクトの消滅や種類の変化）だけ。
 - 各 id の要素は、組み立ての材料が変わらない間は同じオブジェクトを返す（`useElementReuse`）。React は
   そのフレームで変わらなかったオブジェクトのラッパーと境界を丸ごと飛ばす。
 - 前提は `moveByDelta` が描画の純粋な平行移動であること（`MoveByDeltaFunction` 参照）。ドロップは
@@ -147,7 +153,7 @@ foreignObject に `display="none"` を付ける。テキストオーバーレイ
 
 枠の上にある auto のラベルは、その枠の塗りの上にも描き、ページ色で浮かずに枠に馴染ませる。枠に数えるのは
 `labelBackdrop` を宣言した型（container・awsGroup）だけ。`resolveLabelBackdrops`
-（`controllers/utils/resolveLabelBackdrops.ts`）が描画順に図形を舐め、各ラベルの箱の中心点が、それより前に
+（`controllers/hooks/utils/resolveLabelBackdrops.ts`）が描画順に図形を舐め、各ラベルの箱の中心点が、それより前に
 描かれた枠の塗る領域に入っているかを見る（領域の辺の上は内側に数える）。`<Canvas>` は描くものが変わるたびに、ドラッグの各フレームも含めてこれを求め直す（`useLabelBackdropStore`）。結果は
 ストアに入れ、各ラベルは持ち主の id で自分の分だけを購読する（`rendering/objects/LabelBackdropStoreContext.ts`・
 `useLabelBackdropLayers`）。ラベルはページ色を塗り、その上に、中心点が入っている領域ごとに箱全体の矩形を
@@ -172,7 +178,7 @@ SVG presentation 属性では解決されないため、stroke / fill / arrow �
   `fillAlpha` / `strokeAlpha` という prop 名で渡し、CSS の `fill-opacity` / `stroke-opacity` として
   補間する（CSS プロパティと別名なのは、SVG 属性として妥当な prop を emotion が要素へも書き出す
   ため）。これで 1 要素の塗りが CSS と属性に割れることはない。塗りの両半分は 1 箇所
-  （`rendering/objects/utils/shapePaint.ts`。`unstable` 経由でプラグインへも再エクスポート）に書く。
+  （`rendering/objects/utils/shapePaint.ts`。`@jiscribe/canvas` からプラグインへも公開）に書く。
 - 矢尻は `<marker>` ではなく独立した要素で、線の `strokeOpacity` を要素の `opacity` として受け取る
   （styled 側の prop 名は同じ理由で `alpha`）。
   塗りつぶしの矢尻（線色を `fill` に塗る）も中抜きの矢尻（`stroke` に塗る）も、この 1 つのルールで

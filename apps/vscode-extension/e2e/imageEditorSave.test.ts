@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 
-import { PNG_SOURCE_KEYWORD, readPngTextChunk } from "@jiscribe/doc/png-source";
-import { extractCanvasSourceFromSvgText } from "@jiscribe/doc/svg-source";
+import {
+	extractCanvasSourceFromSvgText,
+	PNG_SOURCE_KEYWORD,
+	readPngTextChunk,
+} from "@jiscribe/doc";
 import * as vscode from "vscode";
 
 import {

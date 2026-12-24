@@ -89,6 +89,15 @@ export type ExtensionToWebviewMessage =
 			 * the text editor; the image editor has no document version and omits it.
 			 */
 			version?: number;
+			/**
+			 * Whether the document is a read-only stand-in for a file (a side of a
+			 * git diff and the like, see isReadOnlyDocumentScheme), so the Webview
+			 * shows it view-only. Fixed by the document's URI, so every update of
+			 * one document carries the same value; sent with each anyway, so a
+			 * Webview rebuilt after its tab hid learns it from the update its
+			 * "ready" asks for.
+			 */
+			isReadOnlyDocument: boolean;
 	  }
 	/**
 	 * On saving `.jis.png` / `.jis.svg`, requests the current canvas image

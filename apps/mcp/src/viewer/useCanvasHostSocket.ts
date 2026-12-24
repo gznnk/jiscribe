@@ -16,6 +16,7 @@ import type {
 	ViewerOp,
 } from "../shared/canvasHostProtocol";
 import {
+	DRAWER_VIEWER_QUERY,
 	HEADLESS_VIEWER_QUERY,
 	isCanvasHostServerMessage,
 } from "../shared/canvasHostProtocol";
@@ -44,7 +45,10 @@ const HEADLESS_GIVE_UP_MS = 15_000;
 
 /** What a handleOpRequest is answered with: an ai-tools outcome, or an export's */
 export type ViewerOpOutcome = AiCanvasOpOutcome & {
-	/** The exported file's bytes (base64), present only for a successful exportImage */
+	/**
+	 * The exported file's bytes (base64), present only for a successful
+	 * exportImage or drawDoc
+	 */
 	exportedImageBase64?: string;
 };
 
@@ -55,6 +59,11 @@ export type CanvasHostSocketOptions = {
 	 * decides whether an unreachable host ends in the window closing itself
 	 */
 	isHeadlessWindow: boolean;
+	/**
+	 * Whether this window is the drawer. It goes on the socket URL beside the
+	 * headless query, for the host to keep it apart from the viewers
+	 */
+	isDrawerWindow: boolean;
 	/**
 	 * An openCanvas or docChanged frame: the document to draw — its file and the
 	 * token of the host that sent it, which is what the write back has to quote —
@@ -70,6 +79,12 @@ export type CanvasHostSocketOptions = {
 	 * it, and the reason the host gave
 	 */
 	onDocError: (identity: DocIdentity, message: string) => void;
+	/**
+	 * Whether the host shows the file view-only, from every openCanvas, docChanged
+	 * and docError (false when the frame carries none). Apart from onDocFrame, so
+	 * that a frame dropped there as this window's own echo still carries it
+	 */
+	onViewOnly: (isViewOnly: boolean) => void;
 	/** A request to close this window. Nothing is sent back */
 	onCloseViewer: () => void;
 	/**
@@ -167,7 +182,11 @@ export function useCanvasHostSocket(
 	);
 
 	useEffect(() => {
-		const { isHeadlessWindow } = optionsRef.current;
+		const { isHeadlessWindow, isDrawerWindow } = optionsRef.current;
+		// The queries go on the socket as well as the page: they are how the host
+		// tells a window nobody can see, and the drawer, from one a person is
+		// looking at
+		const windowKindQuery = `${isHeadlessWindow ? `&${HEADLESS_VIEWER_QUERY}` : ""}${isDrawerWindow ? `&${DRAWER_VIEWER_QUERY}` : ""}`;
 		let isDisposed = false;
 		let reconnectDelayMs = RECONNECT_BASE_DELAY_MS;
 		let reconnectTimer: number | null = null;
@@ -227,10 +246,8 @@ export function useCanvasHostSocket(
 			}
 			setHostSession(session);
 			const sessionToken = session.token;
-			// The headless query goes on the socket as well as the page: it is how the
-			// host tells a window nobody can see from one a person is looking at
 			const openedSocket = new WebSocket(
-				`${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/ws?${SESSION_TOKEN_QUERY_PARAM}=${encodeURIComponent(sessionToken)}${isHeadlessWindow ? `&${HEADLESS_VIEWER_QUERY}` : ""}`,
+				`${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/ws?${SESSION_TOKEN_QUERY_PARAM}=${encodeURIComponent(sessionToken)}${windowKindQuery}`,
 			);
 			connectionRef.current = { socket: openedSocket, sessionToken };
 
@@ -256,6 +273,7 @@ export function useCanvasHostSocket(
 				switch (frame.type) {
 					case "openCanvas":
 					case "docChanged":
+						handlers.onViewOnly(frame.viewOnly ?? false);
 						handlers.onDocFrame(
 							{ sessionToken, relPath: frame.relPath },
 							frame.docText,
@@ -263,6 +281,7 @@ export function useCanvasHostSocket(
 						);
 						break;
 					case "docError":
+						handlers.onViewOnly(frame.viewOnly ?? false);
 						handlers.onDocError(
 							{ sessionToken, relPath: frame.relPath },
 							frame.message,

@@ -3,7 +3,7 @@ import type {
 	SelectionControlContext,
 	SelectionControlEvent,
 	SelectionControlResult,
-} from "@jiscribe/canvas";
+} from "@jiscribe/canvas-sdk";
 import { TEXT_SLOT_PART_KIND } from "@jiscribe/canvas-sdk";
 
 import { collectTableCellRange } from "../../grid/collectTableCellRange";

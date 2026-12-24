@@ -1,4 +1,4 @@
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
+import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc";
 import type { Dimensions, Rect } from "@jiscribe/geometry";
 import { describe, it, expect, vi } from "vitest";
 

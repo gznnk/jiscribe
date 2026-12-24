@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
 import type { CanvasSidebarsState } from "../../CanvasTypes";
-import type { ChromeSidebarsState } from "../../utils/sidebarsState";
+import type { ChromeSidebarsState } from "../../utils/uiState/sidebarsState";
 import { useNotifySidebarsChange } from "../useNotifySidebarsChange";
 
 /**

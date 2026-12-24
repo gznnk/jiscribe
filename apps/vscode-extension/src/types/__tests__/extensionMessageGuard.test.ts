@@ -5,11 +5,27 @@ import type { ExtensionToWebviewMessage } from "../messages";
 
 /** One well-formed message per variant of the union. */
 const validMessages: ExtensionToWebviewMessage[] = [
-	{ type: "update", data: '{"objects":[]}' },
-	{ type: "update", data: "" },
-	{ type: "update", data: '{"objects":[]}', docType: "png" },
-	{ type: "update", data: '{"objects":[]}', version: 0 },
-	{ type: "update", data: '{"objects":[]}', version: 7 },
+	{ type: "update", data: '{"objects":[]}', isReadOnlyDocument: false },
+	{ type: "update", data: "", isReadOnlyDocument: false },
+	{
+		type: "update",
+		data: '{"objects":[]}',
+		docType: "png",
+		isReadOnlyDocument: false,
+	},
+	{
+		type: "update",
+		data: '{"objects":[]}',
+		version: 0,
+		isReadOnlyDocument: false,
+	},
+	{
+		type: "update",
+		data: '{"objects":[]}',
+		version: 7,
+		isReadOnlyDocument: false,
+	},
+	{ type: "update", data: '{"objects":[]}', isReadOnlyDocument: true },
 	{ type: "requestImageExport", requestId: 1, format: "png" },
 	{ type: "requestImageExport", requestId: 2, format: "svg" },
 	{
@@ -39,6 +55,7 @@ describe("isExtensionToWebviewMessage", () => {
 			isExtensionToWebviewMessage({
 				type: "update",
 				data: "{}",
+				isReadOnlyDocument: false,
 				unexpected: 1,
 			}),
 		).toBe(true);
@@ -67,23 +84,50 @@ describe("isExtensionToWebviewMessage", () => {
 
 	it("rejects an update whose data is not a string", () => {
 		expect(isExtensionToWebviewMessage({ type: "update" })).toBe(false);
-		expect(isExtensionToWebviewMessage({ type: "update", data: 42 })).toBe(
-			false,
-		);
-		expect(isExtensionToWebviewMessage({ type: "update", data: null })).toBe(
-			false,
-		);
+		expect(
+			isExtensionToWebviewMessage({
+				type: "update",
+				data: 42,
+				isReadOnlyDocument: false,
+			}),
+		).toBe(false);
+		expect(
+			isExtensionToWebviewMessage({
+				type: "update",
+				data: null,
+				isReadOnlyDocument: false,
+			}),
+		).toBe(false);
 	});
 
 	it("rejects an update whose version is present but not a number", () => {
 		expect(
-			isExtensionToWebviewMessage({ type: "update", data: "{}", version: "4" }),
+			isExtensionToWebviewMessage({
+				type: "update",
+				data: "{}",
+				version: "4",
+				isReadOnlyDocument: false,
+			}),
 		).toBe(false);
 		expect(
 			isExtensionToWebviewMessage({
 				type: "update",
 				data: "{}",
 				version: null,
+				isReadOnlyDocument: false,
+			}),
+		).toBe(false);
+	});
+
+	it("rejects an update whose isReadOnlyDocument is missing or not a boolean", () => {
+		expect(isExtensionToWebviewMessage({ type: "update", data: "{}" })).toBe(
+			false,
+		);
+		expect(
+			isExtensionToWebviewMessage({
+				type: "update",
+				data: "{}",
+				isReadOnlyDocument: "true",
 			}),
 		).toBe(false);
 	});

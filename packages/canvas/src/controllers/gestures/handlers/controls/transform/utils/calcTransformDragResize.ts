@@ -1,6 +1,6 @@
-import { isTransform } from "@jiscribe/geometry";
-
+import { RESIZE_ANCHOR_GEOMETRIES } from "./calcAnchorResize";
 import { DEFAULT_LOCK_ASPECT_RATIO } from "../../../../../../states/objects/base/TransformState";
+import { readTransformedFrame } from "../../../../../../states/objects/utils/readTransformedFrame";
 import type {
 	ResizedAxes,
 	ResizeHeldEdge,
@@ -11,7 +11,6 @@ import type {
 } from "../../../../../CanvasTypes";
 import type { CanvasEvent } from "../../../../registry/GestureHandlerTypes";
 import type { TransformAnchorType } from "../TransformAnchorType";
-import { RESIZE_ANCHOR_GEOMETRIES } from "./calcAnchorResize";
 
 /**
  * What a resize has to say about itself before it starts: only the modifier that
@@ -94,7 +93,7 @@ export const calcResizedAxes = (
  * @param state - The state the resize starts from; its selection names the frame
  * @param event - The dragStart, read only for Shift (calcResizedAxes)
  * @param anchorType - The handle being dragged
- * @returns null for `"rotation"`, and for a selection with no transformed frame to resize
+ * @returns null for `"rotation"`, and for a selection with no frame to resize; a frame of a type without `turnAndFlip` is stated unturned (readTransformedFrame)
  */
 export const calcTransformDragResize = (
 	state: CanvasControllerState,
@@ -102,11 +101,12 @@ export const calcTransformDragResize = (
 	anchorType: TransformAnchorType,
 ): TransformDragResize | null => {
 	const axes = calcResizedAxes(state, event, anchorType);
-	const frame =
+	const target =
 		state.selection.objectIds.length > 1
 			? state.multiSelectGroup
 			: state.objects[state.selection.objectIds[0]];
-	if (axes === null || !isTransform(frame)) {
+	const frame = target ? readTransformedFrame(target) : null;
+	if (axes === null || frame === null) {
 		return null;
 	}
 	return {

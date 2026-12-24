@@ -11,7 +11,8 @@ import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { ImageFeatures } from "../model/objects/primitives/ImageDoc";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
-import { getObjectBounds } from "../rules/geometry/objectBounds";
+import { getObjectOccupiedBounds } from "../rules/geometry/objectOccupiedBounds";
+import { roundDocRect } from "../rules/rounding/roundDocNumbers";
 import { readChildren } from "../rules/tree/readChildren";
 
 /**
@@ -42,7 +43,10 @@ export type ObjectSummary = {
 	id: string;
 	/** Its type name, as `addObject` takes it. */
 	type: string;
-	/** Its bounding box, or null for a type that cannot be measured. */
+	/**
+	 * The box it occupies as drawn, as `getObjectBounds` reports it (rotation included,
+	 * rounded alike), or null for a type that cannot be measured.
+	 */
 	bounds: Rect | null;
 	/**
 	 * The object holding it directly — a group, or another type holding children
@@ -55,7 +59,8 @@ export type ObjectSummary = {
 	 * Present when the type is not one this instance knows. Such an object is kept in the
 	 * document exactly as written (`OpaqueObjectDoc`): it can be restacked, grouped and
 	 * deleted, but nothing inside it is read or edited, so `text` is null and `bounds` is
-	 * read from `x` / `y` / `width` / `height` alone, null unless all four are numbers.
+	 * read from `x` / `y` / `width` / `height` alone (no rotation applied), null unless all
+	 * four are numbers.
 	 */
 	unknownType?: true;
 };
@@ -70,6 +75,10 @@ const readOpaqueObjectBounds = (object: ObjectRecord): Rect | null =>
 		? { x: object.x, y: object.y, width: object.width, height: object.height }
 		: null;
 
+/** The box a summary reports, rounded as the doc's own coordinates are. */
+const roundReportedBounds = (bounds: Rect | null): Rect | null =>
+	bounds === null ? null : roundDocRect(bounds);
+
 /** What {@link listObjects} reports about one object. */
 const summarizeObject = (
 	object: ObjectRecord,
@@ -80,14 +89,16 @@ const summarizeObject = (
 		? {
 				id: object.id,
 				type: object.type,
-				bounds: getObjectBounds(object, definitions),
+				bounds: roundReportedBounds(
+					getObjectOccupiedBounds(object, definitions),
+				),
 				parentId,
 				text: readObjectText(object, definitions),
 			}
 		: {
 				id: object.id,
 				type: object.type,
-				bounds: readOpaqueObjectBounds(object),
+				bounds: roundReportedBounds(readOpaqueObjectBounds(object)),
 				parentId,
 				text: null,
 				unknownType: true,
@@ -117,7 +128,7 @@ const summarizeObjects = (
  * a summary being smaller than the doc it stands for by an order of magnitude.
  *
  * @param doc - Searched but not modified
- * @param definitions - Type table `features.geometry` and `features.text` are read from
+ * @param definitions - Type table `features.geometry`, `features.transform` and `features.text` are read from
  * @returns One summary per object, in drawing order: `doc.root` back to front, with each
  *   object's children between it and its next sibling
  */
@@ -133,7 +144,7 @@ export type ObjectFilter = {
 	type?: string | readonly string[];
 	/** Keep objects whose text contains this, matched case-insensitively. */
 	text?: string;
-	/** Keep objects whose bounding box sits entirely inside this rect. */
+	/** Keep objects whose reported box (`ObjectSummary.bounds`) sits entirely inside this rect. */
 	within?: Rect;
 	/** Keep only the direct children of this group. */
 	inGroup?: string;
@@ -183,10 +194,11 @@ const matchesFilter = (
  * @param doc - Searched but not modified
  * @param filter - The conditions to meet. `within` keeps only what sits **entirely** inside
  *   the rect, edges touching included — it is containment and not intersection, so a shape
- *   straddling the edge is left out. `text` is matched as a substring, case-insensitively,
+ *   straddling the edge is left out. It tests the box the summary reports, which for a
+ *   turned object is the one around its turned frame. `text` is matched as a substring, case-insensitively,
  *   against the same characters `getText` returns. `inGroup` keeps the group's direct
  *   children only, its grandchildren being children of the group between
- * @param definitions - Type table `features.geometry` and `features.text` are read from
+ * @param definitions - Type table `features.geometry`, `features.transform` and `features.text` are read from
  * @returns The matching summaries, in the drawing order {@link listObjects} lists them in;
  *   empty when nothing matches
  * @throws {@link DocOperationError} when `inGroup` names an id the document does not hold,

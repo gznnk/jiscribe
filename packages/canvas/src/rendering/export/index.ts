@@ -12,5 +12,5 @@ export { embedCanvasSource, extractCanvasSource } from "./canvasSourceMetadata";
 export {
 	embedCanvasSourceInPng,
 	extractCanvasSourceFromPng,
-} from "@jiscribe/doc/file/pngCanvasSource";
+} from "@jiscribe/doc";
 export { downloadBlob } from "./downloadBlob";

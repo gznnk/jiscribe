@@ -4,7 +4,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createDocImageResolver } from "../viewer/resolveDocImage";
+import {
+	createDocImageResolver,
+	createDrawGrantImageResolver,
+} from "../viewer/resolveDocImage";
 
 /** Every URL the resolver asked for, in order */
 let requestedUrls: string[];
@@ -80,5 +83,28 @@ describe("createDocImageResolver", () => {
 		await expect(resolveImage("images/missing.png")).rejects.toThrow(
 			/images\/missing\.png/,
 		);
+	});
+});
+
+describe("createDrawGrantImageResolver", () => {
+	it("reads the image relative to the drawn image's directory, carrying the grant", async () => {
+		stubFetch(new Response("png-bytes", { status: 200 }));
+		const resolveImage = createDrawGrantImageResolver("grant-1");
+
+		await resolveImage("images/logo.png");
+
+		expect(requestedUrls).toEqual([
+			`/api/file?path=${encodeURIComponent("images/logo.png")}&draw=grant-1`,
+		]);
+	});
+
+	it("rejects an escape through .. without asking the host", async () => {
+		stubFetch(new Response("png-bytes", { status: 200 }));
+		const resolveImage = createDrawGrantImageResolver("grant-1");
+
+		await expect(resolveImage("../secret.png")).rejects.toThrow(
+			/relative to the diagram's own directory/,
+		);
+		expect(requestedUrls).toEqual([]);
 	});
 });

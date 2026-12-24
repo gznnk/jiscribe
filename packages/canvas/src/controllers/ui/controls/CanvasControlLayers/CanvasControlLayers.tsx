@@ -1,5 +1,6 @@
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
+import { readDrawPath } from "../../../utils/uiState/readDrawPath";
 import { AxisLockGuide } from "../../feedback/AxisLockGuide";
 import { DragGhost } from "../../feedback/DragGhost";
 import { DrawingPreviewOverlay } from "../../feedback/DrawingPreviewOverlay";
@@ -32,11 +33,21 @@ export const CanvasControlLayers = ({
 	canvasState,
 	draftObjects,
 }: CanvasControlLayersProps) => {
-	const { selection, objects, multiSelectGroup, mode, drag } = canvasState;
+	const {
+		selection,
+		objects,
+		multiSelectGroup,
+		selectionPolyRotation,
+		mode,
+		drag,
+	} = canvasState;
 	const zoom = canvasState.viewport.zoom;
 	const isTextEditing = mode.kind === "textEdit";
 	const selectionDragKind = readSelectionDragKind(drag);
 	const connectorDraft = drag?.kind === "connector" ? drag.draft : null;
+	const isVertexDragging = drag?.kind === "vertex";
+	const drawPath = readDrawPath(canvasState);
+	const pathPreview = drawPath === null ? null : canvasState.pathPreview;
 	const selectionControlsProps = {
 		selection,
 		objects,
@@ -60,6 +71,7 @@ export const CanvasControlLayers = ({
 				objects={draftObjects}
 				multiSelectGroup={multiSelectGroup}
 				isTextEditing={isTextEditing}
+				zoom={zoom}
 			/>
 			<SelectionControlsLayer
 				layer="belowHandles"
@@ -77,6 +89,13 @@ export const CanvasControlLayers = ({
 				zoom={zoom}
 				isTextEditing={isTextEditing}
 				selectionDragKind={selectionDragKind}
+				selectionPolyRotation={selectionPolyRotation}
+				isVertexDragging={isVertexDragging}
+				transformDragAllowedSelectionTransforms={
+					drag?.kind === "transform"
+						? drag.startSnapshot.allowedSelectionTransforms
+						: null
+				}
 			/>
 			<ConnectionAnchorsLayer
 				selectedIds={selection.objectIds}
@@ -100,11 +119,24 @@ export const CanvasControlLayers = ({
 			<DrawingPreviewOverlay
 				preset={mode.kind === "draw" ? mode.preset : null}
 				rect={drag?.kind === "draw" ? drag.rect : null}
+				path={drawPath}
+				pathPreview={pathPreview}
+				zoom={zoom}
 			/>
-			<MarqueeRect rect={drag?.kind === "marquee" ? drag.rect : null} />
-			<SnapGuides snapFeedback={drag?.snapFeedback ?? null} zoom={zoom} />
+			<MarqueeRect
+				rect={drag?.kind === "marquee" ? drag.rect : null}
+				zoom={zoom}
+			/>
+			{/* A drag's guides, or with none, the rubber band's: the drag that
+			    places a path's vertex is inert and writes none of its own */}
+			<SnapGuides
+				snapFeedback={drag?.snapFeedback ?? pathPreview?.snapFeedback ?? null}
+				zoom={zoom}
+			/>
 			<AxisLockGuide
-				axisLockFeedback={drag?.axisLockFeedback ?? null}
+				axisLockFeedback={
+					drag?.axisLockFeedback ?? pathPreview?.axisLockFeedback ?? null
+				}
 				viewport={canvasState.viewport}
 			/>
 		</>

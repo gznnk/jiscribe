@@ -1,4 +1,4 @@
-import type { ObjectMapperType } from "@jiscribe/canvas";
+import type { ObjectMapperType } from "@jiscribe/canvas-sdk";
 import {
 	mapTransformDocToState,
 	mapTransformStateToDoc,
@@ -8,9 +8,10 @@ import {
 	collectStyleKeys,
 	roundDocCoordinate,
 	roundDocSize,
+	isEmptyRichText,
+	TEXT_SLOT_STYLE_KEYS,
 } from "@jiscribe/canvas-sdk/doc";
-import { isEmptyRichText, TEXT_SLOT_STYLE_KEYS } from "@jiscribe/doc";
-import type { RichText, TextSlot } from "@jiscribe/doc";
+import type { RichText, TextSlot } from "@jiscribe/canvas-sdk/doc";
 import {
 	calcFrameCenterFromTopLeft,
 	calcFrameKeyPoint,
@@ -109,7 +110,7 @@ export const erEntityToState: ObjectMapperType<
 	ErEntityState
 >["toState"] = (doc) => {
 	const layoutInput = readErEntityDocLayoutInput(doc);
-	const transform = mapTransformDocToState(doc);
+	const transform = mapTransformDocToState(doc, ErEntityFeatures);
 	const layout = readCachedErEntityLayout(layoutInput);
 	const { width, height } = layout;
 	// The doc's (x, y) is the drawn top-left. Left unrounded: rounding both
@@ -156,7 +157,7 @@ export const erEntityToDoc: ObjectMapperType<
 	return {
 		...ObjectMapper.toDoc(state),
 		...pickPassthrough(state),
-		...mapTransformStateToDoc(state),
+		...mapTransformStateToDoc(state, ErEntityFeatures),
 		type: ErEntityFeatures.type,
 		// Rounded for the reason TableMapper gives: the transform makes the round
 		// trip exact only to a float epsilon, and the doc is compared as an exact value.

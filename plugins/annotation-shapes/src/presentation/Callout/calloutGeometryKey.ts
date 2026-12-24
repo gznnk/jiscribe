@@ -1,7 +1,7 @@
 import type {
 	ObjectGeometryKeyCalculator,
 	ObjectState,
-} from "@jiscribe/canvas";
+} from "@jiscribe/canvas-sdk";
 
 import { resolveCalloutTail } from "../../schema/callout/CalloutDoc";
 import type { CalloutState } from "../../state/callout/CalloutState";

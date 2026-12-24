@@ -1,10 +1,5 @@
-import {
-	CONNECTOR_LABEL_DEFAULTS,
-	type ConnectorLabel,
-} from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import { calcTextBlockSize } from "@jiscribe/doc/rules/text/block/calcTextBlockSize";
-import type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
+import type { RichText, TextMeasureFont, ConnectorLabel } from "@jiscribe/doc";
+import { CONNECTOR_LABEL_DEFAULTS, calcTextBlockSize } from "@jiscribe/doc";
 import type { Point, Rect } from "@jiscribe/geometry";
 
 import { calcConnectorLabelAnchor } from "./calcConnectorLabelAnchor";

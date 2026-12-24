@@ -39,8 +39,9 @@ const VIEWER_URL_PATTERN = /viewer: (\S+)/;
 const HOST_STOP_TIMEOUT_MS = 10_000;
 
 /**
- * Waits until the toolbar names this file. It is the one place the viewer says
- * which file it is drawing, so reaching it also means the document frame arrived.
+ * Waits until the toolbar (or, while view-only, the bar above the canvas) names
+ * this file. It is the one place the viewer says which file it is drawing, so
+ * reaching it also means the document frame arrived.
  *
  * @param page The viewer page
  * @param fileName The file's base name, which is all the label draws (the whole

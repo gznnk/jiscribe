@@ -1,5 +1,7 @@
+import type { CanvasDoc } from "@jiscribe/doc";
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { parseViewBox } from "./cdpTouch";
 import {
 	selectors,
 	type AnchorId,
@@ -24,6 +26,22 @@ export type ObjectSnapshot = {
 	fill: string | null;
 	stroke: string | null;
 };
+
+/** The canvas viewBox as numbers, in world units. */
+export type ViewBox = {
+	minX: number;
+	minY: number;
+	/** Visible world width; shrinks as the view zooms in. */
+	width: number;
+	/** Visible world height; shrinks as the view zooms in. */
+	height: number;
+};
+
+/** Gap between the two viewBox reads that count the view as at rest (milliseconds). */
+const VIEW_SETTLE_INTERVAL_MS = 150;
+
+/** How long a fling may take to come to rest before the wait fails (milliseconds). */
+const VIEW_SETTLE_TIMEOUT_MS = 10_000;
 
 /**
  * Dragging within 20px of a viewport edge triggers canvas auto-scroll
@@ -70,7 +88,8 @@ export class CanvasDriver {
 	 * chrome by clicking the DOM itself and then converts reads the old origin.
 	 * Open and close the sidebars through openStencilLibrary(),
 	 * closeStencilLibrary(), openPropertyPanel(), closePropertyPanel(),
-	 * toggleSidebars() or collapseSidebars(), which re-measure.
+	 * toggleSidebars() or collapseSidebars(), and enter and leave preview
+	 * through enterPreview() or exitPreview(), which re-measure.
 	 *
 	 * Coordinates from boundingBox() are screen coordinates — pass them through toContent()
 	 * before handing them to the driver.
@@ -567,6 +586,48 @@ export class CanvasDriver {
 		});
 	}
 
+	/**
+	 * The SVG the host's imperative handle exports (`export.toSvgString`): the
+	 * drawing, the `<title>` it opens with, and the `.jis` source it embeds.
+	 */
+	async exportedSvgText(): Promise<string> {
+		const svgText = await this.page.evaluate(() => {
+			const handle = (
+				window as unknown as {
+					__canvasHandle?: {
+						export: { toSvgString(): Promise<string | null> };
+					} | null;
+				}
+			).__canvasHandle;
+			if (!handle) {
+				throw new Error("__canvasHandle is not published by this page");
+			}
+			return handle.export.toSvgString();
+		});
+		if (svgText === null) {
+			throw new Error("the canvas is not mounted");
+		}
+		return svgText;
+	}
+
+	/**
+	 * The document as the canvas would save it, read back out of the `.jis` source
+	 * an SVG export embeds — the same state-to-document conversion a save goes
+	 * through.
+	 */
+	async savedDoc(): Promise<CanvasDoc> {
+		// Loaded here rather than at the top: every suite's workers read this file,
+		// and the package root would bring the parser and the ops along with it.
+		const { extractCanvasSourceFromSvgText } = await import("@jiscribe/doc");
+		const sourceText = extractCanvasSourceFromSvgText(
+			await this.exportedSvgText(),
+		);
+		if (sourceText === null) {
+			throw new Error("the export embeds no source");
+		}
+		return JSON.parse(sourceText) as CanvasDoc;
+	}
+
 	/** Whether a specific control is shown; the descriptor is "<data-id>/<data-action or data-part>". */
 	async isControlVisible(controlDescriptor: string): Promise<boolean> {
 		return (await this.visibleControlIds()).includes(controlDescriptor);
@@ -834,6 +895,57 @@ export class CanvasDriver {
 	}
 
 	/**
+	 * Press the toolbar's preview toggle and wait for the preview's exit to show.
+	 * Entering hides the full-width toolbar and both sidebars, so the origin
+	 * moves while the drawing stays put on screen.
+	 *
+	 * @returns A map from a content point taken before entering to the content
+	 *   point of the same spot on the drawing after, as
+	 *   openPropertyPanelWithContentShift returns
+	 */
+	async enterPreview(): Promise<
+		(point: { x: number; y: number }) => { x: number; y: number }
+	> {
+		return this.togglePreviewWithContentShift(true);
+	}
+
+	/**
+	 * Press the preview's exit and wait for it to go and the toolbar's toggle to
+	 * show unpressed again; the counterpart of enterPreview(). Escape leaves too
+	 * (pressEscape), without re-measuring.
+	 *
+	 * @returns The same kind of map as enterPreview(), for the chrome coming back
+	 */
+	async exitPreview(): Promise<
+		(point: { x: number; y: number }) => { x: number; y: number }
+	> {
+		return this.togglePreviewWithContentShift(false);
+	}
+
+	private async togglePreviewWithContentShift(
+		isEntering: boolean,
+	): Promise<(point: { x: number; y: number }) => { x: number; y: number }> {
+		await this.measureOrigin();
+		const originBefore = { x: this.originX, y: this.originY };
+		const previewToggle = this.page.locator(selectors.previewToggle);
+		const previewExit = this.page.locator(selectors.previewExit);
+		if (isEntering) {
+			await previewToggle.click();
+			await expect(previewExit).toBeVisible();
+		} else {
+			await previewExit.click();
+			await expect(previewExit).toHaveCount(0);
+			await expect(previewToggle).toHaveAttribute("aria-pressed", "false");
+		}
+		await this.measureOrigin();
+		const shift = {
+			x: originBefore.x - this.originX,
+			y: originBefore.y - this.originY,
+		};
+		return (point) => ({ x: point.x + shift.x, y: point.y + shift.y });
+	}
+
+	/**
 	 * Close the properties sidebar from its own close button, which unmounts it; the
 	 * counterpart of openPropertyPanel, re-measuring the origin the same way. The
 	 * chrome stays expanded (see collapseSidebars).
@@ -845,9 +957,10 @@ export class CanvasDriver {
 	}
 
 	/**
-	 * Whether a shape is armed to be drawn, read off the canvas cursor (crosshair while armed,
-	 * grab otherwise). It is the canvas that is watched rather than the button that armed it,
-	 * because a stencil item can unmount on the pointerup that picks it.
+	 * Whether a shape is armed to be drawn, read off the canvas cursor (crosshair while armed).
+	 * False while Space is held, whose grab outranks the crosshair. It is the canvas that is
+	 * watched rather than the button that armed it, because a stencil item can unmount on the
+	 * pointerup that picks it.
 	 */
 	async isDrawingMode(): Promise<boolean> {
 		const cursor = await this.page
@@ -1840,5 +1953,41 @@ export class CanvasDriver {
 			}
 			return canvas?.getAttribute("viewBox") ?? null;
 		});
+	}
+
+	/**
+	 * {@link getViewBox}, parsed.
+	 *
+	 * @throws When no canvas svg is on the page
+	 */
+	async readViewBox(): Promise<ViewBox> {
+		const [minX, minY, width, height] = parseViewBox(await this.getViewBox());
+		return { minX, minY, width, height };
+	}
+
+	/**
+	 * Waits until two viewBox reads {@link VIEW_SETTLE_INTERVAL_MS} apart agree,
+	 * i.e. a fling has come to rest, failing after
+	 * {@link VIEW_SETTLE_TIMEOUT_MS}. When nothing is moving yet it passes on
+	 * the first pair of reads, so a caller expecting a fling to start lets its
+	 * first frame run before calling (see `flushFrames`).
+	 *
+	 * @returns The viewBox the view came to rest on
+	 */
+	async waitForViewToSettle(): Promise<ViewBox> {
+		await expect
+			.poll(
+				async () => {
+					const first = await this.getViewBox();
+					await this.page.waitForTimeout(VIEW_SETTLE_INTERVAL_MS);
+					return (await this.getViewBox()) === first;
+				},
+				{
+					timeout: VIEW_SETTLE_TIMEOUT_MS,
+					message: "the view comes to rest",
+				},
+			)
+			.toBe(true);
+		return this.readViewBox();
 	}
 }

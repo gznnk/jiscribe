@@ -2,7 +2,7 @@ import { memo } from "react";
 
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";
 import { commandAction } from "../../../../gestures/handlers/menu/utils/menuActions";
-import { getSelectedDrawnRouting } from "../../../../utils/getSelectedDrawnRouting";
+import { getSelectedDrawnRouting } from "../../../../selection/readers/getSelectedDrawnRouting";
 import { listRoutingOptions } from "../../ObjectMenu/items/RoutingMenu/routingOptions";
 import { PropertyRow } from "../common/PropertyRow";
 import { PropertySegmentedControl } from "../common/PropertySegmentedControl";

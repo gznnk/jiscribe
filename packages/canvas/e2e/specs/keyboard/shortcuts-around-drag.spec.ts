@@ -15,6 +15,9 @@ import { selectors } from "../../support/selectors";
  *   processed on the next animation frame while a key is handled at once, so the
  *   shortcut has to drain the pending release first instead of being refused as if
  *   the drag were still under way.
+ * - Pressed while the button is held short of the drag threshold, they are refused
+ *   as well, so the press cannot go on to drag a state they changed; pressed in the
+ *   frame of that press's release, they are applied.
  *
  * Paste is left out of the mid-drag set: its clipboard read is async, so whether
  * the refusal or the release reaches the reducer first is not under the test's
@@ -223,5 +226,73 @@ test.describe("keyboard: shortcuts around a drag", () => {
 		expect(await canvas.objectById(id).getAttribute("transform")).toBe(
 			MOVED_TRANSFORM,
 		);
+	});
+
+	test("refuses Delete, Ctrl+D, an arrow nudge and Enter while the button is held short of a drag", async ({
+		canvas,
+	}) => {
+		// drawShape leaves the rect selected without a click that a press at the
+		// grab point could pair with into a double click.
+		const id = await canvas.drawShape("Rectangle", RECT_FROM, RECT_TO);
+		const grabScreen = canvas.toScreen(GRAB_FROM);
+		await canvas.page.mouse.move(grabScreen.x, grabScreen.y);
+		await canvas.page.mouse.down();
+		try {
+			await waitTwoFrames(canvas.page);
+			await canvas.page.keyboard.press("Delete");
+			await canvas.page.keyboard.press("Control+d");
+			await canvas.page.keyboard.press("ArrowRight");
+			await canvas.page.keyboard.press("Enter");
+			await waitTwoFrames(canvas.page);
+		} finally {
+			await canvas.page.mouse.up();
+		}
+		await waitTwoFrames(canvas.page);
+
+		expect(
+			(await canvas.captureObjects()).map((obj) => obj.id),
+			"neither deleted nor duplicated",
+		).toEqual([id]);
+		expect(await canvas.objectById(id).getAttribute("transform")).toBe(
+			RECT_CENTER_TRANSFORM,
+		);
+		await expect(canvas.page.locator(selectors.textEditor)).toHaveCount(0);
+
+		// Drawing is the only entry: one undo empties the canvas and the history.
+		await canvas.undo();
+		await expect
+			.poll(async () => (await canvas.captureObjects()).length)
+			.toBe(0);
+		await expect(canvas.page.locator(undoButton)).toBeDisabled();
+	});
+
+	test("applies Delete pressed in the same frame as a press's release", async ({
+		canvas,
+	}) => {
+		const id = await canvas.drawShape("Rectangle", RECT_FROM, RECT_TO);
+		const grabScreen = canvas.toScreen(GRAB_FROM);
+		await canvas.page.mouse.move(grabScreen.x, grabScreen.y);
+		await canvas.page.mouse.down();
+		let heldAtKeydown = -1;
+		try {
+			// Let the press run, so the release is the batch left waiting.
+			await waitTwoFrames(canvas.page);
+			await holdAnimationFrames(canvas.page, "Delete");
+			await canvas.page.mouse.up();
+			// No wait after the release: its batch is still held for the next frame.
+			await canvas.page.keyboard.press("Delete");
+		} finally {
+			heldAtKeydown = await releaseAnimationFrames(canvas.page);
+		}
+		expect(
+			heldAtKeydown,
+			"the release was still waiting for its frame when the key went down",
+		).toBeGreaterThan(0);
+
+		await expect
+			.poll(async () => (await canvas.captureObjects()).map((obj) => obj.id), {
+				message: "the Delete pressed with the release is applied, not dropped",
+			})
+			.not.toContain(id);
 	});
 });

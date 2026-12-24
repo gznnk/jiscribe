@@ -1,11 +1,25 @@
+import {
+	calcFrameKeyPoint,
+	type Point,
+	type TransformedFrame,
+} from "@jiscribe/geometry";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { docOps, emptyDoc, readObject } from "./support/docFixtures";
+import {
+	docOps,
+	emptyDoc,
+	expectValid,
+	readObject,
+} from "./support/docFixtures";
 import { cappedDefinition } from "./support/pluginFixtures";
+import { resolveDocDefinitions } from "../../definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { DEFAULT_FONT_FAMILY } from "../../model/objects/types/text/CanvasFontFamily";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
+import { calcObjectTransformedFrame } from "../../rules/geometry/calcObjectTransformedFrame";
+import { getObjectBounds } from "../../rules/geometry/objectBounds";
 import { AUTO_HEIGHT_COMFORT_PADDING_EM } from "../../rules/text/block/autoHeightComfortPadding";
 import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
 import {
@@ -44,7 +58,7 @@ const autoHeightDoc = (
 	return { doc, id: "auto" };
 };
 
-/** Doc-ops that also know the off-centre region type ({@link cappedDefinition}). */
+/** Doc-ops that also know the capped region type ({@link cappedDefinition}). */
 const cappedDocOps = createDocOps({
 	plugins: [{ id: "capped-plugin", objects: { capped: cappedDefinition } }],
 });
@@ -102,13 +116,13 @@ describe("bounds of a shape that states no height", () => {
 		});
 	});
 
-	it("measures a body placed on the whole height taller, its region being off centre", () => {
+	it("measures a body placed on the whole height shorter, the room its region kept clear given up", () => {
 		const onRegion = cappedDoc();
 		const onFrame = cappedDoc({ textVerticalBasis: "frame" });
 
 		expect(
 			cappedDocOps.getObjectBounds(onFrame.doc, onFrame.id)!.height,
-		).toBeGreaterThan(
+		).toBeLessThan(
 			cappedDocOps.getObjectBounds(onRegion.doc, onRegion.id)!.height,
 		);
 	});
@@ -143,6 +157,35 @@ describe("bounds of a shape that states no height", () => {
 		).toBe(16 * (2 - AUTO_HEIGHT_COMFORT_PADDING_EM) * 2);
 	});
 
+	it("reads a text no height fits as the one-line box the canvas draws it at", () => {
+		// The text box's own padding takes the whole of a 12px width.
+		const { doc, id } = autoHeightDoc({ width: TEXT_BOX_PADDING_X * 2 });
+
+		// A 16px line box and the default comfort padding above and below:
+		// 16 × 1.5 + 16 × 0.75 × 2.
+		expect(docOps.getObjectBounds(doc, id)!.height).toBe(48);
+	});
+
+	it("still reads 0 for a type that does not derive its height", () => {
+		const fixedDocOps = createDocOps({
+			plugins: [
+				{
+					id: "fixed-plugin",
+					objects: {
+						fixed: {
+							...cappedDefinition,
+							features: { ...cappedDefinition.features, type: "fixed" },
+							autoHeight: false,
+						},
+					},
+				},
+			],
+		});
+		const { doc, id } = autoHeightDoc({ type: "fixed" });
+
+		expect(fixedDocOps.getObjectBounds(doc, id)!.height).toBe(0);
+	});
+
 	it("aligns against the derived box, not against a flat one", () => {
 		const { doc, id } = autoHeightDoc();
 		docOps.addObject(doc, "rect", { x: 0, y: 0, width: 60, height: 40 });
@@ -163,6 +206,15 @@ describe("resizing a shape that states no height", () => {
 
 		expect(readObject(doc, id).height).toBeUndefined();
 		expect(docOps.getObjectBounds(doc, id)!.height).toBeLessThan(tallAt200);
+	});
+
+	it("widens one whose text no height fits, the box it is drawn at not being flat", () => {
+		const { doc, id } = autoHeightDoc({ width: TEXT_BOX_PADDING_X * 2 });
+
+		docOps.resizeObject(doc, id, { width: 200 });
+
+		expect(readObject(doc, id)).toMatchObject({ width: 200 });
+		expect(readObject(doc, id).height).toBeUndefined();
 	});
 
 	it("writes the height it was drawn at once the height is scaled", () => {
@@ -342,5 +394,371 @@ describe("setHeightMode against the derived height", () => {
 
 		expect(readObject(doc, id).height).toBeUndefined();
 		expect(docOps.getObjectBounds(doc, id)!.height).not.toBe(120);
+	});
+});
+
+describe("a shape that states no height, turned or flipped vertically", () => {
+	const definitions = resolveDocDefinitions(undefined);
+
+	/** The frame `id` is drawn in, failing the test when it has none. */
+	const frameOf = (doc: CanvasDoc, id: string): TransformedFrame => {
+		const frame = calcObjectTransformedFrame(
+			readObject(doc, id) as ObjectRecord,
+			definitions,
+		);
+		expect(frame).not.toBeNull();
+		return frame!;
+	};
+
+	/** The shape's own top edge: the side its first line of text is on. */
+	const topCenterOf = (doc: CanvasDoc, id: string): Point =>
+		calcFrameKeyPoint(frameOf(doc, id), "topCenter");
+
+	const expectSamePoint = (actual: Point, expected: Point): void => {
+		expect(actual.x).toBeCloseTo(expected.x, 2);
+		expect(actual.y).toBeCloseTo(expected.y, 2);
+	};
+
+	const LONGER_TEXT =
+		"a label long enough to take several lines at this width, and then a good many more of them besides";
+
+	it.each([
+		["turned a quarter", { rotation: 90 }, { x: 140, y: 20 }],
+		["turned a half", { rotation: 180 }, { x: 140, y: 20 }],
+		["flipped vertically", { flipY: true }, { x: 140, y: 20 }],
+		["turned a quarter back", { rotation: 270 }, { x: 140, y: 20 }],
+	])(
+		"puts its own top edge on the stored pair when %s",
+		(_label, transform, expected) => {
+			const { doc, id } = autoHeightDoc(transform);
+
+			expectSamePoint(topCenterOf(doc, id), expected);
+		},
+	);
+
+	it("is measured by the box before its turn, centred where it is drawn", () => {
+		const { doc, id } = autoHeightDoc({ rotation: 90 });
+		const ownBounds = getObjectBounds(
+			readObject(doc, id) as ObjectRecord,
+			definitions,
+		)!;
+		const height = ownBounds.height;
+
+		// Turned a quarter, its own top edge is the drawn right side, at x 140.
+		expect(ownBounds.x).toBeCloseTo(140 - height / 2 - 100, 6);
+		expect(ownBounds.y).toBeCloseTo(20 - height / 2, 6);
+		expect(docOps.getObjectBounds(doc, id)).toMatchObject({
+			x: expect.closeTo(140 - height, 2),
+			y: 20 - 100,
+			width: expect.closeTo(height, 2),
+			height: 200,
+		});
+	});
+
+	it("is measured by the box it was before, when flipped vertically: its top edge drawn at the bottom", () => {
+		const { doc, id } = autoHeightDoc({ flipY: true });
+		const bounds = docOps.getObjectBounds(doc, id)!;
+
+		expect(bounds.x).toBe(40);
+		expect(bounds.y + bounds.height).toBeCloseTo(20, 2);
+	});
+
+	it.each([
+		["turned a quarter", { rotation: 90 }],
+		["turned a half", { rotation: 180 }],
+		["flipped vertically", { flipY: true }],
+	])(
+		"keeps its own top edge where it is when its text grows, %s",
+		(_label, transform) => {
+			const { doc, id } = autoHeightDoc(transform);
+			const before = topCenterOf(doc, id);
+			const heightBefore = frameOf(doc, id).height;
+
+			docOps.setText(doc, id, LONGER_TEXT);
+
+			expect(frameOf(doc, id).height).toBeGreaterThan(heightBefore);
+			expectSamePoint(topCenterOf(doc, id), before);
+			expect(readObject(doc, id)).toMatchObject({ x: 40, y: 20 });
+		},
+	);
+
+	it.each([0, 90, 180, 30])(
+		"keeps its centre when turned from %d° to another angle",
+		(rotation) => {
+			const { doc, id } = autoHeightDoc(rotation === 0 ? {} : { rotation });
+			const before = frameOf(doc, id);
+
+			docOps.setRotation(doc, [id], 90 + rotation);
+
+			const after = frameOf(doc, id);
+			expect(after.rotation).toBe(90 + rotation);
+			expectSamePoint(
+				{ x: after.cx, y: after.cy },
+				{ x: before.cx, y: before.cy },
+			);
+			expect(readObject(doc, id).height).toBeUndefined();
+			expectValid(doc);
+		},
+	);
+
+	it("keeps its centre when turned back to 0, its stored pair the box's top-left again", () => {
+		const { doc, id } = autoHeightDoc({ rotation: 90 });
+		const before = frameOf(doc, id);
+
+		docOps.setRotation(doc, [id], 0);
+
+		expect(readObject(doc, id)).toMatchObject({
+			x: expect.closeTo(before.cx - before.width / 2, 2),
+			y: expect.closeTo(before.cy - before.height / 2, 2),
+		});
+	});
+
+	it("keeps its centre when its group turns it, orbiting the group's", () => {
+		const doc = emptyDoc();
+		doc.root.push({
+			id: "g",
+			type: "group",
+			children: [
+				{
+					id: "auto",
+					type: "rect",
+					x: 40,
+					y: 20,
+					width: 200,
+					text: "a label long enough to take several lines at this width",
+					fontSize: 16,
+					rotation: 90,
+				},
+			],
+		} as unknown as ObjectDoc);
+		const before = frameOf(doc, "auto");
+
+		docOps.setRotation(doc, ["g"], 90);
+
+		const after = frameOf(doc, "auto");
+		// The group's frame is the member's own, so it turns about its own centre.
+		expect(after.rotation).toBe(180);
+		expectSamePoint(
+			{ x: after.cx, y: after.cy },
+			{ x: before.cx, y: before.cy },
+		);
+	});
+
+	it("keeps stating none when only its width is resized, the reported top-left kept", () => {
+		const { doc, id } = autoHeightDoc({ rotation: 90 });
+		const before = docOps.getObjectBounds(doc, id)!;
+
+		docOps.resizeObject(doc, id, { width: 300 });
+
+		const after = docOps.getObjectBounds(doc, id)!;
+		expect(readObject(doc, id).height).toBeUndefined();
+		expect(readObject(doc, id).width).toBe(300);
+		expect(after.x).toBeCloseTo(before.x, 2);
+		expect(after.y).toBeCloseTo(before.y, 2);
+		expect(after.height).toBe(300);
+	});
+
+	it("keeps the reported top-left of a group holding one turned a half when only its width is resized", () => {
+		const doc = emptyDoc();
+		doc.root.push({
+			id: "g",
+			type: "group",
+			children: [
+				{
+					id: "auto",
+					type: "rect",
+					x: 40,
+					y: 200,
+					width: 200,
+					text: "a label long enough to take several lines at this width",
+					fontSize: 16,
+					rotation: 180,
+				},
+				{ id: "plain", type: "rect", x: 300, y: 300, width: 100, height: 100 },
+			],
+		} as unknown as ObjectDoc);
+		const before = docOps.getObjectBounds(doc, "g")!;
+		const memberHeightBefore = frameOf(doc, "auto").height;
+
+		docOps.resizeObject(doc, "g", { width: before.width * 2 });
+
+		expect(readObject(doc, "auto").height).toBeUndefined();
+		expect(frameOf(doc, "auto").height).toBeLessThan(memberHeightBefore);
+		const after = docOps.getObjectBounds(doc, "g")!;
+		expect(after.x).toBeCloseTo(before.x, 2);
+		expect(after.y).toBeCloseTo(before.y, 2);
+	});
+
+	it("scales the centre of a member flipped vertically with its group's box", () => {
+		const doc = emptyDoc();
+		doc.root.push({
+			id: "g",
+			type: "group",
+			children: [
+				{
+					id: "auto",
+					type: "rect",
+					x: 40,
+					y: 200,
+					width: 200,
+					text: "a label long enough to take several lines at this width",
+					fontSize: 16,
+					flipY: true,
+				},
+				// Above the member, so the group's top-left kept is this one's.
+				{ id: "plain", type: "rect", x: 300, y: 0, width: 100, height: 100 },
+			],
+		} as unknown as ObjectDoc);
+		const group = docOps.getObjectBounds(doc, "g")!;
+		const before = frameOf(doc, "auto");
+
+		docOps.resizeObject(doc, "g", { height: group.height * 2 });
+
+		const after = frameOf(doc, "auto");
+		expect(readObject(doc, "auto").height).toBeCloseTo(before.height * 2, 2);
+		expect(after.cx).toBeCloseTo(before.cx, 2);
+		expect(after.cy).toBeCloseTo(group.y + (before.cy - group.y) * 2, 2);
+	});
+
+	it("writes the height once it is resized, the reported top-left kept", () => {
+		const { doc, id } = autoHeightDoc({ flipY: true });
+		const before = docOps.getObjectBounds(doc, id)!;
+
+		docOps.resizeObject(doc, id, { width: 260, height: 90 });
+
+		expect(readObject(doc, id)).toMatchObject({ width: 260, height: 90 });
+		expect(docOps.getObjectBounds(doc, id)).toEqual({
+			x: before.x,
+			y: before.y,
+			width: 260,
+			height: 90,
+		});
+	});
+
+	it.each([
+		["turned a quarter", { rotation: 90 }],
+		["turned 30°", { rotation: 30 }],
+		["flipped vertically", { flipY: true }],
+	])(
+		"keeps its own top edge when its height is fixed and freed again, %s",
+		(_label, transform) => {
+			const { doc, id } = autoHeightDoc(transform);
+			const before = topCenterOf(doc, id);
+
+			docOps.setHeightMode(doc, [id], { mode: "fixed", height: 300 });
+
+			expect(readObject(doc, id).height).toBe(300);
+			expectSamePoint(topCenterOf(doc, id), before);
+
+			docOps.setHeightMode(doc, [id], { mode: "auto" });
+
+			expect(readObject(doc, id).height).toBeUndefined();
+			expectSamePoint(topCenterOf(doc, id), before);
+			expectValid(doc);
+		},
+	);
+
+	it.each([
+		["turned a quarter", { rotation: 90 }],
+		["turned a half", { rotation: 180 }],
+	])(
+		"is created %s with the box before its turn starting at the x / y given",
+		(_label, { rotation }) => {
+			const doc = emptyDoc();
+			const [id] = docOps.addObjects(doc, [
+				{
+					type: "rect",
+					x: 40,
+					y: 20,
+					width: 200,
+					text: "a label long enough to take several lines at this width",
+					fontSize: 16,
+					autoHeight: true,
+					rotation,
+				},
+			]);
+
+			const ownBounds = getObjectBounds(
+				readObject(doc, id) as ObjectRecord,
+				definitions,
+			)!;
+			expect(readObject(doc, id).height).toBeUndefined();
+			expect(ownBounds.x).toBeCloseTo(40, 2);
+			expect(ownBounds.y).toBeCloseTo(20, 2);
+			expectValid(doc);
+		},
+	);
+});
+
+describe("a shape that states no height, of a type spelling turnAndFlip in the object form", () => {
+	const splitNoteDefinition: ObjectDocDefinition = {
+		features: {
+			type: "split-note",
+			geometry: "rect",
+			text: "body",
+			transform: { turnAndFlip: true },
+			connectable: true,
+		},
+		validateDoc: () => [],
+		textRegion: calcFullBoxTextRegion,
+	};
+	const splitOps = createDocOps({
+		plugins: [
+			{ id: "split-plugin", objects: { "split-note": splitNoteDefinition } },
+		],
+	});
+	const definitions = resolveDocDefinitions({
+		plugins: [
+			{ id: "split-plugin", objects: { "split-note": splitNoteDefinition } },
+		],
+	});
+
+	const topCenterOf = (doc: CanvasDoc, id: string): Point => {
+		const frame = calcObjectTransformedFrame(
+			readObject(doc, id) as ObjectRecord,
+			definitions,
+		);
+		expect(frame).not.toBeNull();
+		return calcFrameKeyPoint(frame!, "topCenter");
+	};
+
+	it("puts its own top edge on the stored pair when turned a quarter, as `true` does", () => {
+		const { doc, id } = autoHeightDoc({ type: "split-note", rotation: 90 });
+
+		const topCenter = topCenterOf(doc, id);
+		expect(topCenter.x).toBeCloseTo(140, 2);
+		expect(topCenter.y).toBeCloseTo(20, 2);
+	});
+
+	it("keeps its own top edge when its height is fixed, turned a quarter", () => {
+		const { doc, id } = autoHeightDoc({ type: "split-note", rotation: 90 });
+		const before = topCenterOf(doc, id);
+
+		splitOps.setHeightMode(doc, [id], { mode: "fixed", height: 300 });
+
+		expect(readObject(doc, id).height).toBe(300);
+		const after = topCenterOf(doc, id);
+		expect(after.x).toBeCloseTo(before.x, 2);
+		expect(after.y).toBeCloseTo(before.y, 2);
+	});
+
+	it("is reported by the box it occupies as drawn, turned a quarter", () => {
+		const doc = emptyDoc();
+		doc.root.push({
+			id: "note",
+			type: "split-note",
+			x: 0,
+			y: 0,
+			width: 160,
+			height: 60,
+			rotation: 90,
+		} as unknown as ObjectDoc);
+
+		expect(splitOps.getObjectBounds(doc, "note")).toEqual({
+			x: 50,
+			y: -50,
+			width: 60,
+			height: 160,
+		});
 	});
 });

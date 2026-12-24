@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { ViewDoc } from "@jiscribe/doc/model/canvas/ViewDoc";
+import type { ViewDoc } from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 import { act, createRef } from "react";
 import { createRoot } from "react-dom/client";

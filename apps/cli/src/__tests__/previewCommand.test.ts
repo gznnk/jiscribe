@@ -7,6 +7,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { PREVIEW_DIR_CANDIDATES } from "../preview/previewAssets";
 import { runPreviewCommand } from "../previewCommand";
+import { EMBEDDED_DOC_TEXT, writePngWithDoc } from "./docImageFixtures";
 
 const fixture = (name: string): string =>
 	fileURLToPath(
@@ -101,5 +102,14 @@ describe.skipIf(!isPreviewBuilt)("preview output", () => {
 		// Nothing beside the file is needed: no src / href pointing at a sibling.
 		expect(page).not.toMatch(/<script[^>]+src=/);
 		expect(page).not.toMatch(/<link[^>]+href="(?!https:\/\/fonts\.)/);
+	});
+
+	it("puts the document embedded in an image into the page", () => {
+		const image = join(workDir, "fig.jis.png");
+		writePngWithDoc(image, EMBEDDED_DOC_TEXT);
+		const output = join(workDir, "from-image.html");
+		const { code } = capture(() => runPreviewCommand([image, "-o", output]));
+		expect(code).toBe(0);
+		expect(readFileSync(output, "utf8")).toContain("図 \\u003cA> & B");
 	});
 });

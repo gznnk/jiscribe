@@ -52,6 +52,18 @@ describe("applyHandleOp", () => {
 		expect(result.text).toContain('"gone"');
 	});
 
+	it("names preview among the reasons, since a canvas in preview selects nothing", async () => {
+		const result = await applyHandleOp(
+			{ kind: "selectObjects", ids: ["rect-1"] },
+			createFakeHandleControl({
+				selectObjects: () => ({ selectedIds: [], ignoredIds: ["rect-1"] }),
+			}),
+		);
+
+		expect(result.ok).toBe(false);
+		expect(result.text).toContain("preview");
+	});
+
 	it("takes an empty array as clearing the selection, and succeeds", async () => {
 		const result = await applyHandleOp(
 			{ kind: "selectObjects", ids: [] },
@@ -675,7 +687,9 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					isInertialScrolling: false,
 					editingTextId: "rect-1",
 					drawingShapeType: null,
+					isDrawingPath: false,
 					modal: null,
+					isPreviewing: false,
 					isBusy: true,
 				}),
 			}),
@@ -696,7 +710,9 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					isInertialScrolling: false,
 					editingTextId: "rect-1",
 					drawingShapeType: null,
+					isDrawingPath: false,
 					modal: null,
+					isPreviewing: false,
 					isBusy: true,
 				}),
 			}),
@@ -714,7 +730,9 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					isInertialScrolling: false,
 					editingTextId: null,
 					drawingShapeType: null,
+					isDrawingPath: false,
 					modal: null,
+					isPreviewing: false,
 					isBusy: true,
 				}),
 			}),
@@ -722,6 +740,51 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 
 		expect(result.text).toContain('a "move" drag is in progress');
 		expect(result.text).toContain("Hold off on edits");
+	});
+
+	it("asks to hold off on edits while the user places a polygon's vertices", async () => {
+		const result = await applyHandleOp(
+			{ kind: "getInteractionStatus" },
+			createFakeHandleControl({
+				getInteractionStatus: () => ({
+					drag: null,
+					isInertialScrolling: false,
+					editingTextId: null,
+					drawingShapeType: "polygon",
+					isDrawingPath: true,
+					modal: null,
+					isPreviewing: false,
+					isBusy: true,
+				}),
+			}),
+		);
+
+		expect(result.text).toContain(
+			"the user is placing the vertices of a polygon",
+		);
+		expect(result.text).not.toContain("drawing tool is armed");
+		expect(result.text).toContain("Hold off on edits");
+	});
+
+	it("asks for no hold while a drawing tool is only armed", async () => {
+		const result = await applyHandleOp(
+			{ kind: "getInteractionStatus" },
+			createFakeHandleControl({
+				getInteractionStatus: () => ({
+					drag: null,
+					isInertialScrolling: false,
+					editingTextId: null,
+					drawingShapeType: "polygon",
+					isDrawingPath: false,
+					modal: null,
+					isPreviewing: false,
+					isBusy: false,
+				}),
+			}),
+		);
+
+		expect(result.text).toContain("the polygon drawing tool is armed");
+		expect(result.text).not.toContain("Hold off");
 	});
 
 	it("asks for no hold while the view only coasts from a pan", async () => {
@@ -733,7 +796,9 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					isInertialScrolling: true,
 					editingTextId: null,
 					drawingShapeType: null,
+					isDrawingPath: false,
 					modal: null,
+					isPreviewing: false,
 					isBusy: true,
 				}),
 			}),
@@ -741,6 +806,29 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 
 		expect(result.text).toContain("the view is still coasting");
 		expect(result.text).not.toContain("Hold off");
+	});
+
+	it("says the canvas is in preview and keeps the selection empty", async () => {
+		const result = await applyHandleOp(
+			{ kind: "getInteractionStatus" },
+			createFakeHandleControl({
+				getInteractionStatus: () => ({
+					drag: null,
+					isInertialScrolling: false,
+					editingTextId: null,
+					drawingShapeType: null,
+					isDrawingPath: false,
+					modal: null,
+					isPreviewing: true,
+					isBusy: false,
+				}),
+			}),
+		);
+
+		expect(result).toEqual({
+			ok: true,
+			text: "no text is open in the editor; no drag is in progress; the canvas is in preview: it pans and zooms only, and the selection stays empty.",
+		});
 	});
 
 	it("reports nothing going on without calling it safe to write", async () => {

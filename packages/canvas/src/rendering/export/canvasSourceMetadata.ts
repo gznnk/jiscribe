@@ -1,8 +1,5 @@
-import {
-	SVG_SOURCE_LOCAL_NAME,
-	SVG_SOURCE_NS,
-} from "@jiscribe/doc/file/svgSourceText";
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import { SVG_SOURCE_LOCAL_NAME, SVG_SOURCE_NS } from "@jiscribe/doc";
+import type { CanvasDoc } from "@jiscribe/doc";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 

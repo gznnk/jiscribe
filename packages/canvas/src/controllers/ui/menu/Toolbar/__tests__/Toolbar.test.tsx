@@ -6,7 +6,10 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { Toolbar } from "../Toolbar";
 import { ToolbarCommandStateContext } from "../ToolbarCommandStateContext";
-import type { ToolbarSection } from "../toolbarSections";
+import {
+	DEFAULT_TOOLBAR_SECTIONS,
+	type ToolbarSection,
+} from "../toolbarSections";
 
 // Without this React treats every `act` below as unsupported and warns.
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -22,8 +25,9 @@ afterEach(() => {
 });
 
 /**
- * Mounts the collapsed bar over `sections` and returns its
- * container. Slots only, so nothing reaches for a command's state.
+ * Mounts the collapsed bar over `sections` and returns its container. The
+ * command state context answers null for every command, which the buttons
+ * read as runnable.
  */
 const renderCollapsed = (sections: ToolbarSection[]): HTMLElement => {
 	const container = document.createElement("div");
@@ -75,5 +79,15 @@ describe("Toolbar while the chrome is collapsed", () => {
 		]);
 		expect(countPills(container, "start")).toBe(0);
 		expect(countPills(container, "end")).toBe(1);
+	});
+});
+
+describe("Toolbar's preview toggle", () => {
+	it("shows the toggle unpressed in the top-right pill outside preview", () => {
+		const container = renderCollapsed(DEFAULT_TOOLBAR_SECTIONS);
+		const toggle = container.querySelector(
+			'[data-testid="toolbar-pill:end"] [data-action="command:togglePreview"]',
+		);
+		expect(toggle?.getAttribute("aria-pressed")).toBe("false");
 	});
 });

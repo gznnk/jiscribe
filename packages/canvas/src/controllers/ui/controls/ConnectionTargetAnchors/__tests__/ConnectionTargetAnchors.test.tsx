@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
-import type { AnchorFrame } from "@jiscribe/doc/rules/connector/calcConnectPoint";
-import { act } from "react";
+import type { ExtraConnectPoint } from "@jiscribe/doc";
+import type { TransformedFrame } from "@jiscribe/geometry";
+import { act, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 
@@ -12,7 +12,7 @@ import { ConnectionTargetAnchors } from "../ConnectionTargetAnchors";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 /** An unrotated, unscaled frame (center 100,100 / width 40 / height 20). */
-const frame = {
+const frame: TransformedFrame = {
 	cx: 100,
 	cy: 100,
 	width: 40,
@@ -20,7 +20,7 @@ const frame = {
 	rotation: 0,
 	scaleX: 1,
 	scaleY: 1,
-} as AnchorFrame;
+};
 
 // Local (10, 10) is world (110, 110), off every built-in dot.
 const tip: ExtraConnectPoint = {
@@ -32,6 +32,10 @@ const tip: ExtraConnectPoint = {
 /** Renders the landing dots and returns their centers as "x,y", in order. */
 const renderDotCenters = (
 	connectionAnchors: ResolvedConnectionAnchors | null,
+	shapeProps: Pick<
+		ComponentProps<typeof ConnectionTargetAnchors>,
+		"geometry" | "anchorRegion"
+	> = { geometry: "rect" },
 ): string[] => {
 	const container = document.createElement("div");
 	const root = createRoot(container);
@@ -40,6 +44,7 @@ const renderDotCenters = (
 			<svg>
 				<ConnectionTargetAnchors
 					frame={frame}
+					{...shapeProps}
 					extraConnectPoints={[tip]}
 					connectionAnchors={connectionAnchors}
 					activeAnchorId={null}
@@ -64,6 +69,18 @@ describe("ConnectionTargetAnchors", () => {
 			"80,100",
 			"110,110",
 		]);
+	});
+
+	it("draws an ellipse's landing dot on its arc, not on its box", () => {
+		// rx 20 / ry 10: the band centers the top dot at local x = 12, where the arc
+		// sits at y = -8 and the box's top edge at -10.
+		const [, topCenter] = renderDotCenters(null, {
+			geometry: "ellipse",
+			anchorRegion: { x: 4, y: -10, width: 16, height: 20 },
+		});
+		const [x, y] = topCenter.split(",").map(Number);
+		expect(x).toBeCloseTo(112);
+		expect(y).toBeCloseTo(92);
 	});
 
 	it("draws no landing dot for a hidden edge or extra anchor, keeping the center", () => {

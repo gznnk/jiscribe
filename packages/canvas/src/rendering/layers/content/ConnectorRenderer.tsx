@@ -1,6 +1,8 @@
-import { isFreeEndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/rules/connector/isConnectorDrawnOrthogonal";
-import { isConnectorDrawnRounded } from "@jiscribe/doc/rules/connector/isConnectorDrawnRounded";
+import {
+	isFreeEndpointRef,
+	isConnectorDrawnOrthogonal,
+	isConnectorDrawnRounded,
+} from "@jiscribe/doc";
 import { memo, useMemo } from "react";
 
 import { useResolvedConnectorPoints } from "./hooks/useResolvedConnectorPoints";

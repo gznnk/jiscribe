@@ -2,7 +2,7 @@ import type {
 	SelectionControlContext,
 	SelectionControlEvent,
 	SelectionControlResult,
-} from "@jiscribe/canvas";
+} from "@jiscribe/canvas-sdk";
 
 import { resolveGroupMarkerTipDrag } from "./resolveGroupMarkerTipDrag";
 import type { GroupMarkerControlState } from "../state/shared/GroupMarkerControlState";
