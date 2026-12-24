@@ -120,18 +120,17 @@ export const renderDoc = async (
 			includeSource: options.includeSource,
 		};
 
-		const result = await page.evaluate<
-			HarnessRenderResult,
-			[string, HarnessRenderRequest]
-		>(
-			([global, harnessRequest]) =>
+		// As one string: handed over as an object, a request nested some 120
+		// levels deep (60 groups inside one another) never gets an answer back.
+		const result = await page.evaluate<HarnessRenderResult, [string, string]>(
+			([global, requestJson]) =>
 				(
 					window as unknown as Record<
 						string,
 						{ render(input: unknown): Promise<HarnessRenderResult> }
 					>
-				)[global].render(harnessRequest),
-			[HARNESS_GLOBAL, request],
+				)[global].render(JSON.parse(requestJson)),
+			[HARNESS_GLOBAL, JSON.stringify(request)],
 		);
 
 		if (pageErrors.length > 0) {
