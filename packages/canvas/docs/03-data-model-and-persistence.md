@@ -178,7 +178,8 @@ stage would have removed or flattened counts too.
    they are reported as the `ok` result's `warnings` and the rest of the document still loads. `ok.doc` is the
    stripped doc, so saving it is what makes the removal stick. An object of an unregistered type is not removed: it
    stays in place as an **opaque object** (`OpaqueObjectDoc`), untouched inside, and is reported in `warnings` as
-   well. It needs an id to be referred to and kept in place, so only one without an id is removed (cascading to
+   well, with `keptOnSave` set: the only warning about content a save does not lose, which `collectLossyContent`
+   leaves out of the list a host shows before it saves. It needs an id to be referred to and kept in place, so only one without an id is removed (cascading to
    connectors pointing at what it held; a group it leaves with fewer than two members is settled in step 5).
 3. **Structural validation `checkStructure`** — Validates each node's type and required fields.
    Type-specific validation is delegated to the doc-validator registry the parser built, and only the recursion into a

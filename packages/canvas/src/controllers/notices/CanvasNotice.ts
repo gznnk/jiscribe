@@ -1,5 +1,12 @@
 import type { CanvasMessageStrings } from "../../foundation/i18n/CanvasMessagesTypes";
 
+/**
+ * Most lines of a notice's details drawn; the canvas tells the rest as a number. A
+ * host that ends a long list with a line of its own keeps to it, or that line is
+ * among those left out.
+ */
+export const MAX_NOTICE_DETAIL_LINES = 100;
+
 /** What a `"timed"` notice says: that all is well, or that something was lost or could not be done. */
 export type TimedNoticeSeverity = "info" | "warning";
 
@@ -7,8 +14,8 @@ export type TimedNoticeSeverity = "info" | "warning";
 type NoticeDetailsProps = {
 	/**
 	 * Lines the notice's "Show details" button opens, one line per entry; omitted
-	 * or empty, there is no such button. A long list is cut short, with the number
-	 * of the lines left out under it.
+	 * or empty, there is no such button. Past {@link MAX_NOTICE_DETAIL_LINES} the
+	 * list is cut short, with the number of the lines left out under it.
 	 */
 	details?: readonly string[];
 };

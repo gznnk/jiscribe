@@ -16,6 +16,7 @@ import { useCanvasMessages } from "../../../../foundation/i18n/CanvasMessagesCon
 import type { CanvasMessages } from "../../../../foundation/i18n/CanvasMessagesTypes";
 import { formatCountMessage } from "../../../../foundation/i18n/formatCountMessage";
 import { arrangeNoticeStack } from "../../../notices/arrangeNoticeStack";
+import { MAX_NOTICE_DETAIL_LINES } from "../../../notices/CanvasNotice";
 import type { SourcedNotice } from "../../../notices/CanvasNotice";
 import { NOTICE_DETAILS_PROPS } from "../../../notices/noticeDetailsElement";
 import type {
@@ -26,9 +27,6 @@ import { TIMED_NOTICE_DURATIONS_MS } from "../../../notices/timedNoticeDurations
 import { TEXT_EDITOR_FOCUS_SCOPE_PROPS } from "../../editors/TextEditor/TextEditorFocusScope";
 import { CloseIcon } from "../../icons/CloseIcon";
 import { WarningIcon } from "../../icons/WarningIcon";
-
-/** Lines of details drawn; the rest is told as a number, since it can run to tens of thousands. */
-const MAX_DETAIL_LINES = 100;
 
 const ICON_SIZE = 16;
 
@@ -70,7 +68,7 @@ const NoticeComponent: React.FC<NoticeProps> = ({ entry, dispatchNotices }) => {
 	const durationMs =
 		lifetime === "timed" ? TIMED_NOTICE_DURATIONS_MS[severity] : null;
 	const details = lifetime === "timed" ? [] : (notice.details ?? []);
-	const hiddenLineCount = details.length - MAX_DETAIL_LINES;
+	const hiddenLineCount = details.length - MAX_NOTICE_DETAIL_LINES;
 
 	useEffect(() => {
 		if (durationMs === null) {
@@ -163,7 +161,7 @@ const NoticeComponent: React.FC<NoticeProps> = ({ entry, dispatchNotices }) => {
 					data-testid="canvas-notice-details"
 					{...TEXT_EDITOR_FOCUS_SCOPE_PROPS}
 				>
-					{details.slice(0, MAX_DETAIL_LINES).map((line, index) => (
+					{details.slice(0, MAX_NOTICE_DETAIL_LINES).map((line, index) => (
 						<div key={index}>{line}</div>
 					))}
 					{hiddenLineCount > 0 && (

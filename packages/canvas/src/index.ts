@@ -30,6 +30,7 @@ export type {
 	CanvasInteractionStatus,
 } from "./controllers/handles/useInteractionHandle";
 export type { CanvasNoticesHandle } from "./controllers/handles/useNoticesHandle";
+export { MAX_NOTICE_DETAIL_LINES } from "./controllers/notices/CanvasNotice";
 export type { CanvasNotice } from "./controllers/notices/CanvasNotice";
 export type {
 	CanvasExportIdsRegion,

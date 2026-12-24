@@ -24,7 +24,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   back; `"untilDismissed"` stays until the user closes it; `"timed"` goes away on
   its own, after 2 seconds as an `"info"` and 6 as a `"warning"`. The first two
   take `details`, lines a "Show details" button opens and that can be selected
-  and copied. What the user closed or minimized stays so through further `show`s
+  and copied, 100 at most (`MAX_NOTICE_DETAIL_LINES`). What the user closed or minimized stays so through further `show`s
   of the id, until it is cleared. The pointer passes through a notice to the
   drawing, except over its buttons and its opened details. Notices are drawn in
   preview and under `viewOnly` too, and are not in exported images. The types are
@@ -32,6 +32,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `noticeShowDetails`, `noticeHideDetails`, `noticeDismiss`, `noticeMinimize`,
   `noticeRestoreMinimized` and `noticeMoreDetails`, the last two with a `{count}`
   that is replaced with a number.
+- **`collectLossyContent` (`@jiscribe/doc`).** What saving a just-parsed document
+  would drop or rewrite, from its `ok.warnings`: `{ count, details }`
+  (`LossyContent`), with one line per piece of content, cut to the number of lines
+  given and to 300 characters each. A warning about content that is written back as
+  it was, an object of an unknown type that has an id, is not counted; it now
+  carries `keptOnSave: true`.
 - **`readCachedLabelTextBoxSize` from `@jiscribe/doc`.** What `calcLabelTextBoxSize`
   answers, measured once per body object.
 - **`ObjectFeatures.transform` takes an object form, one flag per part
