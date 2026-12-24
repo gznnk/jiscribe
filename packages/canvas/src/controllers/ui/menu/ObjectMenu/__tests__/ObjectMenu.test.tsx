@@ -11,7 +11,7 @@ import { selectionOf } from "../../../../selection/__tests__/support/selectionOf
 import type { createSelectionStyleReader } from "../../../../style/walk/readSelectionStyle";
 import { ObjectMenu } from "../ObjectMenu";
 
-/** Every style kind an item has asked the menu's reader for, in order: an item asks each time it renders. */
+/** Every style kind the menu's reader has been asked for, in order: an item asks each time it renders, and so does the menu itself (MENU_OWN_KINDS). */
 const askedStyleIntentKinds = vi.hoisted((): string[] => []);
 
 vi.mock("../../../../style/walk/readSelectionStyle", async (importOriginal) => {
@@ -122,15 +122,41 @@ const togglesOf = (menu: HTMLElement): string[] =>
 
 describe("ObjectMenu style items", () => {
 	it.each([
-		{ selectedId: "rect-1", sectionIds: RECT_SECTION_IDS },
-		{ selectedId: "polyline-1", sectionIds: POLYLINE_SECTION_IDS },
+		{
+			selectedId: "rect-1",
+			sectionIds: RECT_SECTION_IDS,
+			itemKinds: [
+				"fill",
+				"stroke",
+				"strokeWidth",
+				"strokeDashType",
+				"cornerRadius",
+				"fontFamily",
+				"fontSize",
+				"fontColor",
+				"fontWeight",
+				"textAlign",
+				"verticalAlign",
+			],
+		},
+		{
+			selectedId: "polyline-1",
+			sectionIds: POLYLINE_SECTION_IDS,
+			itemKinds: [
+				"startArrow",
+				"endArrow",
+				"stroke",
+				"strokeWidth",
+				"strokeDashType",
+			],
+		},
 	])(
 		"does not re-render as the view zooms under a selected $selectedId",
-		({ selectedId, sectionIds }) => {
+		({ selectedId, sectionIds, itemKinds }) => {
 			const state = selectedState(selectedId);
 			const menu = renderMenu(state);
 			expect(togglesOf(menu)).toEqual(sectionIds);
-			expect(askedStyleIntentKinds).not.toEqual([]);
+			expect(askedStyleIntentKinds).toEqual(expect.arrayContaining(itemKinds));
 
 			askedStyleIntentKinds.length = 0;
 			renderMenu({ ...state, viewport: { ...state.viewport, zoom: 2 } });
