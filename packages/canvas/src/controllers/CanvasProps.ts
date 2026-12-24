@@ -190,7 +190,7 @@ export type CanvasProps = {
 		 * packed against the end belongs before the sidebar controls, which are
 		 * meant to keep the far right. A host pinning presets here as well hides
 		 * the stencil bar, or each preset shows twice. One thing is added to the
-		 * sections given: where none holds a `leaveCanvas` item, a section with it
+		 * sections given: where none holds a `closeCanvas` item, a section with it
 		 * comes first while a `canvas` object is opened.
 		 *
 		 * While the chrome is expanded (see `CanvasSidebarsState.isExpanded`) the

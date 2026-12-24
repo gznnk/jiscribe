@@ -112,7 +112,7 @@ test("names the opened canvas in the status, the capture and a refusal, and stop
 	expect(exportedSvg).toContain(`data-id="${DRAGGED_ID}"`);
 	expect(exportedSvg).not.toContain(`data-id="${SINGLE_RECT.id}"`);
 
-	await page.locator(selectors.toolbarCommand("leaveCanvas")).last().click();
+	await page.locator(selectors.toolbarCommand("closeCanvas")).last().click();
 	await expect(openedScreen(page)).toHaveCount(0);
 
 	for (const [toolName, args] of [

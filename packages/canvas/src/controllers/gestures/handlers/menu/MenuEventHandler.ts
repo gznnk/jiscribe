@@ -34,7 +34,7 @@ export const MENU_HANDLERS: readonly GestureHandler[] = [
  * Routes each event to the first sub-handler whose supports() accepts it. The
  * sub-handlers split on targetId (stencil-library / stencil-library-panel and
  * other-shapes-popover / property-panel / stencil-category / toolbar,
- * stencil-bar, preview-exit and leave-canvas / other-shapes-button / context-menu /
+ * stencil-bar, preview-exit and close-canvas / other-shapes-button / context-menu /
  * object-menu) and are mutually exclusive, so the array order never decides
  * routing.
  *

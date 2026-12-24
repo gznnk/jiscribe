@@ -189,7 +189,7 @@ describe("Canvas with a canvas object opened", () => {
 	it("gives a canvas without a toolbar a button for the way back, in the opened one alone", () => {
 		const canvas = mountCanvas({ toolbar: { show: false } });
 		const leaveButton = () =>
-			canvas.container.querySelector('[data-id="leave-canvas"]');
+			canvas.container.querySelector('[data-id="close-canvas"]');
 		expect(leaveButton()).toBeNull();
 
 		canvas.open();

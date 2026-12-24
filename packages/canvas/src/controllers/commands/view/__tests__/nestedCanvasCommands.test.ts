@@ -7,9 +7,9 @@ import { createTestRegistries } from "../../../registries/createCanvasRegistries
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../../selection/__tests__/support/textSlotPartSelection";
 import { createCommandState } from "../../__tests__/support/createCommandState";
-import { EnterCanvasCommand } from "../EnterCanvasCommand";
+import { CloseCanvasCommand } from "../CloseCanvasCommand";
 import { EscapeCanvasCommand } from "../EscapeCanvasCommand";
-import { LeaveCanvasCommand } from "../LeaveCanvasCommand";
+import { OpenCanvasCommand } from "../OpenCanvasCommand";
 
 /**
  * When a `canvas` object can be opened and left. The states a person can be in the
@@ -45,7 +45,7 @@ const midway: [string, Partial<CanvasControllerState>][] = [
 	["an open context menu", { contextMenuPosition: { clientX: 1, clientY: 1 } }],
 ];
 
-describe("EnterCanvasCommand", () => {
+describe("OpenCanvasCommand", () => {
 	const frameSelected = (overrides: Partial<CanvasControllerState> = {}) =>
 		createCommandState(doc, {
 			selection: selectionOf(["frame"]),
@@ -54,8 +54,8 @@ describe("EnterCanvasCommand", () => {
 
 	it("asks for the selected canvas object to be opened", () => {
 		const state = frameSelected();
-		expect(EnterCanvasCommand.canExecute(state, registries)).toBe(true);
-		expect(EnterCanvasCommand.execute(state, registries).fileRequest).toEqual({
+		expect(OpenCanvasCommand.canExecute(state, registries)).toBe(true);
+		expect(OpenCanvasCommand.execute(state, registries).fileRequest).toEqual({
 			kind: "openCanvas",
 			frameId: "frame",
 		});
@@ -67,7 +67,7 @@ describe("EnterCanvasCommand", () => {
 		["more than the canvas object", ["frame", "rect-1"]],
 	])("is refused with %s selected", (_label, ids) => {
 		const state = frameSelected({ selection: selectionOf(ids) });
-		expect(EnterCanvasCommand.canExecute(state, registries)).toBe(false);
+		expect(OpenCanvasCommand.canExecute(state, registries)).toBe(false);
 	});
 
 	it.each([
@@ -78,26 +78,26 @@ describe("EnterCanvasCommand", () => {
 		"is refused during %s",
 		(_label, overrides) => {
 			expect(
-				EnterCanvasCommand.canExecute(frameSelected(overrides), registries),
+				OpenCanvasCommand.canExecute(frameSelected(overrides), registries),
 			).toBe(false);
 		},
 	);
 });
 
-describe("LeaveCanvasCommand", () => {
+describe("CloseCanvasCommand", () => {
 	it("is there in an opened canvas alone, whatever is selected or previewed", () => {
 		const opened = { isNestedCanvas: true, selection: selectionOf(["rect-1"]) };
 		expect(
-			LeaveCanvasCommand.canExecute(createCommandState(doc), registries),
+			CloseCanvasCommand.canExecute(createCommandState(doc), registries),
 		).toBe(false);
 		expect(
-			LeaveCanvasCommand.canExecute(
+			CloseCanvasCommand.canExecute(
 				createCommandState(doc, opened),
 				registries,
 			),
 		).toBe(true);
 		expect(
-			LeaveCanvasCommand.canExecute(
+			CloseCanvasCommand.canExecute(
 				createCommandState(doc, { ...opened, previewOwner: "toggle" }),
 				registries,
 			),
@@ -110,11 +110,11 @@ describe("LeaveCanvasCommand", () => {
 			selection: selectionOf(["rect-1"], textSlotPartSelection("body")),
 			mode: { kind: "textEdit", draft: { text: "typed" } },
 		});
-		const left = LeaveCanvasCommand.execute(editing, registries);
-		expect(left.fileRequest).toEqual({ kind: "leaveCanvas" });
-		expect(left.mode.kind).toBe("normal");
-		expect(left.commitVersion).toBe(editing.commitVersion + 1);
-		expect(JSON.stringify(left.objects["rect-1"])).toContain("typed");
+		const closed = CloseCanvasCommand.execute(editing, registries);
+		expect(closed.fileRequest).toEqual({ kind: "closeCanvas" });
+		expect(closed.mode.kind).toBe("normal");
+		expect(closed.commitVersion).toBe(editing.commitVersion + 1);
+		expect(JSON.stringify(closed.objects["rect-1"])).toContain("typed");
 	});
 });
 
@@ -126,7 +126,7 @@ describe("EscapeCanvasCommand", () => {
 		expect(EscapeCanvasCommand.canExecute(opened(), registries)).toBe(true);
 		expect(
 			EscapeCanvasCommand.execute(opened(), registries).fileRequest,
-		).toEqual({ kind: "leaveCanvas" });
+		).toEqual({ kind: "closeCanvas" });
 	});
 
 	it("does nothing on the file's own document", () => {

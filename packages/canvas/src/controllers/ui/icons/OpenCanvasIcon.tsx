@@ -1,16 +1,16 @@
 import { memo } from "react";
 
-type EnterCanvasIconProps = {
+type OpenCanvasIconProps = {
 	width?: number;
 	height?: number;
 	title?: string;
 };
 
 /**
- * Icon of the way into a canvas object: {@link LeaveCanvasIcon}'s frame with the
+ * Icon of the way into a canvas object: {@link CloseCanvasIcon}'s frame with the
  * arrow turned round, going in.
  */
-const EnterCanvasIconComponent: React.FC<EnterCanvasIconProps> = ({
+const OpenCanvasIconComponent: React.FC<OpenCanvasIconProps> = ({
 	width = 24,
 	height = 24,
 	title,
@@ -34,4 +34,4 @@ const EnterCanvasIconComponent: React.FC<EnterCanvasIconProps> = ({
 	</svg>
 );
 
-export const EnterCanvasIcon = memo(EnterCanvasIconComponent);
+export const OpenCanvasIcon = memo(OpenCanvasIconComponent);

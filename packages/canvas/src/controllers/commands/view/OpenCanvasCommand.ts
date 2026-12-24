@@ -12,8 +12,8 @@ import type { ExecutableCommand } from "../CommandTypes";
  * the element the keydown listener is on, so Enter on one of its buttons reaches
  * the commands.
  */
-export const EnterCanvasCommand: ExecutableCommand = {
-	id: "enterCanvas",
+export const OpenCanvasCommand: ExecutableCommand = {
+	id: "openCanvas",
 	label: { en: "Open Canvas", ja: "キャンバスを開く" },
 	// Not "view": a view command also runs while a press is held or a drag is under
 	// way, whose rest would land on the screen being left.

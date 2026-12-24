@@ -8,8 +8,8 @@ import { closeOpenEdits } from "./utils/closeOpenEdits";
  * toolbar's back button runs; without a shortcut, since Escape has the selection
  * and the open tool to step out of first (EscapeCanvasCommand).
  */
-export const LeaveCanvasCommand: ExecutableCommand = {
-	id: "leaveCanvas",
+export const CloseCanvasCommand: ExecutableCommand = {
+	id: "closeCanvas",
 	label: { en: "Leave Canvas", ja: "キャンバスから戻る" },
 	// Runs in preview too: the way back edits nothing.
 	category: "view",
@@ -19,6 +19,6 @@ export const LeaveCanvasCommand: ExecutableCommand = {
 
 	execute: (state, registries) => ({
 		...closeOpenEdits(state, registries),
-		fileRequest: { kind: "leaveCanvas" },
+		fileRequest: { kind: "closeCanvas" },
 	}),
 };

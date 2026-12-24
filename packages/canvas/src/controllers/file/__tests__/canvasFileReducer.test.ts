@@ -87,7 +87,7 @@ describe("canvasFileReducer: opening", () => {
 
 	it("counts the opening, so the second one is told apart from the first", () => {
 		const reopenedFile = openFrame(
-			reduceFile(openFrame(createFile()), onOpened(command("leaveCanvas"))),
+			reduceFile(openFrame(createFile()), onOpened(command("closeCanvas"))),
 		);
 		expect(reopenedFile.opened?.openKey).toBe(2);
 
@@ -136,7 +136,7 @@ describe("canvasFileReducer: opening", () => {
 					inertialScrolling: true,
 				},
 			},
-			onOuter(command("enterCanvas")),
+			onOuter(command("openCanvas")),
 		);
 		expect(openedFile.opened).not.toBeNull();
 		expect(openedFile.outer.isOtherShapesPopoverOpen).toBe(false);
@@ -145,7 +145,7 @@ describe("canvasFileReducer: opening", () => {
 
 	it("opens nothing for an object that is no canvas", () => {
 		const file = reduceFile(createFile(), onOuter(select("outer-rect")));
-		expect(reduceFile(file, onOuter(command("enterCanvas")))).toBe(file);
+		expect(reduceFile(file, onOuter(command("openCanvas")))).toBe(file);
 	});
 });
 
@@ -211,7 +211,7 @@ describe("canvasFileReducer: editing the opened canvas", () => {
 		);
 
 		const reopenedFile = openFrame(
-			reduceFile(copiedFile, onOpened(command("leaveCanvas"))),
+			reduceFile(copiedFile, onOpened(command("closeCanvas"))),
 		);
 		expect(openedStateOf(reopenedFile).internalClipboard).toBe(
 			copiedFile.outer.internalClipboard,
@@ -223,7 +223,7 @@ describe("canvasFileReducer: leaving", () => {
 	it("goes back to the file with the frame selected, what was committed kept", () => {
 		const leftFile = reduceFile(
 			nudgeInner(openFrame(createFile())),
-			onOpened(command("leaveCanvas")),
+			onOpened(command("closeCanvas")),
 		);
 		expect(leftFile.opened).toBeNull();
 		expect(leftFile.outer.selection.objectIds).toEqual([FRAME_ID]);
@@ -239,7 +239,7 @@ describe("canvasFileReducer: leaving", () => {
 		);
 		expect(openedStateOf(editingFile).mode.kind).toBe("textEdit");
 
-		const leftFile = reduceFile(editingFile, onOpened(command("leaveCanvas")));
+		const leftFile = reduceFile(editingFile, onOpened(command("closeCanvas")));
 		expect(leftFile.opened).toBeNull();
 		expect(frameDocOf(leftFile).root[0]).toMatchObject({
 			text: "typed",
@@ -321,7 +321,7 @@ describe("canvasFileReducer: the one history", () => {
 	it("undoes from the file what was edited in the canvas since left", () => {
 		const leftFile = reduceFile(
 			nudgeInner(openFrame(createFile())),
-			onOpened(command("leaveCanvas")),
+			onOpened(command("closeCanvas")),
 			onOuter(command("undo")),
 		);
 		expect(leftFile.opened).toBeNull();
