@@ -11,7 +11,7 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
  * from its own content turns `resize` off so the handles cannot contradict the
  * derivation — or keeps the handles and has its resizer read the dragged axes
  * from `ObjectContentResizeContext.resizedAxes`. A poly type framed by its
- * outline (a polygon, a polyline; readPolyFrame) has no resize path at all, so
+ * outline (a polygon, a polyline; readCachedPolyFrame) has no resize path at all, so
  * it turns `resize` off.
  *
  * Whether the rotation knob is drawn is not declared here: it follows the

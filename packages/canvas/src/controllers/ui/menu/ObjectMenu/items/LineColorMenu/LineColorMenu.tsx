@@ -3,7 +3,6 @@ import { memo, useRef } from "react";
 
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
 import { resolveAutoColor } from "../../../../../../rendering/objects/utils/resolveAutoColor";
-import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { toggleAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
 import {
 	isMixedSelectionValue,
@@ -19,26 +18,26 @@ import {
 	ObjectMenuButton,
 	ObjectMenuItemPositioner,
 } from "../../ObjectMenuStyled";
-import type { StyleIntentUpdater } from "../../ObjectMenuTypes";
+import type { ObjectMenuItemProps } from "../../ObjectMenuTypes";
 
 const SECTION_ID = "line-color";
 
-type LineColorMenuProps = {
-	canvasState: CanvasControllerState;
-	onStyleIntent: StyleIntentUpdater;
-};
+type LineColorMenuProps = Pick<
+	ObjectMenuItemProps,
+	"openSectionId" | "onStyleIntent"
+>;
 
 /**
  * Line color menu (for polyline / connector).
  * Uses a filled-circle icon.
  */
 const LineColorMenuComponent: React.FC<LineColorMenuProps> = ({
-	canvasState,
+	openSectionId,
 	onStyleIntent,
 }) => {
 	const messages = useCanvasMessages();
 	const menuItemRef = useRef<HTMLDivElement>(null);
-	const isOpen = canvasState.objectMenuOpenId === SECTION_ID;
+	const isOpen = openSectionId === SECTION_ID;
 	const stroke = useSelectionStyle("stroke");
 	const isMixed = isMixedSelectionValue(stroke);
 	const currentColor = selectionValueOr(stroke, SHAPE_STYLE_FALLBACK.stroke);

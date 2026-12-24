@@ -1,12 +1,14 @@
 import { BODY_TEXT_SLOT_ID } from "@jiscribe/canvas";
 import type { TextSlots } from "@jiscribe/canvas";
 import {
+	createEstimateTextMeasurement,
 	LABEL_TEXT_STYLE_DEFAULTS,
+	offerTextMeasurement,
 	TEXT_BOX_PADDING_X,
 	TEXT_BOX_PADDING_Y,
 	TEXT_LINE_HEIGHT,
 } from "@jiscribe/doc";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { calcLabelBoxSize } from "../calcLabelBoxSize";
 
@@ -16,6 +18,13 @@ import { calcLabelBoxSize } from "../calcLabelBoxSize";
  * exact, which is what lets the sizes below be pinned rather than compared.
  */
 const CHAR_WIDTH_RATIO = 0.6;
+
+const estimate = createEstimateTextMeasurement(CHAR_WIDTH_RATIO);
+const createMeasurer = vi.fn(estimate.createMeasurer);
+
+// The same estimate under a stronger source than the setup's, so it is adopted in
+// its place and the measurements can be counted.
+offerTextMeasurement({ source: "font-metrics", createMeasurer });
 
 /** calcTextBlockSize's floor for a box holding no text (TEXT_BLOCK_MIN_WIDTH). */
 const MIN_WIDTH = 16;
@@ -94,5 +103,17 @@ describe("calcLabelBoxSize", () => {
 			width: expectedWidth("VPC".length, 14),
 			height: expectedHeight(1, 14),
 		});
+	});
+
+	it("measures an unchanged slot once, however often its box is asked for", () => {
+		const text = slots({ text: "Customer" });
+		const size = calcLabelBoxSize(text, BODY_TEXT_SLOT_ID);
+		createMeasurer.mockClear();
+		expect(calcLabelBoxSize({ ...text }, BODY_TEXT_SLOT_ID)).toEqual(size);
+		expect(createMeasurer).not.toHaveBeenCalled();
+
+		// A slot of the same content that is another object is measured.
+		calcLabelBoxSize(slots({ text: "Customer" }), BODY_TEXT_SLOT_ID);
+		expect(createMeasurer).toHaveBeenCalled();
 	});
 });

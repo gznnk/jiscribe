@@ -8,7 +8,7 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
 import { readTransformedFrame } from "../../../states/objects/utils/readTransformedFrame";
-import { readPolyBoundsPoints } from "../../../states/utils/readPolyBoundsPoints";
+import { readCachedPolyBoundsPoints } from "../../../states/utils/readCachedPolyBoundsPoints";
 
 /** Adds the points {@link collectObjectPoints} returns for `obj` to `points`. */
 function appendObjectPoints(
@@ -47,7 +47,7 @@ function readOwnPoints(
 	}
 
 	if (isPoly(obj)) {
-		return readPolyBoundsPoints(obj);
+		return readCachedPolyBoundsPoints(obj);
 	}
 
 	return [];
@@ -57,7 +57,7 @@ function readOwnPoints(
  * Collects every outline point of an object for oriented-bounds (OBB)
  * calculations: the line a connector is drawn along (a curve flattened into
  * points), transformed frame corners, a poly shape's vertices (its outline
- * flattened where it curves, readPolyBoundsPoints), and group children
+ * flattened where it curves, readCachedPolyBoundsPoints), and group children
  * recursively. A connector's label is not collected, so the multi-select frame
  * built from these points leaves it out.
  *
