@@ -3,7 +3,6 @@ import { memo, useRef } from "react";
 
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
 import { resolveAutoColor } from "../../../../../../rendering/objects/utils/resolveAutoColor";
-import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { toggleAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
 import {
 	isMixedSelectionValue,
@@ -19,26 +18,26 @@ import {
 	ObjectMenuButton,
 	ObjectMenuItemPositioner,
 } from "../../ObjectMenuStyled";
-import type { StyleIntentUpdater } from "../../ObjectMenuTypes";
+import type { ObjectMenuItemProps } from "../../ObjectMenuTypes";
 
 const SECTION_ID = "bg-color";
 
-type BackgroundColorMenuProps = {
-	canvasState: CanvasControllerState;
-	onStyleIntent: StyleIntentUpdater;
-};
+type BackgroundColorMenuProps = Pick<
+	ObjectMenuItemProps,
+	"openSectionId" | "onStyleIntent"
+>;
 
 /**
  * Background color menu.
  * Changes the fill property of the selected object via a color picker.
  */
 const BackgroundColorMenuComponent: React.FC<BackgroundColorMenuProps> = ({
-	canvasState,
+	openSectionId,
 	onStyleIntent,
 }) => {
 	const messages = useCanvasMessages();
 	const menuItemRef = useRef<HTMLDivElement>(null);
-	const isOpen = canvasState.objectMenuOpenId === SECTION_ID;
+	const isOpen = openSectionId === SECTION_ID;
 	const fill = useSelectionStyle("fill");
 	const isMixed = isMixedSelectionValue(fill);
 	const currentColor = selectionValueOr(fill, SHAPE_STYLE_FALLBACK.fill);

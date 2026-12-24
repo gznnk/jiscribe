@@ -1,4 +1,5 @@
-import { createDocSnapshotFromState, dropDocCache } from "./resolveDocSnapshot";
+import { createDocSnapshotFromState } from "./createDocSnapshotFromState";
+import { dropDocCache } from "./readCachedSnapshotDoc";
 import type { CanvasControllerState } from "../CanvasTypes";
 
 /**

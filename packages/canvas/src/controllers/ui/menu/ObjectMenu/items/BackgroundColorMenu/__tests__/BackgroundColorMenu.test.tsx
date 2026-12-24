@@ -56,7 +56,7 @@ const render = (canvasState: CanvasControllerState): HTMLDivElement => {
 				}
 			>
 				<BackgroundColorMenu
-					canvasState={canvasState}
+					openSectionId={canvasState.objectMenuOpenId}
 					onStyleIntent={vi.fn()}
 				/>
 			</SelectionStyleReaderContext.Provider>,

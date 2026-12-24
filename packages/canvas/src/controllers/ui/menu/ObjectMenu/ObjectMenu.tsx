@@ -50,12 +50,17 @@ const renderItem = (
 ): React.ReactNode => {
 	switch (item.type) {
 		case "arrowHead":
-			return <ArrowHeadMenu key="arrowHead" canvasState={canvasState} />;
+			return (
+				<ArrowHeadMenu
+					key="arrowHead"
+					openSectionId={canvasState.objectMenuOpenId}
+				/>
+			);
 		case "lineColor":
 			return (
 				<LineColorMenu
 					key="lineColor"
-					canvasState={canvasState}
+					openSectionId={canvasState.objectMenuOpenId}
 					onStyleIntent={onStyleIntent}
 				/>
 			);
@@ -63,7 +68,7 @@ const renderItem = (
 			return (
 				<LineStyleMenu
 					key="lineStyle"
-					canvasState={canvasState}
+					openSectionId={canvasState.objectMenuOpenId}
 					onStyleIntent={onStyleIntent}
 				/>
 			);
@@ -71,7 +76,7 @@ const renderItem = (
 			return (
 				<BackgroundColorMenu
 					key="backgroundColor"
-					canvasState={canvasState}
+					openSectionId={canvasState.objectMenuOpenId}
 					onStyleIntent={onStyleIntent}
 				/>
 			);
@@ -87,7 +92,7 @@ const renderItem = (
 			return (
 				<StrokeColorMenu
 					key="borderColor"
-					canvasState={canvasState}
+					openSectionId={canvasState.objectMenuOpenId}
 					onStyleIntent={onStyleIntent}
 				/>
 			);
@@ -95,7 +100,7 @@ const renderItem = (
 			return (
 				<BorderStyleMenu
 					key="borderStyle"
-					canvasState={canvasState}
+					openSectionId={canvasState.objectMenuOpenId}
 					showRadius={item.radius}
 					onStyleIntent={onStyleIntent}
 				/>
@@ -103,13 +108,13 @@ const renderItem = (
 		case "font":
 			return (
 				<React.Fragment key="font">
-					<FontFamilyMenu canvasState={canvasState} />
+					<FontFamilyMenu openSectionId={canvasState.objectMenuOpenId} />
 					<FontSizeMenu
-						canvasState={canvasState}
+						openSectionId={canvasState.objectMenuOpenId}
 						onStyleIntent={onStyleIntent}
 					/>
 					<FontColorMenu
-						canvasState={canvasState}
+						openSectionId={canvasState.objectMenuOpenId}
 						onStyleIntent={onStyleIntent}
 					/>
 				</React.Fragment>
@@ -120,7 +125,7 @@ const renderItem = (
 			return (
 				<AlignmentMenu
 					key="textAlignment"
-					canvasState={canvasState}
+					openSectionId={canvasState.objectMenuOpenId}
 					vertical={item.vertical}
 				/>
 			);

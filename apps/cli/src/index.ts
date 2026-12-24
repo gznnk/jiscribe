@@ -95,4 +95,15 @@ const run = async (argv: readonly string[]): Promise<number> => {
 	}
 };
 
+// A reader that stops early (`| head`) closes the pipe, and every write after that
+// fails with EPIPE. That is the reader's choice and not the command's failure, so the
+// command runs on to the exit code it gives any other reader.
+for (const outputStream of [process.stdout, process.stderr]) {
+	outputStream.on("error", (error: NodeJS.ErrnoException) => {
+		if (error.code !== "EPIPE") {
+			throw error;
+		}
+	});
+}
+
 process.exitCode = await run(process.argv.slice(2));

@@ -9,7 +9,7 @@ import {
 	canvasToState,
 } from "../../../states/canvas/CanvasMapper";
 import type { CanvasControllerState } from "../../CanvasTypes";
-import { resolveDocSnapshot } from "../../history/resolveDocSnapshot";
+import { readCachedSnapshotDoc } from "../../history/readCachedSnapshotDoc";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { createCanvasReducer } from "../canvasReducer";
@@ -44,7 +44,7 @@ const docWithUnknownObject: CanvasDoc = {
 
 /** The document the canvas would hand the host on save. */
 const savedDoc = (state: CanvasControllerState): CanvasDoc =>
-	resolveDocSnapshot(state.history.present, registries.objectMapper);
+	readCachedSnapshotDoc(state.history.present, registries.objectMapper);
 
 const rootIdsOf = (doc: CanvasDoc): string[] =>
 	doc.root.map((object) => object.id);

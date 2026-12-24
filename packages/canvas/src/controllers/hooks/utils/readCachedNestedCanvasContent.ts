@@ -1,0 +1,87 @@
+import type { CanvasDoc } from "@jiscribe/doc";
+import {
+	readTextMeasurementGeneration,
+	resolveViewPadding,
+} from "@jiscribe/doc";
+import { convertBoundingBoxToRect } from "@jiscribe/geometry";
+
+import type { NestedCanvasContent } from "../../../rendering/objects/NestedCanvasContentReaderContext";
+import { canvasToState } from "../../../states/canvas/CanvasMapper";
+import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
+import { calcScrollBounds } from "../../utils/camera/calcScrollBounds";
+import type { VisualExtentRegistries } from "../../utils/extent/VisualExtentRegistries";
+
+/** What of a canvas's registries reading a nested document takes. */
+export type NestedCanvasContentRegistries = Pick<
+	ICanvasRegistries,
+	"objectMapper" | "objectContentResizer"
+> &
+	VisualExtentRegistries;
+
+type NestedCanvasEntry = {
+	/** The text measurement `content` was measured under. */
+	measurementGeneration: number;
+	content: NestedCanvasContent;
+};
+
+/**
+ * The entries by the bundle that read the document and then by the document, so
+ * two canvases with different plugin sets never answer for each other. Weak on
+ * both: a document nothing refers to any more is let go with its entry.
+ */
+const entriesByRegistries = new WeakMap<
+	NestedCanvasContentRegistries,
+	WeakMap<CanvasDoc, NestedCanvasEntry>
+>();
+
+/**
+ * A nested document mapped with a canvas's object types, and the box its frame
+ * shows measured with that canvas's registries.
+ *
+ * The last answer stands while `registries` and `doc` are the same objects and the
+ * text measurement generation (readTextMeasurementGeneration) is the same: a
+ * document kept by reference across moves and unrelated edits is mapped once, and
+ * fonts landing re-measure its auto-height boxes. A write in place to the document
+ * goes unnoticed.
+ *
+ * @param doc - The document, as its frame holds it
+ * @param registries - The canvas's own bundle, whose identity is a cache key; the
+ *   mapper and content resizer map the document (canvasToState), the visual-extent
+ *   ones measure its content (calcContentBounds)
+ */
+export const readCachedNestedCanvasContent = (
+	doc: CanvasDoc,
+	registries: NestedCanvasContentRegistries,
+): NestedCanvasContent => {
+	let entryByDoc = entriesByRegistries.get(registries);
+	if (entryByDoc === undefined) {
+		entryByDoc = new WeakMap();
+		entriesByRegistries.set(registries, entryByDoc);
+	}
+	const measurementGeneration = readTextMeasurementGeneration();
+	const cached = entryByDoc.get(doc);
+	if (cached?.measurementGeneration === measurementGeneration) {
+		return cached.content;
+	}
+	const { objects, rootIds } = canvasToState(
+		doc,
+		registries.objectMapper,
+		registries.objectContentResizer,
+	);
+	// The padded content extent, which is what the scroll wall measures as well.
+	const paddedContentBounds = calcScrollBounds(
+		resolveViewPadding(doc.view?.padding),
+		objects,
+		registries,
+	);
+	const content: NestedCanvasContent = {
+		objects,
+		rootIds,
+		paddedContentBox:
+			paddedContentBounds === null
+				? null
+				: convertBoundingBoxToRect(paddedContentBounds),
+	};
+	entryByDoc.set(doc, { measurementGeneration, content });
+	return content;
+};

@@ -278,7 +278,7 @@ CodeMirror の `EditorView`）。
 だけで、選択の切片と、スタイルを書く `onStyleIntent`・フレームの数値を書く
 `onTransformUpdate` が入っている（どちらの型も
 `packages/canvas/src/controllers/ui/menu/PropertyPanel/PropertyPanelTypes.ts` が正本）。
-組み込みの行が読むコントローラ state は渡らない。使ってよいのは
+コントローラ state そのものは渡らない。使ってよいのは
 `@jiscribe/canvas` が公開する（プラグインには `@jiscribe/canvas-sdk` が渡す）
 プロパティサイドバーの UI キットで、全行が共有するラベル列の `PropertyRow`、
 その隣に置く入力部品（`PropertyNumberField` / `PropertyColorField` など）、

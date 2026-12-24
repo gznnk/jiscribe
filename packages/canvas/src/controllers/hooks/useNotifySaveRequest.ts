@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { useConstant } from "../../foundation/hooks/useConstant";
 import { useLatestRef } from "../../foundation/hooks/useLatestRef";
 import type { CanvasControllerState } from "../CanvasTypes";
-import { resolveDocSnapshot } from "../history/resolveDocSnapshot";
+import { readCachedSnapshotDoc } from "../history/readCachedSnapshotDoc";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 import { createNonceDeliveryGuard } from "./utils/createNonceDeliveryGuard";
 import { createSaveRequestScheduler } from "./utils/createSaveRequestScheduler";
@@ -75,7 +75,7 @@ export const useNotifySaveRequest = (
 			// self-save even if a later save's fold-back returns first (issue #29).
 			selfSaveNonceTracker.register(latestState.saveRequest.nonce);
 			onCommitRef.current?.(
-				resolveDocSnapshot(latestState.history.present, objectMapper),
+				readCachedSnapshotDoc(latestState.history.present, objectMapper),
 				latestState.saveRequest.nonce,
 			);
 		});

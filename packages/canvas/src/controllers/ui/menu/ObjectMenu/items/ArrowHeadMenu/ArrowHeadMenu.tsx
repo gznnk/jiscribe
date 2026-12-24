@@ -5,7 +5,6 @@ import { ArrowHeadIconPreview } from "./ArrowHeadIconPreview";
 import { ArrowSelectorGrid, ArrowTypeButton } from "./ArrowHeadMenuStyled";
 import { MixedArrowHeadIcon } from "./MixedArrowHeadIcon";
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
-import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import {
 	commandAction,
 	setAction,
@@ -23,13 +22,12 @@ import {
 	ObjectMenuButton,
 	ObjectMenuItemPositioner,
 } from "../../ObjectMenuStyled";
+import type { ObjectMenuItemProps } from "../../ObjectMenuTypes";
 
 const SECTION_ID_START = "arrow-head-start";
 const SECTION_ID_END = "arrow-head-end";
 
-type ArrowHeadMenuProps = {
-	canvasState: CanvasControllerState;
-};
+type ArrowHeadMenuProps = Pick<ObjectMenuItemProps, "openSectionId">;
 
 /**
  * Arrow head menu.
@@ -37,14 +35,14 @@ type ArrowHeadMenuProps = {
  * Clicking each button expands its respective arrow selector.
  */
 const ArrowHeadMenuComponent: React.FC<ArrowHeadMenuProps> = ({
-	canvasState,
+	openSectionId,
 }) => {
 	const messages = useCanvasMessages();
 	const startRef = useRef<HTMLDivElement>(null);
 	const endRef = useRef<HTMLDivElement>(null);
 
-	const isStartOpen = canvasState.objectMenuOpenId === SECTION_ID_START;
-	const isEndOpen = canvasState.objectMenuOpenId === SECTION_ID_END;
+	const isStartOpen = openSectionId === SECTION_ID_START;
+	const isEndOpen = openSectionId === SECTION_ID_END;
 
 	const startArrow = useSelectionStyle("startArrow");
 	const endArrow = useSelectionStyle("endArrow");

@@ -214,6 +214,37 @@ const layoutFolderFences = Object.entries(LAYOUT_FOLDER_FORBIDDEN_IMPORTS).map(
 	}),
 );
 
+/** The folders of the Doc<->State boundary, where double casts are banned. */
+const DOC_STATE_BOUNDARY_FOLDERS = [
+	"packages/canvas/src/states",
+	"packages/doc/src/model",
+	"packages/doc/src/rules",
+	"packages/doc/src/validators",
+	"packages/doc/src/definitions",
+	"packages/doc/src/plugin",
+	"packages/doc/src/registries",
+	"packages/doc/src/parse",
+];
+
+/** Where a WeakMap may be made: the file of a cache, and a benchmark's own scaffolding. */
+const WEAK_MAP_ALLOWED_FILES = [
+	"**/readCached*.{ts,tsx}",
+	"**/__benchmarks__/**",
+];
+
+const noDoubleCast = {
+	selector:
+		'TSAsExpression > TSAsExpression[typeAnnotation.type="TSUnknownKeyword"]',
+	message:
+		"Double casts (as unknown as) are not allowed. Use rebrand<T>() when all you need is to attach a brand (#207).",
+};
+
+const weakMapInReadCachedFileOnly = {
+	selector: 'NewExpression[callee.name="WeakMap"]',
+	message:
+		"A WeakMap cache lives in a file of its own named after the function that reads it, readCached*.ts (CONTRIBUTING.md, Caches).",
+};
+
 export default tseslint.config(
 	{
 		ignores: [
@@ -563,6 +594,16 @@ export default tseslint.config(
 		},
 	},
 	{
+		// A WeakMap is only ever a cache here, and a cache is found by the name of its file
+		// (CONTRIBUTING.md, "Caches"). The rule cannot see a cache kept in a plain Map, which
+		// looks like any other.
+		files: ["{packages,plugins,apps}/*/src/**/*.{ts,tsx}"],
+		ignores: ["**/__tests__/**", ...WEAK_MAP_ALLOWED_FILES],
+		rules: {
+			"no-restricted-syntax": ["error", weakMapInReadCachedFileOnly],
+		},
+	},
+	{
 		// The canvas Doc<->State boundary: double casts (as unknown as) are banned (#207).
 		// Brand crossings are collected in states/objects/utils/rebrand.ts, which keeps
 		// field type checking intact. Only the two files listed in ignores are exempt:
@@ -570,16 +611,7 @@ export default tseslint.config(
 		// principle (conditional types are not reduced while the type argument is
 		// unresolved), which each file states in its JSDoc.
 		// When adding an exemption, write down on the spot why it cannot be checked.
-		files: [
-			"packages/canvas/src/states/**",
-			"packages/doc/src/model/**",
-			"packages/doc/src/rules/**",
-			"packages/doc/src/validators/**",
-			"packages/doc/src/definitions/**",
-			"packages/doc/src/plugin/**",
-			"packages/doc/src/registries/**",
-			"packages/doc/src/parse/**",
-		],
+		files: DOC_STATE_BOUNDARY_FOLDERS.map((folder) => `${folder}/**`),
 		ignores: [
 			"**/__tests__/**",
 			"packages/canvas/src/states/objects/base/FrameMapper.ts",
@@ -588,13 +620,20 @@ export default tseslint.config(
 		rules: {
 			"no-restricted-syntax": [
 				"error",
-				{
-					selector:
-						'TSAsExpression > TSAsExpression[typeAnnotation.type="TSUnknownKeyword"]',
-					message:
-						"Double casts (as unknown as) are not allowed. Use rebrand<T>() when all you need is to attach a brand (#207).",
-				},
+				noDoubleCast,
+				weakMapInReadCachedFileOnly,
 			],
+		},
+	},
+	{
+		// The files of that boundary a WeakMap is allowed in. A later no-restricted-syntax
+		// replaces an earlier one whole, so the double-cast half is stated again.
+		files: DOC_STATE_BOUNDARY_FOLDERS.flatMap((folder) =>
+			WEAK_MAP_ALLOWED_FILES.map((pattern) => `${folder}/${pattern}`),
+		),
+		ignores: ["**/__tests__/**"],
+		rules: {
+			"no-restricted-syntax": ["error", noDoubleCast],
 		},
 	},
 	{
