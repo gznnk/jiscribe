@@ -648,6 +648,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   read it as that same one-line box (`calcOneLineAutoHeight`, exported from
   `@jiscribe/doc`) where they read a height of 0; and `diagnose` reports it as
   an error naming the type, the width and the font size.
+- **CLI: a reader that stops early no longer fails the command.** With the output
+  piped into `head` and the like, a write after the pipe had closed ended the
+  command with an `EPIPE` stack trace and exit code 1, an `op` that had already
+  saved its edit included. The command now runs to its end and exits with the
+  code it gives any other reader.
 - **CLI: `op` names a file it cannot read.** A directory where the file should
   be was answered `failed to read file: EISDIR: illegal operation on a
 directory, read`, naming nothing; the path is now in the message whenever
