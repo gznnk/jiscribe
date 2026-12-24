@@ -90,8 +90,8 @@ const plugins = [
 // not in an error); register only with the parser and the doc validates but Canvas has no
 // definition to draw the shapes with, so it holds them unread and they go missing from
 // the screen.
-const initialConfig: CanvasConfig = { plugins };
-const pluginParser = createCanvasParser({ plugins });
+export const initialConfig: CanvasConfig = { plugins };
+export const pluginParser = createCanvasParser({ plugins });
 
 // Core's defaults know nothing of plugin shapes, so the host arranges them, over
 // three surfaces: the stencil bar pins the handful of presets a diagram is mostly
@@ -125,7 +125,7 @@ const stencilBar: StencilBarOptions = {
 
 // The sidebar carries every shape on the canvas: core's primitives (with the two
 // single-shape plugin presets folded in beside them) and one section per plugin category.
-const stencilLibrarySections: StencilCategory[] = [
+export const stencilLibrarySections: StencilCategory[] = [
 	{
 		...basicStencilCategory,
 		presetIds: [

@@ -141,6 +141,7 @@ import { createDefaultPropertyPanel } from "../ui/menu/PropertyPanel/utils/creat
 import { derivePropertyPanel } from "../ui/menu/PropertyPanel/utils/derivePropertyPanel";
 import { offersVerticalAlign } from "../ui/menu/utils/offersVerticalAlign";
 import { EllipseStencils } from "../ui/objects/primitives/EllipseStencils";
+import { NestedCanvasStencils } from "../ui/objects/primitives/NestedCanvasStencils";
 import { PolygonStencils } from "../ui/objects/primitives/PolygonStencils";
 import { PolylineStencils } from "../ui/objects/primitives/PolylineStencils";
 import { RectStencils } from "../ui/objects/primitives/RectStencils";
@@ -455,6 +456,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		stateValidator: isValidNestedCanvasState,
 		component: NestedCanvas,
 		behavior: createFrameBehavior<NestedCanvasState>(),
+		stencils: NestedCanvasStencils,
 	}),
 };
 

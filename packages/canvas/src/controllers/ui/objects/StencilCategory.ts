@@ -90,5 +90,5 @@ export const basicStencilCategory: StencilCategory = {
 	id: "basic",
 	label: { en: "Basic", ja: "基本" },
 	icon: RectIcon,
-	presetIds: ["rect", "ellipse", "polyline", "polygon", "text"],
+	presetIds: ["rect", "ellipse", "polyline", "polygon", "text", "canvas"],
 };

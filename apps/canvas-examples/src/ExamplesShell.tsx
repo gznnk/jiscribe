@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { DrilldownExample } from "./examples/drilldown";
 import { ExternalSyncExample } from "./examples/external-sync";
 import { FileIoExample } from "./examples/file-io";
 import { MinimalExample } from "./examples/minimal";
@@ -25,6 +26,14 @@ type ShellEntry = {
 // be copy-pasted on its own. None of them depends on the shell (their only contract is to
 // fill the parent element).
 const EXAMPLE_ENTRIES: ReadonlyArray<ShellEntry> = [
+	{
+		id: "drilldown",
+		title: "Drill-down (prototype)",
+		description:
+			"Double-click a canvas object (or select it and press Enter) to open it on a canvas of its own; Escape or the back button returns. One undo history covers both",
+		source: "src/examples/drilldown.tsx",
+		Component: DrilldownExample,
+	},
 	{
 		id: "minimal",
 		title: "Minimal",
