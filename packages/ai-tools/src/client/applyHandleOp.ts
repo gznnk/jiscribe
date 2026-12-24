@@ -597,13 +597,13 @@ export const applyHandleOp = async (
 			: { ok: true, text: describeInteractionStatus(status) };
 	}
 	const openCanvasId = readOpenCanvasId(handleControl);
-	const offScreenRefusal = findOtherDocumentIdRefusal(
+	const otherDocumentRefusal = findOtherDocumentIdRefusal(
 		readNamedIds(op),
 		drawnDoc,
 		openCanvasId,
 	);
-	if (offScreenRefusal !== null) {
-		return offScreenRefusal;
+	if (otherDocumentRefusal !== null) {
+		return otherDocumentRefusal;
 	}
 	return op.kind === "measureText"
 		? applyMeasureText(op, handleControl, drawnDoc, openCanvasId)

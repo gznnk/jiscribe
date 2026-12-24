@@ -161,13 +161,13 @@ export const exportCanvasImage = async (
 		};
 	}
 	const openCanvasId = readOpenCanvasId(handleControl);
-	const offScreenRefusal = findOtherDocumentIdRefusal(
+	const otherDocumentRefusal = findOtherDocumentIdRefusal(
 		op.ids ?? [],
 		drawnDoc,
 		openCanvasId,
 	);
-	if (offScreenRefusal !== null) {
-		return { ok: false, text: offScreenRefusal.text };
+	if (otherDocumentRefusal !== null) {
+		return { ok: false, text: otherDocumentRefusal.text };
 	}
 	return appendOpenCanvasNote(
 		await exportOnScreen(
