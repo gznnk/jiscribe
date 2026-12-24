@@ -138,8 +138,8 @@ prevents errors from slipping through.
 Each failure surfaces as its own `kind` (a JSON syntax error, a structure error, a semantic error, or an unexpected
 exception during validation). Success (`ok`) carries, besides the doc, `warnings` reporting what was removed, kept unread or settled.
 
-Validation happens in two stages, preceded by a step that rewrites the forms the format no longer writes and one
-that removes unknown content, and followed by one that settles groups of fewer than two members. If the structure does not hold,
+Validation happens in two stages, preceded by a check of how deep the document nests, a step that
+rewrites the forms the format no longer writes and one that removes unknown content, and followed by one that settles groups of fewer than two members. If the structure does not hold,
 semantic validation is not reached. Every stage reads the document a `canvas` object holds under `doc` as it reads
 the file's own, one level deep: a `canvas` inside it is a structure error and is not looked into, and the semantic
 stage checks ids across all the file's documents. What each stage of one document's passage looks at, and what it
@@ -147,6 +147,7 @@ does about what it finds:
 
 | Stage                                                                                  | What it looks at                                                                                                                                                                                                                                                               | Result                                                                                                                |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `checkNestingDepth`                                                                    | How many objects and arrays sit inside one another, whatever holds them: groups, `meta`, unknown keys, objects of unregistered types                                                                                                                                           | Error, and no later stage runs                                                                                        |
 | `migrateDoc`                                                                           | The old forms the format once wrote: a source body written as styled runs, an empty list of runs                                                                                                                                                                               | Rewritten into the current form — a warning either way                                                                |
 | `stripUnknownContent`                                                                  | Enum fields holding a string outside the known set, in objects and in `view` (`open` / `scroll`); objects of unregistered types; connectors anchored to an unknown kind                                                                                                        | Value removed; object kept opaque, or removed when it has no id (cascading); connector removed — a warning either way |
 | `checkStructure`                                                                       | The document's own frame: `version`, the legacy top-level `connectors`, `$schema`, `background`, `view`, each `root` entry's `id` / `type` / `meta`, a group's `children`, a `canvas`'s `doc`; every name the frame does not hold at the root, in `view` and in `view.padding` | Error; warning carrying `unknownKeyPath` for an unknown name                                                          |
@@ -157,6 +158,11 @@ does about what it finds:
 | `settleGroupTree`                                                                      | Every group's number of members, innermost first                                                                                                                                                                                                                               | A group holding none dropped; one holding one dissolved, its member taking its place — a warning either way           |
 
 The removal and the group settling run last and only once both error gates have passed: a document that will not open has nothing to save, and a corrupt group is reported rather than settled.
+
+Every later stage walks the tree by recursion, and so do the hosts, down to the `JSON.stringify` of a save.
+`checkNestingDepth` therefore refuses a document nested past `MAX_NESTING_DEPTH` before any of them runs, rather
+than letting it open and then fail to be drawn or saved. It judges the document as written, so content a later
+stage would have removed or flattened counts too.
 
 1. **Migrating an old form `migrateDoc`** — Rewrites a field written in a form the format no longer writes: a
    `"source"` body written as styled runs (read as its plain text), and an empty list of runs (read as the empty

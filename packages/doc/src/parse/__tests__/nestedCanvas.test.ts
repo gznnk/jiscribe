@@ -4,6 +4,7 @@ import type { NestedCanvasDoc } from "../../model/objects/primitives/NestedCanva
 import { OVER_ARGUMENT_LIMIT } from "../../ops/__tests__/support/overArgumentLimit";
 import { createDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
 import { checkNestedDoc } from "../checkNestedDoc";
+import { MAX_NESTING_DEPTH } from "../checkNestingDepth";
 import type { CanvasParseResult } from "../createCanvasParser";
 import { createCanvasParser } from "../createCanvasParser";
 import { migrateDoc } from "../migrate/migrateDoc";
@@ -333,6 +334,40 @@ describe("parse: a nested canvas", () => {
 				"root[0].rotation",
 			]);
 		}
+	});
+});
+
+describe("how deep a nested document may nest", () => {
+	/** An object holding an object, `depth` levels of them, itself included. */
+	const nest = (depth: number): object =>
+		depth === 1 ? {} : { inner: nest(depth - 1) };
+
+	it("counts from the file's own document when parsed with the file", () => {
+		// The file, its `root`, the canvas and its `doc` are above the nested `meta`.
+		const parseWithMeta = (depth: number) =>
+			parse(
+				file([
+					nestedCanvas("frame", [], {
+						doc: { version: 1, meta: nest(depth), root: [] },
+					}),
+				]),
+			);
+
+		expect(parseWithMeta(MAX_NESTING_DEPTH - 4).kind).toBe("ok");
+		const result = parseWithMeta(MAX_NESTING_DEPTH - 3);
+		expect(result.kind).toBe("structure-error");
+		expect(diagnosticsOf(result)).toMatchObject([{ path: "root[0]" }]);
+	});
+
+	it("refuses one checked on its own, counted from its own top", () => {
+		const result = checkNestedDoc(
+			{ version: 1, meta: nest(MAX_NESTING_DEPTH), root: [] },
+			createDocValidatorRegistry(),
+			new Set(),
+		);
+
+		expect(result.kind).toBe("structure-error");
+		expect(diagnosticsOf(result)).toMatchObject([{ path: "meta" }]);
 	});
 });
 
