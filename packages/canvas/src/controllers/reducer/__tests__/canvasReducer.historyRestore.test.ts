@@ -141,6 +141,7 @@ describe("canvasReducer (integration)", () => {
 				const saved = resolveDocSnapshot(
 					undone.history.present,
 					testReducerRegistries.objectMapper,
+					"file",
 				);
 
 				expect(saved).toBe(start.history.present.openedDoc);

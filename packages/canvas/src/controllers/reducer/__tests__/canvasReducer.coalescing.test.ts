@@ -113,6 +113,7 @@ describe("canvasReducer (integration)", () => {
 			const presentDoc = resolveDocSnapshot(
 				state.history.present,
 				testReducerRegistries.objectMapper,
+				"file",
 			);
 			expect(presentDoc.root[0]).toMatchObject({ id: "rect-1", x: 3 });
 		});
@@ -132,10 +133,12 @@ describe("canvasReducer (integration)", () => {
 			const initialDoc = resolveDocSnapshot(
 				state.history.past[0],
 				testReducerRegistries.objectMapper,
+				"file",
 			);
 			const firstNudgeDoc = resolveDocSnapshot(
 				state.history.past[1],
 				testReducerRegistries.objectMapper,
+				"file",
 			);
 			expect(initialDoc.root[0]).toMatchObject({ id: "rect-1", x: 0 });
 			expect(firstNudgeDoc.root[0]).toMatchObject({ id: "rect-1", x: 1 });

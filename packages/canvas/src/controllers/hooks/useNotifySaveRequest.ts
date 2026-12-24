@@ -75,7 +75,7 @@ export const useNotifySaveRequest = (
 			// self-save even if a later save's fold-back returns first (issue #29).
 			selfSaveNonceTracker.register(latestState.saveRequest.nonce);
 			onCommitRef.current?.(
-				resolveDocSnapshot(latestState.history.present, objectMapper),
+				resolveDocSnapshot(latestState.history.present, objectMapper, "file"),
 				latestState.saveRequest.nonce,
 			);
 		});

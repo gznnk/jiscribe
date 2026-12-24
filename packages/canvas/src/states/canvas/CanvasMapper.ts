@@ -379,18 +379,29 @@ type ConvertedNode = {
 };
 
 /**
- * The nodes of the last {@link canvasToDoc} call per mapper registry, by the
- * state each was built from. Only that one conversion is kept, so a history
- * entry's states pin no node once the next conversion ran; the slot itself
- * holds those states and nodes for as long as the registry lives. A kept node
- * is fresh while a state is never written once handed out (canvasToStateReusing,
- * CanvasTypes' DocSnapshot), `toDoc` follows StateToDocMapper's contract, and a
- * registry's mappers stay as `createCanvasRegistries` registered them.
+ * Which document of a file a {@link canvasToDoc} call converts: the file's own,
+ * or the one a canvas object holds. A save of an edit made in an opened canvas
+ * object converts both, one after the other.
  */
-const previousNodesByMapper = new WeakMap<
-	ObjectMapperRegistry,
-	Map<ObjectState, ConvertedNode>
->();
+export type ConvertedDocumentKind = "file" | "nested";
+
+/**
+ * The nodes of the last {@link canvasToDoc} call per kind of document and mapper
+ * registry, by the state each was built from. Only that one conversion is kept, so
+ * a history entry's states pin no node once the next conversion of its kind ran;
+ * the slot itself holds those states and nodes for as long as the registry lives. A
+ * kept node is fresh while a state is never written once handed out
+ * (canvasToStateReusing, CanvasTypes' DocSnapshot), `toDoc` follows
+ * StateToDocMapper's contract, and a registry's mappers stay as
+ * `createCanvasRegistries` registered them.
+ */
+const previousNodesByKind: Record<
+	ConvertedDocumentKind,
+	WeakMap<ObjectMapperRegistry, Map<ObjectState, ConvertedNode>>
+> = {
+	file: new WeakMap(),
+	nested: new WeakMap(),
+};
 
 /**
  * Converts CanvasState (flat structure) to CanvasDoc (tree structure).
@@ -400,10 +411,15 @@ const previousNodesByMapper = new WeakMap<
  * source) can be converted. The opaque objects go back where they sat
  * ({@link restoreOpaqueObjects}).
  *
- * An object node is the one the previous call with the same mapper built from
- * the same state, and for a parent around the same child nodes in order; so
- * the documents of two successive states share every node their change left
- * alone, and no node may be written to.
+ * An object node is the one the previous call with the same mapper and `kind`
+ * built from the same state, and for a parent around the same child nodes in
+ * order; so the documents of two successive states share every node their change
+ * left alone, and no node may be written to.
+ *
+ * @param state - Any state carrying the fields above
+ * @param mapper - The per-canvas object mapper registry
+ * @param kind - Which document of the file `state` is; decides only which
+ *   previous conversion the nodes are reused from, never what is written
  */
 export const canvasToDoc = (
 	state: Pick<
@@ -411,7 +427,9 @@ export const canvasToDoc = (
 		"objects" | "rootIds" | "meta" | "background" | "view" | "opaqueObjects"
 	>,
 	mapper: ObjectMapperRegistry,
+	kind: ConvertedDocumentKind,
 ): CanvasDoc => {
+	const previousNodesByMapper = previousNodesByKind[kind];
 	const previousNodes =
 		previousNodesByMapper.get(mapper) ?? new Map<ObjectState, ConvertedNode>();
 	const convertedNodes = new Map<ObjectState, ConvertedNode>();

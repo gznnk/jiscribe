@@ -155,7 +155,7 @@ const buildHistory = (
 
 		// What useNotifySaveRequest does on every commit when the host saves.
 		if (mode === "resolved") {
-			resolveDocSnapshot(present, mapper);
+			resolveDocSnapshot(present, mapper, "file");
 		}
 	}
 

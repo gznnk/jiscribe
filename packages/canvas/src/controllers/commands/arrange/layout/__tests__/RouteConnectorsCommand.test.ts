@@ -102,9 +102,9 @@ const expectSameAsDocOp = (
 	);
 
 	expect(viaCommand.commitVersion).toBe(state.commitVersion + 1);
-	expect(canvasToDoc(viaCommand, layoutRegistries.objectMapper)).toEqual(
-		canvasToDoc(docOpState, layoutRegistries.objectMapper),
-	);
+	expect(
+		canvasToDoc(viaCommand, layoutRegistries.objectMapper, "file"),
+	).toEqual(canvasToDoc(docOpState, layoutRegistries.objectMapper, "file"));
 };
 
 describe("the routeConnectors command", () => {

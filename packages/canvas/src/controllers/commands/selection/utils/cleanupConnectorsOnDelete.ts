@@ -17,16 +17,19 @@ import { getRootConnectorIds } from "../../../utils/tree/getRootConnectorIds";
  *
  * Since connectors are managed intermixed in rootIds, deleted connectors are also removed from rootIds.
  *
- * @param state - The canvas state before deletion (used to resolve endpoint coordinates)
+ * @param state - What holds the objects before the deletion (used to resolve endpoint
+ *   coordinates): the canvas state, or a clipboard set
  * @param idsToDelete - The set of IDs of objects to delete
  * @param registries - Per-canvas registries, read for the outline / anchor-region
  *   geometry so the endpoint left behind sits where the line was drawn
  */
-export function cleanupConnectorsOnDelete(
-	state: CanvasControllerState,
+export function cleanupConnectorsOnDelete<
+	State extends Pick<CanvasControllerState, "objects" | "rootIds">,
+>(
+	state: State,
 	idsToDelete: Set<string>,
 	registries: ICanvasRegistries,
-): CanvasControllerState {
+): State {
 	const updatedObjects = { ...state.objects };
 	const removedConnectorIds = new Set<string>();
 	let hasChanges = false;

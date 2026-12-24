@@ -21,6 +21,7 @@ import {
 	handleCommand,
 } from "../commands/handlers/handleCommand";
 import { isLastDuplicateStillSelected } from "../commands/selection/utils/computeDuplicateOffset";
+import { dropDocumentHolders } from "../commands/selection/utils/dropDocumentHolders";
 import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
 import {
 	enterPreview,
@@ -152,6 +153,13 @@ export const createCanvasReducer =
 				// nothing to undo back to (see RevertHistoryAction).
 				if (markIndex < 0 || !canNavigateHistory(state)) {
 					return state;
+				}
+				// The history is the file's, which one document cannot move alone.
+				if (state.isNestedCanvas) {
+					return {
+						...state,
+						fileRequest: { kind: "revertHistory", entry: action.entry },
+					};
 				}
 				// The stacks the same number of undos would have left: everything
 				// after the target moves to the redo stack, oldest first, with the
@@ -599,8 +607,16 @@ export const createCanvasReducer =
 				if (state.drag !== null) {
 					return state;
 				}
+				// A document nests once only, so an opened canvas takes in no object
+				// holding one.
+				const pastedData = state.isNestedCanvas
+					? dropDocumentHolders(action.data, registries)
+					: action.data;
+				if (pastedData === null) {
+					return state;
+				}
 				const isChainedPaste = isLastDuplicateStillSelected(state);
-				const pastedResult = handlePaste(state, action.data, registries);
+				const pastedResult = handlePaste(state, pastedData, registries);
 				const settledState = settleTransition(pastedResult, state, registries);
 				if (!isChainedPaste) {
 					return recordHistoryIfNeeded(settledState, state);

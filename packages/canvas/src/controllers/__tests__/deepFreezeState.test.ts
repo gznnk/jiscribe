@@ -61,6 +61,7 @@ describe("deepFreezeState", () => {
 		const resolvedDoc = resolveDocSnapshot(
 			state.history.present,
 			registries.objectMapper,
+			"file",
 		);
 		expect(resolvedDoc).not.toBeNull();
 		expect(state.history.present.doc).toBe(resolvedDoc);

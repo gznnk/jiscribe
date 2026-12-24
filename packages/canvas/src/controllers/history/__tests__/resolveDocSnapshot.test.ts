@@ -37,8 +37,8 @@ describe("DocSnapshot", () => {
 
 		expect(snapshot.doc).toBeNull();
 
-		const resolvedDoc = resolveDocSnapshot(snapshot, mapper);
-		expect(resolvedDoc).toEqual(canvasToDoc(state, mapper));
+		const resolvedDoc = resolveDocSnapshot(snapshot, mapper, "file");
+		expect(resolvedDoc).toEqual(canvasToDoc(state, mapper, "file"));
 		// The state is kept once resolved: it is what undo restores
 		expect(snapshot.source.objects).toBe(state.objects);
 	});
@@ -47,9 +47,9 @@ describe("DocSnapshot", () => {
 		const state = canvasToState(rectDoc, mapper, contentResizer);
 		const snapshot = createDocSnapshotFromState(state);
 
-		const firstDoc = resolveDocSnapshot(snapshot, mapper);
+		const firstDoc = resolveDocSnapshot(snapshot, mapper, "file");
 		const toDocSpy = vi.spyOn(mapper, "toDoc");
-		const secondDoc = resolveDocSnapshot(snapshot, mapper);
+		const secondDoc = resolveDocSnapshot(snapshot, mapper, "file");
 
 		expect(secondDoc).toBe(firstDoc);
 		expect(toDocSpy).not.toHaveBeenCalled();
@@ -61,7 +61,7 @@ describe("DocSnapshot", () => {
 		const snapshot = createDocSnapshotFromState(state, rectDoc);
 
 		const toDocSpy = vi.spyOn(mapper, "toDoc");
-		expect(resolveDocSnapshot(snapshot, mapper)).toBe(rectDoc);
+		expect(resolveDocSnapshot(snapshot, mapper, "file")).toBe(rectDoc);
 		expect(toDocSpy).not.toHaveBeenCalled();
 		toDocSpy.mockRestore();
 		expect(snapshot.source.objects).toBe(state.objects);
@@ -70,7 +70,7 @@ describe("DocSnapshot", () => {
 	it("dropping the doc cache yields a new entry around the same state and leaves the old one as it was", () => {
 		const state = canvasToState(rectDoc, mapper, contentResizer);
 		const snapshot = createDocSnapshotFromState(state);
-		const resolvedDoc = resolveDocSnapshot(snapshot, mapper);
+		const resolvedDoc = resolveDocSnapshot(snapshot, mapper, "file");
 
 		const dropped = dropDocCache(snapshot);
 
@@ -88,12 +88,12 @@ describe("DocSnapshot", () => {
 			canvasToState(rectDoc, mapper, contentResizer),
 			rectDoc,
 		);
-		resolveDocSnapshot(snapshot, mapper);
+		resolveDocSnapshot(snapshot, mapper, "file");
 
 		const dropped = dropDocCache(snapshot);
 
 		expect(dropped).toBe(snapshot);
-		expect(resolveDocSnapshot(dropped, mapper)).toBe(rectDoc);
+		expect(resolveDocSnapshot(dropped, mapper, "file")).toBe(rectDoc);
 	});
 
 	it("dropping the doc cache of an entry without one returns that entry", () => {

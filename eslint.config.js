@@ -58,6 +58,8 @@ const CONTROLLER_LAYERS = [
 	// Just below reducer, the one layer that runs the settling.
 	"settle",
 	"reducer",
+	// Runs the reducer once per document of a file.
+	"file",
 	"hooks",
 	"handles",
 	"ui",

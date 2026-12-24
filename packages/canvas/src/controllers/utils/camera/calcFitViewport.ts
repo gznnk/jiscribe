@@ -11,6 +11,8 @@ type FitOptions = {
 	height: number;
 	/** Empty margin (screen px) kept around the content on every side. */
 	padding?: number;
+	/** Largest zoom the fit may take. Omitted = the canvas's own limit (`ZOOM.MAX`). */
+	maxZoom?: number;
 };
 
 /**
@@ -28,12 +30,12 @@ type FitOptions = {
  */
 export const calcFitViewport = (
 	objects: Record<string, ObjectState>,
-	{ width, height, padding = 48 }: FitOptions,
+	{ width, height, padding = 48, maxZoom }: FitOptions,
 	visualExtentRegistries: VisualExtentRegistries,
 ): Viewport | null => {
 	const bounds = calcContentBounds(objects, visualExtentRegistries);
 	if (!bounds) {
 		return null;
 	}
-	return calcViewportForBounds(bounds, { width, height, padding });
+	return calcViewportForBounds(bounds, { width, height, padding, maxZoom });
 };

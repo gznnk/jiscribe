@@ -95,6 +95,8 @@ export const createInitialControllerState = (
 		previewOwner: isViewOnly ? "host" : null,
 		isPanKeyHeld: false,
 		activeModal: null,
+		isNestedCanvas: false,
+		fileRequest: null,
 		commitVersion: 0,
 		saveRequest: { version: 0, nonce: "" },
 		historyCoalesce: { recorded: null, pending: null },

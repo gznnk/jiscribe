@@ -106,6 +106,7 @@ describe("canvasReducer (integration)", () => {
 			resolveDocSnapshot(
 				committed.history.present,
 				testReducerRegistries.objectMapper,
+				"file",
 			);
 			const pinned = committed.history.present.source;
 			const state = applyActions(committed, [command("toggleLockAspectRatio")]);

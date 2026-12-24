@@ -40,6 +40,27 @@ export type SaveRequest = {
 };
 
 // ---------------------------------------------------------------------------
+// Requests across the documents of a file (stored in CanvasControllerState)
+// ---------------------------------------------------------------------------
+
+/**
+ * What the reducer of one document hands up to canvasFileReducer, which holds the
+ * file's own document and the opened one together.
+ *
+ * - `openCanvas`: open the `canvas` object `frameId` names. From the file's own document
+ * - `leaveCanvas`: go back to the file's own document. From an opened one
+ * - `undo` / `redo` / `revertHistory`: move the history, which is the file's. From an
+ *   opened one; the file's own document moves it itself. `entry` as in
+ *   RevertHistoryAction
+ */
+export type FileRequest =
+	| { kind: "openCanvas"; frameId: string }
+	| { kind: "leaveCanvas" }
+	| { kind: "undo" }
+	| { kind: "redo" }
+	| { kind: "revertHistory"; entry: object };
+
+// ---------------------------------------------------------------------------
 // History coalescing types (stored in CanvasControllerState)
 // ---------------------------------------------------------------------------
 
@@ -814,8 +835,24 @@ export type CanvasControllerState = CanvasState & {
 	};
 
 	/**
+	 * Whether the document is the one a `canvas` object holds, opened on a screen of
+	 * its own, rather than the file's (see CanvasFileState). Settled when the state is
+	 * built and never changed.
+	 */
+	isNestedCanvas: boolean;
+
+	/**
+	 * Something this action asked for that one document cannot do alone (see
+	 * {@link FileRequest}). Raised by a command or a gesture handler and carried
+	 * out by canvasFileReducer within the same action, so it is null in every state
+	 * a render sees.
+	 */
+	fileRequest: FileRequest | null;
+
+	/**
 	 * Advanced by the writer that confirms an edit of the document (commitEdit).
-	 * Internal signal read exclusively by recordHistoryIfNeeded.
+	 * Read by recordHistoryIfNeeded, and by canvasFileReducer to tell that an opened
+	 * canvas object's document has to go into the file.
 	 */
 	commitVersion: number;
 

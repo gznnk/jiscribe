@@ -108,7 +108,7 @@ export const useSyncExternalDoc = ({
 			objectMapper,
 			objectContentResizer,
 			{
-				referenceDoc: resolveDocSnapshot(history.present, objectMapper),
+				referenceDoc: resolveDocSnapshot(history.present, objectMapper, "file"),
 				committedObjects: history.present.source.objects,
 				liveObjects: objects,
 				remeasure:

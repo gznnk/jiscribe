@@ -45,12 +45,18 @@ const createStateWithRects = (...rects: RectDoc[]) => {
 			registries.objectContentResizer,
 		),
 		viewport: testViewport,
+		isNestedCanvas: false,
 	};
 };
 
 const createStateWithRect = () => createStateWithRects(createRectDoc("rect-1"));
 
-const emptyState = { objects: {}, rootIds: [], viewport: testViewport };
+const emptyState = {
+	objects: {},
+	rootIds: [],
+	viewport: testViewport,
+	isNestedCanvas: false,
+};
 
 describe("resolveExportOptions", () => {
 	it("applies EXPORT_FIT_PADDING as the default margin around the content bounds", () => {
@@ -217,6 +223,7 @@ describe("resolveExportOptions", () => {
 				registries.objectContentResizer,
 			),
 			viewport: testViewport,
+			isNestedCanvas: false,
 		};
 		expect(() =>
 			resolveExportOptions(state, registries.objectMapper, registries, {
@@ -388,6 +395,7 @@ describe("resolveExportOptions", () => {
 					registries.objectContentResizer,
 				),
 				viewport: testViewport,
+				isNestedCanvas: false,
 			};
 		};
 

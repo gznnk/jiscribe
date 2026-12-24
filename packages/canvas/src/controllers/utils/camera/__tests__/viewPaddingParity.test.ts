@@ -137,7 +137,11 @@ const measureThreeWays = (
 	}
 
 	const exportViewBox = resolveExportOptions(
-		{ ...state, viewport: { ...viewportSize, ...camera } },
+		{
+			...state,
+			viewport: { ...viewportSize, ...camera },
+			isNestedCanvas: false,
+		},
 		registries.objectMapper,
 		visualExtentRegistries,
 		{ includeSource: false },

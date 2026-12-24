@@ -40,6 +40,10 @@ export const RedoCommand: ExecutableCommand = {
 		if (future.length === 0 || !canNavigateHistory(state)) {
 			return state;
 		}
+		// The history is the file's, which one document cannot move alone.
+		if (state.isNestedCanvas) {
+			return { ...state, fileRequest: { kind: "redo" } };
+		}
 
 		return restoreHistorySnapshot(
 			state,

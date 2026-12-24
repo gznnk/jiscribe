@@ -385,10 +385,10 @@ describe("canvasToStateReusing (property)", () => {
 				const present = isOpenedReference
 					? opened.history.present
 					: createDocSnapshotFromState(opened.history.present.source);
-				const referenceDoc = resolveDocSnapshot(present, objectMapper);
+				const referenceDoc = resolveDocSnapshot(present, objectMapper, "file");
 				if (!isOpenedReference) {
 					expect(referenceDoc).toEqual(
-						canvasToDoc(present.source, objectMapper),
+						canvasToDoc(present.source, objectMapper, "file"),
 					);
 				}
 
@@ -521,7 +521,11 @@ const buildReusing = (
 	liveObjects: Readonly<Record<string, ObjectState>> = state.objects,
 ) =>
 	canvasToStateReusing(doc, objectMapper, objectContentResizer, {
-		referenceDoc: resolveDocSnapshot(state.history.present, objectMapper),
+		referenceDoc: resolveDocSnapshot(
+			state.history.present,
+			objectMapper,
+			"file",
+		),
 		committedObjects: state.history.present.source.objects,
 		liveObjects,
 		remeasure:
@@ -530,7 +534,7 @@ const buildReusing = (
 	});
 
 const savedDocOf = (state: CanvasControllerState): CanvasDoc =>
-	resolveDocSnapshot(state.history.present, objectMapper);
+	resolveDocSnapshot(state.history.present, objectMapper, "file");
 
 /** The saved doc with random external edits, read back as the host would. */
 const editExternally = (doc: CanvasDoc, random: () => number): CanvasDoc => {
@@ -698,7 +702,9 @@ describe("canvasToDoc across local commits (property)", () => {
 			for (let commit = 0; commit < COMMITS; commit += 1) {
 				state = applyRandomLocalCommit(state, random);
 				const { source } = state.history.present;
-				const convertedDoc = deepFreezeDoc(canvasToDoc(source, objectMapper));
+				const convertedDoc = deepFreezeDoc(
+					canvasToDoc(source, objectMapper, "file"),
+				);
 				// Every state a new identity, so nothing converted before can be kept
 				const freshObjects = Object.fromEntries(
 					Object.entries(source.objects).map(([id, objState]) => [
@@ -708,7 +714,11 @@ describe("canvasToDoc across local commits (property)", () => {
 				);
 
 				expect(convertedDoc, `seed ${seed}, commit ${commit}`).toStrictEqual(
-					canvasToDoc({ ...source, objects: freshObjects }, referenceMapper),
+					canvasToDoc(
+						{ ...source, objects: freshObjects },
+						referenceMapper,
+						"file",
+					),
 				);
 				keptNodeCount += convertedDoc.root.filter((node) =>
 					previousRoot.includes(node),
