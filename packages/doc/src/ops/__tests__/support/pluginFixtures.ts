@@ -1,6 +1,7 @@
 import type { Rect } from "@jiscribe/geometry";
 
 import { createFrameObjectFactory } from "../../../definitions/factories/createFrameObjectFactory";
+import type { ObjectDoc } from "../../../model/objects/base/ObjectDoc";
 import type { ObjectDocDefinition } from "../../../plugin/ObjectDocDefinition";
 import { calcFullBoxTextRegion } from "../../../rules/text/block/calcFullBoxTextRegion";
 
@@ -319,8 +320,8 @@ export const declaredBoundsDefinition: ObjectDocDefinition = {
 
 /**
  * A connectable shape declaring a `col:<i>:left` / `col:<i>:right` pair per entry
- * of its `columns` count, the way an ER entity declares one per column (which a
- * doc test cannot import). Created with four columns.
+ * of its `columns` count, in no place: a type of declared points and nothing else about
+ * them. Created with four columns.
  */
 export const columnCardDefinition: ObjectDocDefinition = {
 	features: {
@@ -345,6 +346,44 @@ export const columnCardDefinition: ObjectDocDefinition = {
 		width: 100,
 		height: 100,
 		columns: 4,
+	}),
+};
+
+const readRowRatios = (doc: ObjectDoc): readonly number[] =>
+	(doc as unknown as { rows: readonly number[] }).rows;
+
+/**
+ * A connectable shape met at its rows from the left (`row:<i>:left`) and the right
+ * (`row:<i>:right`), declaring them as its `layoutConnectPlaces` the way an ER entity does
+ * its columns (which a doc test cannot import), and at a `tip` in no place. `rows` holds
+ * how far down the box each row is, 0 to 1. Created 100 by 100 with four rows.
+ */
+export const rowCardDefinition: ObjectDocDefinition = {
+	features: {
+		type: "row-card",
+		geometry: "rect",
+		transform: true,
+		connectable: true,
+	},
+	extraKeys: ["rows"],
+	validateDoc: () => [],
+	extraConnectPointIds: (doc) => [
+		...readRowRatios(doc).flatMap((_, index) => [
+			`row:${index}:left`,
+			`row:${index}:right`,
+		]),
+		"tip",
+	],
+	layoutConnectPlaces: (doc) =>
+		readRowRatios(doc).map((t, index) => ({
+			left: { id: `row:${index}:left`, t },
+			right: { id: `row:${index}:right`, t },
+		})),
+	factory: createFrameObjectFactory({
+		type: "row-card",
+		width: 100,
+		height: 100,
+		rows: [0.2, 0.4, 0.6, 0.8],
 	}),
 };
 

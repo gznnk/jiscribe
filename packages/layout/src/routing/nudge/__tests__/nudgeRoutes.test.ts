@@ -874,17 +874,18 @@ describe("nudgeRoutes", () => {
 			slide: { min: 20, max: 80 },
 			ownWallIndices: [0],
 		});
-		/** A route leaving the box's top at `x`, turning toward `turnX` 30px up. */
+		/** A route leaving the box's top at `x`, turning toward `turnX` `height` px up. */
 		const leaving = (
 			x: number,
 			turnX: number,
 			ends: Partial<RouteEnd> = onTop(),
+			height = 30,
 		): RouteToNudge =>
 			route(
 				[
 					[x, 0],
-					[x, -30],
-					[turnX, -30],
+					[x, -height],
+					[turnX, -height],
 					[turnX, -200],
 				],
 				[box],
@@ -957,6 +958,24 @@ describe("nudgeRoutes", () => {
 			const targets = sortedAt(5);
 			expect([targets[1] - targets[0], targets[2] - targets[1]]).toEqual([
 				20, 20,
+			]);
+		});
+
+		it("squeezes an end in beside one that the group before it moved past a third", () => {
+			const slideTo = (min: number, max: number): Partial<RouteEnd> => ({
+				...onTop(),
+				slide: { min, max },
+			});
+			// The first crosses the second, which stays where it is, and so passes to its other
+			// side, halfway to the last: that one can then stand no more than 18px off it.
+			const crossing = leaving(42, 300, slideTo(42, 80), 20);
+			const staying = leaving(50, -200, slideTo(50, 50), 50);
+			const last = leaving(66, 320, slideTo(20, 76), 80);
+
+			nudgeRoutes([crossing, staying, last], []);
+
+			expect([staying, crossing, last].map(({ path }) => path[0].x)).toEqual([
+				50, 58, 76,
 			]);
 		});
 
@@ -1584,5 +1603,655 @@ describe("nudgeRoutes", () => {
 				expect(toPairs(kept.path)).toEqual(zPoints);
 			});
 		});
+	});
+
+	describe("arrowheads of tied ends", () => {
+		/** Straight right along y 100 from x 0, the arrowhead at its source reaching to x 40. */
+		const fromLeft = (): RouteToNudge =>
+			route(
+				[
+					[0, 100],
+					[400, 100],
+				],
+				[],
+				{ source: { arrowhead: { length: 40, halfWidth: 9 } } },
+			);
+		/** Straight right along y 150 to x 100, the arrowhead at its target `length` long. */
+		const intoRight = (length: number): RouteToNudge =>
+			route(
+				[
+					[-400, 150],
+					[100, 150],
+				],
+				[],
+				{ target: { arrowhead: { length, halfWidth: 9 } } },
+			);
+		/** Down x `x` past both of them, between two stubs. */
+		const down = (x: number, walls: readonly BoundingBox[] = []) =>
+			route(
+				[
+					[-100, 0],
+					[x, 0],
+					[x, 200],
+					[500, 200],
+				],
+				walls,
+			);
+
+		it.each([
+			[30, 48],
+			[43, 48],
+			[48, 48],
+			[60, 60],
+		])(
+			"moves a run at x %i that crosses one or passes nearer than the clearance to x %i",
+			(from, to) => {
+				const passing = down(from);
+
+				nudgeRoutes([fromLeft(), passing], []);
+
+				expect(toPairs(passing.path)).toEqual([
+					[-100, 0],
+					[to, 0],
+					[to, 200],
+					[500, 200],
+				]);
+			},
+		);
+
+		it("moves a run off one it passes beside the line of, over its width", () => {
+			const beside = (y: number): RouteToNudge =>
+				route([
+					[300, y],
+					[30, y],
+					[30, 300],
+					[500, 300],
+				]);
+			const [over, clear] = [beside(108), beside(110)];
+
+			nudgeRoutes([fromLeft(), over], []);
+			nudgeRoutes([fromLeft(), clear], []);
+
+			expect([over.path[1].x, clear.path[1].x]).toEqual([48, 30]);
+		});
+
+		it("moves a run off one that slides toward it with its end", () => {
+			// Up out of one side at x 50, the two ends fan out to x 40 and 60.
+			const upward = (turnX: number): RouteToNudge =>
+				route(
+					[
+						[50, 0],
+						[50, -100],
+						[turnX, -100],
+					],
+					[],
+					{
+						source: {
+							sideKey: "top",
+							slide: { min: 20, max: 80 },
+							arrowhead: { length: 40, halfWidth: 30 },
+						},
+					},
+				);
+			const beside = route([
+				[85, 200],
+				[85, -20],
+				[400, -20],
+				[400, 200],
+			]);
+
+			nudgeRoutes([upward(-300), upward(300), beside], []);
+
+			expect(beside.path[1].y).toBe(-48);
+		});
+
+		it("moves the first bend of the end's own route past it as well", () => {
+			const own = route(
+				[
+					[0, 100],
+					[20, 100],
+					[20, 300],
+					[200, 300],
+				],
+				[],
+				{ source: { arrowhead: { length: 40, halfWidth: 9 } } },
+			);
+
+			nudgeRoutes([own], []);
+
+			expect(own.path.map(({ x }) => x)).toEqual([0, 48, 48, 200]);
+		});
+
+		it.each([
+			[40, 48],
+			[50, 44],
+		])(
+			"goes between two reaching for each other, one %i long, at x %i",
+			(length, to) => {
+				const passing = down(30);
+
+				nudgeRoutes([fromLeft(), intoRight(length), passing], []);
+
+				expect(passing.path[1].x).toBe(to);
+			},
+		);
+
+		it("leaves a run where it is when a box beside it leaves no room for the move", () => {
+			const passing = down(30, [{ left: 50, top: 20, right: 80, bottom: 60 }]);
+
+			nudgeRoutes([fromLeft(), passing], []);
+
+			expect(passing.path[1].x).toBe(30);
+		});
+
+		it("joins two runs of one route the move puts on one line", () => {
+			const stepped = route([
+				[-100, 0],
+				[30, 0],
+				[30, 120],
+				[48, 120],
+				[48, 200],
+				[500, 200],
+			]);
+
+			nudgeRoutes([fromLeft(), stepped], []);
+
+			expect(toPairs(stepped.path)).toEqual([
+				[-100, 0],
+				[48, 0],
+				[48, 200],
+				[500, 200],
+			]);
+		});
+
+		it("moves no run past one of its own route coming back", () => {
+			const back = route([
+				[-100, 0],
+				[30, 0],
+				[30, 200],
+				[44, 200],
+				[44, 20],
+				[500, 20],
+			]);
+
+			nudgeRoutes([fromLeft(), back], []);
+
+			expect(back.path.map(({ x }) => x)).toEqual([-100, 30, 30, 48, 48, 500]);
+		});
+
+		it.each([
+			["as far as the clearance", 100, 48],
+			["not at all where its slide ends short of that", 47, 30],
+		])("slides a stub's end off one, %s", (_, max, to) => {
+			const stub = route(
+				[
+					[30, 0],
+					[30, 200],
+					[500, 200],
+				],
+				[],
+				{ source: { slide: { min: 0, max } } },
+			);
+
+			nudgeRoutes([fromLeft(), stub], []);
+
+			expect(toPairs(stub.path)).toEqual([
+				[to, 0],
+				[to, 200],
+				[500, 200],
+			]);
+		});
+
+		it("slides both ends of a straight route off one, as far as both slides go", () => {
+			const straightDown = (targetMax: number): RouteToNudge =>
+				route(
+					[
+						[30, 0],
+						[30, 200],
+					],
+					[],
+					{
+						source: { slide: { min: 0, max: 100 } },
+						target: { slide: { min: 0, max: targetMax } },
+					},
+				);
+			const free = straightDown(100);
+			const held = straightDown(47);
+
+			nudgeRoutes([fromLeft(), free], []);
+			nudgeRoutes([fromLeft(), held], []);
+
+			expect(free.path.map(({ x }) => x)).toEqual([48, 48]);
+			expect(held.path.map(({ x }) => x)).toEqual([30, 30]);
+		});
+
+		it("moves no path already drawn", () => {
+			const drawn = { ...down(35), isDrawn: true as const };
+
+			nudgeRoutes([fromLeft(), drawn], []);
+
+			expect(drawn.path[1].x).toBe(35);
+		});
+
+		it.each([
+			["before", fromLeft, [48, 64]],
+			["after", () => intoRight(40), [36, 52]],
+		] as const)(
+			"spreads no run nearer one %s it than the clearance",
+			(_, pointing, positions) => {
+				const one = down(50);
+				const other = route([
+					[-100, -20],
+					[50, -20],
+					[50, 220],
+					[500, 220],
+				]);
+
+				nudgeRoutes([pointing(), one, other], []);
+
+				expect([one.path[1].x, other.path[1].x].sort((a, b) => a - b)).toEqual(
+					positions,
+				);
+			},
+		);
+
+		it("spreads two at half the clearance between arrowheads that leave them no more", () => {
+			const pair = [50, 50].map((x, index) =>
+				route([
+					[-100, -20 * index],
+					[x, -20 * index],
+					[x, 200 + 20 * index],
+					[500, 200 + 20 * index],
+				]),
+			);
+
+			nudgeRoutes([fromLeft(), intoRight(40), ...pair], []);
+
+			expect(pair.map(({ path }) => path[1].x).sort((a, b) => a - b)).toEqual([
+				44, 56,
+			]);
+		});
+
+		it("moves a run off a path already drawn once the next one has made it the room", () => {
+			const nudgeWith = (others: readonly RouteToNudge[]): number => {
+				// Held at x 100 from the left down where it turns off, from the right up here.
+				const held = route(
+					[
+						[-100, 20],
+						[100, 20],
+						[100, 100],
+						[300, 100],
+						[300, 300],
+					],
+					[
+						{ left: 60, right: 99, top: 92, bottom: 140 },
+						{ left: 101, right: 110, top: 40, bottom: 60 },
+					],
+				);
+				const drawn = [
+					route([
+						[100, 0],
+						[100, 60],
+					]),
+					route([
+						[150, 100],
+						[250, 100],
+					]),
+				].map((path): RouteToNudge => ({ ...path, isDrawn: true }));
+				nudgeRoutes([held, ...drawn, ...others], []);
+				expect(held.path[2].y).toBe(84);
+				return held.path[1].x;
+			};
+
+			expect(nudgeWith([])).toBe(100);
+			expect(
+				nudgeWith([
+					route(
+						[
+							[0, 1000],
+							[400, 1000],
+						],
+						[],
+						{ source: { arrowhead: { length: 40, halfWidth: 9 } } },
+					),
+				]),
+			).toBe(84);
+		});
+
+		it("straightens no jog by a move onto one, and moves the other run instead", () => {
+			// The upper run is the shorter, and would move onto x 30 first.
+			const jogged = route([
+				[-100, 0],
+				[60, 0],
+				[60, 120],
+				[30, 120],
+				[30, 400],
+				[500, 400],
+			]);
+
+			nudgeRoutes([fromLeft(), jogged], []);
+
+			expect(toPairs(jogged.path)).toEqual([
+				[-100, 0],
+				[60, 0],
+				[60, 400],
+				[500, 400],
+			]);
+		});
+	});
+
+	describe("fixed ends", () => {
+		const FIXED = { target: { isFixed: true } } as const;
+		const wallAcross = (left: number, right: number): BoundingBox => ({
+			left,
+			right,
+			top: 90,
+			bottom: 110,
+		});
+		const xsOf = (...routes: RouteToNudge[]): number[] =>
+			routes.map(({ path }) => path[1].x);
+
+		it("lets the end where two part onto fixed stubs decide their sides, against the other end", () => {
+			const nudgeWith = (ends: { target?: Partial<RouteEnd> }): number[] => {
+				// The one parting to the left turns off to the right first at the top.
+				const toLeft = route(
+					[
+						[200, 50],
+						[100, 50],
+						[100, 200],
+						[0, 200],
+					],
+					[],
+					ends,
+				);
+				const toRight = route(
+					[
+						[300, 0],
+						[100, 0],
+						[100, 200],
+						[200, 200],
+					],
+					[],
+					ends,
+				);
+				nudgeRoutes([toLeft, toRight], []);
+				return xsOf(toLeft, toRight);
+			};
+
+			expect(nudgeWith(FIXED)).toEqual([92, 108]);
+			expect(nudgeWith({})).toEqual([108, 92]);
+		});
+
+		it("leaves it to the other end where both turn one way onto their stubs", () => {
+			// Coming from the right, and first of the two at x 100.
+			const fromRight = route(
+				[
+					[300, 0],
+					[100, 0],
+					[100, 200],
+					[200, 200],
+				],
+				[],
+				FIXED,
+			);
+			const fromLeft = route(
+				[
+					[0, 0],
+					[100, 0],
+					[100, 200],
+					[250, 200],
+				],
+				[],
+				FIXED,
+			);
+			nudgeRoutes([fromRight, fromLeft], []);
+
+			expect(xsOf(fromRight, fromLeft)).toEqual([108, 92]);
+		});
+
+		describe("two that only one way round keeps the stubs of apart", () => {
+			/** Parting at y 200, `toLeft` running down to it and `toRight` down or up. */
+			const partingPair = (
+				toRightFrom: number,
+				toRightWalls: readonly BoundingBox[],
+				toLeftWalls: readonly BoundingBox[],
+			): RouteToNudge[] => [
+				route(
+					[
+						[0, toRightFrom],
+						[100, toRightFrom],
+						[100, 200],
+						[200, 200],
+					],
+					toRightWalls,
+					FIXED,
+				),
+				route(
+					[
+						[0, -20],
+						[100, -20],
+						[100, 200],
+						[0, 200],
+					],
+					toLeftWalls,
+					FIXED,
+				),
+			];
+
+			it.each([
+				["running down together", 0, 90],
+				["meeting end to end", 400, 210],
+			])(
+				"squeezes them, %s, rather than set them the other way round",
+				(_, toRightFrom, wallTop) => {
+					const place = (room: number): number[] => {
+						const pair = partingPair(
+							toRightFrom,
+							[
+								{
+									left: 108 + room / 2,
+									right: 140,
+									top: wallTop,
+									bottom: wallTop + 20,
+								},
+							],
+							[wallAcross(60, 92 - room / 2)],
+						);
+						nudgeRoutes(pair, []);
+						return xsOf(...pair);
+					};
+
+					expect(place(8)).toEqual([104, 96]);
+					expect(place(2)).toEqual([101, 99]);
+					// Not even LEAST_LANE_SPACING apart: the other way round after all.
+					expect(place(0)).toEqual([92, 108]);
+				},
+			);
+
+			it.each([
+				["one of the two ends is free", 200, {}],
+				["the two part 20px from each other", 180, FIXED],
+			])(
+				"sets them the other way round where %s",
+				(_, toLeftAt, toLeftEnds) => {
+					const toRight = route(
+						[
+							[0, 0],
+							[100, 0],
+							[100, 200],
+							[200, 200],
+						],
+						[wallAcross(112, 140)],
+						FIXED,
+					);
+					const toLeft = route(
+						[
+							[0, -20],
+							[100, -20],
+							[100, toLeftAt],
+							[0, toLeftAt],
+						],
+						[wallAcross(60, 88)],
+						toLeftEnds,
+					);
+					nudgeRoutes([toRight, toLeft], []);
+
+					expect(xsOf(toRight, toLeft)).toEqual([92, 108]);
+				},
+			);
+
+			it("turns the others too, but for where that would squeeze them all", () => {
+				const place = (walls: readonly BoundingBox[]): number[] => {
+					const pair = partingPair(0, [wallAcross(120, 140)], []);
+					// Turning off to the left first at either end.
+					const inner = route(
+						[
+							[0, 50],
+							[100, 50],
+							[100, 150],
+							[0, 150],
+						],
+						walls,
+					);
+					nudgeRoutes([...pair, inner], []);
+					return xsOf(...pair, inner);
+				};
+
+				expect(place([])).toEqual([112, 96, 80]);
+				expect(place([wallAcross(60, 92)])).toEqual([100, 84, 116]);
+			});
+
+			it("sets them so where the sides decided for them and a third go round in a circle", () => {
+				const both = { source: { isFixed: true }, ...FIXED } as const;
+				const toRight = route(
+					[
+						[0, 0],
+						[100, 0],
+						[100, 200],
+						[200, 200],
+					],
+					[],
+					FIXED,
+				);
+				const toLeft = route(
+					[
+						[200, 0],
+						[100, 0],
+						[100, 200],
+						[0, 200],
+					],
+					[],
+					both,
+				);
+				// On the right of the one by where they come from, on the left of the other by
+				// where they go to, and that one has to be on the left of the first.
+				const third = route(
+					[
+						[200, 0],
+						[100, 0],
+						[100, 160],
+						[0, 160],
+					],
+					[],
+					both,
+				);
+				nudgeRoutes([toRight, toLeft, third], []);
+
+				expect(xsOf(toRight, toLeft, third)).toEqual([100, 84, 116]);
+			});
+
+			it("still sets two apart whose stubs meet either way round", () => {
+				const both = { source: { isFixed: true }, ...FIXED } as const;
+				const swapped = [0, 100].map((from) =>
+					route(
+						[
+							[200, from],
+							[100, from],
+							[100, 100 - from],
+							[0, 100 - from],
+						],
+						[],
+						both,
+					),
+				);
+				nudgeRoutes(swapped, []);
+
+				expect(Math.abs(swapped[0].path[1].x - swapped[1].path[1].x)).toBe(16);
+			});
+		});
+
+		describe("a run on the line of one that cannot move", () => {
+			/** Turning off to the left at both ends, but walled in on that side. */
+			const walledIn = (): RouteToNudge =>
+				route(
+					[
+						[0, 50],
+						[100, 50],
+						[100, 150],
+						[0, 150],
+					],
+					[wallAcross(60, 92)],
+				);
+			const drawn: RouteToNudge = {
+				...route([
+					[300, 0],
+					[100, 0],
+					[100, 200],
+					[300, 200],
+				]),
+				isDrawn: true,
+			};
+			const downTo = (end: Partial<RouteEnd>): RouteToNudge =>
+				route(
+					[
+						[300, 0],
+						[100, 0],
+						[100, 200],
+					],
+					[],
+					{ target: end },
+				);
+
+			it.each([
+				["a drawn path", drawn],
+				["the stub of a fixed end", downTo({ isFixed: true })],
+			])("passes %s on the side it has the room on", (_, fixed) => {
+				const run = walledIn();
+				nudgeRoutes([run, fixed], []);
+
+				expect(xsOf(run, fixed)).toEqual([116, 100]);
+			});
+
+			it("stays on the line of a free end's stub with no room to slide", () => {
+				const run = walledIn();
+				nudgeRoutes([run, downTo({})], []);
+
+				expect(xsOf(run)).toEqual([100]);
+			});
+		});
+	});
+
+	it("spreads a run off a path already drawn, which stays as it is", () => {
+		// With a jog that its two middle runs could close.
+		const drawnPoints = [
+			[0, 0],
+			[100, 0],
+			[100, 200],
+			[120, 200],
+			[120, 400],
+			[300, 400],
+		] as const;
+		const drawn = { ...route(drawnPoints), isDrawn: true as const };
+		const beside = route([
+			[0, -40],
+			[100, -40],
+			[100, 160],
+			[300, 160],
+		]);
+
+		nudgeRoutes([drawn, beside], []);
+
+		expect(toPairs(drawn.path)).toEqual(drawnPoints);
+		expect(Math.abs(beside.path[1].x - 100)).toBe(16);
 	});
 });

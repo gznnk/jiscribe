@@ -25,6 +25,7 @@ import { createObjectTextMeasurerRegistry } from "../../rendering/objects/regist
 import { createObjectVisualBoundsRegistry } from "../../rendering/objects/registry/ObjectVisualBoundsRegistry";
 import { createObjectAutoHeightRegistry } from "../../states/registry/ObjectAutoHeightRegistry";
 import { createObjectContentResizerRegistry } from "../../states/registry/ObjectContentResizerRegistry";
+import { createObjectLayoutConnectPlacesRegistry } from "../../states/registry/ObjectLayoutConnectPlacesRegistry";
 import { createObjectLayoutContainerRegistry } from "../../states/registry/ObjectLayoutContainerRegistry";
 import { createObjectMapperRegistry } from "../../states/registry/ObjectMapperRegistry";
 import { createObjectStateValidatorRegistry } from "../../states/registry/ObjectStateValidatorRegistry";
@@ -66,6 +67,7 @@ export const createCanvasRegistries = (
 		objectContentResizer: createObjectContentResizerRegistry(),
 		objectAutoHeight: createObjectAutoHeightRegistry(),
 		objectLayoutContainer: createObjectLayoutContainerRegistry(),
+		objectLayoutConnectPlaces: createObjectLayoutConnectPlacesRegistry(),
 		objectComponent: createObjectComponentRegistry(),
 		objectSvgDefs: createObjectSvgDefsRegistry(),
 		objectLabelBackdrop: createObjectLabelBackdropRegistry(),

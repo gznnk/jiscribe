@@ -8,32 +8,34 @@ import {
 	buildChainDoc,
 	buildFixedRegionDoc,
 	buildGroupedDoc,
+	buildGroupedRowCardsDoc,
 	buildKeptEndsDoc,
 	buildKeptTargetDoc,
 	buildMixedDoc,
 	buildOutlinedDoc,
 	buildOvalRegionDoc,
 	buildRegionDoc,
+	buildRegionRowCardDoc,
 	buildRotatedCutTopDoc,
 	buildRotatedOutlinedDoc,
+	buildRowCardsDoc,
 	layoutDocOps,
 	layoutRegistries,
+	runBusyCommand,
 } from "./support/layoutFixtures";
 import { canvasToDoc } from "../../../../../states/canvas/CanvasMapper";
 import { isConnectorState } from "../../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
-import { createCanvasReducer } from "../../../../reducer/canvasReducer";
 import { createInitialControllerState } from "../../../../reducer/createInitialControllerState";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { reconcileConnectorVertices } from "../../../../utils/reconcileConnectorVertices";
 import { sortObjectIdsByZOrder } from "../../../../utils/tree/sortObjectIdsByZOrder";
+import { createStateConnectPlacesReader } from "../createStateConnectPlacesReader";
 import {
 	LayoutLeftToRightCommand,
 	LayoutTopToBottomCommand,
 } from "../LayoutCommands";
 import { resolveLayoutScope } from "../resolveLayoutScope";
-
-const reducer = createCanvasReducer(layoutRegistries);
 
 /** Every object of a doc by id, groups' children included, with `points` set aside. */
 const indexWithoutPoints = (doc: CanvasDoc): Map<string, unknown> => {
@@ -98,13 +100,17 @@ const expectSameAsDocOps = (
 	};
 	// The doc op does not add a container's contents itself, so it is handed the
 	// candidates the command resolved, in the same z order.
-	const [graph] = resolveLayoutScope(state, layoutRegistries);
+	const [graph] = resolveLayoutScope(
+		state,
+		createStateConnectPlacesReader(state.objects, layoutRegistries),
+		layoutRegistries,
+	);
 	const candidateIds = sortObjectIdsByZOrder(
 		[...graph.nodes, ...graph.containers].map(({ id }) => id),
 		state.objects,
 		state.rootIds,
 	);
-	const viaCommand = reducer(state, { type: "COMMAND", commandId });
+	const viaCommand = runBusyCommand(state, commandId);
 
 	const viaDocOps = structuredClone(doc);
 	layoutDocOps.layoutObjects(viaDocOps, candidateIds, { direction });
@@ -181,6 +187,74 @@ describe("the layout commands write what the doc op writes", () => {
 			LayoutLeftToRightCommand.id,
 			"LR",
 		);
+	});
+
+	it("for ends on places their owner's type declares", () => {
+		const ids = ["row-card-1", "row-card-2", "row-card-3", "rect-1"];
+		expectSameAsDocOps(
+			buildRowCardsDoc(),
+			ids,
+			LayoutTopToBottomCommand.id,
+			"TB",
+		);
+		const viaCommand = expectSameAsDocOps(
+			buildRowCardsDoc(),
+			ids,
+			LayoutLeftToRightCommand.id,
+			"LR",
+		);
+
+		const connector = viaCommand.objects["connector-1"];
+		expect(isConnectorState(connector) && connector).toMatchObject({
+			source: { anchor: { id: "row:0:right" } },
+			target: { anchor: { id: "row:3:left" } },
+		});
+	});
+
+	it.each([
+		["rotated", { rotation: 180 }],
+		["flipped", { flipX: true }],
+	])("for ends on places of a %s shape, which stay", (_, fields) => {
+		const doc = buildRowCardsDoc();
+		Object.assign(doc.root[0], fields);
+
+		const viaCommand = expectSameAsDocOps(
+			doc,
+			["row-card-1", "row-card-2", "row-card-3", "rect-1"],
+			LayoutLeftToRightCommand.id,
+			"LR",
+		);
+
+		const connector = viaCommand.objects["connector-1"];
+		expect(isConnectorState(connector) && connector).toMatchObject({
+			source: { anchor: { id: "row:0:left" } },
+			target: { anchor: { id: "row:3:left" } },
+			points: [],
+		});
+	});
+
+	it("for a line between rows out of a group, whose frame nothing keeps off", () => {
+		expectSameAsDocOps(
+			buildGroupedRowCardsDoc(),
+			["group-1", "row-card-3"],
+			LayoutTopToBottomCommand.id,
+			"TB",
+		);
+	});
+
+	it("for a line from a row to a region", () => {
+		const viaCommand = expectSameAsDocOps(
+			buildRegionRowCardDoc(),
+			["region-1", "rect-3", "row-card-1"],
+			LayoutTopToBottomCommand.id,
+			"TB",
+		);
+
+		const connector = viaCommand.objects["connector-3"];
+		expect(isConnectorState(connector) && connector.source.anchor).toEqual({
+			kind: "connectPoint",
+			id: "row:2:left",
+		});
 	});
 
 	it("for a container moved whole", () => {

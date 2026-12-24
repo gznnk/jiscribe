@@ -241,6 +241,12 @@ export type { AlignEdge, DistributeAxis } from "./rules/geometry/arrangeDeltas";
 // hold a write to, and what the headless diagnostics hold a stored end to.
 export { listConnectPointIds } from "./rules/connector/listConnectPointIds";
 export type { ConnectPointDeclaration } from "./rules/connector/listConnectPointIds";
+// The places a type's declared connect points belong to, which an automatic layout
+// keeps a line on (`ObjectDocDefinition.layoutConnectPlaces`).
+export type {
+	LayoutConnectPlace,
+	LayoutConnectPlacePoint,
+} from "./plugin/LayoutConnectPlace";
 // The per-slot text-style defaults a `text: "slots"` type declares on its doc
 // definition (`ObjectDocDefinition.textSlotStyleDefaults`).
 export type { ObjectTextSlotStyleDefaults } from "./plugin/ObjectTextSlotStyleDefaults";
@@ -593,7 +599,6 @@ export type {
 	FreeEndpointRef,
 } from "./model/objects/types/EndpointRef";
 export {
-	hasEndOnDeclaredConnectPoint,
 	isFreeEndpointRef,
 	isOnDeclaredConnectPoint,
 	isSameEndpoint,
@@ -696,6 +701,13 @@ export { defaultRoutingForAnchors } from "./rules/connector/defaultRoutingForAnc
 export { isConnectorDrawnOrthogonal } from "./rules/connector/isConnectorDrawnOrthogonal";
 export { isConnectorDrawnRounded } from "./rules/connector/isConnectorDrawnRounded";
 export { isSelfLoopConnector } from "./rules/connector/isSelfLoopConnector";
+export {
+	type LayoutConnectPlacesReader,
+	createLayoutConnectPlacesReader,
+	findLayoutConnectPlace,
+	listLayoutConnectPlaces,
+	readLayoutEndFields,
+} from "./rules/connector/layoutConnectPlaces";
 export { listEdgeAnchoredEnds } from "./rules/connector/listEdgeAnchoredEnds";
 export {
 	calcLocalAnchorRegion,

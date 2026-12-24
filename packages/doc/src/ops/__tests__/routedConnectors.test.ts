@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import type { ConnectorDoc } from "../../model/objects/connector/ConnectorDoc";
-import { writeRoutedConnector } from "../utils/routedConnectors";
+import { builtinObjectDocDefinitions } from "../../definitions/builtin/builtinObjectDocDefinitions";
+import {
+	CONNECTOR_DOC_DEFAULTS,
+	type ConnectorDoc,
+} from "../../model/objects/connector/ConnectorDoc";
+import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
+import {
+	buildConnectorGraphEdge,
+	writeRoutedConnector,
+} from "../utils/routedConnectors";
 
 const makeConnector = (
 	routing: ConnectorDoc["routing"] = "straight",
@@ -24,6 +32,38 @@ const target = {
 	owner: { id: "b" },
 	anchor: { kind: "edge", side: "left", t: 0.5 },
 } as unknown as ConnectorDoc["target"];
+
+describe("buildConnectorGraphEdge", () => {
+	it("sizes an arrowhead by its type's stroke width where the connector states none", () => {
+		const connector: ConnectorDoc = {
+			...makeConnector(),
+			source: {
+				owner: { id: "old-source" },
+				anchor: { kind: "connectPoint", id: "row" },
+			},
+			startArrow: "CrowFootZeroMany",
+		};
+		const lengthWith = (strokeWidth: number): number | undefined => {
+			const definitions = new Map<string, ObjectDocDefinition>([
+				[
+					"connector",
+					{
+						...builtinObjectDocDefinitions.connector,
+						defaults: { ...CONNECTOR_DOC_DEFAULTS, strokeWidth },
+					},
+				],
+			]);
+			return buildConnectorGraphEdge(
+				connector,
+				() => [{ left: { id: "row", t: 0.5 } }],
+				definitions,
+			).sourceArrowhead?.length;
+		};
+
+		expect(lengthWith(1)).toBeCloseTo(18.45, 9);
+		expect(lengthWith(3)).toBeCloseTo(18.45 * 3, 9);
+	});
+});
 
 describe("writeRoutedConnector", () => {
 	it("writes the ends and corners and drops a routing that is not rounded", () => {

@@ -42,11 +42,14 @@ export {
 } from "./layered/types";
 export type {
 	LayoutAnchorRange,
+	LayoutArrowhead,
 	LayoutEdgeAnchor,
+	LayoutEndTie,
 	LayoutSide,
 	LayoutVisualMargin,
 } from "./shared/types";
 export type {
+	DrawnPath,
 	EdgeRoutingOptions,
 	EdgeRoutingResult,
 	RoutableEdge,

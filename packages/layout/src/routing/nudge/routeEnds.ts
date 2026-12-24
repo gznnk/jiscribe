@@ -53,10 +53,13 @@ export const listStubEnds = ({
 
 /**
  * The channel of a segment of its route (see calcChannel), its ends' own walls left
- * out and cut to their slides (see cutToSlides) for a stub.
+ * out and cut to their slides (see cutToSlides) for a stub; none on a drawn path.
  */
 export const calcSegmentChannel = (request: ChannelRequest): Channel => {
 	const { route, segmentIndex, position } = request;
+	if (route.isDrawn === true) {
+		return IMMOVABLE;
+	}
 	const ends = listStubEnds({ route, path: route.path, segmentIndex });
 	const channel = calcChannel(
 		request,

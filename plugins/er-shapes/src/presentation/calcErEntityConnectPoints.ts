@@ -1,5 +1,6 @@
 import type { ExtraConnectPoint } from "@jiscribe/canvas-sdk";
 
+import { calcErEntityRowCenterY } from "../layout/calcErEntityLayout";
 import { readCachedErEntityLayout } from "../layout/readCachedErEntityLayout";
 import type { ErEntityLayoutInput } from "../layout/readErEntityLayoutSource";
 import { erEntityColumnConnectPointId } from "../schema/erEntityColumnIds";
@@ -19,8 +20,9 @@ export const calcErEntityConnectPoints = (
 	state: ErEntityLayoutInput,
 ): readonly ExtraConnectPoint[] => {
 	const layout = readCachedErEntityLayout(state);
-	return layout.rows.flatMap(({ columnIndex, band }) => {
-		const rowCenterY = band.y + band.height / 2;
+	return layout.rows.flatMap((row) => {
+		const { columnIndex } = row;
+		const rowCenterY = calcErEntityRowCenterY(row);
 		return [
 			{
 				id: erEntityColumnConnectPointId(columnIndex, "left"),

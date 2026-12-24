@@ -10,6 +10,7 @@ import {
 } from "@jiscribe/canvas-sdk/doc";
 import type {
 	CanvasDocPlugin,
+	LayoutConnectPlace,
 	ObjectDoc,
 	ObjectDocBoundsCalculator,
 	ObjectDocDefinition,
@@ -17,11 +18,17 @@ import type {
 } from "@jiscribe/canvas-sdk/doc";
 import { convertFrameToRect } from "@jiscribe/geometry";
 
-import { calcErEntityLayout } from "./layout/calcErEntityLayout";
+import {
+	calcErEntityLayout,
+	calcErEntityRowCenterY,
+} from "./layout/calcErEntityLayout";
 import { readErEntityDocLayoutInput } from "./layout/readErEntityLayoutSource";
 import type { ErEntityDocLayoutFields } from "./layout/readErEntityLayoutSource";
 import { diagnoseErEntityLineBreaks } from "./schema/diagnoseErEntityLineBreaks";
-import { erEntityColumnConnectPointIds } from "./schema/erEntityColumnIds";
+import {
+	erEntityColumnConnectPointId,
+	erEntityColumnConnectPointIds,
+} from "./schema/erEntityColumnIds";
 import {
 	ER_ENTITY_DOC_DEFAULTS,
 	ER_ENTITY_EXTRA_KEYS,
@@ -79,6 +86,26 @@ const calcErEntityExtraConnectPointIds = (
 };
 
 /**
+ * One place per column, met on the left and on the right at the height of its row — the
+ * type's `ObjectDocDefinition.layoutConnectPlaces`, so an automatic layout keeps a
+ * relationship line on its column and picks the side.
+ */
+const calcErEntityLayoutConnectPlaces = (
+	doc: ObjectDoc,
+): readonly LayoutConnectPlace[] => {
+	const { rows, height } = calcErEntityLayout(
+		readErEntityDocLayoutInput(doc as ErEntityDocLayoutFields),
+	);
+	return rows.map((row) => {
+		const t = (calcErEntityRowCenterY(row) + height / 2) / height;
+		return {
+			left: { id: erEntityColumnConnectPointId(row.columnIndex, "left"), t },
+			right: { id: erEntityColumnConnectPointId(row.columnIndex, "right"), t },
+		};
+	});
+};
+
+/**
  * `createFrameObjectDoc` is not used here: it derives a factory from a stored
  * `width` / `height`, and an entity stores neither. The point factory places a new
  * entity by its center, measured from the defaults and overrides; it keeps no
@@ -104,6 +131,7 @@ export const erEntityDocDefinition: ObjectDocDefinition = {
 	defaults: ER_ENTITY_DOC_DEFAULTS,
 	bounds: calcErEntityDocBounds,
 	extraConnectPointIds: calcErEntityExtraConnectPointIds,
+	layoutConnectPlaces: calcErEntityLayoutConnectPlaces,
 	textSlotStyleDefaults: ER_ENTITY_TEXT_SLOT_STYLE_DECLARATION,
 	diagnoseOverflow: diagnoseErEntityLineBreaks,
 	description:

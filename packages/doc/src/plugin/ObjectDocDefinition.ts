@@ -1,3 +1,4 @@
+import type { LayoutConnectPlace } from "./LayoutConnectPlace";
 import type { ObjectDocAnchorRegionCalculator } from "./ObjectDocAnchorRegion";
 import type { ObjectDocBoundsCalculator } from "./ObjectDocBounds";
 import type { ObjectDocOutlineCalculator } from "./ObjectDocOutline";
@@ -101,6 +102,18 @@ export type ObjectDocDefinition = {
 	 * doc of this type is a box like any other.
 	 */
 	layoutContainer?: (doc: ObjectDoc) => { titleHeight: number };
+
+	/**
+	 * Which of the points {@link extraConnectPointIds} answers are one place met from
+	 * different sides (an ER entity's column, left and right; see
+	 * {@link LayoutConnectPlace}), and where along the box each sits. An automatic layout,
+	 * and a reroute between shapes that stay put, move a connector's end between the
+	 * points of its place, to the side its route comes out best from, and draw the route
+	 * there. Answered per doc, for the box {@link bounds} (or the geometry) answers. A
+	 * declared point in no place holds the end that is on it, and the route of that
+	 * connector is left to the engine. Omitted = every declared point is such a point.
+	 */
+	layoutConnectPlaces?: (doc: ObjectDoc) => readonly LayoutConnectPlace[];
 
 	/**
 	 * Where the type lays one text slot out, given a doc of it. Read by the headless

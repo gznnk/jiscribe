@@ -1,6 +1,7 @@
 import { convertRectToBoundingBox, doRectsOverlap } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
+import type { LayoutEndTie } from "../../shared/types";
 import { EDGE_ROUTE_MARGIN } from "../edgeRoutingCosts";
 import { listContendedSideKeys, listEndCandidates } from "../endCandidates";
 import {
@@ -10,7 +11,12 @@ import {
 } from "../search/EdgeRouter";
 import { createRouteLines, toGridLines } from "../search/RouteGrid";
 import { collectOrigins } from "../search/routeOrigins";
-import type { RoutableEdge, RoutableNode, RoutedEdge } from "../types";
+import type {
+	DrawnPath,
+	RoutableEdge,
+	RoutableNode,
+	RoutedEdge,
+} from "../types";
 
 const box = (id: string, x: number, y: number, width = 60, height = 40) => ({
 	id,
@@ -21,10 +27,12 @@ const edge = (
 	id: string,
 	sourceId: string,
 	targetId: string,
+	ends: Omit<RoutableEdge, "id" | "sourceId" | "targetId" | "label"> = {},
 ): RoutableEdge => ({
 	id,
 	sourceId,
 	targetId,
+	...ends,
 });
 
 /**
@@ -35,6 +43,7 @@ const edge = (
 const prepareScene = (
 	nodes: readonly RoutableNode[],
 	edges: readonly RoutableEdge[],
+	drawnPaths: readonly DrawnPath[] = [],
 ): {
 	prepared: Map<string, PreparedEdge>;
 	createRouter: () => EdgeRouter;
@@ -77,6 +86,7 @@ const prepareScene = (
 				excludedSet,
 				[],
 				contendedSideKeys,
+				{ tie: routable.sourceTie, arrowhead: routable.sourceArrowhead },
 			),
 			targets: listEndCandidates(
 				target,
@@ -85,6 +95,7 @@ const prepareScene = (
 				excludedSet,
 				[],
 				contendedSideKeys,
+				{ tie: routable.targetTie, arrowhead: routable.targetArrowhead },
 			),
 		});
 	}
@@ -92,6 +103,7 @@ const prepareScene = (
 		obstacles,
 		[],
 		[...prepared.values()],
+		drawnPaths,
 	);
 	return {
 		prepared,
@@ -110,6 +122,59 @@ const prepareScene = (
 };
 
 describe("EdgeRouter", () => {
+	it("cuts a route back over its own stubs short for a tied end, and leaves a free one's", () => {
+		// Only the left sides are open, and a path drawn round them at the stubs' tips, 48
+		// out, makes the margin's line, 30 out, the cheapest to go down along.
+		const drawn = [
+			{ x: 0, y: 25 },
+			{ x: -48, y: 25 },
+			{ x: -48, y: 275 },
+			{ x: 0, y: 275 },
+		];
+		const nodes = [
+			box("a", 0, 0, 100, 100),
+			box("between", 0, 100, 100, 100),
+			box("b", 0, 200, 100, 100),
+			box("above", 0, -40, 100, 40),
+			box("below", 0, 300, 100, 40),
+			box("beside", 100, -40, 40, 380),
+			// Their middles, at y 48 and 252, give the lines the way back over a stub takes.
+			box("near a", -900, 28, 40, 40),
+			box("near b", -900, 232, 40, 40),
+		];
+		const routeWith = (tie?: LayoutEndTie) => {
+			const arrowhead = { length: 40, halfWidth: 9 };
+			const { prepared, createRouter } = prepareScene(
+				nodes,
+				[
+					edge("e", "a", "b", {
+						sourceTie: tie,
+						targetTie: tie,
+						sourceArrowhead: arrowhead,
+						targetArrowhead: arrowhead,
+					}),
+				],
+				[{ points: drawn }],
+			);
+			const router = createRouter();
+			router.drawPath(drawn);
+			return router.route(prepared.get("e") as PreparedEdge)?.points;
+		};
+
+		expect(routeWith()).toEqual([
+			{ x: -48, y: 50 },
+			{ x: -48, y: 48 },
+			{ x: -30, y: 48 },
+			{ x: -30, y: 252 },
+			{ x: -48, y: 252 },
+			{ x: -48, y: 250 },
+		]);
+		expect(routeWith({ left: 0.5 })).toEqual([
+			{ x: -30, y: 50 },
+			{ x: -30, y: 250 },
+		]);
+	});
+
 	describe("reroute", () => {
 		// m stands between a and b, u straight above it: "around" goes round m above or
 		// below, "down" runs straight from u into m, and "detour" comes from p, left of a,

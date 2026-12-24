@@ -19,8 +19,8 @@ import { calcObjectTransformedFrame } from "../geometry/calcObjectTransformedFra
 /**
  * One end's owner as the path resolution takes it, or null where it cannot be
  * resolved here: a missing owner, a type the table does not know, an owner with
- * no frame, or an end on a connect point the owner's type declares — whose
- * position only the type's presentation knows.
+ * no frame, or an end on a connect point the owner's type declares, which only
+ * the type's presentation places in every case (`layoutConnectPlaces` places some).
  */
 const readDocEndpointOwnerShape = (
 	endpoint: EndpointRef,

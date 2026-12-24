@@ -166,9 +166,9 @@ const resolveArrowPath = (
  * points (its route is chosen on the canvas), one drawn curved (a curve has no
  * corner for a head to cover; a self-loop carrying `"curved"` is drawn at right
  * angles and is looked at), a polyline with a curved segment (hasPolyCurve) for
- * the same reason, and one whose path cannot be
- * resolved from the document alone — an end on a connect point its owner's type
- * declares, an owner missing or outside the shipped set.
+ * the same reason, and one whose path resolveConnectorDocPath answers null for —
+ * an end on a connect point its owner's type declares, an owner missing or outside
+ * the shipped set.
  *
  * @param object - Any doc object; anything but a connector or a polyline answers none
  * @param objectsById - Every object of the document, group children included, to find a connector's owners in

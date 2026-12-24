@@ -8,6 +8,7 @@ export type {
 	CanvasDocPlugin,
 	CreateObjectType,
 	InlineTextStyle,
+	LayoutConnectPlace,
 	ObjectDoc,
 	ObjectDocAnchorRegionCalculator,
 	ObjectDocBoundsCalculator,

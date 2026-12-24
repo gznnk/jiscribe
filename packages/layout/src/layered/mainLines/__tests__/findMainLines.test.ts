@@ -234,11 +234,14 @@ describe("findMainLines", () => {
 		);
 	});
 
-	it("runs along the first edge it can follow between two boxes", () => {
+	it("runs along the first edge it can follow between two boxes, one with no end kept or tied", () => {
+		const tie = { left: 0.2, right: 0.2 };
 		const line = findMainLines(
 			["a", "b", "c"],
 			[
 				{ id: "kept", sourceId: "a", targetId: "b", hasKeptEnd: true },
+				{ id: "out", sourceId: "a", targetId: "b", sourceTie: tie },
+				{ id: "in", sourceId: "a", targetId: "b", targetTie: tie },
 				{ id: "back", sourceId: "b", targetId: "a" },
 				{ id: "first", sourceId: "a", targetId: "b" },
 				{ id: "second", sourceId: "a", targetId: "b" },

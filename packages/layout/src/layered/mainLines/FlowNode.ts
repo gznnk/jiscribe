@@ -1,3 +1,4 @@
+import { hasTiedEnd } from "../../shared/edgeEnds";
 import type { LayoutGraphEdge } from "../types";
 
 /** What a box that only leads back into a loop adds to a way's length; any other adds 1. */
@@ -5,9 +6,9 @@ const LOOPING_NODE_LENGTH = 0.5;
 
 /**
  * A box as the main lines are looked for, joined to the boxes a line can go on to from
- * it. An edge a line can follow leads ahead, to a later rank, and takes the ends the
- * layout gives it (see LayoutGraphEdge.hasKeptEnd). A way is a run of boxes along such
- * edges.
+ * it. An edge a line can follow leads ahead, to a later rank, and may meet its boxes at
+ * their middle: neither end is kept or tied elsewhere (see LayoutGraphEdge.hasKeptEnd
+ * and sourceTie). A way is a run of boxes along such edges.
  */
 export type FlowNode = {
 	rank: number;
@@ -62,6 +63,7 @@ export const createFlowNodes = (
 		if (
 			target.rank > source.rank &&
 			edge.hasKeptEnd !== true &&
+			!hasTiedEnd(edge) &&
 			!source.edgeTo.has(target)
 		) {
 			source.edgeTo.set(target, edge);

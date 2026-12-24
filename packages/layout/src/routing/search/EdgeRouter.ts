@@ -5,6 +5,7 @@ import {
 	unionBoundingBoxes,
 } from "@jiscribe/geometry";
 
+import { type LinePoint, cutStubLoops } from "./cutStubLoops";
 import {
 	type RouteGraph,
 	buildRouteGraph,
@@ -58,6 +59,8 @@ export type EndCandidate = {
 	sideCost: number;
 	/** Names the end, so ends sitting at one spot share their stub for free. */
 	endKey: string;
+	/** Whether the end is tied (see LayoutEndTie), so that nothing moves its run off its line. */
+	isTied: boolean;
 };
 
 export type PreparedEdge = {
@@ -138,12 +141,60 @@ const countBendsAtLeast = (
 const toDrawnStep = (step: number, direction: RouteDirection): number =>
 	isHorizontalDirection(direction) ? step * 2 : step * 2 + 1;
 
+/** The way from one point of the lines straight to another; up for a point and itself. */
+const directionOf = (from: LinePoint, to: LinePoint): RouteDirection => {
+	if (to.xi !== from.xi) {
+		return to.xi > from.xi ? 1 : 3;
+	}
+	return to.yi > from.yi ? 2 : 0;
+};
+
+/** The ends a straight run leaves, each as the spotKey of where it sits. */
+type RunEnds = {
+	/** Those tied there: both of an edge's where nothing bends between them. */
+	tiedSpotKeys: readonly number[];
+	/** The free end it comes to straight from a tied one; undefined for none. */
+	freeSpotKey?: number;
+};
+
+/**
+ * Whether a run out of `ends` that goes along `drawnEnds`' one parts from it further on:
+ * the two leave one spot, tied there both, and `ends` has no other end where that one
+ * comes to. A tied end counts as elsewhere where that one's free end comes to it, as
+ * the edge of the free end, routed again, is the one to give way.
+ */
+const isPartingFrom = (
+	{ tiedSpotKeys, freeSpotKey }: RunEnds,
+	drawnEnds: RunEnds,
+): boolean =>
+	drawnEnds.tiedSpotKeys.filter((key) => tiedSpotKeys.includes(key)).length ===
+		1 &&
+	(freeSpotKey === undefined ||
+		(freeSpotKey !== drawnEnds.freeSpotKey &&
+			!drawnEnds.tiedSpotKeys.includes(freeSpotKey)));
+
+/**
+ * A straight run that nothing moves off its line, being the one a tied end runs out along
+ * up to its first bend or part of a path drawn (see EdgeRouter.drawPath), whose ends
+ * count as tied.
+ */
+type FixedRun = {
+	/** Every unit step it runs, as toDrawnStep numbers. */
+	steps: number[];
+	ends: RunEnds;
+};
+
+/** A line and which way a route runs along it, as one number: that of every point on the line. */
+const toRunLine = ({ xi, yi }: LinePoint, direction: RouteDirection): number =>
+	(isHorizontalDirection(direction) ? yi : xi) * 4 + direction;
+
 /** What one route drew on the lines, as toDrawnStep numbers. */
 type DrawnRoute = {
 	/** Every unit step, stubs included, one entry per step run. */
 	steps: number[];
 	/** The stub steps among them, under each end's key. */
 	stubSteps: { endKey: string; steps: number[] }[];
+	fixedRuns: FixedRun[];
 };
 
 /** A stub on the lines: its anchor's line indices and the unit steps it runs. */
@@ -180,6 +231,8 @@ export class EdgeRouter {
 	private readonly drawnRouteByEdge = new Map<RoutableEdge, DrawnRoute>();
 	/** The edges whose routes run along each unit step, by toDrawnStep number. */
 	private readonly edgesByStep = new Map<number, Set<RoutableEdge>>();
+	/** The fixed runs along each unit step, by toDrawnStep number. */
+	private readonly fixedRunsByStep = new Map<number, Set<FixedRun>>();
 	/**
 	 * How many states every search so far took off its queue in all, plus the states
 	 * of every graph built: a measure of the work done that does not depend on the
@@ -324,7 +377,7 @@ export class EdgeRouter {
 		}
 	}
 
-	private indexOf(point: Point): { xi: number; yi: number } {
+	private indexOf(point: Point): LinePoint {
 		return {
 			xi: indexOfGridLine(this.lines.xs, point.x),
 			yi: indexOfGridLine(this.lines.ys, point.y),
@@ -432,12 +485,91 @@ export class EdgeRouter {
 		};
 	}
 
+	/** The spot on the lines an end sits at and the way it leaves, the same for two ends there. */
+	private toSpotKey({ xi, yi }: LinePoint, direction: RouteDirection): number {
+		return pointIndex(this.lines, xi, yi) * 4 + direction;
+	}
+
+	/**
+	 * What running `steps` unit steps from (xi, yi) in `direction`, straight out of a tied
+	 * end or into one, costs on top of everything else for the runs along the way that are
+	 * fixed as well. One leaving the same spot is run along for free, as the two part
+	 * further on; but not one going all the way between the same two spots.
+	 *
+	 * @param ends - The tied end, and the other one too where the way goes straight on to it
+	 */
+	private calcFixedOverlapCost(
+		xi: number,
+		yi: number,
+		direction: RouteDirection,
+		steps: number,
+		ends: RunEnds,
+	): number {
+		let cost = 0;
+		let atXi = xi;
+		let atYi = yi;
+		for (let index = 0; index < steps; index += 1) {
+			const runs = this.fixedRunsByStep.get(
+				toDrawnStep(stepIndex(this.lines, atXi, atYi, direction), direction),
+			);
+			for (const run of runs ?? []) {
+				if (!isPartingFrom(ends, run.ends)) {
+					cost +=
+						this.stepLength(atXi, atYi, direction) *
+						ROUTE_COSTS.fixedOverlapPerPx;
+				}
+			}
+			atXi += STEP_X[direction];
+			atYi += STEP_Y[direction];
+		}
+		return cost;
+	}
+
+	/**
+	 * The lines a route runs along straight out of a tied source or into a tied target, as
+	 * toRunLine numbers, with the spotKeys of the tied ends on each.
+	 */
+	private collectTiedRunLines(
+		sources: readonly EndCandidate[],
+		targets: readonly EndCandidate[],
+	): ReadonlyMap<number, readonly number[]> {
+		const spotKeysByLine = new Map<number, number[]>();
+		for (const [candidates, isTarget] of [
+			[sources, false],
+			[targets, true],
+		] as const) {
+			for (const { anchor, outward, isTied } of candidates) {
+				if (!isTied) {
+					continue;
+				}
+				const spot = this.indexOf(anchor);
+				const line = toRunLine(
+					spot,
+					isTarget ? oppositeDirection(outward) : outward,
+				);
+				spotKeysByLine.set(line, [
+					...(spotKeysByLine.get(line) ?? []),
+					this.toSpotKey(spot, outward),
+				]);
+			}
+		}
+		return spotKeysByLine;
+	}
+
 	/**
 	 * What running the stub costs: its length, the routes it runs along (but a stub of
 	 * the same end), the routes crossing it between its anchor and its tip, and the
 	 * borders it crosses. Measured on the lines, so it adds up exactly with the links.
+	 *
+	 * @param heading - The way the route runs along it: outward at the source, inward at the
+	 *   target
+	 * @param tiedRunLines - See collectTiedRunLines
 	 */
-	private calcStubCost(candidate: EndCandidate): number {
+	private calcStubCost(
+		candidate: EndCandidate,
+		heading: RouteDirection,
+		tiedRunLines: ReadonlyMap<number, readonly number[]>,
+	): number {
 		const {
 			xi: startXi,
 			yi: startYi,
@@ -448,12 +580,20 @@ export class EdgeRouter {
 			? this.lines.borders?.sidesV
 			: this.lines.borders?.sidesH;
 		const sameEndSteps = this.stubStepsByEnd.get(candidate.endKey);
-		return this.sumStepCosts(
-			startXi,
-			startYi,
-			direction,
-			steps,
-			(xi, yi, step) => {
+		const start = { xi: startXi, yi: startYi };
+		const tiedSpotKeys = tiedRunLines.get(toRunLine(start, heading));
+		const fixedOverlapCost =
+			tiedSpotKeys === undefined
+				? 0
+				: this.calcFixedOverlapCost(startXi, startYi, direction, steps, {
+						tiedSpotKeys,
+						freeSpotKey: candidate.isTied
+							? undefined
+							: this.toSpotKey(start, direction),
+					});
+		return (
+			fixedOverlapCost +
+			this.sumStepCosts(startXi, startYi, direction, steps, (xi, yi, step) => {
 				const occupied =
 					this.occupiedOn(step, direction) -
 					(sameEndSteps?.get(toDrawnStep(step, direction)) ?? 0);
@@ -472,61 +612,121 @@ export class EdgeRouter {
 						ROUTE_COSTS.borderCrossing) /
 						2
 				);
-			},
+			})
 		);
 	}
 
 	/**
 	 * The route's unit steps, and its stubs under their ends, for countDrawnRoute to
 	 * count as drawn and reroute to take back.
+	 *
+	 * @param path - The whole route, whose first and last segments are the stubs
 	 */
 	private occupy(
-		route: readonly { xi: number; yi: number }[],
+		path: readonly LinePoint[],
 		source: EndCandidate,
 		target: EndCandidate,
 	): DrawnRoute {
-		const drawn: DrawnRoute = { steps: [], stubSteps: [] };
-		const mark = (
-			xi: number,
-			yi: number,
-			direction: RouteDirection,
-			stubSteps?: number[],
-		): void => {
-			const key = toDrawnStep(
-				stepIndex(this.lines, xi, yi, direction),
-				direction,
-			);
-			drawn.steps.push(key);
-			stubSteps?.push(key);
+		const drawn: DrawnRoute = {
+			steps: [],
+			stubSteps: [],
+			fixedRuns: this.listFixedRuns(path, source, target),
 		};
-		for (const candidate of [source, target]) {
-			const stub = this.toStubOnLines(candidate);
+		const last = path.length - 1;
+		for (const [endKey, anchor, tip] of [
+			[source.endKey, path[0], path[1]],
+			[target.endKey, path[last], path[last - 1]],
+		] as const) {
 			const stubSteps: number[] = [];
-			drawn.stubSteps.push({ endKey: candidate.endKey, steps: stubSteps });
-			let { xi, yi } = stub;
-			for (let index = 0; index < stub.steps; index += 1) {
-				mark(xi, yi, stub.direction, stubSteps);
-				xi += STEP_X[stub.direction];
-				yi += STEP_Y[stub.direction];
-			}
+			drawn.stubSteps.push({ endKey, steps: stubSteps });
+			this.walkSteps(anchor, tip, (key) => {
+				drawn.steps.push(key);
+				stubSteps.push(key);
+			});
 		}
-		for (let index = 1; index < route.length; index += 1) {
-			const from = route[index - 1];
-			const to = route[index];
-			let direction: RouteDirection;
-			if (to.xi !== from.xi) {
-				direction = to.xi > from.xi ? 1 : 3;
-			} else {
-				direction = to.yi > from.yi ? 2 : 0;
-			}
-			let { xi, yi } = from;
-			while (xi !== to.xi || yi !== to.yi) {
-				mark(xi, yi, direction);
-				xi += STEP_X[direction];
-				yi += STEP_Y[direction];
-			}
+		for (let index = 2; index < last; index += 1) {
+			this.walkSteps(path[index - 1], path[index], (key) =>
+				drawn.steps.push(key),
+			);
 		}
 		return drawn;
+	}
+
+	/** The run out of each tied end; one for the two of them where nothing bends between. */
+	private listFixedRuns(
+		path: readonly LinePoint[],
+		source: EndCandidate,
+		target: EndCandidate,
+	): FixedRun[] {
+		const last = path.length - 1;
+		const runs: FixedRun[] = [];
+		for (const [end, other, fromEnd] of [
+			[source, target, path],
+			[target, source, [...path].reverse()],
+		] as const) {
+			if (!end.isTied) {
+				continue;
+			}
+			const isHorizontal = isHorizontalDirection(end.outward);
+			let bend = 1;
+			while (
+				bend < last &&
+				(isHorizontal
+					? fromEnd[bend + 1].yi === fromEnd[0].yi
+					: fromEnd[bend + 1].xi === fromEnd[0].xi)
+			) {
+				bend += 1;
+			}
+			const spotKey = this.toSpotKey(fromEnd[0], end.outward);
+			const isEndToEnd = bend === last;
+			let ends: RunEnds = { tiedSpotKeys: [spotKey] };
+			if (isEndToEnd) {
+				const otherSpotKey = this.toSpotKey(fromEnd[last], other.outward);
+				ends = other.isTied
+					? { tiedSpotKeys: [spotKey, otherSpotKey] }
+					: { tiedSpotKeys: [spotKey], freeSpotKey: otherSpotKey };
+			}
+			runs.push(this.toFixedRun(fromEnd[0], fromEnd[bend], ends));
+			if (isEndToEnd) {
+				break;
+			}
+		}
+		return runs;
+	}
+
+	private toFixedRun(from: LinePoint, to: LinePoint, ends: RunEnds): FixedRun {
+		const steps: number[] = [];
+		this.walkSteps(from, to, (key) => steps.push(key));
+		return { steps, ends };
+	}
+
+	/**
+	 * Call `visit` with every unit step from one point of the lines straight to another,
+	 * as toDrawnStep numbers, in order; with none for a point and itself.
+	 */
+	private walkSteps(
+		from: LinePoint,
+		to: LinePoint,
+		visit: (key: number) => void,
+	): void {
+		const direction = directionOf(from, to);
+		let { xi, yi } = from;
+		while (xi !== to.xi || yi !== to.yi) {
+			visit(toDrawnStep(stepIndex(this.lines, xi, yi, direction), direction));
+			xi += STEP_X[direction];
+			yi += STEP_Y[direction];
+		}
+	}
+
+	/** Count one more route along a unit step (a toDrawnStep number), or one less. */
+	private countStep(key: number, delta: 1 | -1): void {
+		if ((key & 1) === 0) {
+			this.lines.occupiedH[key >> 1] += delta;
+		} else {
+			this.lines.occupiedV[key >> 1] += delta;
+		}
+		// A step whose count changed either way has its links' costs counted again.
+		this.drawnSteps.push(key);
 	}
 
 	/**
@@ -562,13 +762,7 @@ export class EdgeRouter {
 			return steps;
 		};
 		for (const key of drawn.steps) {
-			if ((key & 1) === 0) {
-				this.lines.occupiedH[key >> 1] += delta;
-			} else {
-				this.lines.occupiedV[key >> 1] += delta;
-			}
-			// A step whose count changed either way has its links' costs counted again.
-			this.drawnSteps.push(key);
+			this.countStep(key, delta);
 			let edges = this.edgesByStep.get(key);
 			if (delta === 1) {
 				if (edges === undefined) {
@@ -591,6 +785,26 @@ export class EdgeRouter {
 			for (const key of steps) {
 				count(stubSteps, key);
 			}
+		}
+		for (const run of drawn.fixedRuns) {
+			if (delta === 1) {
+				this.addFixedRun(run);
+			} else {
+				for (const key of run.steps) {
+					this.fixedRunsByStep.get(key)?.delete(run);
+				}
+			}
+		}
+	}
+
+	private addFixedRun(run: FixedRun): void {
+		for (const key of run.steps) {
+			let runs = this.fixedRunsByStep.get(key);
+			if (runs === undefined) {
+				runs = new Set();
+				this.fixedRunsByStep.set(key, runs);
+			}
+			runs.add(run);
 		}
 	}
 
@@ -635,6 +849,33 @@ export class EdgeRouter {
 					mark(other);
 				}
 			}
+		}
+	}
+
+	/**
+	 * Draw a path that is no edge's of this router: every route found from here on pays
+	 * to cross it and to run along it, and it is never taken back.
+	 *
+	 * @param path - A right-angled path, each of its points on the lines
+	 */
+	drawPath(path: readonly Point[]): void {
+		const points = path.map((point) => this.indexOf(point));
+		const last = points.length - 1;
+		for (let index = 1; index <= last; index += 1) {
+			const from = points[index - 1];
+			const to = points[index];
+			const run = this.toFixedRun(from, to, {
+				tiedSpotKeys: [
+					...(index === 1 ? [this.toSpotKey(from, directionOf(from, to))] : []),
+					...(index === last
+						? [this.toSpotKey(to, directionOf(to, from))]
+						: []),
+				],
+			});
+			for (const key of run.steps) {
+				this.countStep(key, 1);
+			}
+			this.addFixedRun(run);
 		}
 	}
 
@@ -776,8 +1017,15 @@ export class EdgeRouter {
 		};
 		const targetNodes = targets.map(({ tip }) => nodeAt(tip));
 		const targetNodeSet = new Set(targetNodes);
+		const tiedRunLines = this.collectTiedRunLines(sources, targets);
 		const targetCosts = targets.map(
-			(candidate) => candidate.sideCost + this.calcStubCost(candidate),
+			(candidate) =>
+				candidate.sideCost +
+				this.calcStubCost(
+					candidate,
+					oppositeDirection(candidate.outward),
+					tiedRunLines,
+				),
 		);
 		const finishCosts = targets.map(() => Infinity);
 		const finishFrom = targets.map(() => -1);
@@ -842,7 +1090,9 @@ export class EdgeRouter {
 				return;
 			}
 			const state = (node << 2) | candidate.outward;
-			const cost = candidate.sideCost + this.calcStubCost(candidate);
+			const cost =
+				candidate.sideCost +
+				this.calcStubCost(candidate, candidate.outward, tiedRunLines);
 			if (cost < bestCost[state]) {
 				sourceOfStart.set(state, index);
 				reach(state, cost, -1);
@@ -921,11 +1171,21 @@ export class EdgeRouter {
 						this.countDrawnCrossingsAt(xi, yi, direction) *
 						ROUTE_COSTS.crossing;
 				}
-				const cost =
+				let cost =
 					g +
 					linkCosts[node * 4 + direction] +
 					drawnCosts[node * 4 + direction] +
 					turnCost;
+				const tiedSpotKeys = tiedRunLines.get(toRunLine({ xi, yi }, direction));
+				if (tiedSpotKeys !== undefined) {
+					cost += this.calcFixedOverlapCost(
+						xi,
+						yi,
+						direction,
+						Math.abs(nodeXi[next] - xi) + Math.abs(nodeYi[next] - yi),
+						{ tiedSpotKeys },
+					);
+				}
 				const nextState = (next << 2) | direction;
 				if (cost < bestCost[nextState]) {
 					reach(nextState, cost, state);
@@ -950,10 +1210,18 @@ export class EdgeRouter {
 		}
 		states.reverse();
 		const source = sources[sourceOfStart.get(states[0]) as number];
-		const route = states.map((state) => ({
-			xi: graph.nodeXi[state >> 2],
-			yi: graph.nodeYi[state >> 2],
-		}));
+		const searched: LinePoint[] = [
+			this.indexOf(source.anchor),
+			...states.map((state) => ({
+				xi: graph.nodeXi[state >> 2],
+				yi: graph.nodeYi[state >> 2],
+			})),
+			this.indexOf(target.anchor),
+		];
+		// A route between two free ends comes back over a stub now and then too. It is left
+		// so, for a drawing with no tied end to come out the same as before there were any.
+		const route =
+			source.isTied || target.isTied ? cutStubLoops(searched) : searched;
 		const drawn = this.occupy(route, source, target);
 		const takenBack = this.routeTakenBack;
 		// Found again where it was, it overtakes no route it had not before.
@@ -963,15 +1231,9 @@ export class EdgeRouter {
 			takenBack.steps.every((key, index) => key === drawn.steps[index]);
 		this.countDrawnRoute(edge, drawn, 1, !isWhereItWas);
 		this.drawnRouteByEdge.set(edge, drawn);
-		const onLines = (point: Point): Point => ({
-			x: snapToGridResolution(point.x),
-			y: snapToGridResolution(point.y),
-		});
-		const path = simplifyRoute([
-			onLines(source.anchor),
-			...route.map(({ xi, yi }) => ({ x: xs[xi], y: ys[yi] })),
-			onLines(target.anchor),
-		]);
+		const path = simplifyRoute(
+			route.map(({ xi, yi }) => ({ x: xs[xi], y: ys[yi] })),
+		);
 		// The lines put every coordinate on their resolution; a corner takes back the
 		// value its line was made from, and the corners next to each end the end's own
 		// coordinate on the axis they share with it.

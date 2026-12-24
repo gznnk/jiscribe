@@ -17,14 +17,19 @@ import type { RoutableNode } from "./types";
 import { calcCentredAnchorRatio, readAnchorRange } from "../shared/anchorRange";
 import { calcAnchorPoint } from "../shared/calcAnchorPoint";
 import { isSameCoordinate } from "../shared/coordinate";
-import { GAP_LANE_SPACING } from "../shared/edgeSpacing";
+import { listTiedSpots } from "../shared/edgeEnds";
+import { ARROWHEAD_CLEARANCE, GAP_LANE_SPACING } from "../shared/edgeSpacing";
 import { createSideAxis } from "../shared/LayoutAxis";
 import { LAYOUT_SIDES, toSideKey } from "../shared/layoutSides";
 import { calcStraightAnchorRatio, columnAt } from "../shared/straightAnchor";
-import type { LayoutSide } from "../shared/types";
+import type {
+	LayoutArrowhead,
+	LayoutEndTie,
+	LayoutSide,
+} from "../shared/types";
 
 /** The direction an end on `side` leaves its box in. */
-const OUTWARD_DIRECTIONS: Record<LayoutSide, RouteDirection> = {
+export const OUTWARD_DIRECTIONS: Record<LayoutSide, RouteDirection> = {
 	top: 0,
 	right: 1,
 	bottom: 2,
@@ -67,6 +72,8 @@ const STUB_CHANNEL_MARGINS = 4;
  * border's side beyond the side ends the channel as an obstacle does.
  *
  * @param borders - Rects whose sides beyond the side end the channel too
+ * @param leastLength - What a stub shorter than this is lengthened to, 0 for no more
+ *   than the above; never past half the gap to an obstacle straight ahead either
  * @returns The length, or undefined when an obstacle sits on the stretch the stub
  *   must cross (between the box and the end of its caption) or right against it
  */
@@ -77,6 +84,7 @@ const calcStubLength = (
 	obstacles: readonly Obstacle[],
 	excluded: ReadonlySet<Obstacle>,
 	borders: readonly BoundingBox[],
+	leastLength: number,
 ): number | undefined => {
 	const box = convertRectToBoundingBox(node.bounds);
 	const runsThroughLabel = side === "bottom" && node.labelBounds !== undefined;
@@ -173,6 +181,7 @@ const calcStubLength = (
 		Math.max(
 			Math.min(EDGE_ROUTE_MARGIN, nearestGap / 2),
 			Math.min(reach, (nearestGap - GAP_LANE_SPACING) / 2),
+			Math.min(leastLength, nearestGap / 2),
 		)
 	);
 };
@@ -231,11 +240,15 @@ export const listContendedSideKeys = (
  * node's and the other node's centred end that run straight between the two boxes
  * with a margin clear alongside (see routeEdgesAroundNodes), each a little dearer
  * than the others, on a side of either box that another edge may want too
- * (`contendedSideKeys`). A spot whose stub is blocked is left out.
+ * (`contendedSideKeys`). A spot whose stub is blocked is left out. A tied end may sit
+ * where it is tied alone, on each side its tie gives. The stub of an end with an
+ * arrowhead reaches ARROWHEAD_CLEARANCE past it where there is room.
  *
  * @param borders - Rects whose sides a spot beside the centre keeps a margin off
  * @param contendedSideKeys - The sides (toSideKey) that two or more of the edges
  *   being routed have their other node wholly beyond (see listContendedSideKeys)
+ * @param end - What the end is tied to on `node`, undefined for a free one, and the
+ *   arrowhead drawn at it, undefined for none
  */
 export const listEndCandidates = (
 	node: RoutableNode,
@@ -244,6 +257,7 @@ export const listEndCandidates = (
 	excluded: ReadonlySet<Obstacle>,
 	borders: readonly BoundingBox[],
 	contendedSideKeys: ReadonlySet<string>,
+	{ tie, arrowhead }: { tie?: LayoutEndTie; arrowhead?: LayoutArrowhead } = {},
 ): EndCandidate[] => {
 	const toCandidate = (
 		side: LayoutSide,
@@ -258,6 +272,7 @@ export const listEndCandidates = (
 			obstacles,
 			excluded,
 			borders,
+			arrowhead === undefined ? 0 : arrowhead.length + ARROWHEAD_CLEARANCE,
 		);
 		if (stubLength === undefined) {
 			return undefined;
@@ -282,8 +297,14 @@ export const listEndCandidates = (
 					? ROUTE_COSTS.labelledBottom
 					: 0) + (isBeside ? 1 : 0),
 			endKey: `${toSideKey(node.id, side)}\u0000${t}`,
+			isTied: tie !== undefined,
 		};
 	};
+	if (tie !== undefined) {
+		return listTiedSpots(tie, arrowhead).flatMap(
+			({ side, t }) => toCandidate(side, t) ?? [],
+		);
+	}
 	const box = convertRectToBoundingBox(node.bounds);
 	const otherBox = convertRectToBoundingBox(other.bounds);
 	const isBeyond: Record<LayoutSide, boolean> = {

@@ -2,7 +2,9 @@ import type { Point, Rect } from "@jiscribe/geometry";
 
 import type { LayoutDirection } from "../shared/LayoutDirection";
 import type {
+	LayoutArrowhead,
 	LayoutEdgeAnchor,
+	LayoutEndTie,
 	LayoutSideAnchorRanges,
 	LayoutVisualMargin,
 } from "../shared/types";
@@ -55,6 +57,11 @@ export type LayoutGraphContainer = {
 	/** Id of the container this one sits inside, when it does. */
 	parentId?: string;
 	/**
+	 * False for a container nothing is drawn around (a group): an edge routed around the
+	 * boxes then crosses its edge as freely as any other spot. Defaults to true.
+	 */
+	isShape?: boolean;
+	/**
 	 * Height in px of the title band along the container's top edge; the layout keeps that
 	 * much clear below the edge, whichever way the ranks run. Defaults to 0.
 	 */
@@ -71,11 +78,29 @@ export type LayoutGraphEdge = {
 	label?: { width: number; height: number };
 	/**
 	 * True for an edge one end of which the caller leaves where it is instead of moving it
-	 * to the anchor the layout gives (one tied to a row of a table). Its line is not the
-	 * layout's to draw straight, so no main line follows it; it takes part in everything
-	 * else as any other edge. Defaults to false.
+	 * to the anchor the layout gives (one on a point of its node that `sourceTie` and
+	 * `targetTie` cannot tell of). Its line is not the layout's to draw straight, so no main
+	 * line follows it; it takes part in everything else as any other edge. Defaults to
+	 * false.
 	 */
 	hasKeptEnd?: boolean;
+	/**
+	 * The place of its node the source end is tied to; left out, the end sits where the
+	 * layout puts it on the side facing the target. Of the sides the tie gives, that one
+	 * is taken where it is among them, else the one the edge gets the best route from (see
+	 * computeLayeredLayout). No main line follows an edge with a tie.
+	 */
+	sourceTie?: LayoutEndTie;
+	/** The place the target end is tied to, likewise. */
+	targetTie?: LayoutEndTie;
+	/**
+	 * The arrowhead drawn at the source end, tied or free: where there is room, the edge
+	 * runs straight past it before its first bend, and no other edge's route crosses it.
+	 * Left out, the edges are laid out as if there were none.
+	 */
+	sourceArrowhead?: LayoutArrowhead;
+	/** The arrowhead drawn at the target end, likewise. */
+	targetArrowhead?: LayoutArrowhead;
 };
 
 export type LayeredLayoutOptions = {
@@ -114,7 +139,8 @@ export type LaidOutEdge = {
 	 * {@link LayoutGraphNode.anchorBodyRanges} for the only edge on its side and within
 	 * `EDGE_ANCHOR_FAN_RANGE` of that body for one of several, each brought back inside
 	 * {@link LayoutGraphNode.anchorRanges} when it falls outside them (see
-	 * chooseEdgeAnchors).
+	 * chooseEdgeAnchors). A tied end sits exactly where its tie puts it instead, and an
+	 * edge with one may leave from any side of either box (see computeLayeredLayout).
 	 */
 	source: LayoutEdgeAnchor;
 	/** Where it enters the target box, its `t` chosen as `source`'s is. */
@@ -124,14 +150,16 @@ export type LaidOutEdge = {
 	 * stays clear of the boxes in between, of their visual margins and of the other
 	 * routes crossing the same gaps (see spreadGapLanes), excluding the two ends
 	 * themselves; empty when the edge runs straight. It crosses the visual margin of
-	 * the side it ends on straight, its first and last corners lying past it.
+	 * the side it ends on straight, its first and last corners lying past it, as past an
+	 * arrowhead given there.
 	 */
 	points: Point[];
 	/**
 	 * Where along the route the label sits, 0 at the source and 1 at the target: the spot
 	 * the layout kept free for it, or the nearest stretch that holds it clear of every
 	 * corner (see calcLabelPosition), never on the stretch an end runs through its own
-	 * node's visual margin. Only for an edge given a `label`.
+	 * node's visual margin or under an arrowhead given there. Only for an edge given a
+	 * `label`.
 	 */
 	labelPosition?: number;
 	/**
@@ -149,8 +177,14 @@ export type LaidOutContainer = {
 
 export type LayeredLayoutResult = {
 	nodes: LaidOutNode[];
-	/** Every edge given, except self loops, which the layout leaves to the caller. */
+	/** Every edge given but the ones of `unroutedEdgeIds`, in the order given. */
 	edges: LaidOutEdge[];
+	/**
+	 * Ids of the edges left without a route, in the order given: the self loops, which the
+	 * layout does not draw, and the edges with a tie that no way was found for between the
+	 * boxes as placed.
+	 */
+	unroutedEdgeIds: string[];
 	/** Every container given, sized and placed around its members. */
 	containers: LaidOutContainer[];
 };

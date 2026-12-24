@@ -3,20 +3,24 @@ import type { BoundingBox, Point } from "@jiscribe/geometry";
 import type { Obstacle, PreparedEdge } from "./EdgeRouter";
 import { growBox } from "./RouteGrid";
 import { EDGE_ROUTE_MARGIN } from "../edgeRoutingCosts";
+import type { DrawnPath } from "../types";
 
 /**
  * The points of interest every route graph runs its lines from, and the lines they
  * and the borders lie on: each obstacle's corners, the corners of its margin band
  * and the midpoints of its sides; the middle of the gap between neighbouring
  * obstacles, so a gap narrower than two margins has a lane; every end candidate's
- * anchor and stub tip; and the corners of a frame two margins around all of them.
- * The borders add their sides, and the lines a margin either side of them, as lines
- * alone.
+ * anchor and stub tip; and the corners of a frame two margins around all of them and
+ * the paths already drawn. The borders add their sides, and the lines a margin either
+ * side of them, as lines alone; so do the drawn paths the lines they run on.
+ *
+ * @param drawnPaths - See EdgeRoutingOptions.drawnPaths
  */
 export const collectOrigins = (
 	obstacles: readonly Obstacle[],
 	borders: readonly BoundingBox[],
 	prepared: readonly PreparedEdge[],
+	drawnPaths: readonly DrawnPath[] = [],
 ): { origins: Point[]; xs: number[]; ys: number[] } => {
 	const origins: Point[] = [];
 	for (const { box } of obstacles) {
@@ -89,7 +93,8 @@ export const collectOrigins = (
 		right: -Infinity,
 		bottom: -Infinity,
 	};
-	for (const { x, y } of origins) {
+	const drawnPoints = drawnPaths.flatMap(({ points }) => points);
+	for (const { x, y } of [...origins, ...drawnPoints]) {
 		originsBox.left = Math.min(originsBox.left, x);
 		originsBox.top = Math.min(originsBox.top, y);
 		originsBox.right = Math.max(originsBox.right, x);
@@ -109,6 +114,10 @@ export const collectOrigins = (
 			xs.push(border.left + offset, border.right + offset);
 			ys.push(border.top + offset, border.bottom + offset);
 		}
+	}
+	for (const { x, y } of drawnPoints) {
+		xs.push(x);
+		ys.push(y);
 	}
 	return {
 		origins,

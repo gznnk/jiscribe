@@ -87,6 +87,12 @@ export const stickyDocPlugin: CanvasDocPlugin = {
 エッジのアンカーを外形のある範囲に収める。UI 定義は `doc` からこの 2 つを
 引き継ぎ、自分では持たない。
 
+自前の接続点を持つ図形は、その id を `extraConnectPointIds` で宣言する。いくつかの点が
+同じ場所を別の辺から指すとき（表の 1 行の左と右など）は、`layoutConnectPlaces` に、
+どの点が同じ場所かと、それぞれが辺のどこにあるかを書く。自動レイアウトはコネクターの端を
+その場所に置いたまま、どちらの辺を使うかを選ぶ。どの場所にも入っていない点に付いた端は
+動かさない。
+
 ```ts
 // src/definition.ts
 import type { ObjectTypeDefinition } from "@jiscribe/canvas-sdk";

@@ -20,6 +20,7 @@ describe("collectOrigins", () => {
 				outward: 2,
 				sideCost: 0,
 				endKey: "end",
+				isTied: false,
 			});
 		}
 		const prepared = [

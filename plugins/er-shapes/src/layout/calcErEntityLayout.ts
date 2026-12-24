@@ -68,6 +68,15 @@ export type ErEntityTextMeasurement = Pick<
 };
 
 /**
+ * The height a row's connect points sit at, on either edge of the box: the middle of
+ * its band.
+ *
+ * @returns In local coordinates, 0 at the box's centre
+ */
+export const calcErEntityRowCenterY = ({ band }: ErEntityRowLayout): number =>
+	band.y + band.height / 2;
+
+/**
  * Height of the title band: its text wrapped in the box width plus the band's
  * padding, so a long name or a larger type size grows the band (28 for one line
  * at the default size).

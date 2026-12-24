@@ -1,6 +1,7 @@
 import type { LayoutDirection } from "@jiscribe/layout";
 
 import { applyLayoutResult } from "./applyLayoutResult";
+import { createStateConnectPlacesReader } from "./createStateConnectPlacesReader";
 import { hasLayoutScope, resolveLayoutScope } from "./resolveLayoutScope";
 import { isSameJsonValue } from "../../../../states/canvas/utils/isSameJsonValue";
 import type { CanvasControllerState } from "../../../CanvasTypes";
@@ -35,12 +36,13 @@ const executeLayout = (
 	registries: ICanvasRegistries,
 	direction: CommandLayoutDirection,
 ): CanvasControllerState => {
-	const graphs = resolveLayoutScope(state, registries);
+	const placesOf = createStateConnectPlacesReader(state.objects, registries);
+	const graphs = resolveLayoutScope(state, placesOf, registries);
 	if (graphs.length === 0) {
 		return state;
 	}
 	const { objects, rootIds, writtenIds, restackedParentIds } =
-		applyLayoutResult(state, graphs, direction, registries);
+		applyLayoutResult(state, graphs, direction, placesOf, registries);
 	// Compared after the vertex pass the reducer runs on every commit
 	// (reconcileConnectorVerticesIfCommitted): the corners stored last time are the
 	// drawn ones, not the layout's.
@@ -80,6 +82,7 @@ const createLayoutCommand = (
 ): ExecutableCommand => ({
 	id: LAYOUT_COMMAND_IDS[direction],
 	label: LAYOUT_COMMAND_LABELS[direction],
+	busyLabel: { en: "Arranging…", ja: "整列しています…" },
 	category: "arrange",
 	canExecute: (state, registries) =>
 		state.mode.kind !== "textEdit" && hasLayoutScope(state, registries),

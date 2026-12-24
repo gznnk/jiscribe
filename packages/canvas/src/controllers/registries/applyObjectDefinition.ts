@@ -6,6 +6,7 @@ import {
 	hasRootTextField,
 	isCaptionText,
 	collectStyleKeys,
+	listLayoutConnectPlaces,
 	resolveAutoHeightPaddingEm,
 	calcLabelTextRegion,
 	calcLabelTextVisualBounds,
@@ -683,6 +684,11 @@ export const applyObjectDefinition = (
 	}
 	if (definition.layoutContainer) {
 		registries.objectLayoutContainer.register(type, definition.layoutContainer);
+	}
+	if (definition.layoutConnectPlaces) {
+		registries.objectLayoutConnectPlaces.register(type, (doc) =>
+			listLayoutConnectPlaces(doc, definition),
+		);
 	}
 	const autoHeightPaddingEm = resolveAutoHeightPaddingEm(definition);
 	// A type whose doc may leave `height` out gets the shared derivation, which is

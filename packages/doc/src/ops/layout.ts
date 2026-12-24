@@ -17,6 +17,7 @@ import {
 
 import { DocOperationError } from "./errors";
 import { buildEndpoint } from "./utils/connectorEndpoints";
+import { createConnectPlacesReader } from "./utils/connectPlaces";
 import {
 	readLayoutAnchorRanges,
 	readLayoutAnchorBodyRanges,
@@ -43,9 +44,11 @@ import { writeDocPoints } from "./utils/polyFields";
 import {
 	buildConnectorGraphEdge,
 	buildRoutedEndpoint,
+	buildTurnedEndpoint,
 	writeRoutedConnector,
 	writeRoutingAfterReroute,
 } from "./utils/routedConnectors";
+import { isTransformed } from "./utils/transformFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import {
@@ -60,6 +63,7 @@ import {
 	toBoxSidePosition,
 } from "../rules/connector/convertEdgeAnchorRatio";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import type { LayoutConnectPlacesReader } from "../rules/connector/layoutConnectPlaces";
 import { listEdgeAnchoredEnds } from "../rules/connector/listEdgeAnchoredEnds";
 import { isLayoutRouteWritten } from "../rules/connector/routingAfterReroute";
 import { unionBounds } from "../rules/geometry/objectBounds";
@@ -114,16 +118,14 @@ const requireLayoutParams = (params: LayoutObjectsParams): void => {
 
 /**
  * Every connector in the document whose both ends sit on placed objects, wherever
- * the connector itself lives, split into the edges of the graph and the self loops,
- * which are no edge but are rerouted all the same.
+ * the connector itself lives, self loops included.
  */
 const collectConnectors = (
 	doc: CanvasDoc,
 	nodeIds: ReadonlySet<string>,
 	definitions: DocDefinitions,
-): { edges: ConnectorDoc[]; selfLoops: ConnectorDoc[] } => {
-	const edges: ConnectorDoc[] = [];
-	const selfLoops: ConnectorDoc[] = [];
+): ConnectorDoc[] => {
+	const connectors: ConnectorDoc[] = [];
 	visitObjects(
 		doc.root,
 		(object) => {
@@ -141,11 +143,11 @@ const collectConnectors = (
 			) {
 				return;
 			}
-			(sourceId === targetId ? selfLoops : edges).push(connector);
+			connectors.push(connector);
 		},
 		definitions,
 	);
-	return { edges, selfLoops };
+	return connectors;
 };
 
 /**
@@ -156,7 +158,8 @@ const collectConnectors = (
 const buildGraph = (
 	nodes: readonly PlacedNode[],
 	containers: readonly PlacedContainer[],
-	edges: readonly ConnectorDoc[],
+	connectors: readonly ConnectorDoc[],
+	placesOf: LayoutConnectPlacesReader,
 	definitions: DocDefinitions,
 ): {
 	nodes: LayoutGraphNode[];
@@ -175,12 +178,15 @@ const buildGraph = (
 			...(visualMargin !== undefined ? { visualMargin } : {}),
 		};
 	}),
-	containers: containers.map(({ object, parentId, titleHeight }) => ({
+	containers: containers.map(({ object, parentId, isShape, titleHeight }) => ({
 		id: object.id,
 		...(parentId !== undefined ? { parentId } : {}),
+		isShape,
 		titleHeight,
 	})),
-	edges: edges.map(buildConnectorGraphEdge),
+	edges: connectors.map((connector) =>
+		buildConnectorGraphEdge(connector, placesOf, definitions),
+	),
 });
 
 /**
@@ -248,23 +254,23 @@ type ConnectorWrite = {
  * Give every edge its new ends and route. The ends are resolved first, so an anchor
  * that cannot be stored leaves the document untouched. An end is
  * written as a ratio of its owner's anchor region, where the layout chose it as one
- * of the box.
+ * of the box; one on a declared connect point goes to its place's point on the side the
+ * layout chose (buildTurnedEndpoint).
  *
  * @returns The connectors written, in the layout's order
  */
 const writeRoutes = (
 	doc: CanvasDoc,
 	laidOutEdges: readonly LaidOutEdge[],
-	edges: readonly ConnectorDoc[],
+	connectorById: ReadonlyMap<string, ConnectorDoc>,
+	isRouteWritten: (connectorId: string) => boolean,
 	nodes: readonly PlacedNode[],
 	origin: { x: number; y: number },
+	placesOf: LayoutConnectPlacesReader,
 	definitions: DocDefinitions,
 ): ConnectorDoc[] => {
 	const nodeIds = new Set(nodes.map(({ object }) => object.id));
 	const locatedOwners = locateObjects(doc, nodeIds, definitions);
-	const connectorById = new Map(
-		edges.map((connector) => [connector.id, connector] as const),
-	);
 	const placedById = new Map(
 		nodes.map((placed) => [placed.object.id, placed] as const),
 	);
@@ -273,7 +279,13 @@ const writeRoutes = (
 		anchor: LaidOutEdge["source"],
 	): ConnectorDoc["source"] => {
 		if (isOnDeclaredConnectPoint(end)) {
-			return end;
+			return buildTurnedEndpoint(
+				locatedOwners,
+				end,
+				anchor.side,
+				placesOf,
+				definitions,
+			);
 		}
 		const ownerId = readOwnerId(end) as string;
 		const { object, bounds } = placedById.get(ownerId) as PlacedNode;
@@ -290,7 +302,7 @@ const writeRoutes = (
 		return {
 			connector,
 			laidOutEdge,
-			keepsRoute: isLayoutRouteWritten(connector),
+			keepsRoute: isRouteWritten(connector.id),
 			source: resolveEnd(connector.source, laidOutEdge.source),
 			target: resolveEnd(connector.target, laidOutEdge.target),
 		};
@@ -316,7 +328,8 @@ const writeRoutes = (
  * Redraw every connector with an end on a container shape: no edge of the graph, it
  * is re-anchored between the facing sides of where the container and its other end
  * ended up, clear of the ends already on those sides, its route left to the engine.
- * An end on a declared connect point stays there, as in writeRoutes.
+ * An end on a declared connect point goes to its place's point on that side, or stays
+ * where there is none (buildTurnedEndpoint).
  *
  * @param written - The connectors writeRoutes handled, whose ends are the ones to keep clear of
  * @returns The ids of the connectors redrawn
@@ -326,6 +339,7 @@ const redrawContainerConnectors = (
 	nodes: readonly PlacedNode[],
 	containerShapes: readonly PlacedContainer[],
 	written: readonly ConnectorDoc[],
+	placesOf: LayoutConnectPlacesReader,
 	definitions: DocDefinitions,
 ): string[] => {
 	const containerShapeIds = new Set(
@@ -380,6 +394,20 @@ const redrawContainerConnectors = (
 			shape,
 		);
 	};
+	const redrawEnd = (
+		end: ConnectorDoc["source"],
+		ownerId: string,
+		side: LayoutSide,
+		box: Rect,
+	): ConnectorDoc["source"] =>
+		isOnDeclaredConnectPoint(end)
+			? buildTurnedEndpoint(locatedOwners, end, side, placesOf, definitions)
+			: buildEndpoint(
+					locatedOwners,
+					ownerId,
+					placeEnd(ownerId, side, box),
+					definitions,
+				);
 	const redrawnIds: string[] = [];
 	visitObjects(
 		doc.root,
@@ -403,22 +431,18 @@ const redrawContainerConnectors = (
 				return;
 			}
 			const sides = calcFacingSides(sourceBox, targetBox);
-			if (!isOnDeclaredConnectPoint(connector.source)) {
-				connector.source = buildEndpoint(
-					locatedOwners,
-					sourceId,
-					placeEnd(sourceId, sides.source.side, sourceBox),
-					definitions,
-				);
-			}
-			if (!isOnDeclaredConnectPoint(connector.target)) {
-				connector.target = buildEndpoint(
-					locatedOwners,
-					targetId,
-					placeEnd(targetId, sides.target.side, targetBox),
-					definitions,
-				);
-			}
+			connector.source = redrawEnd(
+				connector.source,
+				sourceId,
+				sides.source.side,
+				sourceBox,
+			);
+			connector.target = redrawEnd(
+				connector.target,
+				targetId,
+				sides.target.side,
+				targetBox,
+			);
 			writeDocPoints(connector, [], ConnectorFeatures);
 			writeRoutingAfterReroute(connector);
 			redrawnIds.push(connector.id);
@@ -455,12 +479,16 @@ const redrawContainerConnectors = (
  *   layout draws around them; one holding nothing is placed as a box of its own. A
  *   connector with an end on a container shape is no edge of the graph, but is redrawn
  *   between the facing sides afterwards. An end on a connect point the owner's type
- *   declares (an ER entity's column) stays there, and that connector's route is left to
- *   the engine, as is a self loop's; no straight line is sought along it
+ *   declares keeps its place and may change its side: one on an ER entity's column goes
+ *   to whichever of the column's two points the route comes out best from, clear of the
+ *   other connectors' arrowheads where there is room. Where the type names no such place
+ *   (`layoutConnectPlaces`; a brace's tip), or the owner is rotated or flipped, the end
+ *   stays, and that connector's route is left to the engine, as is a self loop's. No
+ *   straight line is sought along a connector with an end on a declared point
  * @param params - Direction and gaps; see {@link LayoutObjectsParams}
  * @param definitions - Type table `features.geometry`, `layoutContainer` (and the title band
- *   it answers for each object), the offered connect points and the `outline` /
- *   `anchorRegion` an end is kept on are read from
+ *   it answers for each object), the offered connect points, the places they belong to and
+ *   the `outline` / `anchorRegion` an end is kept on are read from
  * @returns Which objects moved, which containers were sized around them, which
  *   connectors were re-anchored or rerouted, and which were moved in the stacking order
  * @throws {@link DocOperationError} for a spacing that is not a finite number of 0 or
@@ -492,12 +520,35 @@ export const layoutObjects = (
 		);
 	}
 	const nodeIds = new Set(nodes.map(({ object }) => object.id));
-	const { edges, selfLoops } = collectConnectors(doc, nodeIds, definitions);
+	const connectors = collectConnectors(doc, nodeIds, definitions);
 
-	const graph = buildGraph(nodes, containers, edges, definitions);
-	const connectorById = new Map(
-		edges.map((connector) => [connector.id, connector] as const),
+	// A rotated or flipped shape is laid out by its untransformed box, which is not where
+	// its connect points stand, so the ends on them stay.
+	const placesOf = createConnectPlacesReader(
+		[...nodes, ...containers]
+			.map(({ object }) => object)
+			.filter((object) => !isTransformed(object)),
+		definitions,
 	);
+	const graph = buildGraph(
+		nodes,
+		containers,
+		connectors,
+		placesOf,
+		definitions,
+	);
+	const connectorById = new Map(
+		connectors.map((connector) => [connector.id, connector] as const),
+	);
+	const routeWrittenIds = new Set(
+		graph.edges
+			.filter((edge) =>
+				isLayoutRouteWritten(connectorById.get(edge.id)?.routing, edge),
+			)
+			.map(({ id }) => id),
+	);
+	const isRouteWritten = (connectorId: string): boolean =>
+		routeWrittenIds.has(connectorId);
 	const treeOrderIds = listObjectIdsInTreeOrder(doc, definitions);
 	const laidOut = computeLayeredLayout(
 		graph.nodes,
@@ -531,14 +582,20 @@ export const layoutObjects = (
 	const written = writeRoutes(
 		doc,
 		laidOut.edges,
-		edges,
+		connectorById,
+		isRouteWritten,
 		nodes,
 		origin,
+		placesOf,
 		definitions,
 	);
 	writePlacements(laidOut, nodes, containerShapes, origin, definitions);
-	// A self loop keeps its ends; its stored corners belong to where the owner was.
-	for (const connector of selfLoops) {
+	// A self loop, or a line the layout found no way for, keeps its ends; its stored
+	// corners belong to where the owners were.
+	const cleared = laidOut.unroutedEdgeIds.map(
+		(id) => connectorById.get(id) as ConnectorDoc,
+	);
+	for (const connector of cleared) {
 		writeDocPoints(connector, [], ConnectorFeatures);
 		writeRoutingAfterReroute(connector);
 	}
@@ -547,6 +604,7 @@ export const layoutObjects = (
 		nodes,
 		containerShapes,
 		written,
+		placesOf,
 		definitions,
 	);
 	const restackedConnectorIds = restackConnectorsUnderLabelTexts(
@@ -554,8 +612,7 @@ export const layoutObjects = (
 		laidOut.edges,
 		graph.edges,
 		graph.nodes,
-		(connectorId) =>
-			isLayoutRouteWritten(connectorById.get(connectorId) as ConnectorDoc),
+		isRouteWritten,
 		definitions,
 	);
 
@@ -564,7 +621,7 @@ export const layoutObjects = (
 		containerIds: containers.map(({ object }) => object.id),
 		connectorIds: [
 			...written.map(({ id }) => id),
-			...selfLoops.map(({ id }) => id),
+			...cleared.map(({ id }) => id),
 			...redrawnIds,
 		],
 		restackedConnectorIds,

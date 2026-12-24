@@ -408,8 +408,9 @@ export type DocOps = {
 	/**
 	 * Arrange objects as a layered graph (sources above or left of their targets), re-anchoring
 	 * the connectors between them to the facing sides and routing them around what lies between;
-	 * a group, or a shape whose type declares `layoutContainer`, is a container its members are kept
-	 * inside and that is sized around them. Omitted `ids` means
+	 * an end on a place its owner's type declares (`layoutConnectPlaces`, an ER entity's column)
+	 * keeps to it. A group, or a shape whose type declares `layoutContainer`, is a container its
+	 * members are kept inside and that is sized around them. Omitted `ids` means
 	 * every top-level object. Throws `DocOperationError` for fewer than 2 placeable objects or
 	 * an object with no position.
 	 */
@@ -421,7 +422,8 @@ export type DocOps = {
 	/**
 	 * Redraw connectors without moving any shape: each one's ends and right-angled route
 	 * are chosen to go around the other shapes, the captions below them and the container
-	 * title bands, and to cross and run along one another as little as they can. Omitted
+	 * title bands, and to cross and run along one another as little as they can; an end on a
+	 * place its owner's type declares (`layoutConnectPlaces`) keeps to it. Omitted
 	 * `ids` means every connector; a shape, group or container shape named stands for the
 	 * connectors joining what it names. Nothing follows a shape moved afterwards. Throws
 	 * `DocOperationError` for a missing id.

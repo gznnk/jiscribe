@@ -83,6 +83,13 @@ covers that.
 
 ### Changed
 
+- **`layout_objects` and `route_connectors` route the lines of an ER diagram.**
+  A line on an entity's column stays on the column, and the tool picks the
+  column's left or right and draws the line around the other entities, apart
+  from the other lines and clear of their crow's feet where there is room.
+  `layout_objects` used to leave such an end on the side it was written with,
+  and `route_connectors` left the whole line as it was. A line on a brace's tip
+  is still left as it is.
 - **`layout_objects` draws a flow's main line straight.** The shapes along the
   longest way through the flow stand on one line with the branches beside them,
   where the line used to step aside at every branch, and flows no line joins
@@ -139,6 +146,10 @@ covers that.
 
 ### Fixed
 
+- **`route_connectors` no longer fails where the lines to set apart have no
+  room.** With lines crowded between two shapes the call could end in an error
+  about a group that does not fit, nothing redrawn (rare: about one small random
+  drawing in 20,000). Those lines are now set as close as they have to be.
 - **A resize in the viewer no longer leaves a shape 0 wide or 0 tall.** A
   handle dragged onto the opposite edge stops the shape at 1px.
 - **`set_height_mode` keeps a rotated shape where it is drawn.** A rect turned

@@ -12,6 +12,7 @@ import {
 	buildRegionDoc,
 	layoutDocOps,
 	layoutRegistries,
+	runBusyCommand,
 } from "./support/layoutFixtures";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { ConnectorState } from "../../../../../states/objects/connector/ConnectorState";
@@ -47,8 +48,7 @@ const createState = (
 const runLayout = (
 	state: CanvasControllerState,
 	commandId = LayoutTopToBottomCommand.id,
-): CanvasControllerState =>
-	reducer(deepFreezeState(state), { type: "COMMAND", commandId });
+): CanvasControllerState => runBusyCommand(state, commandId);
 
 /** Top-left corner of a frame shape, as its doc stores it. */
 const topLeftOf = (state: CanvasControllerState, id: string) => {
@@ -73,6 +73,20 @@ describe("layout commands", () => {
 		);
 		expect(LayoutTopToBottomCommand.category).toBe("arrange");
 		expect(LayoutTopToBottomCommand.shortcuts).toBeUndefined();
+	});
+
+	it("are held until the indicator saying they run is painted", () => {
+		const state = createState(buildChainDoc());
+
+		for (const { id: commandId } of [
+			LayoutTopToBottomCommand,
+			LayoutLeftToRightCommand,
+		]) {
+			const pressed = reducer(state, { type: "COMMAND", commandId });
+
+			expect(pressed.pendingBusyCommandId).toBe(commandId);
+			expect(pressed.objects).toBe(state.objects);
+		}
 	});
 
 	describe("with nothing selected", () => {
@@ -115,6 +129,29 @@ describe("layout commands", () => {
 			expect(topLeftOf(result, "rect-4")).not.toEqual(
 				topLeftOf(state, "rect-4"),
 			);
+		});
+
+		it("leaves an object whose only line joins it to itself alone, the line's corners included", () => {
+			const doc = buildChainDoc();
+			layoutDocOps.connect(doc, {
+				sourceId: "rect-4",
+				targetId: "rect-4",
+				sourceAnchor: "topCenter",
+				targetAnchor: "rightCenter",
+				points: [
+					{ x: 950, y: 0 },
+					{ x: 1040, y: 0 },
+					{ x: 1040, y: 70 },
+				],
+			});
+			const state = createState(doc);
+
+			const result = runLayout(state);
+
+			expect(result.commitVersion).toBe(state.commitVersion + 1);
+			for (const id of ["rect-4", "connector-3"]) {
+				expect(objectOf(result, id)).toBe(objectOf(state, id));
+			}
 		});
 
 		it("is offered only when a line joins two objects", () => {

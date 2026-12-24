@@ -15,6 +15,7 @@ import {
 	LABEL_CORNER_CLEARANCE,
 	type LabelPlacement,
 } from "../../shared/labelClearances";
+import type { LayoutArrowhead } from "../../shared/types";
 import { EDGE_ROUTE_MARGIN } from "../edgeRoutingCosts";
 
 /** How far apart in px the spots a label's centre is tried at along a segment stand. */
@@ -26,6 +27,10 @@ export type RouteToLabel = {
 	path: readonly Point[];
 	/** The size in px of the box the label is drawn in; undefined for no label. */
 	label: { width: number; height: number } | undefined;
+	/** The arrowhead at the source end, which the label is kept off; left out for none. */
+	sourceArrowhead?: LayoutArrowhead;
+	/** The same at the target end. */
+	targetArrowhead?: LayoutArrowhead;
 };
 
 /** One spot a label may take, with what decides between spots that cover alike. */
@@ -140,16 +145,24 @@ const listRouteSegments = (path: readonly Point[]): LabelRouteSegment[] => {
  * the line and beside it on either side; on a route where no segment holds it, only
  * the two spots beside the midpoint of the longest allowed stretch. A segment's
  * allowed stretch leaves out what lies within EDGE_ROUTE_MARGIN of either end of the
- * route, unless that leaves nothing of any segment.
+ * route, or under a longer arrowhead there, unless that leaves nothing of any segment.
  */
 const listCandidates = (
 	segments: readonly LabelRouteSegment[],
 	totalLength: number,
 	size: { width: number; height: number },
+	{ sourceArrowhead, targetArrowhead }: RouteToLabel,
 ): LabelCandidate[] => {
 	const cutStretches = segments.map(({ startDistance, length }) => ({
-		from: Math.max(startDistance, EDGE_ROUTE_MARGIN),
-		to: Math.min(startDistance + length, totalLength - EDGE_ROUTE_MARGIN),
+		from: Math.max(
+			startDistance,
+			EDGE_ROUTE_MARGIN,
+			sourceArrowhead?.length ?? 0,
+		),
+		to: Math.min(
+			startDistance + length,
+			totalLength - Math.max(EDGE_ROUTE_MARGIN, targetArrowhead?.length ?? 0),
+		),
 	}));
 	const stretches = cutStretches.some(({ from, to }) => to > from)
 		? cutStretches
@@ -279,7 +292,8 @@ export const placeRouteLabels = (
 	);
 	const borderSides = borders.flatMap(toBorderSides);
 	const placedBoxes: Rect[] = [];
-	return routes.map(({ path, label }, routeIndex) => {
+	return routes.map((route, routeIndex) => {
+		const { path, label } = route;
 		if (label === undefined) {
 			return undefined;
 		}
@@ -305,7 +319,12 @@ export const placeRouteLabels = (
 		let best: LabelCandidate | undefined;
 		let bestCost: number[] = [];
 		const cost: number[] = [];
-		for (const candidate of listCandidates(segments, totalLength, label)) {
+		for (const candidate of listCandidates(
+			segments,
+			totalLength,
+			label,
+			route,
+		)) {
 			const box = toBox(candidate);
 			let coveredArea = 0;
 			for (const shape of nearShapes) {

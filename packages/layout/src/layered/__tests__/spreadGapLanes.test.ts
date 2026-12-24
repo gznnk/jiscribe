@@ -186,4 +186,143 @@ describe("spreadGapLanes", () => {
 		expect(new Set(paths.map((path) => path[1].x)).size).toBe(2);
 		expect(paths.every((path) => path[1].x === path[2].x)).toBe(true);
 	});
+
+	describe("a route going on where another comes from", () => {
+		/** The lanes of one from x 0 to 100 and one from `fromX` to 200, an end there tied or none. */
+		const lanesOf = (
+			fromX: number,
+			tied?: "end of the first" | "start of the second",
+		): number[] => {
+			const first = routeThroughGap(0, 100);
+			const second = routeThroughGap(fromX, 200);
+			const isFirst = tied === "end of the first";
+			spreadGapLanes(
+				[first, second],
+				"TB",
+				80,
+				[],
+				[],
+				[],
+				tied === undefined
+					? []
+					: [
+							{
+								tip: isFirst ? first[3] : second[0],
+								isAhead: !isFirst,
+								isTied: true,
+							},
+						],
+			);
+			return [first[1].y, second[1].y];
+		};
+
+		it.each(["end of the first", "start of the second"] as const)(
+			"takes the lane past the other's, the two on one line between them no longer, with the %s tied",
+			(tied) => {
+				expect(lanesOf(100, tied)).toEqual([108, 92]);
+				expect(lanesOf(100)).toEqual([92, 108]);
+			},
+		);
+
+		it("does so for two that near one line too", () => {
+			expect(lanesOf(103, "start of the second")).toEqual([108, 92]);
+			expect(lanesOf(104, "start of the second")).toEqual([92, 108]);
+		});
+
+		it("keeps two that change places a lane apart, on one line either way round", () => {
+			const paths = [routeThroughGap(0, 100), routeThroughGap(100, 0)];
+			spreadGapLanes(
+				paths,
+				"TB",
+				80,
+				[],
+				[],
+				[],
+				paths.map(([tip]) => ({ tip, isAhead: true, isTied: true })),
+			);
+
+			expect(paths.map((path) => path[1].y).sort((a, b) => a - b)).toEqual([
+				92, 108,
+			]);
+		});
+	});
+
+	describe("facing arrowheads", () => {
+		/** Routes through a gap whose boxes stand 40 either side of its midline, y = 100. */
+		const through = (...runs: readonly (readonly [number, number])[]) =>
+			runs.map(([fromX, toX]) => {
+				const path = routeThroughGap(fromX, toX);
+				path[0].y = 60;
+				path[3].y = 140;
+				return path;
+			});
+		/** One pointing up at the box above the gap, met at x `tipX`. */
+		const below = (tipX: number, length: number) => ({
+			tip: { x: tipX, y: 60 },
+			isAhead: true,
+			isTied: true,
+			arrowhead: { length, halfWidth: 9 },
+		});
+		/** One pointing down at the box below the gap. */
+		const above = (tipX: number, length: number) => ({
+			tip: { x: tipX, y: 140 },
+			isAhead: false,
+			isTied: true,
+			arrowhead: { length, halfWidth: 9 },
+		});
+		const spread = (
+			paths: ReturnType<typeof through>,
+			arrowheads: ReturnType<typeof below>[],
+		) => {
+			spreadGapLanes(paths, "TB", 80, [], [], [], arrowheads);
+			return {
+				lanes: paths.map((path) => path[1].y).sort((a, b) => a - b),
+				gapEnd: paths[0][3].y,
+			};
+		};
+
+		it("leaves a run alone in its gap on the midline until one reaches past that", () => {
+			// 32 long and 8 kept past it: just as far as the midline.
+			expect(spread(through([0, 300]), [below(0, 32)])).toEqual({
+				lanes: [100],
+				gapEnd: 140,
+			});
+			expect(spread(through([0, 300]), [below(0, 36)])).toEqual({
+				lanes: [104],
+				gapEnd: 140,
+			});
+			expect(spread(through([0, 300]), [above(300, 36)])).toEqual({
+				lanes: [96],
+				gapEnd: 140,
+			});
+		});
+
+		it("moves a stack of lanes off the midline to clear a longer one on one side", () => {
+			expect(spread(through([0, 200], [100, 300]), [below(0, 30)])).toEqual({
+				lanes: [98, 114],
+				gapEnd: 140,
+			});
+		});
+
+		it("widens the gap by what the lanes lack between those on either side, and no more", () => {
+			// 2px of room either side of the midline for a stack 16 wide.
+			expect(
+				spread(through([0, 200], [100, 300]), [below(0, 30), above(300, 30)]),
+			).toEqual({ lanes: [98, 114], gapEnd: 152 });
+			// 2 before it and, down to a stub's length off the box, 16 after, for 32.
+			expect(
+				spread(through([0, 200], [20, 220], [40, 240]), [below(0, 30)]),
+			).toEqual({ lanes: [98, 114, 130], gapEnd: 154 });
+		});
+
+		it("pays no heed to one no run passes in front of, or one reaching away from the gap", () => {
+			const awayFromGap = { ...below(0, 36), isAhead: false };
+
+			expect(
+				spread(through([0, 300]), [below(-9, 36), below(400, 36), awayFromGap])
+					.lanes,
+			).toEqual([100]);
+			expect(spread(through([0, 300]), [below(-8, 36)]).lanes).toEqual([104]);
+		});
+	});
 });

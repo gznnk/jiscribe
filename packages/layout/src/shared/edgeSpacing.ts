@@ -30,3 +30,8 @@ export const EDGE_SLOT_SPACING = 20;
  * put (see nudgeRoutes).
  */
 export const GAP_LANE_SPACING = 16;
+
+/**
+ * Room in px kept past an arrowhead before its own route bends or another one passes.
+ */
+export const ARROWHEAD_CLEARANCE = 8;

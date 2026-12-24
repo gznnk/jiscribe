@@ -1,6 +1,7 @@
 import type { Point, Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
+import { createPick } from "../../../shared/__tests__/support/createPick";
 import { createLayoutAxis } from "../../../shared/LayoutAxis";
 import type { LayoutDirection } from "../../../shared/LayoutDirection";
 import { type DagreResult, runDagre } from "../../runDagre";
@@ -500,15 +501,6 @@ describe("straightenMainLines", () => {
 		},
 	);
 });
-
-/** A function giving a whole number from 0 up to, not including, `count`; the same row of them for a seed every time. */
-function createPick(seed: number): (count: number) => number {
-	let state = seed;
-	return (count) => {
-		state = (state * 1664525 + 1013904223) % 2 ** 32;
-		return Math.floor((state / 2 ** 32) * count);
-	};
-}
 
 /** A graph of 8 to 24 boxes, half of them in up to 3 containers, the same for a seed every time. */
 function makeRandomGraph(seed: number) {

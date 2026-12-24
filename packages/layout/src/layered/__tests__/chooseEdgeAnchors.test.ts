@@ -409,4 +409,214 @@ describe("chooseEdgeAnchors", () => {
 			},
 		);
 	});
+
+	describe("with tied ends", () => {
+		/** The edge with an end tied that far down the box, on either side of it. */
+		const tied = (
+			edge: EdgeToAnchor,
+			{ source, target }: { source?: number; target?: number },
+		): EdgeToAnchor => {
+			const toTie = (t: number) => ({ left: t, right: t });
+			return {
+				...edge,
+				edge: {
+					...edge.edge,
+					...(source !== undefined ? { sourceTie: toTie(source) } : {}),
+					...(target !== undefined ? { targetTie: toTie(target) } : {}),
+				},
+			};
+		};
+		const tall = ["tall", at(0, 0, 200)] as const;
+		const other = ["other", at(200, 0, 200)] as const;
+
+		it("puts one where it is tied, off the usable stretch too, and runs the free end level with it", () => {
+			const [gp] = chooseEdgeAnchors(
+				[
+					{
+						...tied(link("gp", g, p), { source: 0.25 }),
+						sourceAnchorRanges: { right: { min: 0.5, max: 1 } },
+					},
+				],
+				rows,
+				axis,
+			);
+
+			expect(gp.source).toEqual({ side: "right", t: 0.25 });
+			expect(columnOf(p[1], gp.target.t)).toBeCloseTo(16, 6);
+		});
+
+		it("lets edges tied to one place share the spot, and bundles none of them with a free edge", () => {
+			const anchors = chooseEdgeAnchors(
+				[
+					link("free", tall, other),
+					tied(link("row", tall, other), { source: 0.1, target: 0.9 }),
+					tied(link("same", tall, other), { source: 0.1, target: 0.9 }),
+					link("twin", tall, other),
+				],
+				rows,
+				axis,
+			);
+
+			expect(anchors.map(({ source, target }) => [source.t, target.t])).toEqual(
+				[
+					[expect.closeTo(0.45, 6), expect.closeTo(0.45, 6)],
+					[0.1, 0.9],
+					[0.1, 0.9],
+					[expect.closeTo(0.55, 6), expect.closeTo(0.55, 6)],
+				],
+			);
+		});
+
+		it("moves the free ends on its side an end spacing off it and off each other", () => {
+			// Level with the middle of tall, where the tied end is, and 10px below it.
+			const [level, row, lower] = chooseEdgeAnchors(
+				[
+					link("level", tall, ["l", at(200, 68)]),
+					tied(link("row", tall, ["r", at(400, 300)]), { source: 0.5 }),
+					link("lower", tall, ["m", at(300, 78)]),
+				],
+				rows,
+				axis,
+			);
+
+			expect(row.source.t).toBe(0.5);
+			expect(columnOf(tall[1], level.source.t)).toBeCloseTo(80, 6);
+			expect(columnOf(tall[1], lower.source.t)).toBeCloseTo(120, 6);
+		});
+
+		it("moves a free end past the tied one where one placed before it leaves no room on its own side", () => {
+			// Headed for 70, 90 and 110, the tied end at 100: 80 would come 10px from the first.
+			const anchors = chooseEdgeAnchors(
+				[
+					link("first", tall, ["f", at(200, 38)]),
+					link("second", tall, ["s", at(300, 58)]),
+					link("third", tall, ["t", at(400, 78)]),
+					tied(link("row", tall, ["r", at(500, 300)]), { source: 0.5 }),
+				],
+				rows,
+				axis,
+			);
+
+			expect(
+				anchors.map(({ source }) => Math.round(columnOf(tall[1], source.t))),
+			).toEqual([70, 120, 140, 100]);
+		});
+
+		it("gives way alike to an end that is no edge's of these", () => {
+			const [level] = chooseEdgeAnchors(
+				[link("level", tall, ["l", at(200, 68)])],
+				rows,
+				axis,
+				[
+					{ ownerId: "tall", side: "right", t: 0.5 },
+					{ ownerId: "tall", side: "left", t: 0.4 },
+				],
+			);
+
+			expect(columnOf(tall[1], level.source.t)).toBeCloseTo(80, 6);
+		});
+
+		it("leaves a free end where it was on a side with no room off the tied one", () => {
+			const low = ["low", at(0, 0, 30)] as const;
+			const [free] = chooseEdgeAnchors(
+				[
+					link("free", low, ["f", at(200, 0, 30)]),
+					tied(link("row", low, ["r", at(200, 100)]), { source: 0.5 }),
+				],
+				rows,
+				axis,
+			);
+
+			expect(free.source.t).toBe(0.5);
+		});
+
+		it.each([
+			["leaves", "g", "right", 26 / 64, [46, 32]],
+			["comes to", "p", "left", 16 / 64, [42, 46]],
+		] as const)(
+			"keeps two shared sides' edge off a column too near one on the side it %s",
+			(_, ownerId, side, ratio, columns) => {
+				const [gp] = chooseEdgeAnchors(
+					[
+						link("gp", g, p),
+						link("gs", g, sql),
+						link("rp", ["r", at(0, 140)], p),
+					],
+					rows,
+					axis,
+					[{ ownerId, side, t: ratio }],
+				);
+
+				// Free of the end at y 26, the edge would run along y 26.3 (see the first case):
+				// each end stands as where no such column is found, the one beside it 20 off it.
+				expect([
+					columnOf(g[1], gp.source.t),
+					columnOf(p[1], gp.target.t),
+				]).toEqual(columns);
+			},
+		);
+
+		describe("on a side a main line meets", () => {
+			const from = ["from", at(0, 0, 128)] as const;
+			const to = ["to", at(200, 0, 128)] as const;
+			const mainLineEdge = { ...link("main", from, to), isOnMainLine: true };
+			const row = tied(link("row", from, ["r", at(200, 300)]), { source: 0.5 });
+			const columnsOf = ({
+				source,
+				target,
+			}: ReturnType<typeof chooseEdgeAnchors>[number]) => [
+				columnOf(from[1], source.t),
+				columnOf(to[1], target.t),
+			];
+
+			it("slides the line past it, straight all the same", () => {
+				const [main] = chooseEdgeAnchors([mainLineEdge, row], rows, axis);
+
+				expect(columnsOf(main)).toEqual([44, 44]);
+			});
+
+			it("slides the edges bundled with the line along with it, as far apart as they were", () => {
+				const [main, twin] = chooseEdgeAnchors(
+					[mainLineEdge, link("twin", from, to), row],
+					rows,
+					axis,
+				);
+
+				// 54 and 74 around the middle, then 30 up to where both are clear of 64.
+				expect(columnsOf(main)).toEqual([24, 24]);
+				expect(columnsOf(twin)).toEqual([44, 44]);
+			});
+
+			it("leaves an edge between the line's two boxes where that is tied", () => {
+				const [main, tiedTwin] = chooseEdgeAnchors(
+					[
+						mainLineEdge,
+						tied(link("twin", from, to), { source: 0.1, target: 0.9 }),
+					],
+					rows,
+					axis,
+				);
+
+				expect(columnsOf(main)).toEqual([64, 64]);
+				expect([tiedTwin.source.t, tiedTwin.target.t]).toEqual([0.1, 0.9]);
+			});
+
+			it("gives way like any other end where no straight way past is left", () => {
+				const taken = [24, 44, 84, 104].map((y) => ({
+					ownerId: "to",
+					side: "left" as const,
+					t: y / 128,
+				}));
+				const [main] = chooseEdgeAnchors(
+					[mainLineEdge, row],
+					rows,
+					axis,
+					taken,
+				);
+
+				// Clear of the tied end at 64; the other side's own middle is clear already.
+				expect(columnsOf(main)).toEqual([44, 64]);
+			});
+		});
+	});
 });

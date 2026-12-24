@@ -70,34 +70,12 @@ describe("routeConnectors on the shipped container shapes", () => {
 });
 
 describe("routeConnectors on the connect points the shipped shapes declare", () => {
-	it.each([
-		[
-			"a brace's tip",
-			{
-				id: "brace",
-				type: "brace",
-				x: 0,
-				y: 0,
-				width: 24,
-				height: 160,
-				direction: "left",
-			},
-			"tip",
-		],
-		[
-			"an ER entity's column",
-			{
-				id: "orders",
-				type: "erEntity",
-				x: 0,
-				y: 0,
-				name: "orders",
-				columns: [{ key: "PK", name: "id", type: "bigint" }],
-			},
-			"col:0:left",
-		],
-	])("leaves a line to %s as it is", (_, shape, connectPointId) => {
-		const doc = parseDoc({
+	/** `box` above and left of `shape`, joined by `line`, which ends on the connect point named. */
+	const joinBoxTo = (
+		shape: { id: string } & Record<string, unknown>,
+		connectPointId: string,
+	): CanvasDoc =>
+		parseDoc({
 			version: 1,
 			root: [
 				shape,
@@ -117,6 +95,20 @@ describe("routeConnectors on the connect points the shipped shapes declare", () 
 				},
 			],
 		});
+
+	it("leaves a line to a brace's tip as it is", () => {
+		const doc = joinBoxTo(
+			{
+				id: "brace",
+				type: "brace",
+				x: 0,
+				y: 0,
+				width: 24,
+				height: 160,
+				direction: "left",
+			},
+			"tip",
+		);
 		const before = structuredClone(findObject(doc, "line"));
 
 		const result = standardDocOps.routeConnectors(doc, undefined);
@@ -126,5 +118,33 @@ describe("routeConnectors on the connect points the shipped shapes declare", () 
 			declaredConnectPoint: ["line"],
 		});
 		expect(findObject(doc, "line")).toEqual(before);
+	});
+
+	it("redraws a line to an ER entity's column on that column, from the side it comes to", () => {
+		const doc = joinBoxTo(
+			{
+				id: "orders",
+				type: "erEntity",
+				x: 0,
+				y: 0,
+				name: "orders",
+				columns: [
+					{ key: "PK", name: "id", type: "bigint" },
+					{ name: "total", type: "integer" },
+				],
+			},
+			"col:1:right",
+		);
+
+		const result = standardDocOps.routeConnectors(doc, undefined);
+
+		expect(result.connectorIds).toEqual(["line"]);
+		expect(result.keptConnectorIdsByReason).toEqual({});
+		expect(findObject(doc, "line")).toMatchObject({
+			target: {
+				owner: { id: "orders" },
+				anchor: { kind: "connectPoint", id: "col:1:left" },
+			},
+		});
 	});
 });

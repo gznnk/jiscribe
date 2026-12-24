@@ -169,15 +169,20 @@ const LAYOUT_ROUTING_STAGES = ["search", "nudge", "labels"];
 const LAYOUT_ROUTING_FORBIDDEN_IMPORTS = ["**/layered/**"];
 
 /**
- * The layout package's two features share only shared/: routing never reaches into
- * layered/ or the other way round, and shared/ reaches into neither. Types count, so a
- * type two features need has to live in shared/ too. Inside routing/, no stage imports
- * another stage or the orchestration. A stage's list starts from routing/'s because
- * its block comes after routing/'s and replaces that block's options for the same rule.
+ * The layout package's two features stand on shared/, which reaches into neither.
+ * layered/ draws some of its edges with routing/, through its entry and that entry's
+ * types alone, and routing/ never reaches back. Types count, so a type both need
+ * otherwise has to live in shared/. Inside routing/, no stage imports another stage or
+ * the orchestration. A stage's list starts from routing/'s because its block comes after
+ * routing/'s and replaces that block's options for the same rule.
  */
 const LAYOUT_FOLDER_FORBIDDEN_IMPORTS = {
 	shared: ["**/layered/**", "**/routing/**"],
-	layered: ["**/routing/**"],
+	layered: [
+		"**/routing/**",
+		"!**/routing/routeEdgesAroundNodes",
+		"!**/routing/types",
+	],
 	routing: LAYOUT_ROUTING_FORBIDDEN_IMPORTS,
 	...Object.fromEntries(
 		LAYOUT_ROUTING_STAGES.map((stage) => [

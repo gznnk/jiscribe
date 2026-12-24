@@ -15,7 +15,8 @@ entity-relationship model is arranged by `layout_objects`, not by hand:
    called is what it holds, so draw its members inside it and every other node outside
    it. The container keeps its members and is resized around them.
 2. Draw the connectors between them. Leave the connect points and label positions to
-   the layout: on an ordinary connector it sets both, replacing any you gave.
+   the layout: it sets both, replacing any you gave. An end on an entity's column in an
+   ER diagram keeps the column, and only its side is chosen.
 3. Call `layout_objects` with the flow direction (`TB` for a process read top to bottom,
    `LR` for a pipeline or an architecture). It layers the nodes along the connectors,
    orders each layer to reduce crossings, draws the flow's main line (its longest way)
@@ -27,9 +28,9 @@ entity-relationship model is arranged by `layout_objects`, not by hand:
    that are not part of it (a legend, a note, a sticky), name the diagram's ids, a
    container together with its contents.
 4. Read the canvas back and finish by hand what the layout leaves to you: a self loop
-   and a connector end on a connect point the owner's type declares (an entity's column
-   in an ER diagram) keep their place; a label may still sit where it reads badly. Move,
-   align, resize only where it is still needed — the numbers below say how far apart.
+   and a connector end on a group marker's `tip` keep their place; a label may still sit
+   where it reads badly. Move, align, resize only where it is still needed — the numbers
+   below say how far apart.
 
 Run it again on a diagram that got tangled while you edited it.
 

@@ -15,6 +15,18 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **A type can say which of its connect points are one place
+  (`@jiscribe/doc`).** The optional `ObjectDocDefinition.layoutConnectPlaces`
+  answers, for a doc of the type, the places its own connect points belong to: a
+  `LayoutConnectPlace` holds at most one point per side of the box, each by its
+  id and by how far along that side it sits (0 to 1). An automatic layout then
+  keeps a connector's end on its place and chooses the side. An ER entity
+  declares one place per column, met on the left and on the right. An end on a
+  declared point of a type that says nothing stays where it is, as before, and
+  so does one on a rotated or flipped shape. `createParseCheckSuite` of
+  `@jiscribe/canvas-sdk` now also checks what a plugin declares against its
+  sample objects, through the new `listLayoutConnectPlaceFaults` of
+  `@jiscribe/doc/testing`.
 - **`ObjectFeatures.transform` takes an object form, one flag per part
   (`@jiscribe/doc`).** `{ turnAndFlip?: boolean; aspectLock?: boolean }`:
   `turnAndFlip` gives the type's doc `rotation` / `flipX` / `flipY` and its
@@ -246,6 +258,31 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **Auto layout and `routeConnectors` route the lines of an ER diagram.** A
+  line with an end on an entity's column used to keep the side it was written
+  with and had its route left to the engine, so in an arranged diagram it could run through other
+  entities, along other lines and over their crow's feet. Its ends now stay on
+  their columns, the layout picks the left or the right of each, and the line is
+  drawn around the other entities, apart from the other lines and clear of
+  the arrowheads of the lines on columns where the gaps leave room for that.
+  Its corners are stored like any other line's. A side set by hand is chosen
+  again on the next run. Laid out top to bottom or bottom to top, neighbouring entities
+  are moved apart where lines have to pass between them. A drawing with no line
+  on such a place comes out as before. This holds for every type declaring
+  `layoutConnectPlaces`, in the canvas's commands as in the doc ops, of which
+  `routeConnectors` now lists as `declaredConnectPoint` only a line on a point
+  in no place (a brace's tip). A large ER diagram takes longer to lay out top to
+  bottom, a second or so at 60 entities, so the two auto layout commands now
+  show a busy label (`Arranging…`) while they run.
+- **`@jiscribe/layout` takes ends that belong to a place, and arrowheads.** An
+  edge names them in `sourceTie` / `targetTie` (how far along each side its end
+  may take) and `sourceArrowhead` / `targetArrowhead` (`LayoutEndTie`,
+  `LayoutArrowhead`); `hasKeptEnd` marks an edge with an end the layout may not
+  place, whose route is an estimate. `computeLayeredLayout` takes self loops
+  among its edges, draws none and keeps the other edges off their arrowheads,
+  and lists every edge it drew no route for in the new `unroutedEdgeIds`; a
+  container with `isShape: false` has no frame to keep off. `routeEdgesAroundNodes` takes
+  `drawnPaths`, lines already drawn, which the routes it finds keep apart from.
 - **Auto layout draws a flow's main line straight (`@jiscribe/layout`).** The
   boxes along the longest way through a flow now stand on one line across the
   layers and the lines between them run straight, from the middle of one side to
@@ -263,10 +300,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   layers move as one. The layers and the order within each are as before, and so
   is a drawing with no way of three boxes to follow. A line with an end on a
   connect point its shape's type declares (an ER entity's column) is not
-  followed: the new `LayoutGraphEdge.hasKeptEnd` says so to the layout, which
-  the canvas's commands and `docOps.layoutObjects` set by the new
-  `hasEndOnDeclaredConnectPoint` of `@jiscribe/doc`. There is no option for any
-  of this.
+  followed. There is no option for any of this.
 - **A shape with its text on the whole height and no stored height is drawn
   only as tall as its text (`@jiscribe/doc`).** With
   `textVerticalBasis: "frame"` (Text box: Full height) and no `height` (Fit
@@ -551,6 +585,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **`routeConnectors` no longer fails where the lines to set apart have no
+  room.** With lines and the ends of lines crowded between two shapes, it could
+  stop with "a group that does not fit has no conflict in the way" and
+  redraw nothing (rare: about one small random drawing in 20,000). Those lines
+  are now set as close as they have to be.
 - **Canvas: a resize no longer leaves a shape 0 wide or 0 tall.** Dragging a
   handle onto the opposite edge stops the shape at 1px, the floor a group
   already had; the size the property panel states is floored at the same

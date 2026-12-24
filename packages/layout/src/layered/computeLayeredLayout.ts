@@ -1,14 +1,31 @@
 import type { Point, Rect } from "@jiscribe/geometry";
 
+import { calcLabelBox } from "./calcLabelBox";
 import { type OwnMarginLengths, calcLabelPosition } from "./calcLabelPosition";
 import { calcOrthogonalPath } from "./calcOrthogonalPath";
-import { chooseEdgeAnchors } from "./chooseEdgeAnchors";
+import {
+	type EdgeToAnchor,
+	calcRankFacingSides,
+	chooseEdgeAnchors,
+} from "./chooseEdgeAnchors";
 import { straightenMainLines } from "./mainLines/straightenMainLines";
 import { pinToOrigin } from "./pinToOrigin";
 import { reserveTitleBands } from "./reserveTitleBands";
+import { routeTiedEdges } from "./routeTiedEdges";
 import { createRowIndex, dropBorderPoints } from "./RowIndex";
-import { runDagre } from "./runDagre";
-import { type GapLaneMarginBox, spreadGapLanes } from "./spreadGapLanes";
+import { type DagreResult, runDagre } from "./runDagre";
+import {
+	type SideRooms,
+	addSideRooms,
+	calcArrowheadRooms,
+	calcLackingRooms,
+	growVisualMargins,
+} from "./sideRooms";
+import {
+	type GapLaneEnd,
+	type GapLaneMarginBox,
+	spreadGapLanes,
+} from "./spreadGapLanes";
 import {
 	LAYERED_LAYOUT_DEFAULTS,
 	type LaidOutEdge,
@@ -20,8 +37,14 @@ import {
 } from "./types";
 import { hasVisualMargin, readVisualMargin } from "./visualMargin";
 import { calcAnchorPoint } from "../shared/calcAnchorPoint";
+import {
+	type SeatedEnd,
+	listTiedSpots,
+	requireEdgeEnds,
+} from "../shared/edgeEnds";
 import type { LabelPlacement } from "../shared/labelClearances";
-import { createLayoutAxis } from "../shared/LayoutAxis";
+import { type LayoutAxis, createLayoutAxis } from "../shared/LayoutAxis";
+import type { LayoutArrowhead, LayoutSide } from "../shared/types";
 
 /** Length of a right-angled route in px. */
 const calcPathLength = (path: readonly Point[]): number =>
@@ -32,9 +55,6 @@ const calcPathLength = (path: readonly Point[]): number =>
 				sum + Math.abs(end.x - path[index].x) + Math.abs(end.y - path[index].y),
 			0,
 		);
-
-/** Neither end of a route runs through a visual margin. */
-const NO_OWN_MARGIN_LENGTHS: OwnMarginLengths = { start: 0, end: 0 };
 
 /**
  * A position along a route measured on the route with its own-margin stretches cut
@@ -58,52 +78,104 @@ const toPositionAlongWholePath = (
 };
 
 /**
- * Arrange a directed graph in layers (the Sugiyama scheme dagre implements): nodes are
- * ranked so edges point one way, ordered within each rank to reduce crossings, then
- * placed. The result is translated so the top-left of the boxes and containers is
- * (0, 0); the caller decides where it goes.
- *
- * The stages, in order: dagre places the boxes and routes each edge as a polyline
- * (runDagre); the boxes and points of the flow's main line are put on one line and
- * unconnected flows closed up to each other (straightenMainLines), and the whole is
- * moved to the origin (pinToOrigin); each edge's ends are chosen on the facing sides
- * (chooseEdgeAnchors); the polyline becomes a right-angled route (calcOrthogonalPath);
- * routes crossing one gap take lanes, and a gap too narrow for them is widened
- * (spreadGapLanes); every container's title band is kept clear (reserveTitleBands);
- * each label is placed on its route (calcLabelPosition).
- *
- * @param nodes - The boxes to place, each with the size it keeps; ids must be distinct.
- *   A node's `anchorRanges` keeps every edge end on it inside the stretch it gives,
- *   and its `anchorBodyRanges` is what the ends are centred and fanned out on. Its
- *   `visualMargin` is room kept around the box as part of the node, which an edge
- *   ending on the side it grows crosses straight and carries no label in (see
- *   {@link LayoutGraphNode.visualMargin})
- * @param edges - Directed edges between those ids. Several edges between the same pair are
- *   kept apart; an edge naming an id not in `nodes` is an error. An edge with a `label`
- *   gets room for it, in the gap it crosses or beside a rank it passes
- * @param options - Direction and gaps; see {@link LAYERED_LAYOUT_DEFAULTS}
- * @param containers - Containers nodes may sit inside (see {@link LayoutGraphContainer}); ids must be
- *   distinct from the nodes' and each other's, a parent must be another container, every
- *   container must hold a node or a container, and an edge ending on a container is an error. A
- *   container's `titleHeight` is kept clear below its top edge
- * @returns Every node's new top-left, every container's box, and, for every edge that is not
- *   a self loop, where it meets each box (on the facing sides, fanned out toward where it
- *   goes) and the corners of a route between them
+ * How many times at most everything is laid out again with more room between the boxes
+ * (see calcLackingRooms): the boxes, and with them the routes, come to stand elsewhere
+ * each time, so one more round may still find a gap too narrow.
  */
-export const computeLayeredLayout = (
+const WIDENING_PASSES = 2;
+
+/**
+ * The most work the routing of a pass may have taken for everything to be laid out once
+ * more, in states searched (see EdgeRouter.searchedStateCount): some seventy boxes with
+ * four edges to every three take that much, and each pass of theirs about a second.
+ */
+const WIDENING_WORK_LIMIT = 1_000_000;
+
+/** What one pass of the layout comes to, with what decides on another. */
+type LayoutPass = {
+	result: LayeredLayoutResult;
+	ranks: DagreResult["ranks"];
+	/**
+	 * What routing edges around the boxes instead of between the ranks took, in states
+	 * searched; undefined when no edge was.
+	 */
+	searchedStateCount: number | undefined;
+};
+
+const isSelfLoop = ({ sourceId, targetId }: LayoutGraphEdge): boolean =>
+	sourceId === targetId;
+
+/** Whether each end's tie, if it has one, gives the side facing the other box along the rank axis. */
+const canRunBetweenRanks = (
+	{ edge: { sourceTie, targetTie }, sourceBounds, targetBounds }: EdgeToAnchor,
+	axis: LayoutAxis,
+): boolean => {
+	const { sourceSide, targetSide } = calcRankFacingSides(
+		sourceBounds,
+		targetBounds,
+		axis,
+	);
+	return (
+		(sourceTie === undefined || sourceTie[sourceSide] !== undefined) &&
+		(targetTie === undefined || targetTie[targetSide] !== undefined)
+	);
+};
+
+/**
+ * The ends that sit at a known spot though their edge gets no route between the ranks: a
+ * self loop's on every side its ties give, as which side it runs from is not told, and
+ * another edge's where its tie gives one side alone.
+ */
+const listKnownEnds = (
+	edge: LayoutGraphEdge,
+): (SeatedEnd & { ownerId: string })[] =>
+	[
+		{
+			ownerId: edge.sourceId,
+			spots: listTiedSpots(edge.sourceTie, edge.sourceArrowhead),
+		},
+		{
+			ownerId: edge.targetId,
+			spots: listTiedSpots(edge.targetTie, edge.targetArrowhead),
+		},
+	].flatMap(({ ownerId, spots }) =>
+		isSelfLoop(edge) || spots.length === 1
+			? spots.map((spot) => ({ ...spot, ownerId }))
+			: [],
+	);
+
+/** The ends that reach into the gaps between the ranks and that spreadGapLanes has to heed. */
+const listGapLaneEnds = (
+	ends: readonly (Omit<GapLaneEnd, "isAhead"> & { side: LayoutSide })[],
+	{ aheadSide, behindSide }: LayoutAxis,
+): GapLaneEnd[] =>
+	ends.flatMap(({ side, ...end }) =>
+		(end.isTied || end.arrowhead !== undefined) &&
+		(side === aheadSide || side === behindSide)
+			? [{ ...end, isAhead: side === aheadSide }]
+			: [],
+	);
+
+/**
+ * All the stages of computeLayeredLayout, run once.
+ *
+ * @param rooms - Room to keep beside boxes in their ranks, on top of their visual
+ *   margins: it counts for where the boxes are placed and for nothing after that
+ */
+const layOutOnce = (
 	nodes: readonly LayoutGraphNode[],
 	edges: readonly LayoutGraphEdge[],
-	options: LayeredLayoutOptions = {},
-	containers: readonly LayoutGraphContainer[] = [],
-): LayeredLayoutResult => {
-	const resolvedOptions = { ...LAYERED_LAYOUT_DEFAULTS, ...options };
-	const axis = createLayoutAxis(resolvedOptions.direction);
-
+	options: Required<LayeredLayoutOptions>,
+	containers: readonly LayoutGraphContainer[],
+	rooms: SideRooms,
+	axis: LayoutAxis,
+): LayoutPass => {
+	const nodesToPlace = growVisualMargins(nodes, rooms, axis);
 	const placed = pinToOrigin(
 		straightenMainLines(
-			runDagre(nodes, edges, resolvedOptions, containers),
-			nodes,
-			resolvedOptions.nodeSpacing,
+			runDagre(nodesToPlace, edges, options, containers),
+			nodesToPlace,
+			options.nodeSpacing,
 			axis,
 		),
 	);
@@ -112,7 +184,7 @@ export const computeLayeredLayout = (
 		placed.nodes.map(({ id, bounds }) => [id, bounds] as const),
 	);
 	const nodeById = new Map(nodes.map((node) => [node.id, node] as const));
-	const routes = placed.edges.map((dagreEdge) => ({
+	const everyRoute = placed.edges.map((dagreEdge) => ({
 		edge: dagreEdge.edge,
 		sourceBounds: boundsById.get(dagreEdge.edge.sourceId)!,
 		targetBounds: boundsById.get(dagreEdge.edge.targetId)!,
@@ -129,8 +201,12 @@ export const computeLayeredLayout = (
 				: { ...dagreEdge.points[dagreEdge.labelIndex] },
 		isOnMainLine: dagreEdge.isOnMainLine,
 	}));
+	const routes = everyRoute.filter((route) => canRunBetweenRanks(route, axis));
+	const idsBetweenRanks = new Set(routes.map(({ edge }) => edge.id));
+	const otherEdges = edges.filter(({ id }) => !idsBetweenRanks.has(id));
 
-	const anchors = chooseEdgeAnchors(routes, rows, axis);
+	const knownEnds = otherEdges.flatMap(listKnownEnds);
+	const anchors = chooseEdgeAnchors(routes, rows, axis, knownEnds);
 	const paths = routes.map((route, index) =>
 		calcOrthogonalPath(
 			calcAnchorPoint(route.sourceBounds, anchors[index].source),
@@ -144,20 +220,45 @@ export const computeLayeredLayout = (
 	const everyBox = [...placed.nodes, ...placed.containers].map(
 		({ bounds }) => bounds,
 	);
-	// Nothing below reads a margin unless some node has one.
-	const hasAnyMargin = nodes.some(({ visualMargin }) =>
-		hasVisualMargin(visualMargin),
+	const marginBoxes = placed.nodes.flatMap(
+		({ id, bounds }): GapLaneMarginBox[] => {
+			const margin = nodeById.get(id)?.visualMargin;
+			return hasVisualMargin(margin) ? [{ box: bounds, margin }] : [];
+		},
 	);
-	const marginBoxes: GapLaneMarginBox[] = hasAnyMargin
-		? placed.nodes.flatMap(({ id, bounds }) => {
-				const margin = nodeById.get(id)?.visualMargin;
-				return hasVisualMargin(margin) ? [{ box: bounds, margin }] : [];
-			})
-		: [];
+	const gapLaneEnds = listGapLaneEnds(
+		[
+			...routes.flatMap(({ edge }, index) => {
+				const path = paths[index];
+				const { source, target } = anchors[index];
+				return [
+					{
+						side: source.side,
+						tip: path[0],
+						isTied: edge.sourceTie !== undefined,
+						arrowhead: edge.sourceArrowhead,
+					},
+					{
+						side: target.side,
+						tip: path[path.length - 1],
+						isTied: edge.targetTie !== undefined,
+						arrowhead: edge.targetArrowhead,
+					},
+				];
+			}),
+			...knownEnds.map(({ ownerId, side, t, arrowhead }) => ({
+				side,
+				tip: calcAnchorPoint(boundsById.get(ownerId) as Rect, { side, t }),
+				isTied: true,
+				arrowhead,
+			})),
+		],
+		axis,
+	);
 	spreadGapLanes(
 		paths,
-		resolvedOptions.direction,
-		resolvedOptions.rankSpacing,
+		options.direction,
+		options.rankSpacing,
 		routes.map(({ edge, labelPoint }) =>
 			labelPoint !== undefined && edge.label !== undefined
 				? { point: labelPoint, alongExtent: axis.alongSize(edge.label) }
@@ -165,6 +266,7 @@ export const computeLayeredLayout = (
 		),
 		everyBox,
 		marginBoxes,
+		gapLaneEnds,
 	);
 
 	const movablePoints = new Set<Point>();
@@ -207,13 +309,22 @@ export const computeLayeredLayout = (
 			path,
 			labelPoint,
 			label,
-			resolvedOptions.direction,
-			resolvedOptions.rankSpacing,
+			options.direction,
+			options.rankSpacing,
 			obstacles,
 			ownMarginLengths,
 		);
 	};
-	const laidOutEdges: LaidOutEdge[] = routes.map((route, index) => {
+	const calcOwnMarginLength = (
+		nodeId: string,
+		side: LayoutSide,
+		arrowhead: LayoutArrowhead | undefined,
+	): number =>
+		Math.max(
+			readVisualMargin(nodeById.get(nodeId)?.visualMargin, side),
+			arrowhead?.length ?? 0,
+		);
+	const edgesBetweenRanks: LaidOutEdge[] = routes.map((route, index) => {
 		const path = paths[index];
 		const anchor = anchors[index];
 		const placement = placeLabel(
@@ -222,18 +333,18 @@ export const computeLayeredLayout = (
 			route.edge.label,
 			anchor.labelPosition,
 			[route.sourceBounds, route.targetBounds],
-			hasAnyMargin
-				? {
-						start: readVisualMargin(
-							nodeById.get(route.edge.sourceId)?.visualMargin,
-							anchor.source.side,
-						),
-						end: readVisualMargin(
-							nodeById.get(route.edge.targetId)?.visualMargin,
-							anchor.target.side,
-						),
-					}
-				: NO_OWN_MARGIN_LENGTHS,
+			{
+				start: calcOwnMarginLength(
+					route.edge.sourceId,
+					anchor.source.side,
+					route.edge.sourceArrowhead,
+				),
+				end: calcOwnMarginLength(
+					route.edge.targetId,
+					anchor.target.side,
+					route.edge.targetArrowhead,
+				),
+			},
 		);
 		return {
 			id: route.edge.id,
@@ -246,9 +357,147 @@ export const computeLayeredLayout = (
 		};
 	});
 
-	return {
+	const placedResult = {
 		nodes: placed.nodes,
-		edges: laidOutEdges,
 		containers: placed.containers.map(({ id, bounds }) => ({ id, bounds })),
 	};
+	if (otherEdges.every(isSelfLoop)) {
+		return {
+			result: {
+				...placedResult,
+				edges: edgesBetweenRanks,
+				unroutedEdgeIds: otherEdges.map(({ id }) => id),
+			},
+			ranks: placed.ranks,
+			searchedStateCount: undefined,
+		};
+	}
+
+	const {
+		edges: edgesAroundBoxes,
+		unroutedEdgeIds,
+		searchedStateCount,
+	} = routeTiedEdges(otherEdges, placedResult, nodeById, containers, {
+		paths: routes.map(({ edge }, index) => ({
+			points: paths[index],
+			sourceArrowhead: edge.sourceArrowhead,
+			targetArrowhead: edge.targetArrowhead,
+		})),
+		labelBoxes: edgesBetweenRanks.flatMap(
+			({ labelPosition, labelOffset = 0 }, index) => {
+				const { label } = routes[index].edge;
+				return label === undefined || labelPosition === undefined
+					? []
+					: [
+							calcLabelBox(
+								paths[index],
+								{ position: labelPosition, offset: labelOffset },
+								label,
+							),
+						];
+			},
+		),
+	});
+	const laidOutById = new Map(
+		[...edgesBetweenRanks, ...edgesAroundBoxes].map(
+			(laidOut) => [laidOut.id, laidOut] as const,
+		),
+	);
+	return {
+		result: {
+			...placedResult,
+			edges: edges.flatMap(({ id }) => laidOutById.get(id) ?? []),
+			unroutedEdgeIds,
+		},
+		ranks: placed.ranks,
+		searchedStateCount,
+	};
+};
+
+/**
+ * Arrange a directed graph in layers (the Sugiyama scheme dagre implements): nodes are
+ * ranked so edges point one way, ordered within each rank to reduce crossings, then
+ * placed. The result is translated so the top-left of the boxes and containers is
+ * (0, 0); the caller decides where it goes.
+ *
+ * The stages, in order: dagre places the boxes and routes each edge as a polyline
+ * (runDagre); the boxes and points of the flow's main line are put on one line and
+ * unconnected flows closed up to each other (straightenMainLines), and the whole is
+ * moved to the origin (pinToOrigin); each edge's ends are chosen on the facing sides
+ * (chooseEdgeAnchors); the polyline becomes a right-angled route (calcOrthogonalPath);
+ * routes crossing one gap take lanes, and a gap too narrow for them is widened
+ * (spreadGapLanes); every container's title band is kept clear (reserveTitleBands);
+ * each label is placed on its route (calcLabelPosition).
+ *
+ * An edge tied to places of its boxes (see {@link LayoutEndTie}) goes through the same
+ * stages when it can be met there on the sides facing each other along the rank axis.
+ * One that cannot is left out from the choice of the ends on, and routed around the
+ * boxes, the other routes and their labels once those are finished (routeTiedEdges). As
+ * long as boxes of a rank then stand too near each other for the routes between them,
+ * everything is laid out again with that much room added there (calcLackingRooms),
+ * WIDENING_PASSES times at the most, and not once a pass took more work than
+ * WIDENING_WORK_LIMIT. A self loop is given no route, but the arrowheads of its tied ends
+ * are kept clear all the same, on every side its ties give.
+ *
+ * An arrowhead given for an end is kept off throughout: lanes and routes turn past it, and
+ * a gap too narrow for that is widened.
+ *
+ * @param nodes - The boxes to place, each with the size it keeps; ids must be distinct.
+ *   A node's `anchorRanges` keeps every edge end on it inside the stretch it gives,
+ *   and its `anchorBodyRanges` is what the ends are centred and fanned out on. Its
+ *   `visualMargin` is room kept around the box as part of the node, which an edge
+ *   ending on the side it grows crosses straight and carries no label in (see
+ *   {@link LayoutGraphNode.visualMargin})
+ * @param edges - Directed edges between those ids. Several edges between the same pair are
+ *   kept apart; an edge naming an id not in `nodes` is an error. An edge with a `label`
+ *   gets room for it, in the gap it crosses or beside a rank it passes. A malformed
+ *   `sourceTie` or `targetTie` (see {@link LayoutEndTie}), or an arrowhead with a size that
+ *   is not a finite number of 0 or more, is an error as well
+ * @param options - Direction and gaps; see {@link LAYERED_LAYOUT_DEFAULTS}
+ * @param containers - Containers nodes may sit inside (see {@link LayoutGraphContainer}); ids must be
+ *   distinct from the nodes' and each other's, a parent must be another container, every
+ *   container must hold a node or a container, and an edge ending on a container is an error. A
+ *   container's `titleHeight` is kept clear below its top edge
+ * @returns Every node's new top-left, every container's box, and, for every edge that is not
+ *   a self loop, where it meets each box (on the facing sides, fanned out toward where it
+ *   goes, or where it is tied) and the corners of a route between them. A self loop, and an
+ *   edge with a tie that has no way between the boxes, is named in `unroutedEdgeIds` instead
+ */
+export const computeLayeredLayout = (
+	nodes: readonly LayoutGraphNode[],
+	edges: readonly LayoutGraphEdge[],
+	options: LayeredLayoutOptions = {},
+	containers: readonly LayoutGraphContainer[] = [],
+): LayeredLayoutResult => {
+	const resolvedOptions = { ...LAYERED_LAYOUT_DEFAULTS, ...options };
+	const axis = createLayoutAxis(resolvedOptions.direction);
+	edges.forEach((edge) => {
+		requireEdgeEnds(edge, `edge ${edge.id}`);
+	});
+	const layOutWith = (rooms: SideRooms): LayoutPass =>
+		layOutOnce(nodes, edges, resolvedOptions, containers, rooms, axis);
+
+	let rooms = calcArrowheadRooms(edges, resolvedOptions.nodeSpacing, axis);
+	let pass = layOutWith(rooms);
+	for (
+		let count = 0;
+		count < WIDENING_PASSES &&
+		pass.searchedStateCount !== undefined &&
+		pass.searchedStateCount <= WIDENING_WORK_LIMIT;
+		count += 1
+	) {
+		const lackingRooms = calcLackingRooms(
+			pass.result,
+			pass.ranks,
+			nodes,
+			edges,
+			axis,
+		);
+		if (lackingRooms.size === 0) {
+			break;
+		}
+		rooms = addSideRooms(rooms, lackingRooms);
+		pass = layOutWith(rooms);
+	}
+	return pass.result;
 };

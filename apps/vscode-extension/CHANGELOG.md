@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Auto layout and redrawing the lines keep an ER diagram's lines on their
+  columns.** **Downward**, **Rightward** and **Lines only › Redraw** pick the left or
+  the right of each column and draw the line around the other tables, apart from
+  the other lines and clear of their crow's feet where there is room, where the
+  line used to keep its side and could run through a table. A side set by hand is
+  chosen again. While a large drawing is arranged, a label says so.
 - **Auto layout draws a flow's main line straight.** **Downward** and
   **Rightward** put the shapes along the longest way through the flow on one
   line with the branches beside them, where the line used to step aside at
@@ -24,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Lines only › Redraw no longer fails where lines have no room between two
+  shapes.** In rare drawings it changed nothing; it now sets such lines as close
+  as they have to be.
 - **An image whose file is not a picture draws its placeholder.** An image
   naming a file that was there but could not be decoded (text saved as `.png`,
   an SVG named `.png`, an empty file) drew nothing at all, where a missing file

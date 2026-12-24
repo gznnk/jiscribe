@@ -104,7 +104,8 @@ ESM 専用、など）。1 ファイル 1 エントリで対応させること�
 ### テスト部材（`/testing`）
 
 - `createParseCheckSuite({ plugin, sampleDoc, ... })` — パース受理と
-  「doc プラグイン未配線時に図形が黙って落ちる」ことの検知を全プラグイン共通形で固定する
+  「doc プラグイン未配線時に図形が黙って落ちる」ことの検知を全プラグイン共通形で固定する。
+  `layoutConnectPlaces` が、図形の持つ接続点を辺の範囲内で指しているかも `sampleDoc` で確かめる
 
 ### e2e 部材（`/testing/*`）
 

@@ -89,6 +89,12 @@ ends land on it, and an automatic layout keeps its edge anchors where it
 reaches. The UI definition inherits both from `doc` and has no field of its own
 for them.
 
+A shape with connect points of its own names them in `extraConnectPointIds`. Where
+several are one place met from different sides (a table row, from the left and from
+the right), it says so in `layoutConnectPlaces`, with how far along its side each
+sits: an automatic layout keeps a connector's end on its place and chooses the side,
+while an end on a point in no place stays where it is.
+
 ```ts
 // src/definition.ts
 import type { ObjectTypeDefinition } from "@jiscribe/canvas-sdk";

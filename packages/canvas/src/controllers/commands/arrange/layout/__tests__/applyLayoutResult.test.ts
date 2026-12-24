@@ -5,6 +5,7 @@ import { layoutRegistries } from "./support/layoutFixtures";
 import { OVER_ARGUMENT_LIMIT } from "../../../../__tests__/support/overArgumentLimit";
 import { createInitialControllerState } from "../../../../reducer/createInitialControllerState";
 import { applyLayoutResult } from "../applyLayoutResult";
+import { createStateConnectPlacesReader } from "../createStateConnectPlacesReader";
 import { resolveLayoutScope } from "../resolveLayoutScope";
 
 const box = (id: string, type: string, x: number, size: number): ObjectDoc =>
@@ -47,10 +48,15 @@ describe("applyLayoutResult redrawing many lines on container shapes", () => {
 			layoutRegistries,
 		);
 
+		const placesOf = createStateConnectPlacesReader(
+			state.objects,
+			layoutRegistries,
+		);
 		const { writtenIds } = applyLayoutResult(
 			state,
-			resolveLayoutScope(state, layoutRegistries),
+			resolveLayoutScope(state, placesOf, layoutRegistries),
 			"LR",
+			placesOf,
 			layoutRegistries,
 		);
 

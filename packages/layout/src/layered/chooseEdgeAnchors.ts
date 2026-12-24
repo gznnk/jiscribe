@@ -1,5 +1,11 @@
 import type { Point, Rect } from "@jiscribe/geometry";
 
+import {
+	type EndOnSide,
+	calcClearingSlide,
+	isClearOf,
+} from "./calcClearingSlide";
+import type { TakenEnd } from "./createTakenEnds";
 import { type RowIndex, readSlotColumns } from "./RowIndex";
 import { spreadSideEnds } from "./spreadSideEnds";
 import type { LayoutGraphEdge, LayoutGraphNode } from "./types";
@@ -10,6 +16,7 @@ import {
 	scaleIntoAnchorRange,
 	scaleIntoBodyWithinUsable,
 } from "../shared/anchorRange";
+import { hasTiedEnd } from "../shared/edgeEnds";
 import { EDGE_ANCHOR_FAN_RANGE, EDGE_END_SPACING } from "../shared/edgeSpacing";
 import type { LayoutAxis } from "../shared/LayoutAxis";
 import { toSideKey } from "../shared/layoutSides";
@@ -81,7 +88,7 @@ export type AnchoredEdge = {
 };
 
 /** Which sides face each other along the rank axis, read off the two boxes' centres. */
-const calcRankFacingSides = (
+export const calcRankFacingSides = (
 	source: Rect,
 	target: Rect,
 	axis: LayoutAxis,
@@ -143,8 +150,8 @@ type HeadedEdge = EdgeToAnchor & {
 	isBundled: boolean;
 	/**
 	 * True for an edge a main line runs along and every edge bundled with it: they are
-	 * centred on the middle of both sides, straight between the two, and the other ends on
-	 * the sides give way.
+	 * centred on the middle of both sides, straight between the two, and the other free
+	 * ends on the sides give way.
 	 */
 	isHeld: boolean;
 	/** True when the source end is the only edge end on its side. */
@@ -159,6 +166,10 @@ type HeadedEdge = EdgeToAnchor & {
 	sourceBody: Range;
 	/** The target side's body. */
 	targetBody: Range;
+	/** Where on its side the source end is tied (see LayoutEndTie); undefined for a free end. */
+	sourceTied: number | undefined;
+	/** Where the target end is tied, likewise. */
+	targetTied: number | undefined;
 };
 
 type WorkingEdge = HeadedEdge & {
@@ -167,11 +178,20 @@ type WorkingEdge = HeadedEdge & {
 	labelPosition?: number;
 };
 
+/** The column an edge is headed for at one of its boxes: where the end there is tied, else the box's centre. */
+const calcEndColumn = (
+	bounds: Rect,
+	tied: number | undefined,
+	axis: LayoutAxis,
+): number =>
+	tied === undefined ? axis.acrossCentre(bounds) : columnAt(bounds, tied, axis);
+
 /**
- * Every edge's facing sides and headings: toward the other box's centre for an edge
- * between neighbouring ranks, else toward the slot column next to each end. A main
- * line's edges are held (see HeadedEdge.isHeld) unless an end may not sit at the middle
- * of its side.
+ * Every edge's facing sides and headings: toward the other box's centre, or the place
+ * the end there is tied to, for an edge between neighbouring ranks, else toward the slot
+ * column next to each end. A main line's edges are held (see HeadedEdge.isHeld) unless
+ * an end may not sit at the middle of its side. An edge with a tied end is bundled with
+ * no other.
  */
 const headEnds = (
 	edges: readonly EdgeToAnchor[],
@@ -201,7 +221,7 @@ const headEnds = (
 	const bundleSizes = new Map<string, number>();
 	const mainLineBundles = new Set<string>();
 	for (const { edge, isAdjacent, isOnMainLine } of sided) {
-		if (isAdjacent) {
+		if (isAdjacent && !hasTiedEnd(edge)) {
 			const key = bundleKey(edge);
 			bundleSizes.set(key, (bundleSizes.get(key) ?? 0) + 1);
 			if (isOnMainLine === true) {
@@ -228,26 +248,31 @@ const headEnds = (
 			working.targetAnchorRanges,
 			targetSide,
 		);
+		const mayBeBundled = isAdjacent && !hasTiedEnd(edge);
 		const isBundled =
-			isAdjacent && (bundleSizes.get(bundleKey(edge)) as number) > 1;
+			mayBeBundled && (bundleSizes.get(bundleKey(edge)) as number) > 1;
+		const sourceTied = edge.sourceTie?.[sourceSide];
+		const targetTied = edge.targetTie?.[targetSide];
 		return {
 			...working,
 			sourceHeading: calcSideRatio(
 				sourceBounds,
-				isAdjacent ? axis.acrossCentre(targetBounds) : slotColumns[0],
+				isAdjacent
+					? calcEndColumn(targetBounds, targetTied, axis)
+					: slotColumns[0],
 				axis,
 			),
 			targetHeading: calcSideRatio(
 				targetBounds,
 				isAdjacent
-					? axis.acrossCentre(sourceBounds)
+					? calcEndColumn(sourceBounds, sourceTied, axis)
 					: slotColumns[slotColumns.length - 1],
 				axis,
 			),
 			isBundled,
 			isHeld:
 				(working.isOnMainLine === true ||
-					(isAdjacent && mainLineBundles.has(bundleKey(edge)))) &&
+					(mayBeBundled && mainLineBundles.has(bundleKey(edge)))) &&
 				isStraightRatio(SIDE_MIDDLE, sourceUsable) &&
 				isStraightRatio(SIDE_MIDDLE, targetUsable),
 			sourceAlone: isOnlyEdgeOnSide(edge.sourceId, sourceSide),
@@ -256,15 +281,18 @@ const headEnds = (
 			targetUsable,
 			sourceBody: readAnchorRange(working.sourceAnchorBodyRanges, sourceSide),
 			targetBody: readAnchorRange(working.targetAnchorBodyRanges, targetSide),
+			sourceTied,
+			targetTied,
 		};
 	});
 };
 
 /**
  * Both ends of an edge by the column it travels in next to each end (see
- * calcEndAnchor), or at the middle of both sides for one that is held; two boxes in
- * neighbouring ranks share one column when a side's only end, where calcEndAnchor
- * centres it, faces a column the other side can meet straight.
+ * calcEndAnchor), or at the middle of both sides for one that is held; a tied end where
+ * it is tied. Two boxes in neighbouring ranks share one column when a side's only end,
+ * where calcEndAnchor centres it, faces a column the other side can meet straight, both
+ * ends being free.
  */
 const anchorEnd = (headed: HeadedEdge, axis: LayoutAxis): WorkingEdge => {
 	const {
@@ -280,6 +308,8 @@ const anchorEnd = (headed: HeadedEdge, axis: LayoutAxis): WorkingEdge => {
 		targetUsable,
 		sourceBody,
 		targetBody,
+		sourceTied,
+		targetTied,
 	} = headed;
 	if (headed.isHeld) {
 		return {
@@ -288,7 +318,7 @@ const anchorEnd = (headed: HeadedEdge, axis: LayoutAxis): WorkingEdge => {
 			target: { side: targetSide, t: SIDE_MIDDLE },
 		};
 	}
-	if (headed.isAdjacent) {
+	if (headed.isAdjacent && !hasTiedEnd(headed.edge)) {
 		if (targetAlone) {
 			const targetCentre = calcCentredAnchorRatio(targetBody, targetUsable);
 			const towardTargetCentre = calcStraightAnchorRatio(
@@ -324,40 +354,100 @@ const anchorEnd = (headed: HeadedEdge, axis: LayoutAxis): WorkingEdge => {
 	}
 	return {
 		...headed,
-		source: calcEndAnchor(
-			sourceSide,
-			sourceHeading,
-			sourceAlone,
-			sourceBody,
-			sourceUsable,
-		),
-		target: calcEndAnchor(
-			targetSide,
-			targetHeading,
-			targetAlone,
-			targetBody,
-			targetUsable,
-		),
+		source:
+			sourceTied === undefined
+				? calcEndAnchor(
+						sourceSide,
+						sourceHeading,
+						sourceAlone,
+						sourceBody,
+						sourceUsable,
+					)
+				: { side: sourceSide, t: sourceTied },
+		target:
+			targetTied === undefined
+				? calcEndAnchor(
+						targetSide,
+						targetHeading,
+						targetAlone,
+						targetBody,
+						targetUsable,
+					)
+				: { side: targetSide, t: targetTied },
 	};
 };
 
+/** Whether that end of the edge is tied where it is, and so moved by nothing here. */
+const isTiedEnd = (
+	{ sourceTied, targetTied }: HeadedEdge,
+	end: "source" | "target",
+): boolean => (end === "source" ? sourceTied : targetTied) !== undefined;
+
+/** Where on each side (toSideKey) an end sits that nothing here moves, as ratios of it; a side with none is left out. */
+type TakenRatios = ReadonlyMap<string, readonly number[]>;
+
+/** The places taken by the edges' tied ends, and by the ends given. */
+const collectTakenRatios = (
+	edges: readonly HeadedEdge[],
+	takenEnds: readonly TakenEnd[],
+): TakenRatios => {
+	const ratiosBySide = new Map<string, number[]>();
+	const take = (nodeId: string, side: LayoutSide, t: number): void => {
+		const key = toSideKey(nodeId, side);
+		const ratios = ratiosBySide.get(key);
+		if (ratios === undefined) {
+			ratiosBySide.set(key, [t]);
+		} else {
+			ratios.push(t);
+		}
+	};
+	for (const {
+		edge,
+		sourceSide,
+		targetSide,
+		sourceTied,
+		targetTied,
+	} of edges) {
+		if (sourceTied !== undefined) {
+			take(edge.sourceId, sourceSide, sourceTied);
+		}
+		if (targetTied !== undefined) {
+			take(edge.targetId, targetSide, targetTied);
+		}
+	}
+	for (const { ownerId, side, t } of takenEnds) {
+		take(ownerId, side, t);
+	}
+	return ratiosBySide;
+};
+
+const scaleRange = ({ min, max }: Range, factor: number): Range => ({
+	min: min * factor,
+	max: max * factor,
+});
+
 /**
  * Puts on one straight column each edge between neighbouring ranks whose sides are
- * both shared, which is neither bundled nor held: the mean of where the end's rank by
- * heading puts it on each side's body, kept where both sides' usable stretches can
- * meet it straight. An edge keeps its ends when no such column exists or spreading
- * either side's ends would move its end, or the end of an edge already put on a
- * column, off it. Edges are decided in order, each against the ends as already
+ * both shared, which is neither bundled nor held and has no tied end: the mean of where
+ * the end's rank by heading, among the side's free ends, puts it on each side's body,
+ * kept where both sides' usable stretches can meet it straight. An edge keeps its ends
+ * when no such column exists, a place taken lies nearer it than EDGE_END_SPACING, or
+ * spreading either side's ends would move its end, or the end of an edge already put on
+ * a column, off it. Edges are decided in order, each against the ends as already
  * decided. Mutates the edges.
  */
 const straightenSharedEdges = (
 	edges: readonly WorkingEdge[],
+	takenRatios: TakenRatios,
 	axis: LayoutAxis,
 ): void => {
 	type SideEndRef = { edgeIndex: number; end: "source" | "target" };
 	const endsBySide = new Map<string, SideEndRef[]>();
 	edges.forEach((working, edgeIndex) => {
 		for (const end of ["source", "target"] as const) {
+			if (isTiedEnd(working, end)) {
+				continue;
+			}
 			const nodeId =
 				end === "source" ? working.edge.sourceId : working.edge.targetId;
 			const key = toSideKey(nodeId, working[end].side);
@@ -447,6 +537,18 @@ const straightenSharedEdges = (
 				spread[index] === positions[index],
 		);
 	};
+	const isClearOfTakenEnds = (
+		nodeId: string,
+		side: LayoutSide,
+		t: number,
+		extent: number,
+	): boolean =>
+		isClearOf(
+			t * extent,
+			(takenRatios.get(toSideKey(nodeId, side)) ?? []).map(
+				(ratio) => ratio * extent,
+			),
+		);
 
 	edges.forEach((working, edgeIndex) => {
 		if (
@@ -454,7 +556,8 @@ const straightenSharedEdges = (
 			working.sourceAlone ||
 			working.targetAlone ||
 			working.isBundled ||
-			working.isHeld
+			working.isHeld ||
+			hasTiedEnd(working.edge)
 		) {
 			return;
 		}
@@ -497,12 +600,26 @@ const straightenSharedEdges = (
 		);
 		const sourceT = calcSideRatio(sourceBounds, column, axis);
 		const targetT = calcSideRatio(targetBounds, column, axis);
+		const sourceExtent = axis.acrossExtent(sourceBounds);
+		const targetExtent = axis.acrossExtent(targetBounds);
 		if (
+			isClearOfTakenEnds(
+				working.edge.sourceId,
+				working.sourceSide,
+				sourceT,
+				sourceExtent,
+			) &&
+			isClearOfTakenEnds(
+				working.edge.targetId,
+				working.targetSide,
+				targetT,
+				targetExtent,
+			) &&
 			holdsWhenSpread(
 				sourcePlace.ends,
 				sourcePlace.rank,
 				sourceT,
-				axis.acrossExtent(sourceBounds),
+				sourceExtent,
 				sourceBody,
 				sourceUsable,
 			) &&
@@ -510,7 +627,7 @@ const straightenSharedEdges = (
 				targetPlace.ends,
 				targetPlace.rank,
 				targetT,
-				axis.acrossExtent(targetBounds),
+				targetExtent,
 				targetBody,
 				targetUsable,
 			)
@@ -552,6 +669,21 @@ const calcBundleRoom = (
 	);
 };
 
+/** The edges by the pair of boxes they join, in the order given. */
+const groupBundles = (edges: readonly WorkingEdge[]): WorkingEdge[][] => {
+	const bundles = new Map<string, WorkingEdge[]>();
+	for (const working of edges) {
+		const key = bundleKey(working.edge);
+		const bundle = bundles.get(key);
+		if (bundle === undefined) {
+			bundles.set(key, [working]);
+		} else {
+			bundle.push(working);
+		}
+	}
+	return [...bundles.values()];
+};
+
 /**
  * Edges joining the same two boxes in neighbouring ranks would land on one column;
  * slide each sideways by a share of the bundle's width, labels included, so they run
@@ -563,22 +695,10 @@ const spreadBundles = (
 	edges: readonly WorkingEdge[],
 	axis: LayoutAxis,
 ): void => {
-	const bundles = new Map<string, WorkingEdge[]>();
-	for (const working of edges) {
-		if (!working.isAdjacent) {
-			continue;
-		}
-		const key = bundleKey(working.edge);
-		const bundle = bundles.get(key);
-		if (bundle === undefined) {
-			bundles.set(key, [working]);
-		} else {
-			bundle.push(working);
-		}
-	}
+	const bundles = groupBundles(edges.filter(({ isAdjacent }) => isAdjacent));
 	const labelExtentOf = (edge: LayoutGraphEdge): number =>
 		edge.label === undefined ? 0 : axis.acrossSize(edge.label);
-	for (const bundle of bundles.values()) {
+	for (const bundle of bundles) {
 		if (bundle.length < 2) {
 			continue;
 		}
@@ -645,18 +765,97 @@ const spreadBundles = (
 };
 
 /**
+ * Whether the edge runs straight between the middles of two facing sides, so that it only
+ * stays straight when its two ends move alike.
+ */
+const isStraightWhenHeld = ({ isHeld, isAdjacent }: HeadedEdge): boolean =>
+	isHeld && isAdjacent;
+
+/**
+ * Slides each main line's edge between neighbouring ranks clear of the places taken on its
+ * two sides, both its ends and the edges bundled with it alike, so that the lines stay
+ * straight and as far apart (see calcClearingSlide); none slides out of
+ * {@link EDGE_ANCHOR_STRAIGHT_RANGE}. Mutates the edges.
+ */
+const slideHeldEdges = (
+	edges: readonly WorkingEdge[],
+	takenRatios: TakenRatios,
+	axis: LayoutAxis,
+): void => {
+	if (takenRatios.size === 0) {
+		return;
+	}
+	const toEndOnSide = (
+		{ side, t }: LayoutEdgeAnchor,
+		nodeId: string,
+		bounds: Rect,
+		usable: Range,
+	): EndOnSide => {
+		const extent = axis.acrossExtent(bounds);
+		return {
+			at: t * extent,
+			usable: scaleRange(
+				intersectAnchorRanges(EDGE_ANCHOR_STRAIGHT_RANGE, usable),
+				extent,
+			),
+			taken: (takenRatios.get(toSideKey(nodeId, side)) ?? []).map(
+				(ratio) => ratio * extent,
+			),
+		};
+	};
+	for (const bundle of groupBundles(edges.filter(isStraightWhenHeld))) {
+		const slide = calcClearingSlide(
+			bundle.flatMap((working) => [
+				toEndOnSide(
+					working.source,
+					working.edge.sourceId,
+					working.sourceBounds,
+					working.sourceUsable,
+				),
+				toEndOnSide(
+					working.target,
+					working.edge.targetId,
+					working.targetBounds,
+					working.targetUsable,
+				),
+			]),
+		);
+		if (slide === 0) {
+			continue;
+		}
+		for (const working of bundle) {
+			working.source = {
+				side: working.source.side,
+				t: working.source.t + slide / axis.acrossExtent(working.sourceBounds),
+			};
+			working.target = {
+				side: working.target.side,
+				t: working.target.t + slide / axis.acrossExtent(working.targetBounds),
+			};
+		}
+	}
+};
+
+/**
  * Ends that landed within {@link EDGE_END_SPACING} of each other on one side are
  * pushed apart, in the order of where their edges are headed, those of a held edge
- * staying put (see spreadSideEnds). Mutates the edges.
+ * staying put (see spreadSideEnds). A tied end is never moved: once spread, each end but
+ * the ones slideHeldEdges has put clear gives way to the places taken on its side, to those
+ * and to the ones placed before it, as far as the side has room (see calcClearingSlide).
+ * Mutates the edges.
  */
 const spreadEndsOnSides = (
 	edges: readonly WorkingEdge[],
+	takenRatios: TakenRatios,
 	axis: LayoutAxis,
 ): void => {
 	type SideEndRef = { working: WorkingEdge; end: "source" | "target" };
 	const endsBySide = new Map<string, SideEndRef[]>();
 	for (const working of edges) {
 		for (const end of ["source", "target"] as const) {
+			if (isTiedEnd(working, end)) {
+				continue;
+			}
 			const nodeId =
 				end === "source" ? working.edge.sourceId : working.edge.targetId;
 			const key = toSideKey(nodeId, working[end].side);
@@ -668,8 +867,9 @@ const spreadEndsOnSides = (
 			}
 		}
 	}
-	for (const refs of endsBySide.values()) {
-		if (refs.length < 2) {
+	for (const [sideKey, refs] of endsBySide) {
+		const takenOnSide = takenRatios.get(sideKey);
+		if (refs.length < 2 && takenOnSide === undefined) {
 			continue;
 		}
 		const [{ working: first, end: firstEnd }] = refs;
@@ -689,6 +889,34 @@ const spreadEndsOnSides = (
 			usable,
 			calcFanRange(body, usable),
 		);
+		if (takenOnSide !== undefined) {
+			const extent = axis.acrossExtent(bounds);
+			const taken = takenOnSide.map((ratio) => ratio * extent);
+			// A main line's edge that found no straight way past them gives way like the rest.
+			const staysPut = refs.map(
+				({ working }, index) =>
+					isStraightWhenHeld(working) &&
+					isClearOf(spread[index] * extent, taken),
+			);
+			taken.push(
+				...spread
+					.filter((_, index) => staysPut[index])
+					.map((ratio) => ratio * extent),
+			);
+			spread.forEach((ratio, index) => {
+				if (staysPut[index]) {
+					return;
+				}
+				const at = ratio * extent;
+				const slide = calcClearingSlide([
+					{ at, usable: scaleRange(usable, extent), taken },
+				]);
+				if (slide !== 0) {
+					spread[index] = (at + slide) / extent;
+				}
+				taken.push(at + slide);
+			});
+		}
 		refs.forEach(({ working, end }, index) => {
 			working[end] = { side: working[end].side, t: spread[index] };
 		});
@@ -697,27 +925,33 @@ const spreadEndsOnSides = (
 
 /**
  * Where every edge meets its two boxes: on the sides facing each other along the rank
- * axis, at the middle of both for an edge a main line runs straight along, and for any
- * other straight on the column the edge travels in when that crosses the side, at the
- * midpoint for a side's only edge, fanned out for several; an edge between neighbouring
- * ranks whose two sides are both shared runs on one straight column when one fits clear
- * of its neighbours; edges joining one pair of boxes run side by side, and ends that
- * would touch are opened to arrowhead width in the order their edges are headed. The
- * midpoint and the fan are measured on the side's body
- * (`LayoutGraphNode.anchorBodyRanges`); the side's usable stretch
- * (`LayoutGraphNode.anchorRanges`) only brings back an end that would fall outside
- * it, so no end leaves it.
+ * axis, at the middle of both for an edge a main line runs straight along, or beside it,
+ * straight all the same, where a tied end stands too near, and for any other straight on
+ * the column the edge travels in when that crosses the side, at the midpoint for a side's
+ * only edge, fanned out for several; an edge between neighbouring ranks whose two sides
+ * are both shared runs on one straight column when one fits clear of its neighbours;
+ * edges joining one pair of boxes run side by side, and ends that would touch are opened
+ * to arrowhead width in the order their edges are headed. The midpoint and the fan are
+ * measured on the side's body (`LayoutGraphNode.anchorBodyRanges`); the side's usable
+ * stretch (`LayoutGraphNode.anchorRanges`) only brings back an end that would fall
+ * outside it, so no end leaves it. A tied end (see LayoutEndTie) sits where it is tied,
+ * the others on its side giving way to it, and the other end of its edge heads for that
+ * place.
  *
  * @param edges - Dagre's routes, container borders dropped, with the boxes they join
- *   and the bodies and usable stretches of their sides
+ *   and the bodies and usable stretches of their sides; a tied end's tie has to give the
+ *   side facing the other box along the rank axis (see calcRankFacingSides)
  * @param rows - Tells a slot column from a gap on a route
  * @param axis - The rank axis, which also names the facing sides
+ * @param takenEnds - Ends of other edges sitting on the boxes already (a self loop's),
+ *   which the free ends give way to as to a tied one
  * @returns One entry per edge, in the order given
  */
 export const chooseEdgeAnchors = (
 	edges: readonly EdgeToAnchor[],
 	rows: RowIndex,
 	axis: LayoutAxis,
+	takenEnds: readonly TakenEnd[] = [],
 ): AnchoredEdge[] => {
 	const working = headEnds(edges, rows, axis).map((headed) =>
 		anchorEnd(headed, axis),
@@ -727,12 +961,14 @@ export const chooseEdgeAnchors = (
 		working.filter(({ isHeld }) => isHeld),
 		axis,
 	);
-	straightenSharedEdges(working, axis);
+	const takenRatios = collectTakenRatios(working, takenEnds);
+	slideHeldEdges(working, takenRatios, axis);
+	straightenSharedEdges(working, takenRatios, axis);
 	spreadBundles(
-		working.filter(({ isHeld }) => !isHeld),
+		working.filter(({ isHeld, edge }) => !isHeld && !hasTiedEnd(edge)),
 		axis,
 	);
-	spreadEndsOnSides(working, axis);
+	spreadEndsOnSides(working, takenRatios, axis);
 	return working.map(({ source, target, labelPosition }) => ({
 		source,
 		target,

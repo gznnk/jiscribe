@@ -2,6 +2,7 @@ import type { Point } from "@jiscribe/geometry";
 import type {
 	LayoutEdgeAnchor,
 	LayoutGraphEdge,
+	LayoutSide,
 	RoutedEdge,
 } from "@jiscribe/layout";
 
@@ -14,30 +15,80 @@ import {
 	ConnectorFeatures,
 	type ConnectorDoc,
 } from "../../model/objects/connector/ConnectorDoc";
-import {
-	hasEndOnDeclaredConnectPoint,
-	type OwnedEndpointRef,
-} from "../../model/objects/types/EndpointRef";
+import type { OwnedEndpointRef } from "../../model/objects/types/EndpointRef";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import type { EdgeAnchorOutlineShape } from "../../rules/connector/calcEdgeAnchorOutlineRange";
 import { toAnchorRegionSidePosition } from "../../rules/connector/convertEdgeAnchorRatio";
 import {
+	type LayoutConnectPlacesReader,
+	findLayoutConnectPlace,
+	readLayoutEndFields,
+} from "../../rules/connector/layoutConnectPlaces";
+import {
 	isRouterPathDrawnAfterReroute,
 	routingAfterReroute,
 } from "../../rules/connector/routingAfterReroute";
+import { extractShapeStyleDefaults } from "../../rules/style/extractShapeStyleDefaults";
+import { resolveShapeStyle } from "../../rules/style/shapeStyleFallback";
 
-/** The edge a connector with an owner at both ends is to the layout and to the router. */
+/**
+ * The edge a connector with an owner at both ends is to the layout and to the router.
+ *
+ * @param placesOf - Answers the places of the ends' owners; see readLayoutEndFields
+ * @param definitions - Type table the connector's style defaults, which size its arrowheads, are read from
+ */
 export const buildConnectorGraphEdge = (
 	connector: ConnectorDoc,
+	placesOf: LayoutConnectPlacesReader,
+	definitions: DocDefinitions,
 ): LayoutGraphEdge => {
 	const label = measureLabelBox(connector);
+	const definition = definitions.get(connector.type);
 	return {
 		id: connector.id,
 		sourceId: readOwnerId(connector.source) as string,
 		targetId: readOwnerId(connector.target) as string,
 		...(label !== undefined ? { label } : {}),
-		...(hasEndOnDeclaredConnectPoint(connector) ? { hasKeptEnd: true } : {}),
+		...readLayoutEndFields(
+			connector,
+			placesOf,
+			resolveShapeStyle(
+				{
+					strokeWidth: connector.strokeWidth,
+					arrowScale: connector.arrowScale,
+				},
+				definition === undefined
+					? undefined
+					: extractShapeStyleDefaults(definition.features, definition.defaults),
+			),
+		),
 	};
+};
+
+/**
+ * The end to store for an end on a declared connect point, once the layout or the router
+ * has chosen a side for it: the point its place has on that side, or the end as it was
+ * where it belongs to no place or its place has no point there.
+ *
+ * @param locatedOwners - What locateObjects found for the doc, the end's owner among the ids it looked for
+ * @param placesOf - Answers the places of the end's owner
+ */
+export const buildTurnedEndpoint = (
+	locatedOwners: ReadonlyMap<string, ObjectLocation>,
+	end: ConnectorDoc["source"],
+	side: LayoutSide,
+	placesOf: LayoutConnectPlacesReader,
+	definitions: DocDefinitions,
+): ConnectorDoc["source"] => {
+	const point = findLayoutConnectPlace(end, placesOf)?.[side];
+	return point === undefined
+		? end
+		: buildEndpoint(
+				locatedOwners,
+				readOwnerId(end) as string,
+				point.id,
+				definitions,
+			);
 };
 
 /**

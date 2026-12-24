@@ -16,6 +16,7 @@ import {
 	buildMixedDoc,
 	buildOutlinedDoc,
 	buildRegionDoc,
+	buildRowCardsDoc,
 	buildUnroundedCornerDoc,
 	layoutDocOps,
 	layoutRegistries,
@@ -136,6 +137,7 @@ describe("the routeConnectors command", () => {
 				buildChainDoc(),
 				buildMixedDoc(),
 				buildCaptionedDoc(),
+				buildRowCardsDoc(),
 			]) {
 				expectSameAsDocOp(doc, []);
 			}

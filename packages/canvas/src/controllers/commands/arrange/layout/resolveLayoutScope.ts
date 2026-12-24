@@ -1,5 +1,6 @@
 import {
-	hasEndOnDeclaredConnectPoint,
+	type LayoutConnectPlacesReader,
+	readLayoutEndFields,
 	sortEdgesByEndOrder,
 } from "@jiscribe/doc";
 import {
@@ -25,19 +26,19 @@ import {
 import { isGroupState } from "../../../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
+import { pickShapeStyleFields } from "../../../utils/pickShapeStyleFields";
 import { sortObjectIdsByZOrder } from "../../../utils/tree/sortObjectIdsByZOrder";
 
 /** One graph to arrange on its own, as `computeLayeredLayout` takes it once sized. */
 export type LayoutScopeGraph = {
 	nodes: ResolvedNode[];
 	containers: ResolvedContainer[];
-	/** In the order the layout reads them (sortEdgesByEndOrder), as the doc layer's layout sorts them. */
+	/**
+	 * Self loops included, in the order the layout reads them (sortEdgesByEndOrder), as the
+	 * doc layer's layout sorts them.
+	 */
 	edges: LayoutGraphEdge[];
-	/** Connectors with both ends on one node of this graph: no edge, but rerouted. */
-	selfLoopIds: string[];
 };
-
-type SelfLoop = { connectorId: string; ownerId: string };
 
 /** Fewest nodes a graph needs before arranging it means anything. */
 export const MIN_LAYOUT_NODES = 2;
@@ -190,16 +191,17 @@ const measureLabelBox = (
 		: undefined;
 
 /**
- * Every connector whose both ends sit on the given nodes, wherever it lives, split
- * into the graph's edges and the self loops.
+ * Every connector whose both ends sit on the given nodes, wherever it lives, as the
+ * graph's edges.
  */
 const collectEdges = (
 	connectors: readonly ConnectorState[],
 	nodes: readonly ResolvedNode[],
-): { edges: LayoutGraphEdge[]; selfLoops: SelfLoop[] } => {
+	placesOf: LayoutConnectPlacesReader,
+	registries: ICanvasRegistries,
+): LayoutGraphEdge[] => {
 	const nodeIds = new Set(nodes.map(({ id }) => id));
 	const edges: LayoutGraphEdge[] = [];
-	const selfLoops: SelfLoop[] = [];
 	for (const connector of connectors) {
 		const sourceId = connector.source.owner?.id;
 		const targetId = connector.target.owner?.id;
@@ -211,20 +213,23 @@ const collectEdges = (
 		) {
 			continue;
 		}
-		if (sourceId === targetId) {
-			selfLoops.push({ connectorId: connector.id, ownerId: sourceId });
-			continue;
-		}
 		const label = measureLabelBox(connector);
 		edges.push({
 			id: connector.id,
 			sourceId,
 			targetId,
 			...(label !== undefined ? { label } : {}),
-			...(hasEndOnDeclaredConnectPoint(connector) ? { hasKeptEnd: true } : {}),
+			...readLayoutEndFields(
+				connector,
+				placesOf,
+				registries.objectShapeStyleDefaults.resolveShapeStyle(
+					connector.type,
+					pickShapeStyleFields(connector),
+				),
+			),
 		});
 	}
-	return { edges, selfLoops };
+	return edges;
 };
 
 /**
@@ -247,13 +252,15 @@ const resolveCandidatePlacements = (
  * what lies inside a selected container shape) make one graph, arranged even with
  * no connector among them. Without one, the root's objects are split into their
  * connected parts, and only a part joined by at least one connector is arranged, each
- * keeping its own top-left; a part with no line in it is left alone.
+ * keeping its own top-left; a part with no line between two of its objects is left alone.
  *
+ * @param placesOf - From createStateConnectPlacesReader, over the same state
  * @returns The graphs to arrange, each with at least two nodes; empty when there is
  *   nothing to arrange
  */
 export const resolveLayoutScope = (
 	state: CanvasControllerState,
+	placesOf: LayoutConnectPlacesReader,
 	registries: ICanvasRegistries,
 ): LayoutScopeGraph[] => {
 	const hasSelection = state.selection.objectIds.length > 0;
@@ -261,30 +268,22 @@ export const resolveLayoutScope = (
 	if (nodes.length < MIN_LAYOUT_NODES) {
 		return [];
 	}
-	const { edges, selfLoops } = collectEdges(
+	const edges = collectEdges(
 		collectConnectorsInTreeOrder(state),
 		nodes,
+		placesOf,
+		registries,
 	);
 	const graph = {
 		nodes,
 		containers,
 		edges: sortEdgesByEndOrder(edges, listIdsInTreeOrder(state)),
 	};
-	const parts = hasSelection
+	return hasSelection
 		? [graph]
-		: splitLayoutGraph(graph).filter(
-				(part) =>
-					part.nodes.length >= MIN_LAYOUT_NODES && part.edges.length > 0,
+		: splitLayoutGraph(graph).filter((part) =>
+				part.edges.some(({ sourceId, targetId }) => sourceId !== targetId),
 			);
-	return parts.map((part) => {
-		const partNodeIds = new Set(part.nodes.map(({ id }) => id));
-		return {
-			...part,
-			selfLoopIds: selfLoops
-				.filter(({ ownerId }) => partNodeIds.has(ownerId))
-				.map(({ connectorId }) => connectorId),
-		};
-	});
 };
 
 /**

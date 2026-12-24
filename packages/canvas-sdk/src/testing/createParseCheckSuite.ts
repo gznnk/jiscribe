@@ -1,6 +1,7 @@
 import type {
 	CanvasDocPlugin,
 	CanvasParseResult,
+	ObjectDoc,
 	SemanticDiagnostic,
 } from "@jiscribe/doc";
 import {
@@ -8,7 +9,10 @@ import {
 	isMissingBounds,
 	isSingleBodyText,
 } from "@jiscribe/doc";
-import { insetsBodyVertically } from "@jiscribe/doc/testing";
+import {
+	insetsBodyVertically,
+	listLayoutConnectPlaceFaults,
+} from "@jiscribe/doc/testing";
 import { describe, expect, it } from "vitest";
 
 /** A doc as it is written in a test, before `JSON.stringify` hands it to the parser. */
@@ -185,6 +189,24 @@ export function createParseCheckSuite(params: ParseCheckSuiteParams): void {
 				.map(([type]) => type);
 
 			expect(disagreeing).toEqual([]);
+		});
+
+		it("declares the places its connect points belong to on points its sample objects offer", () => {
+			// A wrong declaration stops nothing: an automatic layout leaves the end it
+			// cannot place where it is, so it would show in someone's drawing at most.
+			const faults = sampleDoc.root.flatMap((object) => {
+				const definition =
+					typeof object.type === "string"
+						? plugin.objects?.[object.type]
+						: undefined;
+				return definition === undefined
+					? []
+					: listLayoutConnectPlaceFaults(object as ObjectDoc, definition).map(
+							(fault) => `${String(object.id)}: ${fault}`,
+						);
+			});
+
+			expect(faults).toEqual([]);
 		});
 
 		if (checkEveryRegisteredType) {

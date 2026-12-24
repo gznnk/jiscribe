@@ -1,7 +1,10 @@
 import {
 	CONNECTOR_LABEL_TEXT_SLOT_ID,
+	type EndpointRef,
 	type OwnedEndpointRef,
 	isOnDeclaredConnectPoint,
+	type LayoutConnectPlacesReader,
+	findLayoutConnectPlace,
 	BODY_TEXT_SLOT_ID,
 	type EdgeAnchorOutlineShape,
 	calcEdgeAnchorOutlineRanges,
@@ -32,6 +35,7 @@ import {
 	createTakenEnds,
 } from "@jiscribe/layout";
 
+import { isObjectTransformed } from "./isObjectTransformed";
 import { measureObjectBounds } from "./measureObjectBounds";
 import {
 	type LayoutScopeGraph,
@@ -47,7 +51,6 @@ import {
 	isConnectorState,
 	readConnectorLabel,
 } from "../../../../states/objects/connector/ConnectorState";
-import { readTransformedFrame } from "../../../../states/objects/utils/readTransformedFrame";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { moveObjectTree } from "../../../utils/move/moveObjectTree";
@@ -59,6 +62,22 @@ const toEdgeEndpoint = (
 	owner: { id: ownerId },
 	anchor: { kind: "edge", side, t },
 });
+
+/**
+ * The end to store for an end on a declared connect point, once a side was chosen for it:
+ * the point its place has on that side, or the end as it was where it belongs to no place
+ * or its place has no point there.
+ */
+const toTurnedEndpoint = (
+	end: EndpointRef,
+	side: LayoutEdgeAnchor["side"],
+	placesOf: LayoutConnectPlacesReader,
+): EndpointRef => {
+	const point = findLayoutConnectPlace(end, placesOf)?.[side];
+	return point === undefined || end.owner === undefined
+		? end
+		: { owner: end.owner, anchor: { kind: "connectPoint", id: point.id } };
+};
 
 /**
  * The object's outline and anchor region as its type declares them, on its
@@ -82,19 +101,6 @@ const resolveAnchorShape = (
 };
 
 /**
- * Whether the object is turned off its box (rotation, a flip): the layout places it by
- * the untransformed box, so where its outline falls along a side, or what it draws past
- * it, is no concern of it.
- */
-const isTransformed = (object: ObjectState): boolean => {
-	const frame = readTransformedFrame(object);
-	return (
-		frame !== null &&
-		(frame.rotation % 360 !== 0 || frame.scaleX < 0 || frame.scaleY < 0)
-	);
-};
-
-/**
  * The stretch of each side the layout may end an edge on (see
  * calcEdgeAnchorOutlineRange), or undefined for an object whose outline and anchor
  * region take nothing off its box, or which is rotated or flipped: the layout places
@@ -107,7 +113,7 @@ const readAnchorRanges = (
 	if (
 		shape === undefined ||
 		(shape.outline === undefined && shape.anchorRegion === undefined) ||
-		isTransformed(object)
+		isObjectTransformed(object)
 	) {
 		return undefined;
 	}
@@ -131,7 +137,7 @@ const readVisualMargin = (
 		bounds,
 		isTextStyleState(object) ? object.text?.[BODY_TEXT_SLOT_ID] : undefined,
 		registries.objectTextStyleDefaults.get(object.type, BODY_TEXT_SLOT_ID),
-		isTransformed(object),
+		isObjectTransformed(object),
 	);
 
 /**
@@ -182,6 +188,7 @@ const unionOf = (boxes: readonly { bounds: Rect }[]): BoundingBox =>
  * @param srcObjects - The objects as they were before the layout, which every write starts from
  * @param objects - Written in place
  * @param takenEnds - Gains the ends of every connector written as an edge
+ * @param placesOf - Answers the places of the ends' owners, read on `srcObjects`
  * @returns Ids of the objects written, and the connectors whose route runs under the caption of an end's owner
  */
 const layOutGraph = (
@@ -190,6 +197,7 @@ const layOutGraph = (
 	srcObjects: Record<string, ObjectState>,
 	objects: Record<string, ObjectState>,
 	takenEnds: TakenEnd[],
+	placesOf: LayoutConnectPlacesReader,
 	registries: ICanvasRegistries,
 ): { writtenIds: string[]; underLabelTexts: ConnectorUnderLabelText[] } => {
 	const shapeById = new Map(
@@ -220,9 +228,10 @@ const layOutGraph = (
 		}),
 		graph.edges,
 		{ direction },
-		graph.containers.map(({ id, parentId, titleHeight }) => ({
+		graph.containers.map(({ id, parentId, isShape, titleHeight }) => ({
 			id,
 			...(parentId !== undefined ? { parentId } : {}),
+			isShape,
 			titleHeight,
 		})),
 	);
@@ -248,7 +257,30 @@ const layOutGraph = (
 	});
 	const boundsById = new Map(boxes.map(({ id, bounds }) => [id, bounds]));
 	const writtenIds: string[] = [];
-	const routeWrittenIds = new Set<string>();
+	const routeWrittenIds = new Set(
+		graph.edges
+			.filter((edge) => {
+				const connector = srcObjects[edge.id];
+				return (
+					isConnectorState(connector) &&
+					isLayoutRouteWritten(connector.routing, edge)
+				);
+			})
+			.map(({ id }) => id),
+	);
+	const resolveEnd = (
+		end: EndpointRef,
+		anchor: LayoutEdgeAnchor,
+	): EndpointRef => {
+		if (isOnDeclaredConnectPoint(end)) {
+			return toTurnedEndpoint(end, anchor.side, placesOf);
+		}
+		const ownerId = end.owner?.id as string;
+		return toEdgeEndpoint(
+			ownerId,
+			toStoredAnchor(anchor, shapeById.get(ownerId)),
+		);
+	};
 	const moveTo = (id: string, before: Rect, after: Rect): void => {
 		const topLeft = toCanvasPoint(after);
 		moveObjectTree(
@@ -265,26 +297,12 @@ const layOutGraph = (
 		if (!isConnectorState(connector)) {
 			continue;
 		}
-		const sourceKept = isOnDeclaredConnectPoint(connector.source);
-		const targetKept = isOnDeclaredConnectPoint(connector.target);
-		const keepsRoute = isLayoutRouteWritten(connector);
+		const keepsRoute = routeWrittenIds.has(connector.id);
 		const label = readConnectorLabel(connector);
-		const sourceId = connector.source.owner?.id as string;
-		const targetId = connector.target.owner?.id as string;
 		const rerouted: ConnectorState = {
 			...clearRoute(connector),
-			source: sourceKept
-				? connector.source
-				: toEdgeEndpoint(
-						sourceId,
-						toStoredAnchor(laidOutEdge.source, shapeById.get(sourceId)),
-					),
-			target: targetKept
-				? connector.target
-				: toEdgeEndpoint(
-						targetId,
-						toStoredAnchor(laidOutEdge.target, shapeById.get(targetId)),
-					),
+			source: resolveEnd(connector.source, laidOutEdge.source),
+			target: resolveEnd(connector.target, laidOutEdge.target),
 			points: keepsRoute ? laidOutEdge.points.map(toCanvasPoint) : [],
 			...(keepsRoute &&
 			hasConnectorLabelText(connector) &&
@@ -301,9 +319,6 @@ const layOutGraph = (
 				: {}),
 		};
 		objects[connector.id] = rerouted;
-		if (keepsRoute) {
-			routeWrittenIds.add(connector.id);
-		}
 		// Kept as ratios of the box, which is what a line added later is placed on.
 		takenEnds.push(
 			...listEdgeAnchoredEnds([rerouted]).map((end) => {
@@ -350,8 +365,9 @@ const layOutGraph = (
 		writtenIds.push(id);
 	}
 
-	// A self loop keeps its ends; its stored corners belong to where the owner was.
-	for (const connectorId of graph.selfLoopIds) {
+	// A self loop, or a line the layout found no way for, keeps its ends; its stored
+	// corners belong to where the owners were.
+	for (const connectorId of laidOut.unroutedEdgeIds) {
 		const connector = srcObjects[connectorId];
 		if (isConnectorState(connector)) {
 			objects[connectorId] = clearRoute(connector);
@@ -373,7 +389,8 @@ const layOutGraph = (
  * Redraw every connector with an end on an arranged container shape between the
  * facing sides of where its two ends ended up, clear of the ends already on those
  * sides, its route left to the engine. Only a connector whose both ends were
- * arranged is redrawn; an end on a declared connect point stays there.
+ * arranged is redrawn. An end on a declared connect point goes to its place's point on
+ * the facing side, or stays where there is none (toTurnedEndpoint).
  *
  * @param takenEnds - The ends already written, as ratios of their owner's box
  * @returns Ids of the connectors redrawn
@@ -383,6 +400,7 @@ const redrawContainerConnectors = (
 	graphs: readonly LayoutScopeGraph[],
 	objects: Record<string, ObjectState>,
 	takenEnds: readonly TakenEnd[],
+	placesOf: LayoutConnectPlacesReader,
 	registries: ICanvasRegistries,
 ): string[] => {
 	const containerShapeIds = new Set(
@@ -419,6 +437,15 @@ const redrawContainerConnectors = (
 			shape,
 		);
 	};
+	const redrawEnd = (
+		end: EndpointRef,
+		ownerId: string,
+		side: LayoutEdgeAnchor["side"],
+		box: Rect,
+	): EndpointRef =>
+		isOnDeclaredConnectPoint(end)
+			? toTurnedEndpoint(end, side, placesOf)
+			: toEdgeEndpoint(ownerId, placeEnd(ownerId, side, box));
 	const redrawnIds: string[] = [];
 	for (const srcConnector of collectConnectorsInTreeOrder(state)) {
 		const connector = objects[srcConnector.id];
@@ -442,18 +469,18 @@ const redrawContainerConnectors = (
 		const sides = calcFacingSides(sourceBox, targetBox);
 		const redrawn: ConnectorState = {
 			...clearRoute(connector),
-			source: isOnDeclaredConnectPoint(connector.source)
-				? connector.source
-				: toEdgeEndpoint(
-						sourceId,
-						placeEnd(sourceId, sides.source.side, sourceBox),
-					),
-			target: isOnDeclaredConnectPoint(connector.target)
-				? connector.target
-				: toEdgeEndpoint(
-						targetId,
-						placeEnd(targetId, sides.target.side, targetBox),
-					),
+			source: redrawEnd(
+				connector.source,
+				sourceId,
+				sides.source.side,
+				sourceBox,
+			),
+			target: redrawEnd(
+				connector.target,
+				targetId,
+				sides.target.side,
+				targetBox,
+			),
 		};
 		objects[connector.id] = redrawn;
 		redrawnIds.push(connector.id);
@@ -466,19 +493,23 @@ const redrawContainerConnectors = (
  * places, container shapes moved (and resized when their geometry is a rect's) around
  * their members, every connector between arranged objects re-anchored on the facing
  * sides with a right-angled route (a curved one with no vertices, drawn as a curve
- * between its new ends), and self loops left to the engine. Each graph
+ * between its new ends), and self loops left to the engine. An end on a connect point the
+ * owner's type declares goes to whichever point of the same place the layout chose, or
+ * stays, its route left to the engine, where the type names no place for it. Each graph
  * keeps the top-left its nodes and container shapes occupied together. A connector
  * routed through the caption of an end's owner is moved to just beneath that owner in
  * the stacking order (restackUnderLabelTexts). Group frames are not touched;
  * the settling after the command fits them (groupFrameSettleStep).
  *
  * @param graphs - From resolveLayoutScope; their nodes must not overlap
+ * @param placesOf - The reader the graphs were resolved with
  * @returns The new object map and root ids (`state.rootIds` itself when nothing at the root was restacked), the ids of every object written, and the ids of the parents whose children were restacked
  */
 export const applyLayoutResult = (
 	state: CanvasControllerState,
 	graphs: readonly LayoutScopeGraph[],
 	direction: LayoutDirection,
+	placesOf: LayoutConnectPlacesReader,
 	registries: ICanvasRegistries,
 ): {
 	objects: Record<string, ObjectState>;
@@ -495,12 +526,20 @@ export const applyLayoutResult = (
 			state.objects,
 			objects,
 			takenEnds,
+			placesOf,
 			registries,
 		),
 	);
 	const writtenIds = [
 		...laidOutGraphs.flatMap((laidOut) => laidOut.writtenIds),
-		...redrawContainerConnectors(state, graphs, objects, takenEnds, registries),
+		...redrawContainerConnectors(
+			state,
+			graphs,
+			objects,
+			takenEnds,
+			placesOf,
+			registries,
+		),
 	];
 	const { rootIds, restackedParentIds } = restackUnderLabelTexts(
 		state.rootIds,

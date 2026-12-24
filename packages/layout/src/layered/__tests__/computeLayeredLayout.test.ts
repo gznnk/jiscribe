@@ -88,13 +88,14 @@ describe("computeLayeredLayout", () => {
 		});
 	});
 
-	it("leaves a self loop out of the edges and places lone nodes too", () => {
+	it("names a self loop instead of routing it, and places lone nodes too", () => {
 		const result = computeLayeredLayout(
 			[box("a"), box("alone")],
 			[{ id: "loop", sourceId: "a", targetId: "a" }],
 		);
 
 		expect(result.edges).toEqual([]);
+		expect(result.unroutedEdgeIds).toEqual(["loop"]);
 		expect(result.nodes).toHaveLength(2);
 	});
 

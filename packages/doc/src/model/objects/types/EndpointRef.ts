@@ -129,7 +129,8 @@ export const isEdgeAnchorSide = (value: unknown): value is EdgeAnchorSide =>
 /**
  * Whether an end sits on a connect point its owner's type declares beyond the four
  * edge midpoints (an ER entity's column): the type, not an edge, says where on the
- * owner the line belongs, so an automatic layout leaves that end where it is.
+ * owner the line belongs, so an automatic layout never turns that end into an edge
+ * anchor. It may move it to another point of the same place (see findLayoutConnectPlace).
  *
  * @param endpoint The end to test; a built-in edge midpoint id, an edge, a center
  *   or a free anchor all answer false
@@ -137,20 +138,6 @@ export const isEdgeAnchorSide = (value: unknown): value is EdgeAnchorSide =>
 export const isOnDeclaredConnectPoint = (endpoint: EndpointRef): boolean =>
 	endpoint.anchor.kind === "connectPoint" &&
 	!isConnectPointId(endpoint.anchor.id);
-
-/**
- * Whether either end of a connector sits on a declared connect point (see
- * {@link isOnDeclaredConnectPoint}): that end stays put, so neither an automatic layout
- * nor a reroute decides the connector's route.
- *
- * @param connector Read for its two ends alone; one of them on such a point is enough
- */
-export const hasEndOnDeclaredConnectPoint = (connector: {
-	source: EndpointRef;
-	target: EndpointRef;
-}): boolean =>
-	isOnDeclaredConnectPoint(connector.source) ||
-	isOnDeclaredConnectPoint(connector.target);
 
 /**
  * Every AnchorKind as a lookup table. Typed as a full Record so that adding a member

@@ -1,9 +1,11 @@
 import type { BoundingBox } from "@jiscribe/geometry";
 
+import { collectArrowheads, moveOffArrowheads } from "./arrowheads";
 import { calcEndGaps } from "./routeEnds";
 import type { NudgeContext, RouteToNudge } from "./routeSegments";
 import { nudgeAlong } from "./spreadSegments";
 import { straightenJogs } from "./straightenJogs";
+import { ARROWHEAD_CLEARANCE } from "../../shared/edgeSpacing";
 
 /**
  * Spread apart routes that run on top of one another or close alongside ("nudging",
@@ -18,6 +20,13 @@ import { straightenJogs } from "./straightenJogs";
  * lanes do; a conflicting pair with no room to part at all is kept as it stands,
  * holding back none of the others. The vertical segments move first, then the
  * horizontal ones on the routes as that left them.
+ *
+ * An end's arrowhead is a wall to the segments that would cross it, those of its own
+ * route too: before each pass, a segment crossing one is moved on past it where there is
+ * room (see moveOffArrowheads). The spreading keeps ARROWHEAD_CLEARANCE off them; where
+ * there are any, both passes are made once more at half of that, for the segments that
+ * found too little room between them or have more now that the others have moved. A drawn
+ * path stays as it is, the others keeping their distance to it.
  *
  * Last, a jog (a segment between two parallel ones running the same way), of any
  * length, is taken out where one of the two can move onto the other's line without
@@ -37,12 +46,24 @@ export const nudgeRoutes = (
 	routes: readonly RouteToNudge[],
 	borders: readonly BoundingBox[],
 ): void => {
-	const context: NudgeContext = {
+	const endGaps = calcEndGaps(routes);
+	/** The routes as they stand now, an end that slid taking its arrowhead with it. */
+	const readContext = (): NudgeContext => ({
 		routes,
 		borders,
-		endGaps: calcEndGaps(routes),
-	};
-	nudgeAlong({ ...context, isVertical: true });
-	nudgeAlong({ ...context, isVertical: false });
-	straightenJogs(context);
+		endGaps,
+		arrowheads: collectArrowheads(routes),
+	});
+	const clearances =
+		readContext().arrowheads.length === 0
+			? [ARROWHEAD_CLEARANCE]
+			: [ARROWHEAD_CLEARANCE, ARROWHEAD_CLEARANCE / 2];
+	for (const arrowheadClearance of clearances) {
+		for (const isVertical of [true, false]) {
+			const pass = { ...readContext(), isVertical };
+			moveOffArrowheads(pass);
+			nudgeAlong(pass, arrowheadClearance);
+		}
+	}
+	straightenJogs(readContext());
 };

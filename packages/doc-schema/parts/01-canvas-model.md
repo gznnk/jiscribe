@@ -161,10 +161,9 @@ Use `erEntity` for every entity of an ER diagram, never `record`. The title is
   `sourceAnchor` / `targetAnchor`. `startArrow` is the FK side's cardinality (usually
   `"CrowFootZeroMany"`), `endArrow` the PK side's (`"CrowFootOne"`). An
   identifying relationship is solid, a non-identifying one `"dashed"`, set with
-  `set_style` afterwards. `layout_objects` leaves an end on a column where it is, so
-  pick the sides for the direction you will lay the diagram out in: with `LR` the FK
-  entity lands left of the one it references, so FK `:right` to PK `:left`. Two FK
-  columns pointing at entities above and below can share one trunk unless the column
+  `set_style` afterwards. `layout_objects` and `route_connectors` keep each end on its
+  column and choose between its `:left` and `:right` themselves, so write either. The
+  lines of two FK columns pointing at entities above and below cross unless the column
   nearer the top points at the entity above (`er_entity_move_columns`).
 - Resolve a many-to-many relationship through a junction entity holding both
   foreign keys.

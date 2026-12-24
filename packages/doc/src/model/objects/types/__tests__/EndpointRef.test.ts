@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
 	ConnectPointIds,
 	EdgeAnchorSides,
-	hasEndOnDeclaredConnectPoint,
 	isConnectPointId,
 	isEdgeAnchorSide,
 	isFreeEndpointRef,
@@ -283,29 +282,5 @@ describe("isOnDeclaredConnectPoint", () => {
 		] as const) {
 			expect(isOnDeclaredConnectPoint(endpoint)).toBe(false);
 		}
-	});
-});
-
-describe("hasEndOnDeclaredConnectPoint", () => {
-	const onColumn = {
-		owner: { id: "a" },
-		anchor: { kind: "connectPoint", id: "col:0:left" },
-	} as const;
-	const onMidpoint = {
-		owner: { id: "b" },
-		anchor: { kind: "connectPoint", id: "topCenter" },
-	} as const;
-
-	it.each([
-		["source", { source: onColumn, target: onMidpoint }],
-		["target", { source: onMidpoint, target: onColumn }],
-	])("answers true with the %s alone on one", (_end, connector) => {
-		expect(hasEndOnDeclaredConnectPoint(connector)).toBe(true);
-	});
-
-	it("answers false with neither on one", () => {
-		expect(
-			hasEndOnDeclaredConnectPoint({ source: onMidpoint, target: onMidpoint }),
-		).toBe(false);
 	});
 });

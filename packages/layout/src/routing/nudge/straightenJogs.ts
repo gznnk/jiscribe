@@ -13,21 +13,12 @@ import {
 	calcSegmentSpan,
 	isAlongside,
 	isZeroLength,
+	runSignOf,
 	walkAllSegments,
 	walkRouteSegments,
 } from "./routeSegments";
 import { isAtLeast, isSameCoordinate, signOf } from "../../shared/coordinate";
 import { GAP_LANE_SPACING } from "../../shared/edgeSpacing";
-
-/** Which way segment `index` of `path` runs along its own run: 1 toward greater. */
-const runSignOf = (
-	path: readonly Point[],
-	index: number,
-	isVertical: boolean,
-): number =>
-	signOf(
-		alongOf(path[index + 1], isVertical) - alongOf(path[index], isVertical),
-	);
 
 /** A segment as the straightening sets it against the segments parallel to it. */
 type Stretch = Pick<
@@ -228,7 +219,7 @@ const measureJog = (
  * neighbours left out.
  */
 const straightenJog = (
-	{ routes, borders, endGaps }: NudgeContext,
+	{ routes, borders, endGaps, arrowheads }: NudgeContext,
 	routeIndex: number,
 	jogIndex: number,
 	movedIndex: number,
@@ -261,6 +252,8 @@ const straightenJog = (
 				borders,
 				isVertical,
 				clearance: GAP_LANE_SPACING,
+				arrowheads,
+				arrowheadClearance: GAP_LANE_SPACING,
 			}),
 		)
 	) {
@@ -399,7 +392,8 @@ type ListedJog = {
  * then lower x and lower y, each one still standing removed at once; the walks repeat
  * until one removes none. Of the segments either side of a jog, the shorter moves
  * first, the one with the lower coordinate on equal lengths, and the other when that
- * move is not allowed.
+ * move is not allowed. The arrowheads are walls where `context` has them, also one
+ * whose stub a move has since taken along.
  */
 export const straightenJogs = (context: NudgeContext): void => {
 	const { routes } = context;

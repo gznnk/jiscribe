@@ -17,7 +17,10 @@ type Segment = {
 	isHorizontal: boolean;
 };
 
-/** How far in px a route runs from each of its ends before it leaves its own node's visual margin. */
+/**
+ * How far in px a route runs from each of its ends before it leaves what its own node
+ * draws there: the visual margin, or the arrowhead of a tied end where that is longer.
+ */
 export type OwnMarginLengths = { start: number; end: number };
 
 /**
@@ -55,8 +58,8 @@ const cutSegment = (
  * as a line gone thin). In order of preference: on the run through the gap dagre
  * kept the label in, level with where dagre put it; else on the longest segment
  * that can hold it; else beside the longest segment there is. Where an end runs
- * through its own node's visual margin is no spot for it: that stretch counts as no
- * part of the route, unless it is the whole of it.
+ * through its own node's visual margin, or under its arrowhead, is no spot for it: that
+ * stretch counts as no part of the route, unless it is the whole of it.
  *
  * @param path - The whole route, both ends included
  * @param labelPoint - Where dagre centred the label, in the same frame as `path`
@@ -68,7 +71,8 @@ const cutSegment = (
  * @param obstacles - Boxes the label's own box must not touch (the two it joins); a
  *   spot that would is passed over for the next
  * @param ownMarginLengths - How far the route runs from each end through its own
- *   node's visual margin, 0 for an end with none; cut off the first and last segments
+ *   node's visual margin or arrowhead, 0 for an end with neither; cut off the first and
+ *   last segments
  */
 export const calcLabelPosition = (
 	path: readonly Point[],

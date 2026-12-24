@@ -30,6 +30,12 @@ export const ROUTE_COSTS = {
 	labelledBottom: 100,
 	borderCrossing: 60,
 	overlapPerPx: 4,
+	/**
+	 * What running along a route already drawn costs on top, where the nudging can move
+	 * neither off the other: out of a tied end, along another tied end's run or a line
+	 * drawn before the routing. A few px of it then cost more than a crossing.
+	 */
+	fixedOverlapPerPx: 16,
 	bandPerPx: 3,
 	/**
 	 * What the weight of a point nearer a box than ROUTE_HUG_REACH gains on top: this

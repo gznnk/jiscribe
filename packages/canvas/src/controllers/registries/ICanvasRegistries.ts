@@ -14,6 +14,7 @@ import type { ObjectPartKindRegistry } from "../../rendering/objects/registry/Ob
 import type { ObjectVisualBoundsRegistry } from "../../rendering/objects/registry/ObjectVisualBoundsRegistry";
 import type { ObjectAutoHeightRegistry } from "../../states/registry/ObjectAutoHeightRegistry";
 import type { ObjectContentResizerRegistry } from "../../states/registry/ObjectContentResizerRegistry";
+import type { ObjectLayoutConnectPlacesRegistry } from "../../states/registry/ObjectLayoutConnectPlacesRegistry";
 import type { ObjectLayoutContainerRegistry } from "../../states/registry/ObjectLayoutContainerRegistry";
 import type { ObjectMapperRegistry } from "../../states/registry/ObjectMapperRegistry";
 import type { CanvasControllerState } from "../CanvasTypes";
@@ -56,6 +57,12 @@ export interface ICanvasRegistries {
 	 * with the title band each answers for a doc of it.
 	 */
 	objectLayoutContainer: ObjectLayoutContainerRegistry;
+	/**
+	 * Per-type places the type's own connect points belong to
+	 * (`ObjectDocDefinition.layoutConnectPlaces`), which the automatic layout keeps a
+	 * line's end on.
+	 */
+	objectLayoutConnectPlaces: ObjectLayoutConnectPlacesRegistry;
 
 	// --- Drawing ---
 

@@ -5,13 +5,29 @@ import {
 	floorCoordinate,
 	isAtLeast,
 	isSameCoordinate,
+	signOf,
 } from "../../shared/coordinate";
+import { GAP_LANE_SPACING } from "../../shared/edgeSpacing";
+import type { LayoutArrowhead } from "../../shared/types";
 
 /**
  * The narrowest spacing in px a group of runs is squeezed to in a tight channel; a
  * conflict that keeps its group from fitting even at this is kept as it stands.
  */
 export const LEAST_LANE_SPACING = 2;
+
+/**
+ * The gap in px two parallel segments of one route joined by a single segment keep at
+ * the least, or the gap they had when it is less, so the segment between them never
+ * folds.
+ */
+export const LEAST_FOLD_GAP = 1;
+
+/**
+ * How near in px a run moved sideways, or the piece the move adds to a neighbour, may
+ * come to a box or a border side, unless it already ran nearer.
+ */
+export const WALL_CLEARANCE = GAP_LANE_SPACING / 2;
 
 /** One end of a route, as the nudging may slide it along the box side it sits on. */
 export type RouteEnd = {
@@ -27,6 +43,26 @@ export type RouteEnd = {
 	 * box, and that box's caption when the end sits on the bottom side.
 	 */
 	ownWallIndices: readonly number[];
+	/**
+	 * Set for an end that belongs where it is, its `slide` that position alone: a tied
+	 * one (see LayoutEndTie), or a drawn path's.
+	 */
+	isFixed?: true;
+	/**
+	 * The arrowhead drawn at the end, for every run crossing the stub to keep past (see
+	 * Arrowhead). Left out for none, or for one nothing keeps off.
+	 */
+	arrowhead?: LayoutArrowhead;
+};
+
+/** The arrowhead of a route's end: a wall to the runs that would cross it, its own route's too. */
+export type Arrowhead = {
+	/** What it covers: its length out from the box side, and its width. */
+	box: BoundingBox;
+	/** Whether the stub it is drawn along is vertical, so that horizontal runs would cross it. */
+	isUpright: boolean;
+	/** Whether it reaches out toward greater coordinates along the stub: below its box or right of it. */
+	isTowardGreater: boolean;
 };
 
 /** A route the nudging may move the corners and ends of. */
@@ -43,6 +79,8 @@ export type RouteToNudge = {
 	source: RouteEnd;
 	/** Where the last point of `path` may slide to; see {@link RouteEnd}. */
 	target: RouteEnd;
+	/** Set for a path that stays as it is, for the others to be spread around. */
+	isDrawn?: true;
 };
 
 /** What every step of the nudging reads, whichever axis it works on. */
@@ -52,6 +90,8 @@ export type NudgeContext = {
 	borders: readonly BoundingBox[];
 	/** The end gap of each side two or more ends share, by `sideKey` (see calcEndGaps). */
 	endGaps: ReadonlyMap<string, number>;
+	/** The arrowheads of the ends as the routes stand when the step begins (see collectArrowheads). */
+	arrowheads: readonly Arrowhead[];
 };
 
 /** One spreading pass: the segments running along one axis. */
@@ -89,6 +129,8 @@ export type RouteSegment = {
 	 * corners, both ends' for a straight route.
 	 */
 	sideKeys: readonly string[];
+	/** Whether it is the stub of a fixed end (see RouteEnd.isFixed) or lies on a drawn path. */
+	isFixed: boolean;
 };
 
 /** One segment of a route, on the route's own path or on one standing for it. */
@@ -136,6 +178,10 @@ export type ChannelRequest = {
 	isVertical: boolean;
 	/** In px: WALL_CLEARANCE for the spreading, GAP_LANE_SPACING for the straightening. */
 	clearance: number;
+	/** The arrowheads it may not come to cross. */
+	arrowheads: readonly Arrowhead[];
+	/** What it keeps from those in place of `clearance`, in px. */
+	arrowheadClearance: number;
 };
 
 export const acrossOf = (point: Point, isVertical: boolean): number =>
@@ -144,11 +190,33 @@ export const acrossOf = (point: Point, isVertical: boolean): number =>
 export const alongOf = (point: Point, isVertical: boolean): number =>
 	isVertical ? point.y : point.x;
 
+/**
+ * A box as a segment running along one axis meets it: `low` and `high` across the
+ * segment's run (x for a vertical one), `start` and `end` along it.
+ */
+export const toAxisExtent = (
+	box: BoundingBox,
+	isVertical: boolean,
+): { low: number; high: number; start: number; end: number } =>
+	isVertical
+		? { low: box.left, high: box.right, start: box.top, end: box.bottom }
+		: { low: box.top, high: box.bottom, start: box.left, end: box.right };
+
 export const isImmovable = (segment: RouteSegment): boolean =>
 	segment.lowest > segment.highest;
 
 export const isZeroLength = (start: Point, end: Point): boolean =>
 	isSameCoordinate(start.x, end.x) && isSameCoordinate(start.y, end.y);
+
+/** Which way segment `index` of `path` runs along its own run: 1 toward greater. */
+export const runSignOf = (
+	path: readonly Point[],
+	index: number,
+	isVertical: boolean,
+): number =>
+	signOf(
+		alongOf(path[index + 1], isVertical) - alongOf(path[index], isVertical),
+	);
 
 /** Two segments as one number, in the order given; `segmentCount` is above both indices. */
 export const pairKey = (
@@ -218,7 +286,9 @@ export const calcSegmentSpan = (
  * whichever is less; the pieces it adds to its neighbours keep `clearance` from the
  * walls beside them, or what the neighbour already kept from each; and a neighbour
  * that is an end's stub keeps half its length. A stub has no neighbour on its end
- * point's side, and a straight route none at all.
+ * point's side, and a straight route none at all. An arrowhead the segment would come to
+ * cross is a wall to it too, with a clearance of its own; one it crosses already holds it
+ * back neither way.
  *
  * @param ownWalls - Indices into the route's walls the segment ignores: its ends' own
  *   (see RouteEnd.ownWallIndices)
@@ -233,6 +303,8 @@ export const calcChannel = (
 		borders,
 		isVertical,
 		clearance,
+		arrowheads,
+		arrowheadClearance,
 	}: ChannelRequest,
 	ownWalls: ReadonlySet<number>,
 ): Channel => {
@@ -252,12 +324,6 @@ export const calcChannel = (
 			isStrict ? floorCoordinate(value) + 1 : ceilCoordinate(value),
 		);
 	};
-	const toAxisExtent = (
-		box: BoundingBox,
-	): { low: number; high: number; start: number; end: number } =>
-		isVertical
-			? { low: box.left, high: box.right, start: box.top, end: box.bottom }
-			: { low: box.top, high: box.bottom, start: box.left, end: box.right };
 	const keepClearOf = (low: number, high: number): void => {
 		if (low > position) {
 			limitBelow(low - Math.min(low - position, clearance), false);
@@ -273,13 +339,27 @@ export const calcChannel = (
 			? walls
 			: walls.filter((_, index) => !ownWalls.has(index));
 	for (const wall of sweptWalls) {
-		const extent = toAxisExtent(wall);
+		const extent = toAxisExtent(wall, isVertical);
 		if (extent.start <= to && extent.end >= from) {
 			keepClearOf(extent.low, extent.high);
 		}
 	}
+	for (const { box, isUpright } of arrowheads) {
+		if (isUpright === isVertical) {
+			continue;
+		}
+		const { low, high, start, end } = toAxisExtent(box, isVertical);
+		if (start > to || end < from) {
+			continue;
+		}
+		if (low >= position) {
+			limitBelow(low - Math.min(low - position, arrowheadClearance), false);
+		} else if (high <= position) {
+			limitAbove(high + Math.min(position - high, arrowheadClearance), false);
+		}
+	}
 	for (const border of borders) {
-		const extent = toAxisExtent(border);
+		const extent = toAxisExtent(border, isVertical);
 		if (extent.start <= to && extent.end >= from) {
 			for (const side of [extent.low, extent.high]) {
 				// A segment lying on a side may leave it either way, but not cross it.
@@ -322,7 +402,7 @@ export const calcChannel = (
 			}
 		};
 		for (const wall of sweptWalls) {
-			const extent = toAxisExtent(wall);
+			const extent = toAxisExtent(wall, isVertical);
 			// A wall straddling the neighbour's line is the sweep's to keep out of.
 			if (extent.start > cornerAlong) {
 				keepPieceClear(extent.low, extent.high, extent.start - cornerAlong);
@@ -331,7 +411,7 @@ export const calcChannel = (
 			}
 		}
 		for (const border of borders) {
-			const extent = toAxisExtent(border);
+			const extent = toAxisExtent(border, isVertical);
 			for (const side of [extent.start, extent.end]) {
 				keepPieceClear(extent.low, extent.high, Math.abs(side - cornerAlong));
 			}
@@ -354,6 +434,26 @@ export const calcChannel = (
 		keepStub(path[last]);
 	}
 	return { lowest, highest };
+};
+
+/**
+ * `segment`'s channel bounded so it stays on its own side of `partner`, the
+ * coordinate of a parallel segment of its route with a single segment between them,
+ * LEAST_FOLD_GAP off or as near as it stands, so the segment between them never folds.
+ *
+ * @param isPartnerAfter - Whether the partner comes later along the path
+ */
+export const keepFromFolding = (
+	segment: Pick<RouteSegment, "position" | "lowest" | "highest">,
+	partner: number,
+	isPartnerAfter: boolean,
+): Channel => {
+	const { position, lowest, highest } = segment;
+	const difference = isPartnerAfter ? partner - position : position - partner;
+	const gap = Math.min(LEAST_FOLD_GAP, Math.abs(difference));
+	return difference >= 0 === isPartnerAfter
+		? { lowest, highest: Math.min(highest, floorCoordinate(partner - gap)) }
+		: { lowest: Math.max(lowest, ceilCoordinate(partner + gap)), highest };
 };
 
 /** The length two segments' stretches share: negative when apart, 0 when they touch. */

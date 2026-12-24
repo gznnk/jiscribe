@@ -9,7 +9,10 @@ import { GRIP_REACH } from "../controls/ErEntityGrip";
 import { erEntityDefinition } from "../definition";
 import { erPlugin } from "../plugin";
 import { calcErEntityTextSlotRegions } from "../presentation/calcErEntityTextSlotRegions";
-import { erEntityColumnTextSlotId } from "../schema/erEntityColumnIds";
+import {
+	erEntityColumnConnectPointId,
+	erEntityColumnTextSlotId,
+} from "../schema/erEntityColumnIds";
 import { ER_ENTITY_NAME_TEXT_SLOT_ID } from "../schema/ErEntityDoc";
 import type { ErEntityDoc } from "../schema/ErEntityDoc";
 import { erEntityToState } from "../state/ErEntityMapper";
@@ -116,6 +119,61 @@ describe("erEntityDefinition.extraConnectPointIds", () => {
 	it("offers none on a doc whose columns is not an array", () => {
 		const doc = { ...makeDoc([]), columns: "id" } as unknown as ErEntityDoc;
 		expect(erEntityDefinition.extraConnectPointIds?.(doc)).toEqual([]);
+	});
+});
+
+describe("erEntityDefinition.layoutConnectPlaces", () => {
+	const makeDoc = (fields: Partial<ErEntityDoc>): ErEntityDoc =>
+		({
+			id: "e-1",
+			type: "erEntity",
+			x: 0,
+			y: 0,
+			name: "users",
+			columns: [{ key: "PK", name: "id" }, { name: "email" }],
+			...fields,
+		}) as ErEntityDoc;
+
+	it.each([
+		["as created", {}],
+		["with a title of two lines", { name: "users\n(tenant)" }],
+		[
+			"with a column taller than the others",
+			{ columns: [{ name: { text: "id", fontSize: 28 } }, { name: "email" }] },
+		],
+	] satisfies [string, Partial<ErEntityDoc>][])(
+		"makes one place of a column's two points, at the height they are drawn at, on an entity %s",
+		(_label, fields) => {
+			const doc = makeDoc(fields);
+			const state = erEntityDefinition.mapper.toState(doc);
+			const { height } = state;
+			const drawnPoints = erEntityDefinition.extraConnectPoints?.(state) ?? [];
+			const drawnRatioOf = (id: string): number => {
+				const drawn = drawnPoints.find((point) => point.id === id);
+				return ((drawn?.point.y ?? Number.NaN) + height / 2) / height;
+			};
+
+			expect(erEntityDefinition.layoutConnectPlaces?.(doc)).toEqual(
+				[0, 1].map((columnIndex) => {
+					const [leftId, rightId] = (["left", "right"] as const).map((edge) =>
+						erEntityColumnConnectPointId(columnIndex, edge),
+					);
+					return {
+						left: { id: leftId, t: expect.closeTo(drawnRatioOf(leftId), 9) },
+						right: { id: rightId, t: expect.closeTo(drawnRatioOf(rightId), 9) },
+					};
+				}),
+			);
+		},
+	);
+
+	it("has none on an entity without columns, or whose columns is not an array", () => {
+		const broken = { ...makeDoc({}), columns: "id" } as unknown as ErEntityDoc;
+
+		expect(
+			erEntityDefinition.layoutConnectPlaces?.(makeDoc({ columns: [] })),
+		).toEqual([]);
+		expect(erEntityDefinition.layoutConnectPlaces?.(broken)).toEqual([]);
 	});
 });
 

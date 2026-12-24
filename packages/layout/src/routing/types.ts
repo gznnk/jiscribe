@@ -1,6 +1,11 @@
 import type { Point, Rect } from "@jiscribe/geometry";
 
-import type { LayoutEdgeAnchor, LayoutSideAnchorRanges } from "../shared/types";
+import type {
+	LayoutArrowhead,
+	LayoutEdgeAnchor,
+	LayoutEndTie,
+	LayoutSideAnchorRanges,
+} from "../shared/types";
 
 /** A box that stays where it stands while edges are routed to it and around it. */
 export type RoutableNode = {
@@ -53,6 +58,21 @@ export type RoutableEdge = {
 	 * out, the edge has no label.
 	 */
 	label?: { width: number; height: number };
+	/**
+	 * The place of its node the source end is tied to: the end sits there, on whichever of
+	 * the sides the tie gives the route is best from. Left out, the end may sit on any side.
+	 */
+	sourceTie?: LayoutEndTie;
+	/** The place the target end is tied to, likewise. */
+	targetTie?: LayoutEndTie;
+	/**
+	 * The arrowhead drawn at the source end, tied or free: where there is room, the edge
+	 * runs straight past it before its first bend, and no route crosses it. Left out, the
+	 * edges are routed as if there were none.
+	 */
+	sourceArrowhead?: LayoutArrowhead;
+	/** The arrowhead drawn at the target end, likewise. */
+	targetArrowhead?: LayoutArrowhead;
 };
 
 /** What else shapes the routes besides the nodes. */
@@ -70,6 +90,28 @@ export type EdgeRoutingOptions = {
 	 * routeEdgesAroundNodes).
 	 */
 	borders?: readonly Rect[];
+	/**
+	 * Lines already drawn, which stay as they are, in the nodes' coordinates: every route
+	 * pays to cross one and to run along one as it does for the routes drawn before it,
+	 * and is spread and labelled clear of them.
+	 */
+	drawnPaths?: readonly DrawnPath[];
+};
+
+/** A line drawn before the routing; see {@link EdgeRoutingOptions.drawnPaths}. */
+export type DrawnPath = {
+	/**
+	 * The whole line, both its ends included: two points or more, each straight across or
+	 * straight up or down from the one before it.
+	 */
+	points: readonly Point[];
+	/**
+	 * The arrowhead drawn at its first point, for the routes to keep off as off an
+	 * edge's; left out for none, or one nothing has to keep off.
+	 */
+	sourceArrowhead?: LayoutArrowhead;
+	/** The same at its last point. */
+	targetArrowhead?: LayoutArrowhead;
 };
 
 export type RoutedEdge = {

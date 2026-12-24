@@ -3,13 +3,17 @@ import type { Point, Rect } from "@jiscribe/geometry";
 import { toRowKey } from "./RowIndex";
 import { growByVisualMargin, readVisualMargin } from "./visualMargin";
 import { isSameCoordinate } from "../shared/coordinate";
-import { GAP_LANE_SPACING } from "../shared/edgeSpacing";
+import { ARROWHEAD_CLEARANCE, GAP_LANE_SPACING } from "../shared/edgeSpacing";
 import { type LayoutAxis, createLayoutAxis } from "../shared/LayoutAxis";
 import type { LayoutDirection } from "../shared/LayoutDirection";
-import type { LayoutVisualMargin } from "../shared/types";
+import { orderTopologically } from "../shared/orderTopologically";
+import type { LayoutArrowhead, LayoutVisualMargin } from "../shared/types";
 
 /** Room kept between a label on one lane and the route on the next, in px. */
 const LABEL_LANE_MARGIN = 4;
+
+/** How near in px the stubs of two routes have to be to read as one line. */
+const LEAST_STUB_DISTANCE = 4;
 
 /**
  * Least length in px of the stub between a box, or the visual margin it is drawn with,
@@ -36,6 +40,18 @@ export type GapLaneMarginBox = {
 	margin: LayoutVisualMargin;
 };
 
+/** An end the lanes have to heed, tied or with an arrowhead drawn at it; see {@link spreadGapLanes}. */
+export type GapLaneEnd = {
+	/** Where the end meets its box: the first or last point of its path itself, if it has one. */
+	tip: Point;
+	/** Whether it reaches out of the box's ahead side, toward greater rank coordinates. */
+	isAhead: boolean;
+	/** Whether it is tied (see LayoutEndTie). */
+	isTied: boolean;
+	/** The arrowhead drawn there, which the lanes keep off; left out for none. */
+	arrowhead?: LayoutArrowhead;
+};
+
 /** One horizontal run of a route through a gap between two ranks, in rank-axis terms. */
 type GapRun = {
 	path: Point[];
@@ -51,6 +67,10 @@ type GapRun = {
 	along: number;
 	/** How much of the rank axis the label this run carries takes; 0 without one. */
 	labelExtent: number;
+	/** Whether the route comes to the run straight from a tied end. */
+	isFromTied: boolean;
+	/** Whether it goes straight on from the run to one. */
+	isToTied: boolean;
 };
 
 /** Number of crossings between `upper`'s route and `lower`'s when `upper` takes the lane nearer the smaller rank coordinate. */
@@ -82,6 +102,57 @@ const countPairCrossings = (upper: GapRun, lower: GapRun): number => {
 	return crossings;
 };
 
+/**
+ * Whether the two routes would lie on one line between their lanes when `upper` takes
+ * the one nearer the smaller rank coordinate: `upper` goes on past the gap at about the
+ * across coordinate that `lower` comes from before it, one of the two straight from a
+ * tied end or to one, which no other stage moves off the line. Two that change places
+ * do so whichever of them is `upper`.
+ */
+const overlapsAbove = (upper: GapRun, lower: GapRun): boolean => {
+	const listStubs = (run: GapRun) => [
+		{ across: run.from, along: run.before, isTied: run.isFromTied },
+		{ across: run.to, along: run.after, isTied: run.isToTied },
+	];
+	return listStubs(upper).some(
+		(beyond) =>
+			beyond.along > upper.along &&
+			listStubs(lower).some(
+				(before) =>
+					before.along < lower.along &&
+					(beyond.isTied || before.isTied) &&
+					Math.abs(beyond.across - before.across) < LEAST_STUB_DISTANCE,
+			),
+	);
+};
+
+/**
+ * The runs of one gap in the order their lanes take, the first nearest the smaller rank
+ * coordinate: whichever way two cross less decides between them, unless one way round
+ * puts them on one line (see overlapsAbove).
+ */
+const orderRuns = (runs: readonly GapRun[]): GapRun[] => {
+	// A pairwise preference rather than a global optimum: with the lanes relative, the
+	// order of two runs decides their crossings between themselves alone.
+	const ordered = [...runs].sort(
+		(left, right) =>
+			countPairCrossings(left, right) - countPairCrossings(right, left) ||
+			left.from - right.from,
+	);
+	const requiredEdges = ordered.flatMap((upper, upperIndex) =>
+		ordered.flatMap((lower, lowerIndex): [number, number][] =>
+			upper !== lower && overlapsAbove(lower, upper)
+				? [[upperIndex, lowerIndex]]
+				: [],
+		),
+	);
+	return requiredEdges.length === 0
+		? ordered
+		: orderTopologically(ordered.length, requiredEdges).map(
+				(index) => ordered[index],
+			);
+};
+
 /** Whether two runs' sideways extents come within a lane's width of each other. */
 const overlapsSideways = (left: GapRun, right: GapRun): boolean =>
 	Math.min(left.from, left.to) - GAP_LANE_SPACING <
@@ -99,6 +170,7 @@ const collectGapRuns = (
 	direction: LayoutDirection,
 	rankSpacing: number,
 	labels: readonly (GapLaneLabel | undefined)[],
+	tiedTips: ReadonlySet<Point>,
 ): GapRun[] => {
 	const axis = createLayoutAxis(direction);
 	const runs: GapRun[] = [];
@@ -128,29 +200,34 @@ const collectGapRuns = (
 						rankSpacing / 2
 						? label.alongExtent
 						: 0,
+				isFromTied: tiedTips.has(path[index - 1]),
+				isToTied: tiedTips.has(path[index + 2]),
 			});
 		}
 	});
 	return runs;
 };
 
-/** A visual margin reaching past one side of a box along the rank axis, where a gap may face it. */
+/**
+ * A visual margin, or an arrowhead and the clearance past it, reaching past one side of
+ * a box along the rank axis, where a gap may face it.
+ */
 type FacingMargin = {
 	/** Rank-axis coordinate of the box's side the margin reaches past. */
 	side: number;
 	/** How far the margin reaches past that side, more than 0. */
 	reach: number;
-	/** Where the box grown by its whole margin starts across the rank axis. */
+	/** Where it starts across the rank axis: a box grown by its whole margin, or an arrowhead. */
 	acrossFrom: number;
-	/** Where the box grown by its whole margin ends across the rank axis. */
+	/** Where it ends across the rank axis. */
 	acrossTo: number;
 };
 
 /**
- * The visual margins along the rank axis, the ones reaching past a box's ahead side
- * and the ones reaching past its behind side, each sorted by the side's coordinate,
- * with the farthest reach of each kind: what lets a gap find the margins facing it
- * without going through every box (see calcNearestMarginDistance).
+ * The margins along the rank axis, the ones reaching past a box's ahead side and the
+ * ones reaching past its behind side, each sorted by the side's coordinate, with the
+ * farthest reach of each kind: what lets a gap find the margins facing it without going
+ * through every box (see calcDistanceBefore and calcDistanceAfter).
  */
 type FacingMarginIndex = {
 	ahead: FacingMargin[];
@@ -159,16 +236,29 @@ type FacingMarginIndex = {
 	maxBehindReach: number;
 };
 
-const indexFacingMargins = (
+/** The index of margins in any order; takes the two lists over. */
+const createFacingMarginIndex = (
+	ahead: FacingMargin[],
+	behind: FacingMargin[],
+): FacingMarginIndex => {
+	const bySide = (left: FacingMargin, right: FacingMargin): number =>
+		left.side - right.side;
+	const calcMaxReach = (margins: readonly FacingMargin[]): number =>
+		margins.reduce((most, { reach }) => Math.max(most, reach), 0);
+	return {
+		ahead: ahead.sort(bySide),
+		behind: behind.sort(bySide),
+		maxAheadReach: calcMaxReach(ahead),
+		maxBehindReach: calcMaxReach(behind),
+	};
+};
+
+const indexVisualMargins = (
 	marginBoxes: readonly GapLaneMarginBox[],
 	axis: LayoutAxis,
 ): FacingMarginIndex => {
-	const index: FacingMarginIndex = {
-		ahead: [],
-		behind: [],
-		maxAheadReach: 0,
-		maxBehindReach: 0,
-	};
+	const ahead: FacingMargin[] = [];
+	const behind: FacingMargin[] = [];
 	for (const { box, margin } of marginBoxes) {
 		const grown = growByVisualMargin(box, margin);
 		const acrossFrom = axis.acrossStart(grown);
@@ -177,27 +267,39 @@ const indexFacingMargins = (
 		const aheadReach = readVisualMargin(margin, axis.aheadSide);
 		const behindReach = readVisualMargin(margin, axis.behindSide);
 		if (aheadReach > 0) {
-			index.ahead.push({
+			ahead.push({
 				side: boxStart + axis.alongExtent(box),
 				reach: aheadReach,
 				acrossFrom,
 				acrossTo,
 			});
-			index.maxAheadReach = Math.max(index.maxAheadReach, aheadReach);
 		}
 		if (behindReach > 0) {
-			index.behind.push({
-				side: boxStart,
-				reach: behindReach,
-				acrossFrom,
-				acrossTo,
-			});
-			index.maxBehindReach = Math.max(index.maxBehindReach, behindReach);
+			behind.push({ side: boxStart, reach: behindReach, acrossFrom, acrossTo });
 		}
 	}
-	index.ahead.sort((left, right) => left.side - right.side);
-	index.behind.sort((left, right) => left.side - right.side);
-	return index;
+	return createFacingMarginIndex(ahead, behind);
+};
+
+/** Each arrowhead as a margin as wide as it is, reaching ARROWHEAD_CLEARANCE past its far end. */
+const indexArrowheads = (
+	ends: readonly GapLaneEnd[],
+	axis: LayoutAxis,
+): FacingMarginIndex => {
+	const ahead: FacingMargin[] = [];
+	const behind: FacingMargin[] = [];
+	for (const { tip, isAhead, arrowhead } of ends) {
+		if (arrowhead === undefined || arrowhead.length === 0) {
+			continue;
+		}
+		(isAhead ? ahead : behind).push({
+			side: axis.along(tip),
+			reach: arrowhead.length + ARROWHEAD_CLEARANCE,
+			acrossFrom: axis.across(tip) - arrowhead.halfWidth,
+			acrossTo: axis.across(tip) + arrowhead.halfWidth,
+		});
+	}
+	return createFacingMarginIndex(ahead, behind);
 };
 
 /**
@@ -223,28 +325,33 @@ const findFirstMarginIndexPast = (
 	return low;
 };
 
+/** Whether any of the runs passes in front of the margin. */
+const isOverRun = (
+	{ acrossFrom, acrossTo }: FacingMargin,
+	runs: readonly GapRun[],
+): boolean =>
+	runs.some(
+		(run) =>
+			Math.min(run.from, run.to) < acrossTo &&
+			acrossFrom < Math.max(run.from, run.to),
+	);
+
 /**
- * How near a gap's midline the nearest visual margin facing it over one of its runs
- * ends, along the rank axis, or `limit` when none is nearer: a margin is kept clear of
- * as a box is, from wherever it reaches past the side toward the gap. A side with no
- * margin adds nothing, the box itself being measured from the runs' own ends. The
- * margins are visited nearest side first, and the visit stops once no farther side's
- * margin could come within `limit`.
+ * How far before a gap's midline the nearest margin facing it over one of its runs ends,
+ * along the rank axis, or `limit` when none is nearer; below 0 for one reaching past the
+ * midline. A margin is kept clear of as a box is, from wherever it reaches past the side
+ * toward the gap; a side with none adds nothing, the box itself being measured from the
+ * runs' own ends. The margins, those past the ahead side of the boxes ending at or
+ * before the midline, are visited nearest side first, and the visit stops once no
+ * farther side's margin could come within `limit`.
  */
-const calcNearestMarginDistance = (
+const calcDistanceBefore = (
 	along: number,
 	runs: readonly GapRun[],
 	limit: number,
 	index: FacingMarginIndex,
 ): number => {
-	const isOverRun = ({ acrossFrom, acrossTo }: FacingMargin): boolean =>
-		runs.some(
-			(run) =>
-				Math.min(run.from, run.to) < acrossTo &&
-				acrossFrom < Math.max(run.from, run.to),
-		);
 	let nearest = limit;
-	// Boxes ending at or before the midline, the margins past their ahead side.
 	for (
 		let position = findFirstMarginIndexPast(index.ahead, along, false) - 1;
 		position >= 0;
@@ -254,11 +361,24 @@ const calcNearestMarginDistance = (
 		if (along - margin.side - index.maxAheadReach >= nearest) {
 			break;
 		}
-		if (isOverRun(margin)) {
+		if (isOverRun(margin, runs)) {
 			nearest = Math.min(nearest, along - (margin.side + margin.reach));
 		}
 	}
-	// Boxes starting at or after the midline, the margins past their behind side.
+	return nearest;
+};
+
+/**
+ * The same past the midline: how far after it the nearest margin past the behind side of
+ * the boxes starting at or after it ends (see calcDistanceBefore).
+ */
+const calcDistanceAfter = (
+	along: number,
+	runs: readonly GapRun[],
+	limit: number,
+	index: FacingMarginIndex,
+): number => {
+	let nearest = limit;
 	for (
 		let position = findFirstMarginIndexPast(index.behind, along, true);
 		position < index.behind.length;
@@ -268,12 +388,23 @@ const calcNearestMarginDistance = (
 		if (margin.side - index.maxBehindReach - along >= nearest) {
 			break;
 		}
-		if (isOverRun(margin)) {
+		if (isOverRun(margin, runs)) {
 			nearest = Math.min(nearest, margin.side - margin.reach - along);
 		}
 	}
 	return nearest;
 };
+
+/**
+ * How far off the midline a stack of lanes `span` px wide is centred so that it lies
+ * within the room before and after the midline, which together hold it: the least move,
+ * 0 where it fits centred.
+ */
+const calcStackShift = (
+	span: number,
+	roomBefore: number,
+	roomAfter: number,
+): number => Math.min(roomAfter - span / 2, Math.max(0, span / 2 - roomBefore));
 
 /**
  * Spread the routes that cross one gap sideways over lanes, so two of them never share
@@ -297,6 +428,11 @@ const calcNearestMarginDistance = (
  *   with its margin: the lanes and their stubs keep clear of a margin facing the gap
  *   over one of its runs as they do of the runs' own boxes, so a route leaving through
  *   its own node's margin bends only beyond it
+ * @param ends - The ends that are tied or have an arrowhead, as the boxes stand before the
+ *   call. No lane comes nearer than ARROWHEAD_CLEARANCE to the far end of an arrowhead
+ *   facing the gap over one of its runs, the stack moving off the midline for it, and the
+ *   gap widened, as far as it takes; and no order of the lanes puts a route coming from a
+ *   tied end or going to one on another's line where one that does not will do
  */
 export const spreadGapLanes = (
 	paths: readonly Point[][],
@@ -305,14 +441,26 @@ export const spreadGapLanes = (
 	labels: readonly (GapLaneLabel | undefined)[] = [],
 	boxes: Rect[] = [],
 	marginBoxes: readonly GapLaneMarginBox[] = [],
+	ends: readonly GapLaneEnd[] = [],
 ): void => {
 	const axis = createLayoutAxis(direction);
 	const marginIndex =
 		marginBoxes.length === 0
 			? undefined
-			: indexFacingMargins(marginBoxes, axis);
+			: indexVisualMargins(marginBoxes, axis);
+	const arrowheadIndex =
+		ends.length === 0 ? undefined : indexArrowheads(ends, axis);
+	const tiedTips = new Set(
+		ends.filter(({ isTied }) => isTied).map(({ tip }) => tip),
+	);
 	const runsByGap = new Map<number, GapRun[]>();
-	for (const run of collectGapRuns(paths, direction, rankSpacing, labels)) {
+	for (const run of collectGapRuns(
+		paths,
+		direction,
+		rankSpacing,
+		labels,
+		tiedTips,
+	)) {
 		const key = toRowKey(run.along);
 		const runs = runsByGap.get(key);
 		if (runs === undefined) {
@@ -327,19 +475,21 @@ export const spreadGapLanes = (
 		laneOf: Map<GapRun, number>;
 		offsets: number[];
 		widening: number;
+		/** How far off the widened gap's midline the stack of lanes is centred, to clear the arrowheads. */
+		stackShift: number;
 	};
 	const plans: GapPlan[] = [];
 	for (const runs of runsByGap.values()) {
-		if (runs.length < 2) {
+		const { along } = runs[0];
+		const reachesMidline =
+			arrowheadIndex !== undefined &&
+			(calcDistanceBefore(along, runs, 0, arrowheadIndex) < 0 ||
+				calcDistanceAfter(along, runs, 0, arrowheadIndex) < 0);
+		// A lone run stays on the midline, unless an arrowhead reaches past that.
+		if (runs.length < 2 && !reachesMidline) {
 			continue;
 		}
-		// A pairwise preference rather than a global optimum: with the lanes relative, the
-		// order of two runs decides their crossings between themselves alone.
-		const ordered = [...runs].sort(
-			(left, right) =>
-				countPairCrossings(left, right) - countPairCrossings(right, left) ||
-				left.from - right.from,
-		);
+		const ordered = orderRuns(runs);
 		// Runs that never come within a lane's width of each other sideways can share a
 		// lane; a run goes below every earlier run it would otherwise touch.
 		const laneOf = new Map<GapRun, number>();
@@ -390,19 +540,37 @@ export const spreadGapLanes = (
 		const halfGap =
 			marginIndex === undefined
 				? halfGapToEnds
-				: calcNearestMarginDistance(
-						runs[0].along,
+				: calcDistanceAfter(
+						along,
 						runs,
-						halfGapToEnds,
+						calcDistanceBefore(along, runs, halfGapToEnds, marginIndex),
 						marginIndex,
 					);
 		const stub = Math.max(LANE_STUB_LENGTH, rankSpacing * LANE_STUB_RATIO);
-		const room = 2 * halfGap - 2 * stub;
+		// How far either way from the midline the stack may reach: a stub's length short of
+		// the gap's side, and no further than an arrowhead facing the gap leaves it.
+		const halfRoom = halfGap - stub;
+		const [roomBefore, roomAfter] =
+			arrowheadIndex === undefined
+				? [halfRoom, halfRoom]
+				: [
+						calcDistanceBefore(along, runs, halfRoom, arrowheadIndex),
+						calcDistanceAfter(along, runs, halfRoom, arrowheadIndex),
+					];
+		const widening = Math.max(0, span - (roomBefore + roomAfter));
 		plans.push({
-			along: runs[0].along,
+			along,
 			laneOf,
 			offsets,
-			widening: Math.max(0, span - room),
+			widening,
+			stackShift:
+				roomBefore === roomAfter
+					? 0
+					: calcStackShift(
+							span,
+							roomBefore + widening / 2,
+							roomAfter + widening / 2,
+						),
 		});
 	}
 
@@ -460,10 +628,10 @@ export const spreadGapLanes = (
 		}
 	}
 
-	for (const { along, laneOf, offsets, widening } of plans) {
+	for (const { along, laneOf, offsets, widening, stackShift } of plans) {
 		// The midline sits half the widening further on than it did, after every
 		// earlier widening has moved it on as well.
-		const midline = along + shiftedBefore(along) - widening / 2;
+		const midline = along + shiftedBefore(along) - widening / 2 + stackShift;
 		const span = offsets[offsets.length - 1];
 		for (const [run, laneIndex] of laneOf) {
 			const lane = midline + offsets[laneIndex] - span / 2;

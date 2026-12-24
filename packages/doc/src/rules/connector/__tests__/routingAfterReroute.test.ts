@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { EndpointRef } from "../../../model/objects/types/EndpointRef";
 import {
 	isLayoutRouteWritten,
 	isRouterPathDrawnAfterReroute,
@@ -34,35 +33,21 @@ describe("isRouterPathDrawnAfterReroute", () => {
 });
 
 describe("isLayoutRouteWritten", () => {
-	const onSide: EndpointRef = {
-		owner: { id: "a" },
-		anchor: { kind: "connectPoint", id: "rightCenter" },
-	};
-	const onDeclared: EndpointRef = {
-		owner: { id: "b" },
-		anchor: { kind: "connectPoint", id: "tip" },
-	};
+	it.each([
+		[undefined, true],
+		["orthogonal", true],
+		["straight", true],
+		["orthogonalRounded", true],
+		["straightRounded", true],
+		["curved", false],
+	] as const)(
+		"answers for a %s line with ends the layout may move: %s",
+		(routing, expected) => {
+			expect(isLayoutRouteWritten(routing, {})).toBe(expected);
+		},
+	);
 
-	it("writes the route of a line drawn along it with neither end on a declared connect point", () => {
-		expect(isLayoutRouteWritten({ source: onSide, target: onSide })).toBe(true);
-	});
-
-	it("leaves the route of a curved line", () => {
-		expect(
-			isLayoutRouteWritten({
-				source: onSide,
-				target: onSide,
-				routing: "curved",
-			}),
-		).toBe(false);
-	});
-
-	it("leaves the route of a line with either end on a declared connect point", () => {
-		expect(isLayoutRouteWritten({ source: onDeclared, target: onSide })).toBe(
-			false,
-		);
-		expect(isLayoutRouteWritten({ source: onSide, target: onDeclared })).toBe(
-			false,
-		);
+	it("leaves the route of a line with an end that stays where it is", () => {
+		expect(isLayoutRouteWritten(undefined, { hasKeptEnd: true })).toBe(false);
 	});
 });

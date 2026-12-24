@@ -71,8 +71,8 @@ const fixedRegionFeatures = {
 
 /**
  * Three more test types: `ported`, a rect declaring one connect point of its own
- * (`east`, the middle of its right edge, the way an ER entity declares its
- * columns), `oval-region`, a container whose geometry is an ellipse's, which the
+ * (`east`, the middle of its right edge) in no place, the way a brace declares its
+ * tip, `oval-region`, a container whose geometry is an ellipse's, which the
  * layout moves whole instead of resizing, and `fixed-region`, a rect container
  * declaring no `transform`, which it resizes as any rect container.
  */
@@ -239,11 +239,77 @@ export const captionedPlugin: CanvasPlugin = {
 	},
 };
 
+const rowCardFeatures = {
+	type: "row-card",
+	geometry: "rect",
+	transform: true,
+	connectable: true,
+} as const;
+
+/** How far down a row card each of its rows is, 0 to 1. */
+const ROW_CARD_RATIOS = [0.2, 0.4, 0.6, 0.8];
+
+/**
+ * A type met at its rows from the left (`row:<i>:left`) and the right (`row:<i>:right`),
+ * declaring which two points are one row's (`layoutConnectPlaces`) the way an ER entity
+ * does its columns, and at a `tip` in no place. Created 100 by 100 with four rows.
+ */
+export const rowCardPlugin: CanvasPlugin = {
+	id: "row-card-plugin",
+	objects: {
+		"row-card": defineObject({
+			features: rowCardFeatures,
+			validateDoc: () => [],
+			extraConnectPointIds: () => [
+				...ROW_CARD_RATIOS.flatMap((_, index) => [
+					`row:${index}:left`,
+					`row:${index}:right`,
+				]),
+				"tip",
+			],
+			layoutConnectPlaces: () =>
+				ROW_CARD_RATIOS.map((t, index) => ({
+					left: { id: `row:${index}:left`, t },
+					right: { id: `row:${index}:right`, t },
+				})),
+			extraConnectPoints: ({ width, height }) => [
+				...ROW_CARD_RATIOS.flatMap((t, index) => [
+					{
+						id: `row:${index}:left`,
+						point: { x: -width / 2, y: (t - 0.5) * height },
+						direction: { x: -1, y: 0 },
+					},
+					{
+						id: `row:${index}:right`,
+						point: { x: width / 2, y: (t - 0.5) * height },
+						direction: { x: 1, y: 0 },
+					},
+				]),
+				{
+					id: "tip",
+					point: { x: width / 2, y: -height / 2 },
+					direction: { x: 1, y: 0 },
+				},
+			],
+			factory: createFrameObjectFactory({
+				type: "row-card",
+				width: 100,
+				height: 100,
+			}),
+			mapper: createFrameMapper<ObjectDoc, RegionState>(rowCardFeatures),
+			stateValidator: () => true,
+			component: () => null,
+			behavior: createFrameBehavior<RegionState>(),
+		}),
+	},
+};
+
 const layoutPlugins = [
 	regionPlugin,
 	portedPlugin,
 	outlinedPlugin,
 	captionedPlugin,
+	rowCardPlugin,
 ];
 
 export const layoutRegistries = createCanvasRegistries({
@@ -255,22 +321,25 @@ export const layoutDocOps = createDocOps({ plugins: layoutPlugins });
 const layoutReducer = createCanvasReducer(layoutRegistries);
 
 /**
- * Redraws the lines through the reducer the way a press does: COMMAND, which
- * leaves the command pending for its `busyLabel`, then the RUN_PENDING_COMMAND
- * useRunPendingCommand dispatches once the indicator is painted.
+ * Runs a command declaring a `busyLabel` through the reducer the way a press does:
+ * COMMAND, which leaves it pending, then the RUN_PENDING_COMMAND useRunPendingCommand
+ * dispatches once the indicator is painted.
  *
  * @param state - Built on layoutRegistries; frozen before the first dispatch
  */
-export const runRouteConnectors = (
+export const runBusyCommand = (
 	state: CanvasControllerState,
+	commandId: string,
 ): CanvasControllerState =>
 	layoutReducer(
-		layoutReducer(deepFreezeState(state), {
-			type: "COMMAND",
-			commandId: ROUTE_CONNECTORS_COMMAND_ID,
-		}),
+		layoutReducer(deepFreezeState(state), { type: "COMMAND", commandId }),
 		{ type: "RUN_PENDING_COMMAND" },
 	);
+
+/** Redraws the lines through the reducer the way a press does ({@link runBusyCommand}). */
+export const runRouteConnectors = (
+	state: CanvasControllerState,
+): CanvasControllerState => runBusyCommand(state, ROUTE_CONNECTORS_COMMAND_ID);
 
 const emptyDoc = (): CanvasDoc => ({ version: 1, root: [] });
 
@@ -536,6 +605,108 @@ export const buildKeptTargetDoc = (): CanvasDoc => {
 	]) {
 		layoutDocOps.connect(doc, { sourceId, targetId, targetAnchor });
 	}
+	return doc;
+};
+
+/**
+ * Three row cards joined at their rows, each line drawn out of the sides that will not
+ * face each other: row-card-1 → row-card-2 labelled, with arrowheads larger than a line's
+ * are by default, row-card-2 → row-card-3 curved, row-card-3 → rect-1, and row-card-1 →
+ * rect-1 out of its `tip`. connector-5 joins two rows of row-card-1 to each other, an
+ * arrowhead at one of them.
+ */
+export const buildRowCardsDoc = (): CanvasDoc => {
+	const doc = emptyDoc();
+	for (const [x, y] of [
+		[0, 0],
+		[-300, 40],
+		[200, -200],
+	]) {
+		layoutDocOps.addObject(doc, "row-card", { x, y });
+	}
+	layoutDocOps.addObject(doc, "rect", {
+		x: -500,
+		y: 0,
+		width: 120,
+		height: 60,
+	});
+	layoutDocOps.connect(doc, {
+		sourceId: "row-card-1",
+		targetId: "row-card-2",
+		sourceAnchor: "row:0:left",
+		targetAnchor: "row:3:right",
+		endArrow: "CrowFootZeroMany",
+		label: "yes",
+		points: [{ x: 5, y: 5 }],
+	});
+	Object.assign(doc.root.at(-1) as ObjectDoc, {
+		strokeWidth: 3,
+		arrowScale: 1.5,
+	});
+	layoutDocOps.connect(doc, {
+		sourceId: "row-card-2",
+		targetId: "row-card-3",
+		sourceAnchor: "row:1:left",
+		targetAnchor: "row:2:right",
+		routing: "curved",
+	});
+	layoutDocOps.connect(doc, {
+		sourceId: "row-card-3",
+		targetId: "rect-1",
+		sourceAnchor: "row:0:left",
+	});
+	layoutDocOps.connect(doc, {
+		sourceId: "row-card-1",
+		targetId: "rect-1",
+		sourceAnchor: "tip",
+	});
+	layoutDocOps.connect(doc, {
+		sourceId: "row-card-1",
+		targetId: "row-card-1",
+		sourceAnchor: "row:1:right",
+		targetAnchor: "row:2:right",
+		startArrow: "CrowFootZeroMany",
+		points: [{ x: 160, y: 50 }],
+	});
+	return doc;
+};
+
+/**
+ * Three row cards on one spot, row-card-1 → row-card-2 → row-card-3 joined from the top
+ * row to the bottom one, the first two in group-1.
+ */
+export const buildGroupedRowCardsDoc = (): CanvasDoc => {
+	const doc = emptyDoc();
+	for (let index = 0; index < 3; index += 1) {
+		layoutDocOps.addObject(doc, "row-card", { x: 0, y: 0 });
+	}
+	for (const [sourceId, targetId] of [
+		["row-card-1", "row-card-2"],
+		["row-card-2", "row-card-3"],
+	]) {
+		layoutDocOps.connect(doc, {
+			sourceId,
+			targetId,
+			sourceAnchor: "row:0:left",
+			targetAnchor: "row:3:right",
+		});
+	}
+	layoutDocOps.groupObjects(doc, ["row-card-1", "row-card-2"]);
+	return doc;
+};
+
+/**
+ * {@link buildRegionDoc} with row-card-1 to the right of the region and a line from its
+ * right side to the region itself.
+ */
+export const buildRegionRowCardDoc = (): CanvasDoc => {
+	const doc = buildRegionDoc();
+	layoutDocOps.addObject(doc, "row-card", { x: 900, y: 0 });
+	layoutDocOps.connect(doc, {
+		sourceId: "row-card-1",
+		targetId: "region-1",
+		sourceAnchor: "row:2:right",
+	});
 	return doc;
 };
 

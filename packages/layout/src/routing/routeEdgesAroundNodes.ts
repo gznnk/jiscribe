@@ -8,6 +8,7 @@ import {
 
 import { EDGE_ROUTE_MARGIN } from "./edgeRoutingCosts";
 import {
+	OUTWARD_DIRECTIONS,
 	isOwnWall,
 	listContendedSideKeys,
 	listEndCandidates,
@@ -21,9 +22,15 @@ import {
 	type Obstacle,
 	type PreparedEdge,
 } from "./search/EdgeRouter";
-import { createRouteLines, toGridLines } from "./search/RouteGrid";
+import {
+	STEP_X,
+	STEP_Y,
+	createRouteLines,
+	toGridLines,
+} from "./search/RouteGrid";
 import { collectOrigins } from "./search/routeOrigins";
 import type {
+	DrawnPath,
 	EdgeRoutingOptions,
 	EdgeRoutingResult,
 	RoutableEdge,
@@ -35,26 +42,35 @@ import {
 	scaleIntoBodyWithinUsable,
 } from "../shared/anchorRange";
 import { calcAnchorPoint } from "../shared/calcAnchorPoint";
-import { ceilCoordinate, floorCoordinate } from "../shared/coordinate";
+import {
+	ceilCoordinate,
+	floorCoordinate,
+	isSameCoordinate,
+} from "../shared/coordinate";
+import { listTiedSpots, requireEdgeEnds } from "../shared/edgeEnds";
 import { EDGE_ANCHOR_FAN_RANGE } from "../shared/edgeSpacing";
 import { createSideAxis } from "../shared/LayoutAxis";
 import { toSideKey } from "../shared/layoutSides";
 import { calcSideRatio, columnAt } from "../shared/straightAnchor";
-import type { LayoutEdgeAnchor } from "../shared/types";
+import type { LayoutArrowhead, LayoutEdgeAnchor } from "../shared/types";
 
 /**
  * What the nudging needs of an end at `point` on `node` (see RouteEnd): its slide is
  * the side's fan stretch (EDGE_ANCHOR_FAN_RANGE of the side's body within its usable
  * stretch, as a layered layout fans several ends over it) widened to hold `point`,
- * rounded inward to whole px and widened again to `point` itself where that cut it off.
+ * rounded inward to whole px and widened again to `point` itself where that cut it off;
+ * a tied end has `point` alone.
  *
  * @param walls - The edge's walls, in the order the route lists them
+ * @param isTied - Whether the end is tied to where it sits
  */
 const toRouteEnd = (
 	node: RoutableNode,
 	{ side }: LayoutEdgeAnchor,
 	point: Point,
 	walls: readonly Obstacle[],
+	isTied: boolean,
+	arrowhead: LayoutArrowhead | undefined,
 ): RouteEnd => {
 	const axis = createSideAxis(side);
 	const across = axis.across(point);
@@ -71,17 +87,119 @@ const toRouteEnd = (
 	});
 	return {
 		sideKey: toSideKey(node.id, side),
-		slide: {
-			min: Math.min(
-				ceilCoordinate(Math.min(columnAt(node.bounds, fan.min, axis), across)),
-				across,
-			),
-			max: Math.max(
-				floorCoordinate(Math.max(columnAt(node.bounds, fan.max, axis), across)),
-				across,
-			),
-		},
+		slide: isTied
+			? { min: across, max: across }
+			: {
+					min: Math.min(
+						ceilCoordinate(
+							Math.min(columnAt(node.bounds, fan.min, axis), across),
+						),
+						across,
+					),
+					max: Math.max(
+						floorCoordinate(
+							Math.max(columnAt(node.bounds, fan.max, axis), across),
+						),
+						across,
+					),
+				},
 		ownWallIndices,
+		...(isTied ? { isFixed: true as const } : {}),
+		...(arrowhead !== undefined ? { arrowhead } : {}),
+	};
+};
+
+/**
+ * The arrowheads of a self loop's tied ends, each as a drawn path no longer than itself:
+ * which side the loop runs from is not told, so there is one on every side a tie gives.
+ */
+const listSelfLoopPaths = (
+	{ sourceTie, targetTie, sourceArrowhead, targetArrowhead }: RoutableEdge,
+	bounds: Rect,
+): DrawnPath[] =>
+	[
+		...listTiedSpots(sourceTie, sourceArrowhead),
+		...listTiedSpots(targetTie, targetArrowhead),
+	].flatMap(({ side, t, arrowhead }) => {
+		if (arrowhead === undefined || arrowhead.length === 0) {
+			return [];
+		}
+		const tip = calcAnchorPoint(bounds, { side, t });
+		const outward = OUTWARD_DIRECTIONS[side];
+		return [
+			{
+				points: [
+					tip,
+					{
+						x: tip.x + STEP_X[outward] * arrowhead.length,
+						y: tip.y + STEP_Y[outward] * arrowhead.length,
+					},
+				],
+				sourceArrowhead: arrowhead,
+			},
+		];
+	});
+
+/**
+ * Refuse a drawn path nothing can be kept off: one of fewer than two points, or with one
+ * that is not finite or not straight across or straight up or down from the one before it.
+ */
+const requireDrawnPath = (path: DrawnPath, index: number): void => {
+	const subject = `drawn path ${index}`;
+	const { points } = path;
+	if (points.length < 2) {
+		throw new Error(`${subject} has fewer than two points`);
+	}
+	points.forEach(({ x, y }, at) => {
+		if (!Number.isFinite(x) || !Number.isFinite(y)) {
+			throw new Error(`${subject} has a point that is not finite: ${x},${y}`);
+		}
+		const previous = points[at - 1];
+		if (
+			previous !== undefined &&
+			!isSameCoordinate(previous.x, x) &&
+			!isSameCoordinate(previous.y, y)
+		) {
+			throw new Error(
+				`${subject} runs askew from ${previous.x},${previous.y} to ${x},${y}`,
+			);
+		}
+	});
+	requireEdgeEnds(path, subject);
+};
+
+/** A drawn path as the nudging takes it, its ends on no side that another end could share. */
+const toDrawnRoute = (
+	{ points, sourceArrowhead, targetArrowhead }: DrawnPath,
+	index: number,
+): RouteToNudge => {
+	const toDrawnEnd = (
+		endName: "source" | "target",
+		tip: Point,
+		next: Point,
+		arrowhead: LayoutArrowhead | undefined,
+	): RouteEnd => {
+		const across = isSameCoordinate(tip.x, next.x) ? tip.x : tip.y;
+		return {
+			sideKey: `drawnPath\u0000${index}\u0000${endName}`,
+			slide: { min: across, max: across },
+			ownWallIndices: [],
+			isFixed: true,
+			...(arrowhead !== undefined ? { arrowhead } : {}),
+		};
+	};
+	const last = points.length - 1;
+	return {
+		path: points.map((point) => ({ ...point })),
+		walls: [],
+		source: toDrawnEnd("source", points[0], points[1], sourceArrowhead),
+		target: toDrawnEnd(
+			"target",
+			points[last],
+			points[last - 1],
+			targetArrowhead,
+		),
+		isDrawn: true,
 	};
 };
 
@@ -229,6 +347,16 @@ const listExcludedObstacles = (
  * nearer (see calcStubLength for the widths and how short). A box, caption or
  * obstacle covering or overlapping an edge's end box is no obstacle to that edge.
  *
+ * A tied end (see LayoutEndTie) sits where it is tied, on whichever of the sides its tie
+ * gives the route comes out cheapest from, and never slides; so running along the
+ * straight way out of one costs a route leaving another tied end more
+ * (`fixedOverlapPerPx`), as nothing parts the two afterwards.
+ *
+ * The stub of an end given an arrowhead runs ARROWHEAD_CLEARANCE past it where there is
+ * room; and no run is spread or straightened onto the arrowhead, one the search put
+ * across it being moved off it where there is room (see nudgeRoutes). The arrowheads of a
+ * self loop's tied ends are kept off just so, though the loop itself is not routed.
+ *
  * An edge whose two end boxes lie inside one of the borders stays strictly inside
  * the innermost such border where a route is found there, though a cheaper one runs
  * outside: it does not leave the frame its ends share to get round what stands
@@ -247,16 +375,38 @@ const listExcludedObstacles = (
  * @param edges - The edges to route, each between two different nodes; ends whose
  *   boxes overlap each other are routed but may well find no way. One given a `label`
  *   comes back with `labelPosition` and `labelOffset`
- * @param options - Rects to keep out of, and frames to cross and run alongside
- *   sparingly
+ * @param options - Rects to keep out of, frames to cross and run alongside sparingly,
+ *   and lines already drawn
  * @returns The edges routed and the ids of those left without a route
- * @throws Error for a repeated node id, or an edge naming a node not among `nodes`
+ * @throws Error for a repeated node id, an edge naming a node not among `nodes`, a tie
+ *   with no side or with a ratio out of range (see LayoutEndTie), an arrowhead with a
+ *   size that is not a finite number of 0 or more, or a drawn path that is no
+ *   right-angled line (see DrawnPath)
  */
 export const routeEdgesAroundNodes = (
 	nodes: readonly RoutableNode[],
 	edges: readonly RoutableEdge[],
 	options: EdgeRoutingOptions = {},
 ): EdgeRoutingResult => {
+	const { edges: routed, unroutedEdgeIds } = routeEdgesCountingWork(
+		nodes,
+		edges,
+		options,
+	);
+	return { edges: routed, unroutedEdgeIds };
+};
+
+/** What a routing comes to, with the work it took (see EdgeRouter.searchedStateCount). */
+export type CountedEdgeRouting = EdgeRoutingResult & {
+	searchedStateCount: number;
+};
+
+/** routeEdgesAroundNodes, for a caller that weighs what routing once more would take. */
+export const routeEdgesCountingWork = (
+	nodes: readonly RoutableNode[],
+	edges: readonly RoutableEdge[],
+	options: EdgeRoutingOptions,
+): CountedEdgeRouting => {
 	const nodeById = new Map<string, RoutableNode>();
 	for (const node of nodes) {
 		if (nodeById.has(node.id)) {
@@ -297,6 +447,11 @@ export const routeEdgesAroundNodes = (
 		box: convertRectToBoundingBox(obstacle.rect),
 	}));
 	const borders = (options.borders ?? []).map(convertRectToBoundingBox);
+	const drawnPaths = [...(options.drawnPaths ?? [])];
+	drawnPaths.forEach(requireDrawnPath);
+	edges.forEach((edge) => {
+		requireEdgeEnds(edge, `edge ${edge.id}`);
+	});
 
 	const contendedSideKeys = listContendedSideKeys(
 		edges.flatMap((edge) => {
@@ -312,6 +467,7 @@ export const routeEdgesAroundNodes = (
 		const target = requireNode(edge.targetId, edge.id);
 		if (source === target) {
 			unroutedEdgeIds.add(edge.id);
+			drawnPaths.push(...listSelfLoopPaths(edge, source.bounds));
 			continue;
 		}
 		const excluded = listExcludedObstacles(obstacles, source, target);
@@ -336,6 +492,7 @@ export const routeEdgesAroundNodes = (
 				excludedSet,
 				borders,
 				contendedSideKeys,
+				{ tie: edge.sourceTie, arrowhead: edge.sourceArrowhead },
 			),
 			targets: listEndCandidates(
 				target,
@@ -344,12 +501,19 @@ export const routeEdgesAroundNodes = (
 				excludedSet,
 				borders,
 				contendedSideKeys,
+				{ tie: edge.targetTie, arrowhead: edge.targetArrowhead },
 			),
 		});
 	}
 	const routedById = new Map<string, RoutedEdge>();
+	let searchedStateCount = 0;
 	if (prepared.length > 0) {
-		const { origins, xs, ys } = collectOrigins(obstacles, borders, prepared);
+		const { origins, xs, ys } = collectOrigins(
+			obstacles,
+			borders,
+			prepared,
+			drawnPaths,
+		);
 		const router = new EdgeRouter(
 			createRouteLines(
 				toGridLines(xs),
@@ -360,6 +524,9 @@ export const routeEdgesAroundNodes = (
 			obstacles,
 			origins,
 		);
+		for (const { points } of drawnPaths) {
+			router.drawPath(points);
+		}
 		const toNudge: {
 			edge: RoutableEdge;
 			sourceNode: RoutableNode;
@@ -403,6 +570,7 @@ export const routeEdgesAroundNodes = (
 				break;
 			}
 		}
+		searchedStateCount = router.searchedStateCount;
 		for (const [edgeToRoute, routed] of routedByEdge) {
 			const { edge, sourceNode, targetNode } = edgeToRoute;
 			const excludedSet = new Set(edgeToRoute.excluded);
@@ -421,22 +589,41 @@ export const routeEdgesAroundNodes = (
 						{ ...targetPoint },
 					],
 					walls: walls.map(({ box }) => box),
-					source: toRouteEnd(sourceNode, routed.source, sourcePoint, walls),
-					target: toRouteEnd(targetNode, routed.target, targetPoint, walls),
+					source: toRouteEnd(
+						sourceNode,
+						routed.source,
+						sourcePoint,
+						walls,
+						edge.sourceTie !== undefined,
+						edge.sourceArrowhead,
+					),
+					target: toRouteEnd(
+						targetNode,
+						routed.target,
+						targetPoint,
+						walls,
+						edge.targetTie !== undefined,
+						edge.targetArrowhead,
+					),
 				},
 				sourcePoint,
 				targetPoint,
 			});
 		}
 		nudgeRoutes(
-			toNudge.map(({ route }) => route),
+			[...toNudge.map(({ route }) => route), ...drawnPaths.map(toDrawnRoute)],
 			borders,
 		);
 		const placements = placeRouteLabels(
-			toNudge.map(({ edge, route }) => ({
-				path: route.path,
-				label: edge.label,
-			})),
+			[
+				...toNudge.map(({ edge, route }) => ({
+					path: route.path,
+					label: edge.label,
+					sourceArrowhead: edge.sourceArrowhead,
+					targetArrowhead: edge.targetArrowhead,
+				})),
+				...drawnPaths.map(({ points }) => ({ path: points, label: undefined })),
+			],
 			obstacles
 				.filter(({ isHollow }) => isHollow !== true)
 				.map(({ rect }) => rect),
@@ -482,5 +669,6 @@ export const routeEdgesAroundNodes = (
 		unroutedEdgeIds: edges
 			.filter(({ id }) => unroutedEdgeIds.has(id))
 			.map(({ id }) => id),
+		searchedStateCount,
 	};
 };
