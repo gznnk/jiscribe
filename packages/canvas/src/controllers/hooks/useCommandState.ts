@@ -15,7 +15,7 @@ export type ResolvedCommandState = {
  * `CanvasConfig.commands`), so callers can skip rendering it.
  *
  * Pure counterpart of {@link useCommandState}: takes the bundle explicitly so it
- * is usable where the registries are held directly (e.g. `Canvas.tsx`, which
+ * is usable where the registries are held directly (e.g. `CanvasScreen.tsx`, which
  * provides the context and therefore cannot read it back via a hook).
  */
 export const resolveCommandState = (

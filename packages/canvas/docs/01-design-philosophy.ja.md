@@ -77,7 +77,7 @@ execute: (state: CanvasControllerState, registries: ICanvasRegistries) =>
 >
 > **境界の所在**: 検証の境界は parser（`createCanvasParser`）に一元化し、`Canvas` は
 > 再検証しない。`Canvas` へ渡す `CanvasDoc` を parser に通すのは **host の責務**
-> であり（→ `Canvas.tsx` の `doc` prop コメント）、`SYNC_EXTERNAL` / `canvasToState`
+> であり（→ `CanvasProps.ts` の `doc` prop コメント）、`SYNC_EXTERNAL` / `canvasToState`
 > の入口で再検証しないのは重複検証を避けるための**意図的な設計判断**。`Canvas` は検証済み
 > doc を渡す契約に依存するため、host 側で parser を必ず通すこと。
 >

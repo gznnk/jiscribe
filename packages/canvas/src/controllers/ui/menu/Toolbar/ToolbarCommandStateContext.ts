@@ -12,7 +12,7 @@ export type ToolbarCommandStateResolver = (
  * availability, so each one subscribes on its own instead of the bar being
  * handed every state as a prop.
  *
- * Canvas.tsx provides a resolver bound to the current controller state. It
+ * CanvasScreen.tsx provides a resolver bound to the current controller state. It
  * cannot ride in `CanvasProviders` (a bundle of values that stay put) because
  * this one changes on nearly every dispatch.
  *

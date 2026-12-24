@@ -7,7 +7,7 @@ import { defaultCanvasRegistries } from "./createCanvasRegistries";
  * Context that distributes the per-canvas registry bundle to descendant
  * components and hooks in the React tree.
  *
- * Canvas.tsx provides the bundle it built for this instance. The default value
+ * CanvasScreen.tsx provides the bundle Canvas.tsx built for this instance. The default value
  * is the full `defaultCanvasRegistries` so components rendered in isolation
  * (e.g. unit tests) still resolve the complete set without a Provider.
  *

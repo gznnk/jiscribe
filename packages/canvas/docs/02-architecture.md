@@ -29,7 +29,8 @@ packages/canvas/src/
 │   ├── i18n/               # CanvasMessages, the per-locale messages and the locale / messages contexts
 │   └── hooks/              # hooks that know nothing of the canvas (useConstant / useLatestRef / useDevicePixelRatio)
 ├── controllers/            # state management + business logic
-│   ├── Canvas.tsx
+│   ├── Canvas.tsx          # the public component: the state, saving and syncing, the loaded fonts and images (props in CanvasProps.ts)
+│   ├── CanvasScreen.tsx    # one document's screen: the drawing region, the chrome around it, pointer and keyboard
 │   ├── gestures/           # gesture recognition + handlers + their registries (GestureHandlerRegistry / ObjectBehaviorRegistry)
 │   ├── behaviors/          # ObjectBehavior implementations (per-type move / transform / rotate)
 │   ├── commands/           # Command pattern (a subfolder per kind of operation) + CommandRegistry

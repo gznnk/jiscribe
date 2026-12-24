@@ -94,7 +94,7 @@ const docWithViewPadding: CanvasDoc = {
 
 describe("the export dialog against a document that declared its own padding", () => {
 	it("starts at the margin the canvas hands it, which is the canvas-wide default", () => {
-		// Canvas.tsx passes EXPORT_FIT_PADDING here; the document is never consulted.
+		// CanvasScreen.tsx passes EXPORT_FIT_PADDING here; the document is never consulted.
 		const { marginInput } = mountDialog(EXPORT_FIT_PADDING);
 		expect(marginInput?.value).toBe(String(EXPORT_FIT_PADDING));
 	});

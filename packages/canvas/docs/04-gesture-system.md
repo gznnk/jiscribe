@@ -8,7 +8,7 @@ For how the state changes triggered by gestures are reflected, see [State Update
 ## GestureRecognizer: Recognizing gestures from pointers
 
 Raw pointer events are received on the canvas root element (`CanvasRoot`) and wheel events on the
-viewport element beneath it (`Viewport`) (`controllers/Canvas.tsx`), and
+viewport element beneath it (`Viewport`) (`controllers/CanvasScreen.tsx`), and
 the `GestureRecognizer` (`controllers/gestures/recognizer/`) converts them into a `Gesture`.
 
 A wheel outside the viewport never becomes a gesture, but a Ctrl-held one is still cancelled at the
@@ -304,7 +304,7 @@ Combined example: `data-gesture="none native-wheel"` (excluded from gestures and
 
 Where they are read:
 
-- `none` → `isGestureOptedOut` (onPointerDown in `GestureRecognizer.getHandlers()`, handleContextMenu in `Canvas.tsx`)
+- `none` → `isGestureOptedOut` (onPointerDown in `GestureRecognizer.getHandlers()`, handleContextMenu in `CanvasScreen.tsx`)
 - `native-pointer` → `isNativePointerTarget` (suppresses capture and enables `inputValue` harvesting; decided once at pointerdown and held on `Pressed`)
 - `native-wheel` / `native-wheel-always` → `shouldUseNativeWheel` (`useCanvasWheel`)
 

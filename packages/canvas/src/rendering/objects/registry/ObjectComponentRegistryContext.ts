@@ -11,7 +11,7 @@ import {
  *
  * Rendering components must not import the full `CanvasRegistries` bundle from
  * the controllers layer (docs/02-architecture.md), so this rendering-owned
- * registry is handed down separately; `Canvas.tsx` provides
+ * registry is handed down separately; `CanvasScreen.tsx` provides
  * `registries.objectComponent` into it (controllers → rendering is allowed).
  *
  * The default is a fresh empty registry, so rendering without a Provider yields

@@ -19,6 +19,8 @@ the canvas onto another, whoever asks:
 - `resolveDocSnapshot.ts` — an entry made from a committed state
   (`createDocSnapshotFromState`), the entry read as a Doc (`resolveDocSnapshot`),
   and the entry as it is held once it leaves the present (`dropDocCache`)
+- `recordHistoryIfNeeded.ts` — an entry recorded for a transition that committed
+  something, or merged into the one before
 - `restoreHistorySnapshot.ts` — the one transition undo, redo and revert all make,
   and the two guards on it (`canOfferHistoryNavigation`, `canNavigateHistory`)
 - `calcViewportToRevealHistoryChange.ts` — how far the camera pans to show what that
@@ -34,8 +36,8 @@ Elsewhere under `controllers/` (paths below are relative to it):
 ## What stays with its users
 
 Code that decides when the history moves stays with the one deciding, not here.
-Recording an entry after a commit (`recordHistoryIfNeeded`) and the cases that adopt
-a document or revert to a mark are in `reducer/canvasReducer.ts`. The commands are
+The calls to `recordHistoryIfNeeded` and the cases that adopt a document or revert to
+a mark are in `reducer/canvasReducer.ts`. The commands are
 `commands/history/`, and the host's handle (`ref.current.history`) is
 `handles/useHistoryHandle.ts`. `hooks/useNotifySaveRequest.ts` and
 `hooks/useSyncExternalDoc.ts` read the present entry as a Doc for the save and for
