@@ -458,7 +458,8 @@ const layOutOnce = (
  * @returns Every node's new top-left, every container's box, and, for every edge that is not
  *   a self loop, where it meets each box (on the facing sides, fanned out toward where it
  *   goes, or where it is tied) and the corners of a route between them. A self loop, and an
- *   edge with a tie that has no way between the boxes, is named in `unroutedEdgeIds` instead
+ *   edge with a tie that is left without a route, is named in
+ *   {@link LayeredLayoutResult.unroutedEdgeIds} instead
  */
 export const computeLayeredLayout = (
 	nodes: readonly LayoutGraphNode[],

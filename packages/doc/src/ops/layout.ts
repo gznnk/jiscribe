@@ -89,11 +89,12 @@ export type LayoutObjectsResult = {
 	/** Ids of the connectors whose ends were re-anchored or whose routes were rewritten. */
 	connectorIds: string[];
 	/**
-	 * Ids of the connectors no way was found for between the boxes, from the places their
-	 * ends stay on (`ObjectDocDefinition.layoutConnectPlaces`): both ends are where they
-	 * were, and the route is left to the engine.
+	 * Ids of the connectors on places of their ends' owners
+	 * (`ObjectDocDefinition.layoutConnectPlaces`) that were given no route: there was no way
+	 * between the boxes, or, in a drawing of hundreds of boxes, too many of them to route
+	 * them all. Both ends are where they were, and the route is left to the engine.
 	 */
-	unroutableConnectorIds: string[];
+	unroutedConnectorIds: string[];
 	/**
 	 * Ids of the connectors moved back in the stacking order, each to just beneath a
 	 * shape whose caption it runs under (see restackConnectorsUnderLabelTexts), each parent's in the
@@ -600,8 +601,8 @@ export const layoutObjects = (
 		definitions,
 	);
 	writePlacements(laidOut, nodes, containerShapes, origin, definitions);
-	// A self loop, or a line the layout found no way for, keeps its ends; its stored
-	// corners belong to where the owners were.
+	// A self loop, or a line the layout gave no route, keeps its ends; its stored corners
+	// belong to where the owners were.
 	const unrouted = laidOut.unroutedEdgeIds.map(
 		(id) => connectorById.get(id) as ConnectorDoc,
 	);
@@ -634,7 +635,7 @@ export const layoutObjects = (
 			...unrouted.filter(isSelfLoopConnector).map(({ id }) => id),
 			...redrawnIds,
 		],
-		unroutableConnectorIds: unrouted
+		unroutedConnectorIds: unrouted
 			.filter((connector) => !isSelfLoopConnector(connector))
 			.map(({ id }) => id),
 		restackedConnectorIds,

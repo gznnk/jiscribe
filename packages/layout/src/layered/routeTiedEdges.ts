@@ -14,6 +14,13 @@ import {
 } from "../routing/routeEdgesAroundNodes";
 import type { DrawnPath, RoutableNode } from "../routing/types";
 
+/**
+ * The most work the routing may take, in states searched (see
+ * EdgeRouter.searchedStateCount), for a drawing too large to wait for: 300 boxes with four
+ * edges to every three reach it after some ten seconds, the last few edges still to come.
+ */
+const ROUTING_WORK_LIMIT = 20_000_000;
+
 /** The caption hung below a box, as its visual margin tells it; undefined for none. */
 const calcCaptionBounds = (
 	bounds: Rect,
@@ -54,7 +61,8 @@ const listTitleBands = (
  * other edges' labels. The gaps are not widened for them here (see calcLackingRooms).
  *
  * @param edges - The edges to route; a self loop among them comes back unrouted, the
- *   arrowheads of its tied ends kept clear
+ *   arrowheads of its tied ends kept clear, and so do those the routing comes to only once it
+ *   has taken ROUTING_WORK_LIMIT
  * @param laidOut - The boxes and the containers where they stand in the end
  * @param nodeById - The nodes as given, for their captions and anchor ranges
  * @param containers - The containers as given, for the heights of their titles and
@@ -99,5 +107,6 @@ export const routeTiedEdges = (
 				.map(({ bounds }) => bounds),
 			drawnPaths: drawn.paths,
 		},
+		ROUTING_WORK_LIMIT,
 	);
 };

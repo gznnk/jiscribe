@@ -392,6 +392,7 @@ export const routeEdgesAroundNodes = (
 		nodes,
 		edges,
 		options,
+		Infinity,
 	);
 	return { edges: routed, unroutedEdgeIds };
 };
@@ -401,11 +402,18 @@ export type CountedEdgeRouting = EdgeRoutingResult & {
 	searchedStateCount: number;
 };
 
-/** routeEdgesAroundNodes, for a caller that weighs what routing once more would take. */
+/**
+ * routeEdgesAroundNodes, for a caller that weighs the work it takes, counted in states
+ * searched (see EdgeRouter.searchedStateCount).
+ *
+ * @param workLimit - Once it has taken this much, the edges still to come are left
+ *   without a route and none is routed again; the search it is reached in is finished
+ */
 export const routeEdgesCountingWork = (
 	nodes: readonly RoutableNode[],
 	edges: readonly RoutableEdge[],
 	options: EdgeRoutingOptions,
+	workLimit: number,
 ): CountedEdgeRouting => {
 	const nodeById = new Map<string, RoutableNode>();
 	for (const node of nodes) {
@@ -539,19 +547,24 @@ export const routeEdgesCountingWork = (
 		}[] = [];
 		const routedByEdge = new Map<PreparedEdge, RoutedEdge>();
 		for (const edgeToRoute of prepared) {
-			const routed = router.route(edgeToRoute);
+			const routed =
+				router.searchedStateCount < workLimit
+					? router.route(edgeToRoute)
+					: undefined;
 			if (routed === undefined) {
 				unroutedEdgeIds.add(edgeToRoute.edge.id);
 				continue;
 			}
 			routedByEdge.set(edgeToRoute, routed);
 		}
-		const searchedStateBudget =
+		const searchedStateBudget = Math.min(
+			workLimit,
 			router.searchedStateCount +
-			Math.max(
-				router.searchedStateCount * REROUTE_WORK_SHARE,
-				REROUTE_WORK_FLOOR,
-			);
+				Math.max(
+					router.searchedStateCount * REROUTE_WORK_SHARE,
+					REROUTE_WORK_FLOOR,
+				),
+		);
 		for (let pass = 0; pass < REROUTE_PASSES; pass += 1) {
 			let hasChanged = false;
 			for (const [edgeToRoute, routed] of routedByEdge) {

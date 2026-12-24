@@ -184,7 +184,7 @@ describe("layoutObjects with ends on places their owner's type declares", () => 
 
 		expect(result).toMatchObject({
 			connectorIds: ["connector-1", "connector-2"],
-			unroutableConnectorIds: [],
+			unroutedConnectorIds: [],
 		});
 		// At x 140 without the loop.
 		expect(readObject(doc, "connector-1").points).toEqual([
@@ -287,7 +287,7 @@ describe("layoutObjects with ends on places their owner's type declares", () => 
 		const result = docOps.layoutObjects(doc, undefined, { rankSpacing: 0 });
 
 		expect(result.connectorIds).toEqual([]);
-		expect(result.unroutableConnectorIds).toEqual(["connector-1"]);
+		expect(result.unroutedConnectorIds).toEqual(["connector-1"]);
 		const connector = readObject(doc, "connector-1");
 		expect(connector).toMatchObject({
 			source: onPoint("footed-1", "foot"),

@@ -276,11 +276,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   type declaring `layoutConnectPlaces`, in the canvas's commands as in the doc
   ops, of which `routeConnectors` now lists as `declaredConnectPoint` only a
   line on a point in no place (a brace's tip), and `layoutObjects` lists a line on
-  such a place it found no way for in the new
-  `LayoutObjectsResult.unroutableConnectorIds`. An ER diagram takes longer to
-  lay out top to bottom, about half a second at 30 entities and two at 60, so
-  the two auto layout commands now show a busy label (`Arranging…`) while they
-  run.
+  such a place it gave no route in the new
+  `LayoutObjectsResult.unroutedConnectorIds`: one there is no way for between the
+  shapes, or one of the last in a diagram of hundreds of entities with more
+  lines than it takes on. An ER diagram takes longer to lay out top to bottom,
+  about a third of a second at 30 entities and a second at 60, so the two auto
+  layout commands now show a busy label (`Arranging…`) while they run.
 - **`@jiscribe/layout` takes ends that belong to a place, and arrowheads.** An
   edge names them in `sourceTie` / `targetTie` (how far along each side its end
   may take) and `sourceArrowhead` / `targetArrowhead` (`LayoutEndTie`,

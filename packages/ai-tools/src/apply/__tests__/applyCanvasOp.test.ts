@@ -608,7 +608,7 @@ describe("applyCanvasOp", () => {
 		};
 
 		expect(layOut(footedDoc)).toBe(
-			'laid out "footed-1", "footed-2", "footed-3"; left to the default route: "connector-1" (no way around the shapes between)',
+			'laid out "footed-1", "footed-2", "footed-3"; left to the default route: "connector-1" (no way around the shapes between, or too many connectors to route them all)',
 		);
 
 		footedDocOps.connect(footedDoc, {
@@ -616,7 +616,7 @@ describe("applyCanvasOp", () => {
 			targetId: "footed-3",
 		});
 		expect(layOut(footedDoc)).toBe(
-			'laid out "footed-1", "footed-2", "footed-3", re-anchoring "connector-2"; left to the default route: "connector-1" (no way around the shapes between)',
+			'laid out "footed-1", "footed-2", "footed-3", re-anchoring "connector-2"; left to the default route: "connector-1" (no way around the shapes between, or too many connectors to route them all)',
 		);
 	});
 

@@ -365,8 +365,8 @@ const layOutGraph = (
 		writtenIds.push(id);
 	}
 
-	// A self loop, or a line the layout found no way for, keeps its ends; its stored
-	// corners belong to where the owners were.
+	// A self loop, or a line the layout gave no route, keeps its ends; its stored corners
+	// belong to where the owners were.
 	for (const connectorId of laidOut.unroutedEdgeIds) {
 		const connector = srcObjects[connectorId];
 		if (isConnectorState(connector)) {

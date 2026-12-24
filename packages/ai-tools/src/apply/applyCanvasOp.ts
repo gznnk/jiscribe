@@ -538,24 +538,24 @@ const applyDocChange = (
 			const {
 				nodeIds,
 				connectorIds,
-				unroutableConnectorIds,
+				unroutedConnectorIds,
 				restackedConnectorIds,
 			} = docOps.layoutObjects(draftDoc, ids, params);
 			const hasNoConnector =
-				connectorIds.length === 0 && unroutableConnectorIds.length === 0;
+				connectorIds.length === 0 && unroutedConnectorIds.length === 0;
 			const reanchored =
 				connectorIds.length === 0
 					? ""
 					: `, re-anchoring ${quoteIds(connectorIds)}`;
-			const unroutable =
-				unroutableConnectorIds.length === 0
+			const unrouted =
+				unroutedConnectorIds.length === 0
 					? ""
-					: `; left to the default route: ${quoteIds(unroutableConnectorIds)} (${KEPT_CONNECTOR_REASON_TEXTS.unroutable})`;
+					: `; left to the default route: ${quoteIds(unroutedConnectorIds)} (${KEPT_CONNECTOR_REASON_TEXTS.unroutable}, or too many connectors to route them all)`;
 			const restacked =
 				restackedConnectorIds.length === 0
 					? ""
 					: `; sent ${quoteIds(restackedConnectorIds)} back to just beneath the shape whose caption each runs under`;
-			return `laid out ${quoteIds(nodeIds)}${hasNoConnector ? " (no connectors between them)" : ""}${reanchored}${unroutable}${restacked}`;
+			return `laid out ${quoteIds(nodeIds)}${hasNoConnector ? " (no connectors between them)" : ""}${reanchored}${unrouted}${restacked}`;
 		}
 		case "routeConnectors": {
 			const { connectorIds, keptConnectorIdsByReason, restackedConnectorIds } =

@@ -50,7 +50,7 @@ describe("layoutObjects", () => {
 			nodeIds: ["rect-1", "rect-2", "rect-3"],
 			containerIds: [],
 			connectorIds: ["connector-1", "connector-2"],
-			unroutableConnectorIds: [],
+			unroutedConnectorIds: [],
 			restackedConnectorIds: [],
 		});
 		expect(readObject(doc, "rect-1")).toMatchObject({ x: 40, y: 20 });
