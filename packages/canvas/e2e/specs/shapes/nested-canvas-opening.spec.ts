@@ -211,7 +211,9 @@ test.describe("opening a nested canvas", () => {
 			);
 			// Each layer blended rounds once, and the two screens stack them differently.
 			for (const [channel, value] of groundOpened.entries()) {
-				expect(Math.abs(value - groundInFrame[channel]!)).toBeLessThanOrEqual(2);
+				expect(Math.abs(value - groundInFrame[channel]!)).toBeLessThanOrEqual(
+					2,
+				);
 			}
 			await leaveButton(canvas).click();
 			await expect(openedScreen(canvas)).toHaveCount(0);
