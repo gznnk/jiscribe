@@ -31,6 +31,7 @@ import type { CanvasRegistries } from "../../registries/CanvasRegistries";
 import { createCanvasRegistries } from "../../registries/createCanvasRegistries";
 import { materializeObjects } from "../../utils/cowObjects";
 import { moveSelection } from "../../utils/move/moveSelection";
+import { MAX_PAST_ENTRIES } from "../recordHistoryIfNeeded";
 import {
 	createDocSnapshotFromState,
 	dropDocCache,
@@ -38,9 +39,6 @@ import {
 } from "../resolveDocSnapshot";
 
 offerTextMeasurement(createEstimateTextMeasurement());
-
-/** Entry count `recordHistoryIfNeeded` caps `past` at. */
-const HISTORY_DEPTH = 50;
 
 /** Object counts to report, from a small diagram to a large one. */
 const OBJECT_COUNTS = [200, 1000, 5000];
@@ -126,7 +124,7 @@ const commitMove = (
 type Mode = "lazy" | "resolved";
 
 /**
- * Builds `HISTORY_DEPTH` entries the way `recordHistoryIfNeeded` does, one
+ * Builds `MAX_PAST_ENTRIES` entries the way `recordHistoryIfNeeded` does, one
  * move per commit, and returns everything the canvas would still be holding
  * afterwards.
  */
@@ -148,7 +146,7 @@ const buildHistory = (
 	let present = createDocSnapshotFromState(live);
 	const past: DocSnapshot[] = [];
 
-	for (let commit = 0; commit < HISTORY_DEPTH; commit++) {
+	for (let commit = 0; commit < MAX_PAST_ENTRIES; commit++) {
 		past.push(dropDocCache(present));
 		live = commitMove(live, commit, registries.objectBehavior, movedObjects);
 		present = createDocSnapshotFromState(live);
@@ -159,7 +157,7 @@ const buildHistory = (
 		}
 	}
 
-	return { past: past.slice(-HISTORY_DEPTH), present, live };
+	return { past: past.slice(-MAX_PAST_ENTRIES), present, live };
 };
 
 const measure = (
@@ -174,7 +172,7 @@ const measure = (
 	gc();
 	const after = heapUsed();
 	// Keep the history reachable across the measurement.
-	if (held.past.length !== HISTORY_DEPTH) {
+	if (held.past.length !== MAX_PAST_ENTRIES) {
 		throw new Error("history depth mismatch");
 	}
 	return after - before;
@@ -202,7 +200,7 @@ const prepareRun = (
 };
 
 const main = (): void => {
-	console.log(`history depth ${HISTORY_DEPTH}, one move per commit\n`);
+	console.log(`history depth ${MAX_PAST_ENTRIES}, one move per commit\n`);
 	console.log(
 		"objects | moved | mode     | history heap | per entry | doc build",
 	);
@@ -234,7 +232,7 @@ const main = (): void => {
 					`${String(count).padStart(7)} | ${movedObjects.padEnd(5)} | ${mode.padEnd(
 						8,
 					)} | ${formatMb(bytes).padStart(12)} | ${formatKb(
-						bytes / HISTORY_DEPTH,
+						bytes / MAX_PAST_ENTRIES,
 					).padStart(9)} | ${`${elapsed.toFixed(0)} ms`.padStart(9)}`,
 				);
 			}
