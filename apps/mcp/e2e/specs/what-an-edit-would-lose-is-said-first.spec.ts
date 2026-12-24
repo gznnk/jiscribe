@@ -1,5 +1,7 @@
+import { access, readFile, rm } from "node:fs/promises";
+
 import { selectors } from "@jiscribe/canvas/testing";
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 
 import type { CanvasFileContent } from "../../src/__tests__/tempCanvasWorkspace";
 import {
@@ -10,13 +12,19 @@ import { SINGLE_RECT, singleRectDoc } from "../support/canvasDocs";
 import {
 	expect,
 	expectFileOnDisplay,
+	expectNoFileState,
 	expectNoViewerError,
+	fileStateNotice,
 	lossyContentNotice,
+	SAVE_FAILED_PREFIX,
 	selectObject,
 	test,
 	warningNotice,
 } from "../support/fixtures";
-import { holdNextWriteAnswer } from "../support/heldWriteAnswer";
+import {
+	holdNextWriteAnswer,
+	type HeldWriteAnswer,
+} from "../support/heldWriteAnswer";
 import { installNoticeLog, readNoticeLog } from "../support/noticeLog";
 
 /** One large nudge, which the canvas moves the selection by */
@@ -31,11 +39,14 @@ const PAST_ECHO_MS = 1_000;
 /** Past the first retry of a write that failed (SAVE_RETRY_BASE_DELAY_MS, 1 s) */
 const PAST_RETRY_MS = 2_000;
 
+/**
+ * How long a write still owed is given to go out once it is no longer cut off: longer
+ * than the retry backoff tops out at (SAVE_RETRY_MAX_DELAY_MS, 10 s)
+ */
+const RESENT_WITHIN_MS = 15_000;
+
 /** Long enough for the page to have acted on an answer or a frame it was given */
 const PAST_REACTION_MS = 500;
-
-/** The start of what is said of a write that did not land (src/viewer/useDocSync.ts) */
-const SAVE_FAILED_PREFIX = "保存に失敗しました";
 
 // What src/viewer/lossyContent.ts says, spelled out: it is the wording under test
 const lossyMessage = (count: number): string =>
@@ -95,6 +106,64 @@ async function rectBox(page: Page): Promise<{ x: number }> {
 }
 
 const isWriteUrl = (url: URL): boolean => url.pathname === FILE_API_PATHNAME;
+
+/** The frames that tell the page of a newer file, held back */
+type HeldFrames = {
+	/** Lets the page have them, and those that follow */
+	release: () => void;
+	/** Drops them, and lets those that follow through, as a connection back does */
+	drop: () => void;
+	/** Sends the frame the file was opened with once more, as one back early does */
+	sendOpenCanvasAgain: () => void;
+};
+
+/**
+ * Holds back the frames that tell the page of a newer file, as a connection lost with
+ * the answer to a write does until it is back.
+ *
+ * @param page The viewer page, before it is navigated
+ */
+async function holdDocChangedFrames(page: Page): Promise<HeldFrames> {
+	const heldMessages: (string | Buffer)[] = [];
+	let isHolding = true;
+	let openCanvasMessage: string | Buffer | null = null;
+	let sendToPage = (_message: string | Buffer): void => {};
+	await page.routeWebSocket(/\/ws\b/, (socketRoute) => {
+		const server = socketRoute.connectToServer();
+		sendToPage = (message) => {
+			socketRoute.send(message);
+		};
+		server.onMessage((message) => {
+			const frame = JSON.parse(String(message)) as { type: string };
+			if (isHolding && frame.type === "docChanged") {
+				heldMessages.push(message);
+				return;
+			}
+			if (frame.type === "openCanvas") {
+				openCanvasMessage = message;
+			}
+			socketRoute.send(message);
+		});
+	});
+	return {
+		release: () => {
+			isHolding = false;
+			for (const message of heldMessages.splice(0)) {
+				sendToPage(message);
+			}
+		},
+		drop: () => {
+			isHolding = false;
+			heldMessages.length = 0;
+		},
+		sendOpenCanvasAgain: () => {
+			if (openCanvasMessage === null) {
+				throw new Error("no file has been opened in this page yet");
+			}
+			sendToPage(openCanvasMessage);
+		},
+	};
+}
 
 test("says what an edit would lose, and that it is lost once the edit is saved", async ({
 	page,
@@ -229,26 +298,7 @@ test("puts it down to the save when the file is seen to hold the write only afte
 		"drawing.jis.json",
 		lossyDoc(["zzUnknown"]),
 	);
-	let releaseFrames = (): void => {};
-	await page.routeWebSocket(/\/ws\b/, (socketRoute) => {
-		const server = socketRoute.connectToServer();
-		const heldMessages: (string | Buffer)[] = [];
-		let isHolding = true;
-		releaseFrames = () => {
-			isHolding = false;
-			for (const message of heldMessages.splice(0)) {
-				socketRoute.send(message);
-			}
-		};
-		server.onMessage((message) => {
-			const frame = JSON.parse(String(message)) as { type: string };
-			if (isHolding && frame.type === "docChanged") {
-				heldMessages.push(message);
-			} else {
-				socketRoute.send(message);
-			}
-		});
-	});
+	const heldFrames = await holdDocChangedFrames(page);
 	await openInViewer(filePath);
 	await expect(lossyContentNotice(page)).toHaveCount(1);
 	const answeredStatuses: number[] = [];
@@ -265,13 +315,307 @@ test("puts it down to the save when the file is seen to hold the write only afte
 	heldAnswer.lose();
 	// Sent again, it is refused: the file has moved on, by the write itself
 	await expect.poll(() => answeredStatuses).toEqual([REVISION_MISMATCH_STATUS]);
-	releaseFrames();
+	heldFrames.release();
 
 	await expect(warningNotice(page)).toHaveText(
 		lostMessage("drawing.jis.json", 1),
 	);
 	await expect(lossyContentNotice(page)).toHaveCount(0);
 	expect((await readNoticeLog(page)).join("\n")).not.toContain(GONE_MESSAGE);
+});
+
+// Taken back before the page knows whether the write landed, the edit is still in the
+// file if it did.
+for (const { outcome, withholdAnswer } of [
+	{
+		outcome: "is lost",
+		withholdAnswer: (heldAnswer: HeldWriteAnswer) => {
+			heldAnswer.lose();
+		},
+	},
+	{
+		outcome: "cannot be read",
+		withholdAnswer: (heldAnswer: HeldWriteAnswer) => {
+			heldAnswer.answerWithoutBody();
+		},
+	},
+]) {
+	test(`saves an edit taken back before the file is seen to hold the write, whose answer ${outcome}`, async ({
+		page,
+		canvas,
+		workspace,
+		openInViewer,
+	}) => {
+		await installNoticeLog(page, HOST_NOTICE_SELECTOR);
+		const filePath = await workspace.writeDoc(
+			"drawing.jis.json",
+			lossyDoc(["zzUnknown"]),
+		);
+		const heldFrames = await holdDocChangedFrames(page);
+		await openInViewer(filePath);
+		await expect(lossyContentNotice(page)).toHaveCount(1);
+		const heldAnswer = await holdNextWriteAnswer(page);
+		await selectObject(canvas, SINGLE_RECT.id);
+		await canvas.nudge("right", { large: true });
+		await heldAnswer.written;
+		withholdAnswer(heldAnswer);
+		await expect(fileStateNotice(page)).toContainText(SAVE_FAILED_PREFIX);
+
+		await page.keyboard.press("Control+z");
+		// Not answered as a save that is taken care of
+		await page.keyboard.press("Control+s");
+		await page.waitForTimeout(PAST_REACTION_MS);
+		expect(await page.getByRole("status").count()).toBe(0);
+		expect((await workspace.readDoc(filePath)).root[0].x).toBe(
+			SINGLE_RECT.x + NUDGE_STEP,
+		);
+		const undoneX = (await rectBox(page)).x;
+		heldFrames.release();
+
+		await expect
+			.poll(async () => (await workspace.readDoc(filePath)).root[0].x)
+			.toBe(SINGLE_RECT.x);
+		await expectRectDrawnMovedBy(page, undoneX, 0);
+		await expect(lossyContentNotice(page)).toHaveCount(0);
+		const saidOfContent = (await readNoticeLog(page))
+			.slice(1)
+			.filter((text) => !text.includes(SAVE_FAILED_PREFIX));
+		expect(saidOfContent).toEqual([lostMessage("drawing.jis.json", 1)]);
+	});
+}
+
+// Merged as somebody else's file, the write would win over the edit made on top of it.
+test("saves a further edit of the same shape once the file is seen to hold the write before it", async ({
+	page,
+	canvas,
+	workspace,
+	openInViewer,
+}) => {
+	await installNoticeLog(page, HOST_NOTICE_SELECTOR);
+	const filePath = await workspace.writeDoc(
+		"drawing.jis.json",
+		singleRectDoc(),
+	);
+	const heldFrames = await holdDocChangedFrames(page);
+	await openInViewer(filePath);
+	const heldAnswer = await holdNextWriteAnswer(page);
+	await selectObject(canvas, SINGLE_RECT.id);
+	await canvas.nudge("right", { large: true });
+	await heldAnswer.written;
+	heldAnswer.lose();
+	await expect(fileStateNotice(page)).toContainText(SAVE_FAILED_PREFIX);
+	await canvas.nudge("right", { large: true });
+	// Past the save debounce, so that the further edit has been sent and refused
+	await page.waitForTimeout(PAST_ECHO_MS);
+	heldFrames.release();
+
+	await expect
+		.poll(async () => (await workspace.readDoc(filePath)).root[0].x)
+		.toBe(SINGLE_RECT.x + 2 * NUDGE_STEP);
+	await expectNoFileState(page);
+	const otherNotices = (await readNoticeLog(page)).filter(
+		(text) => !text.includes(SAVE_FAILED_PREFIX),
+	);
+	expect(otherNotices).toEqual([]);
+});
+
+// What a connection back brings is the newest text alone, here with a tool's edit made
+// on top of the write.
+test("keeps an edit taken back when a tool has edited the file on top of its write", async ({
+	page,
+	canvas,
+	mcp,
+	workspace,
+	openInViewer,
+}) => {
+	await installNoticeLog(page, HOST_NOTICE_SELECTOR);
+	const filePath = await workspace.writeDoc(
+		"drawing.jis.json",
+		lossyDoc(["zzUnknown"]),
+	);
+	const heldFrames = await holdDocChangedFrames(page);
+	await openInViewer(filePath);
+	await expect(lossyContentNotice(page)).toHaveCount(1);
+	let isCutOff = true;
+	await page.route(isWriteUrl, async (route) => {
+		if (route.request().method() === "PUT" && isCutOff) {
+			await route.abort();
+			return;
+		}
+		await route.continue();
+	});
+	const heldAnswer = await holdNextWriteAnswer(page);
+	await selectObject(canvas, SINGLE_RECT.id);
+	await canvas.nudge("right", { large: true });
+	await heldAnswer.written;
+	heldAnswer.lose();
+	await expect(fileStateNotice(page)).toContainText(SAVE_FAILED_PREFIX);
+	await page.keyboard.press("Control+z");
+	// Past the save debounce, so that the undo has been sent and cut off too
+	await page.waitForTimeout(PAST_ECHO_MS);
+
+	heldFrames.drop();
+	const added = await mcp.callTool("add_objects", {
+		path: filePath,
+		objects: [
+			{
+				type: "rect",
+				x: 480,
+				y: 40,
+				width: 120,
+				height: 80,
+				text: "from the AI",
+			},
+		],
+	});
+	expect(added.isError).toBe(false);
+	await expect(page.getByText("from the AI").first()).toBeVisible();
+	isCutOff = false;
+
+	await expect
+		.poll(async () => (await workspace.readDoc(filePath)).root, {
+			timeout: RESENT_WITHIN_MS,
+		})
+		.toMatchObject([{ x: SINGLE_RECT.x }, { text: "from the AI" }]);
+	const saidOfContent = (await readNoticeLog(page))
+		.slice(1)
+		.filter((text) => !text.includes(SAVE_FAILED_PREFIX));
+	expect(saidOfContent).toEqual([lostMessage("drawing.jis.json", 1)]);
+});
+
+// The host may still be at the write (an image to draw, a tool holding the file) as the
+// connection is back, and then sends the text from before it.
+test("keeps an edit taken back when its write lands only after the connection is back", async ({
+	page,
+	canvas,
+	workspace,
+	openInViewer,
+}) => {
+	const filePath = await workspace.writeDoc(
+		"drawing.jis.json",
+		singleRectDoc(),
+	);
+	const heldFrames = await holdDocChangedFrames(page);
+	await openInViewer(filePath);
+	const sentWrites: Request[] = [];
+	let isBack = false;
+	let hasFirstLanded = false;
+	await page.route(isWriteUrl, async (route) => {
+		if (route.request().method() !== "PUT") {
+			await route.continue();
+			return;
+		}
+		sentWrites.push(route.request());
+		if (!isBack) {
+			await route.abort();
+			return;
+		}
+		if (!hasFirstLanded) {
+			const response = await page.request.fetch(sentWrites[0]);
+			hasFirstLanded = response.ok();
+		}
+		await route.continue();
+	});
+	await selectObject(canvas, SINGLE_RECT.id);
+	await canvas.nudge("right", { large: true });
+	await expect(fileStateNotice(page)).toContainText(SAVE_FAILED_PREFIX);
+	await page.keyboard.press("Control+z");
+	// Past the save debounce, so that the undo has been sent and cut off too
+	await page.waitForTimeout(PAST_ECHO_MS);
+
+	isBack = true;
+	heldFrames.sendOpenCanvasAgain();
+	heldFrames.release();
+
+	await expect
+		.poll(() => hasFirstLanded, { timeout: RESENT_WITHIN_MS })
+		.toBe(true);
+	await expect
+		.poll(async () => (await workspace.readDoc(filePath)).root[0].x)
+		.toBe(SINGLE_RECT.x);
+	await expectNoViewerError(page);
+});
+
+test("does not put back a file deleted before the edit is taken back", async ({
+	page,
+	canvas,
+	workspace,
+	openInViewer,
+}) => {
+	const filePath = await workspace.writeDoc(
+		"drawing.jis.json",
+		singleRectDoc(),
+	);
+	await openInViewer(filePath);
+	let isCutOff = true;
+	const answeredStatuses: number[] = [];
+	page.on("response", (response) => {
+		if (response.request().method() === "PUT") {
+			answeredStatuses.push(response.status());
+		}
+	});
+	await page.route(isWriteUrl, async (route) => {
+		if (route.request().method() === "PUT" && isCutOff) {
+			await route.abort();
+			return;
+		}
+		await route.continue();
+	});
+	await selectObject(canvas, SINGLE_RECT.id);
+	await canvas.nudge("right", { large: true });
+	await expect(fileStateNotice(page)).toContainText(SAVE_FAILED_PREFIX);
+	await page.keyboard.press("Control+z");
+	await page.waitForTimeout(PAST_ECHO_MS);
+	await rm(filePath);
+	await expect(fileStateNotice(page)).toContainText("drawing.jis.json");
+
+	isCutOff = false;
+	await expect
+		.poll(() => answeredStatuses, { timeout: RESENT_WITHIN_MS })
+		.toEqual([200]);
+	await page.waitForTimeout(PAST_REACTION_MS);
+
+	await expect(access(filePath)).rejects.toThrow();
+	// Still said to be gone, the undo having written nothing
+	await expect(fileStateNotice(page)).toContainText("drawing.jis.json");
+});
+
+test("leaves the file as it was once an edit whose write never reached it is taken back", async ({
+	page,
+	canvas,
+	workspace,
+	openInViewer,
+}) => {
+	await installNoticeLog(page, HOST_NOTICE_SELECTOR);
+	// On one line, as the page would not write it
+	const originalText = JSON.stringify(lossyDoc(["zzUnknown"]));
+	const filePath = await workspace.writeText("drawing.jis.json", originalText);
+	await openInViewer(filePath);
+	await expect(lossyContentNotice(page)).toHaveCount(1);
+	let isCutOff = true;
+	await page.route(isWriteUrl, async (route) => {
+		if (route.request().method() === "PUT" && isCutOff) {
+			await route.abort();
+			return;
+		}
+		await route.continue();
+	});
+	await selectObject(canvas, SINGLE_RECT.id);
+	await canvas.nudge("right", { large: true });
+	await expect(fileStateNotice(page)).toContainText(SAVE_FAILED_PREFIX);
+
+	await page.keyboard.press("Control+z");
+	isCutOff = false;
+	await page.waitForTimeout(PAST_RETRY_MS);
+	await expectNoFileState(page);
+
+	await page.keyboard.press("Control+s");
+	await expect(page.getByRole("status")).toHaveText("変更は自動で保存されます");
+	expect(await readFile(filePath, "utf8")).toBe(originalText);
+	await expect(lossyContentNotice(page)).toHaveCount(1);
+	expect((await readNoticeLog(page)).join("\n")).not.toContain(
+		lostMessage("drawing.jis.json", 1),
+	);
 });
 
 test("keeps what a newer file has when it comes ahead of the answer to a write", async ({

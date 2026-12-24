@@ -8,6 +8,7 @@ import {
 	expectNoFileState,
 	expectNoViewerError,
 	fileStateNotice,
+	SAVE_FAILED_PREFIX,
 	selectObject,
 	test,
 	warningNotice,
@@ -16,13 +17,6 @@ import { holdNextWriteAnswer } from "../support/heldWriteAnswer";
 
 /** One large nudge, which the canvas moves the selection by */
 const NUDGE_STEP = 10;
-
-/**
- * The start of what the viewer says of a write that did not reach the host
- * (src/viewer/useDocSync.ts). Repeated here rather than imported, since it belongs
- * to the module the page is built from
- */
-const SAVE_FAILED_PREFIX = "保存に失敗しました";
 
 /**
  * What the viewer's notice says when a newer file changed the object an edit it

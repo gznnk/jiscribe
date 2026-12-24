@@ -9,15 +9,12 @@ import {
 	expect,
 	expectNoViewerError,
 	fileStateNotice,
+	SAVE_FAILED_PREFIX,
 	selectObject,
 	test,
 } from "../support/fixtures";
 
-/**
- * The starts of what the viewer says of a write that did not land and of a file that
- * cannot be parsed (src/viewer/useDocSync.ts)
- */
-const SAVE_FAILED_PREFIX = "保存に失敗しました";
+/** The start of what is said of a file that cannot be parsed (src/viewer/useDocSync.ts) */
 const BROKEN_FILE_PREFIX = "ファイルが壊れています";
 
 test("lists what the parser found under the notice of a broken file", async ({

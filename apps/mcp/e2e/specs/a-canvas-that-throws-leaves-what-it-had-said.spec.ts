@@ -10,6 +10,7 @@ import {
 	expect,
 	fileStateNotice,
 	LOST_EDITS_NOTICE_DURATION_MS,
+	SAVE_FAILED_PREFIX,
 	selectObject,
 	test,
 } from "../support/fixtures";
@@ -102,7 +103,7 @@ test("goes on saying what is wrong once the canvas has thrown", async ({
 	await breakNextNotice(page);
 	await canvas.nudge("right", { large: true });
 	await expect(canvasFailureBar(page)).toHaveText(
-		new RegExp(`^${FAILURE_LINE}\n保存に失敗しました。[^\n]*$`),
+		new RegExp(`^${FAILURE_LINE}\n${SAVE_FAILED_PREFIX}。[^\n]*$`),
 	);
 
 	// The file of the failed write is left, and the edit with it: a warning that has

@@ -107,17 +107,30 @@ export type SaveFileResult =
 	 */
 	| { kind: "conflict" }
 	/**
-	 * Nothing was written, and nothing for this document ever will be: the host has
-	 * moved on to another file, or is another host than the one the doc came from
-	 * (a switch to another directory restarts it). Not to be sent again
+	 * Nothing was written, and nothing for this document will be while the host is on
+	 * another file, or is another host than the one the doc came from (a switch to
+	 * another directory restarts it). Not to be sent again on a backoff: only the
+	 * document coming back on display lets a write through
 	 */
 	| { kind: "document-gone" }
-	/**
-	 * Nothing was written, for a reason the message gives. Transient when the same
-	 * write may go through if sent again unchanged: the host could not be reached, or
-	 * failed on its side (see {@link isTransientWriteStatus})
-	 */
-	| { kind: "failed"; message: string; isTransient: boolean };
+	/** The write did not go through, or is not known to have */
+	| {
+			kind: "failed";
+			/** Why, as the host or the browser put it */
+			message: string;
+			/**
+			 * Whether the same write may go through if sent again unchanged: the host
+			 * could not be reached, or failed on its side (see
+			 * {@link isTransientWriteStatus})
+			 */
+			isTransient: boolean;
+			/**
+			 * Whether the file may hold the text all the same. False once the host has
+			 * answered that it failed; true when no answer came back, which leaves open
+			 * how far the write got
+			 */
+			mayHaveLanded: boolean;
+	  };
 
 /**
  * Whether a write the host answered with this status may go through if sent again
@@ -172,7 +185,7 @@ const readStringField = (value: unknown, field: string): string | null => {
  *   file had moved on (not to be retried), document-gone when the host no longer
  *   takes writes for the document at all, or the failure — the network error, or
  *   the error message the server returned for any other refusal — together with
- *   whether sending it again may help
+ *   whether sending it again may help and whether it may have landed all the same
  * @throws An Error when the host took the write but answered without a revision,
  *   which no host speaking this protocol does
  */
@@ -195,7 +208,12 @@ export async function saveFile(
 	} catch (error) {
 		// fetch rejects only when no answer came back at all: offline, the host gone
 		// or restarting, the request cut off
-		return { kind: "failed", message: String(error), isTransient: true };
+		return {
+			kind: "failed",
+			message: String(error),
+			isTransient: true,
+			mayHaveLanded: true,
+		};
 	}
 	const body = await readJsonBody(response);
 	if (response.ok) {
@@ -220,5 +238,6 @@ export async function saveFile(
 			readStringField(body, "error") ??
 			`${response.status} ${response.statusText}`,
 		isTransient: isTransientWriteStatus(response.status),
+		mayHaveLanded: false,
 	};
 }

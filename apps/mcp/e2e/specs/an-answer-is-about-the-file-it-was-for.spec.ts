@@ -5,6 +5,7 @@ import { SINGLE_RECT, singleRectDoc } from "../support/canvasDocs";
 import {
 	expect,
 	expectFileOnDisplay,
+	SAVE_FAILED_PREFIX,
 	selectObject,
 	test,
 	warningNotice,
@@ -71,6 +72,39 @@ test("an edit of the file on display is saved when the answer about the one befo
 		.toBe(SINGLE_RECT.x + 2 * NUDGE_STEP);
 	expect((await workspace.readDoc(firstPath)).root[0].x).toBe(
 		SINGLE_RECT.x + NUDGE_STEP,
+	);
+});
+
+test("a write that fails once the page is on the next file is not said to have failed there", async ({
+	page,
+	canvas,
+	mcp,
+	workspace,
+	openInViewer,
+}) => {
+	const firstPath = await workspace.writeDoc("a.jis.json", singleRectDoc());
+	const secondPath = await workspace.writeDoc("b.jis.json", singleRectDoc());
+	await installNoticeLog(page, selectors.notice({ source: "host" }));
+	await openInViewer(firstPath);
+	const heldAnswer = await holdNextWriteAnswer(page);
+	await selectObject(canvas, SINGLE_RECT.id);
+	await canvas.nudge("right", { large: true });
+	await heldAnswer.written;
+
+	await mcp.callTool("open_canvas", { path: secondPath });
+	await expectFileOnDisplay(page, "b.jis.json");
+	// An edit owed to this file, so that the late failure could be mistaken for its own
+	await selectObject(canvas, SINGLE_RECT.id);
+	await canvas.nudge("right", { large: true });
+	await page.waitForTimeout(PAST_REACTION_MS);
+	heldAnswer.lose();
+
+	await expect
+		.poll(async () => (await workspace.readDoc(secondPath)).root[0].x)
+		.toBe(SINGLE_RECT.x + NUDGE_STEP);
+	await page.waitForTimeout(PAST_REACTION_MS);
+	expect((await readNoticeLog(page)).join("\n")).not.toContain(
+		SAVE_FAILED_PREFIX,
 	);
 });
 

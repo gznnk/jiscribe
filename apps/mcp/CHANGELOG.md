@@ -157,14 +157,19 @@ covers that.
   the meantime could be created again. Nor does it write once every edit has been
   undone, which did the same to such files.
 - **A save whose answer alone was lost is not reported as failed once the viewer
-  has seen the file hold it.** It said the save had failed and sent it again. An
-  edit undone in the meantime is now saved too, where the file kept the edit.
+  has seen the file hold it.** It said the save had failed and sent it again.
+- **An edit undone after a save whose answer was lost is undone in the file too.**
+  The save may have landed, and the file then kept the edit, which came back on
+  screen without a word. A further edit of the same shape, which the file's
+  version won over, is now saved on top. Where another writer has changed the
+  shape since, the file's version still wins and the viewer says so.
 - **An edit refused because another file was open is saved once its own file is
   back on display.** It stayed on screen and out of the file until the next edit
   or Ctrl+S.
 - **A failed save is no longer reported once the edit is undone.** With the
   drawing back to what the file holds there is nothing left to save, but the
-  notice stayed up.
+  notice stayed up. After a save that got no answer it goes once the server has
+  been reached again, since until then the file may hold the edit.
 - **The viewer goes on saying what is wrong with the file once the canvas has
   failed to draw.** The bar shown in its place named that failure alone, so a
   broken file or a failed save went unsaid from then on. The bar now lists them

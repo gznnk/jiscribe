@@ -189,12 +189,23 @@ they hold.
   or a closing window lost the content. What an edit would lose is
   `collectLossyContent` of the parse, said in a notice (`lossyContent.ts`). It
   counts as lost only once the file is known to hold a text this page wrote: on
-  the write's answer, if no newer file came ahead of it, or on an echo equal to
-  the doc drawn. A write that fails after a frame has settled the edits is only
-  an answer lost on the way, and is neither said to have failed nor sent again;
-  one that fails before any frame may have landed, so a newer file without the
-  content is then put down to it. An edit taken back is nothing owed either, told
-  by the docs (`isSameJsonValue`), not the texts, for the same reason.
+  the write's answer, if no newer file came ahead of it, or on a frame holding
+  that text. A write that fails after a frame has settled the edits is only
+  an answer lost on the way, and is neither said to have failed nor sent again.
+  An edit taken back is nothing owed either, told by the docs
+  (`isSameJsonValue`), not the texts, for the same reason.
+- **A write that got no answer may be in the file** (`unansweredWrites` in
+  `unsavedEdits.ts`; a refusal the host did answer wrote nothing and is not
+  one). Until a frame or an answer says what the file holds, an edit taken back
+  is still owed: what is sent then is the text from before the write, under its
+  own revision. The host writes nothing for a text the revision names
+  (`writeOpenFile`), or it would put back a file deleted meanwhile and draw an
+  image over; it answers whether the file still holds that text. A frame holding
+  one of those writes makes it the synced text, and the undo is written on top;
+  one holding the text from before them leaves them open, since the host may
+  still be at one. Any other newer file is merged from the last of them when the
+  edit is taken back (`pickMergeBaseText`), and content of the parser's dropping
+  that it comes without is put down to them.
 - **An edit refused because the host is on another file stays owed**
   (`isLossSaid`): the person has been told it is lost, but it is on screen until
   the next document is drawn, so the same file coming back saves it, and Ctrl+S

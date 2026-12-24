@@ -13,11 +13,16 @@ export type HeldWriteAnswer = {
 	answer: () => void;
 	/** Cuts the request off, so that the page never learns of the answer */
 	lose: () => void;
+	/** Lets the page have the answer without its body, as one cut off half way leaves it */
+	answerWithoutBody: () => void;
 };
+
+/** What the page is let have of the answer */
+type AnswerOutcome = "answered" | "bodyless" | "lost";
 
 /**
  * Lets the page's next write through to the host and holds its answer back. The
- * writes after that one go through untouched.
+ * writes after that one go to whatever was routed before, or through untouched.
  *
  * @param page The viewer page, with the file already open
  */
@@ -28,35 +33,43 @@ export async function holdNextWriteAnswer(
 	const written = new Promise<string>((resolve) => {
 		resolveWritten = resolve;
 	});
-	let resolveIsAnswered = (_isAnswered: boolean): void => {};
-	const isAnswered = new Promise<boolean>((resolve) => {
-		resolveIsAnswered = resolve;
+	let resolveOutcome = (_outcome: AnswerOutcome): void => {};
+	const outcome = new Promise<AnswerOutcome>((resolve) => {
+		resolveOutcome = resolve;
 	});
 	let isHolding = true;
 	await page.route(
 		(url) => url.pathname === FILE_API_PATHNAME,
 		async (route) => {
 			if (route.request().method() !== "PUT" || !isHolding) {
-				await route.continue();
+				await route.fallback();
 				return;
 			}
 			isHolding = false;
 			const response = await route.fetch();
 			resolveWritten(route.request().postData() ?? "");
-			if (await isAnswered) {
-				await route.fulfill({ response });
-			} else {
-				await route.abort();
+			switch (await outcome) {
+				case "answered":
+					await route.fulfill({ response });
+					return;
+				case "bodyless":
+					await route.fulfill({ response, body: "" });
+					return;
+				case "lost":
+					await route.abort();
 			}
 		},
 	);
 	return {
 		written,
 		answer: () => {
-			resolveIsAnswered(true);
+			resolveOutcome("answered");
 		},
 		lose: () => {
-			resolveIsAnswered(false);
+			resolveOutcome("lost");
+		},
+		answerWithoutBody: () => {
+			resolveOutcome("bodyless");
 		},
 	};
 }

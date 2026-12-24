@@ -96,6 +96,13 @@ export function canvasFailureBar(page: Page): Locator {
 }
 
 /**
+ * The start of what the viewer says of a write that did not land
+ * (src/viewer/useDocSync.ts). Spelled out rather than imported, since it belongs to
+ * the module the page is built from
+ */
+export const SAVE_FAILED_PREFIX = "保存に失敗しました";
+
+/**
  * The notice of what is wrong with the file on display (a broken or missing file, a
  * write that failed), which stays up until it is resolved.
  *
