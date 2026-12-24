@@ -34,6 +34,7 @@ import {
 	DEFAULT_TOOLBAR_SIDEBARS_SECTION,
 	DEFAULT_TOOLBAR_VIEW_SECTION,
 	extractCanvasSourceFromPng,
+	lightCanvasTheme,
 } from "../../src";
 import "./harness.css";
 
@@ -99,8 +100,8 @@ type HarnessAppProps = {
  * empty one, ?libraryOpen keeps it but mounts expanded with
  * the shape library alone open, and
  * ?defaultToolbar keeps it but gives the canvas its default top bar instead of
- * the page's, and ?viewOnly mounts it with the `viewOnly` prop set. The query
- * switches combine.
+ * the page's, ?lightTheme keeps it but draws the canvas in the light preset, and
+ * ?viewOnly mounts it with the `viewOnly` prop set. The query switches combine.
  * Restoring a dropped jiscribe export PNG (with .jis in its iTXt) is a
  * contract scenario/image-export-roundtrip depends on, so the harness provides it too.
  */
@@ -246,7 +247,7 @@ function HarnessApp({
 			<Canvas
 				ref={canvasHandleRef}
 				doc={loadedDoc}
-				theme={darkCanvasTheme}
+				theme={query.has("lightTheme") ? lightCanvasTheme : darkCanvasTheme}
 				initialConfig={initialConfig}
 				resolveImage={resolveImage}
 				onOpenReference={handleOpenReference}

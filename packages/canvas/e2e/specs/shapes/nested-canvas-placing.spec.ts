@@ -24,9 +24,6 @@ const openFrame = async (canvas: CanvasDriver): Promise<void> => {
 	await expect(openedScreen(canvas)).toHaveCount(1);
 };
 
-/** The page's color, that of the harness's theme (darkCanvasTheme's canvasBg). */
-const PAGE_COLOR = "rgb(30, 30, 30)";
-
 /** WCAG contrast ratio of two opaque `rgb(r, g, b)` colors. */
 const contrastOf = (color: string, otherColor: string): number => {
 	const luminanceOf = (rgb: string): number => {
@@ -113,17 +110,25 @@ test.describe("placing a canvas object", () => {
 		expect(box!.y + box!.height / 2).toBeCloseTo(dropPoint.y, 0);
 	});
 
-	test("an empty frame's outline, all there is of it, can be seen on a dark page", async ({
-		canvas,
-	}) => {
-		const frameId = await canvas.drawShape("Canvas", FRAME_START, FRAME_END);
-		const outlineColor = await canvas
-			.objectById(frameId)
-			.locator('xpath=../*[@data-canvas-export="exclude"]')
-			.evaluate((outline) => getComputedStyle(outline).stroke);
-		// 3:1 is what WCAG asks of a graphic one has to make out.
-		expect(contrastOf(outlineColor, PAGE_COLOR)).toBeGreaterThan(3);
-	});
+	for (const [theme, search] of [
+		["dark", ""],
+		["light", "?lightTheme"],
+	] as const) {
+		test(`an empty frame's outline, all there is of it, can be seen on the ${theme} preset's page`, async ({
+			canvas,
+		}) => {
+			await canvas.goto(search);
+			const frameId = await canvas.drawShape("Canvas", FRAME_START, FRAME_END);
+			const outlineColor = await canvas
+				.objectById(frameId)
+				.locator('xpath=../*[@data-canvas-export="exclude"]')
+				.evaluate((outline) => getComputedStyle(outline).stroke);
+			// 3:1 is what WCAG asks of a graphic one has to make out.
+			expect(
+				contrastOf(outlineColor, await canvas.canvasSurfaceColor()),
+			).toBeGreaterThan(3);
+		});
+	}
 });
 
 test.describe("offering a canvas object", () => {

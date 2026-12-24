@@ -16,13 +16,13 @@ export const NestedCanvasDrawingGroup = styled.g`
 
 /**
  * The frame's thin outline, drawn on screen only (excluded from image export).
- * An empty frame shows nothing else, and its drag ghost is drawn at half
- * opacity, so the gray has to read on the page: `border` nearly matches a dark
- * one.
+ * An empty frame shows nothing else, so it takes the color of the secondary text,
+ * which a theme keeps readable on the page; `border` and `sliderTrack`, meant for a
+ * floating surface, may nearly match it.
  */
 export const NestedCanvasOutline = styled.rect`
 	fill: none;
-	stroke: ${theme.sliderTrack};
+	stroke: ${theme.foregroundMuted};
 	stroke-width: 1;
 	vector-effect: non-scaling-stroke;
 	pointer-events: none;
