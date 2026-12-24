@@ -1,7 +1,7 @@
 import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
-import { resolveDocSnapshot } from "../../history/resolveDocSnapshot";
+import { readCachedSnapshotDoc } from "../../history/readCachedSnapshotDoc";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import {
 	createInitialControllerState,
@@ -45,7 +45,7 @@ describe("createInitialControllerState", () => {
 		expect(state.history.future).toEqual([]);
 		// The initial present wraps the original doc verbatim (no round-trip conversion)
 		expect(
-			resolveDocSnapshot(state.history.present, registries.objectMapper),
+			readCachedSnapshotDoc(state.history.present, registries.objectMapper),
 		).toBe(docWithRect);
 	});
 

@@ -6,7 +6,7 @@ import type {
 import { createEstimateTextMeasurement } from "@jiscribe/doc";
 import * as fontkit from "fontkit";
 
-import { getFontFaceIndex } from "./fontFaceIndex";
+import { readCachedFontFaceIndex } from "./fontFaceIndex";
 import { parseFontStack } from "./fontSourcePackages";
 import { calcPunctuationTrimEm } from "./punctuationTrim";
 
@@ -21,7 +21,12 @@ export const FALLBACK_CHAR_WIDTH_RATIO = 0.6;
 
 const fontByPath = new Map<string, fontkit.Font | null>();
 
-const openFont = (filePath: string): fontkit.Font | null => {
+/**
+ * The font at a path, or null for a file that does not open as a single face.
+ * Opened once per path for the life of the process, a failure included, so a file
+ * replaced since goes unnoticed.
+ */
+const readCachedFont = (filePath: string): fontkit.Font | null => {
 	const cached = fontByPath.get(filePath);
 	if (cached !== undefined) {
 		return cached;
@@ -50,7 +55,7 @@ const findFileForCodePoint = (
 	codePoint: number,
 ): string | null => {
 	for (const family of families) {
-		const filePath = getFontFaceIndex(
+		const filePath = readCachedFontFaceIndex(
 			family,
 			fontWeight,
 			italic,
@@ -184,7 +189,7 @@ const measureWithFontStack = (
 		if (run === "") {
 			return;
 		}
-		const runFont = runFilePath === null ? null : openFont(runFilePath);
+		const runFont = runFilePath === null ? null : readCachedFont(runFilePath);
 		total +=
 			runFont === null
 				? [...run].length * FALLBACK_CHAR_WIDTH_RATIO * font.fontSize

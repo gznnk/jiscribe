@@ -27,7 +27,7 @@ const freezeRecursively = (value: unknown, seen: WeakSet<object>): void => {
  * An in-place mutation goes undetected and causes phantom history (#19), so freezing the
  * state handed to a test turns a violation into an immediate strict-mode TypeError.
  *
- * Everything under `history` is left unfrozen: resolveDocSnapshot updates DocSnapshot in
+ * Everything under `history` is left unfrozen: readCachedSnapshotDoc updates DocSnapshot in
  * place on purpose, as write-once memoization (see the invariant on DocSnapshot in CanvasTypes.ts).
  */
 export const deepFreezeState = (

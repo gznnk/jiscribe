@@ -26,7 +26,7 @@ Skip conditions:
 An external change usually touches a few objects, so the doc is not rebuilt whole.
 `canvasToStateReusing` (`states/canvas/CanvasMapper.ts`) makes the same walk as
 `canvasToState`, and compares each incoming object with the node of the same id in the
-present entry's doc (`resolveDocSnapshot`) as JSON, key order aside (`isSameJsonValue`).
+present entry's doc (`readCachedSnapshotDoc`) as JSON, key order aside (`isSameJsonValue`).
 The same walk answers the identical-content skip above.
 
 - **An object** keeps its live state when its node is equal, it sits under the same

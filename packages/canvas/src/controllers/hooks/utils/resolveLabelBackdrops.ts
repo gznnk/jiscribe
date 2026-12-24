@@ -1,54 +1,37 @@
-import {
-	BODY_TEXT_SLOT_ID,
-	hasLabelFill,
-	readTextMeasurementGeneration,
-	isEmptyRichText,
-	readTextSlotContent,
-} from "@jiscribe/doc";
 import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc";
 import {
-	calcAffineTransformedPoint,
 	calcInverseAffineTransformedPoint,
 	convertRectToBoundingBox,
 	degreesToRadians,
-	isFrame,
 	isPointInBoundingBox,
 } from "@jiscribe/geometry";
-import type {
-	BoundingBox,
-	Frame,
-	Point,
-	TransformedFrame,
-} from "@jiscribe/geometry";
+import type { BoundingBox, Point } from "@jiscribe/geometry";
 
+import { readCachedCaptionCenter } from "./readCachedCaptionCenter";
+import {
+	readCachedConnectorLabelCenter,
+	writeConnectorLabelCenterCache,
+} from "./readCachedConnectorLabelCenter";
 import { isTransparentColor } from "../../../foundation/color/isTransparentColor";
 import { isConnectorShiftedWithOwners } from "../../../rendering/layers/content/MovePreview";
 import type { MovePreview } from "../../../rendering/layers/content/MovePreview";
 import {
 	listConnectorDrawnLinePoints,
-	resolveConnectorPointsCached,
+	readCachedConnectorPoints,
 	resolveEndpointOwner,
 } from "../../../rendering/objects/connector/geometry/endpoints";
 import { resolveConnectorLabelAnchor } from "../../../rendering/objects/connector/geometry/label/connectorLabelLayout";
 import type { LabelBackdropLayer } from "../../../rendering/objects/LabelBackdropStoreContext";
 import type { ObjectLabelBackdropRegistry } from "../../../rendering/objects/registry/ObjectLabelBackdropRegistry";
-import type {
-	ObjectPartKindDefinition,
-	ObjectPartKindRegistry,
-} from "../../../rendering/objects/registry/ObjectPartKindRegistry";
-import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
-import { calcTextRegion } from "../../../rendering/objects/utils/calcTextRegion";
+import type { ObjectPartKindRegistry } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import { resolveAutoColor } from "../../../rendering/objects/utils/resolveAutoColor";
 import { isAutoLabelFill } from "../../../rendering/objects/utils/resolveLabelFill";
 import type { FillStyleState } from "../../../states/objects/base/FillStyleState";
-import type { LabelTextStyleState } from "../../../states/objects/base/LabelTextStyleState";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import type { TextStyleState } from "../../../states/objects/base/TextStyleState";
 import {
 	hasConnectorLabelText,
 	isConnectorState,
 	readConnectorLabel,
-	type ConnectorState,
 } from "../../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
 import { readTransformedFrame } from "../../../states/objects/utils/readTransformedFrame";
@@ -89,15 +72,6 @@ export type LabelBackdropDrag = {
 	visibleIds: ReadonlySet<string>;
 };
 
-/**
- * The center a connector's label was last given, per connector state, which a
- * drag leaves as it is: what an off-screen connector answers mid-drag. Keyed on
- * the connector alone, which holds because every pass outside a drag works each
- * center out again and overwrites it, and only an off-screen connector mid-drag
- * reads it.
- */
-const connectorCenterCache = new WeakMap<ConnectorState, Point>();
-
 /** One painted backdrop region met so far on the walk, in the form a label's center is tested against. */
 type PaintedRegion = {
 	fill: string;
@@ -132,82 +106,6 @@ type PaintedRegion = {
 const WORLD_BOX_SLACK = 1e-6;
 
 /**
- * A caption's center as last worked out for one object state, which never
- * changes: still the answer while the text measurement and the part kind
- * placing the caption are the ones it was worked out under.
- */
-type CaptionCenterEntry = {
-	measurementGeneration: number;
-	textSlotKind: ObjectPartKindDefinition | undefined;
-	/** In world coordinates; null for a caption with no text, which paints no box. */
-	center: Point | null;
-};
-
-const captionCenterCache = new WeakMap<ObjectState, CaptionCenterEntry>();
-
-/** The center of a caption's box in world coordinates, from the region its part kind places it in, carried through the owner's transform. */
-const calcCaptionCenter = (
-	captioned: ObjectState & Frame & TextStyleState,
-	frame: TransformedFrame,
-	textSlotKind: ObjectPartKindDefinition | undefined,
-): Point => {
-	const region = calcTextRegion(captioned, BODY_TEXT_SLOT_ID, textSlotKind);
-	return calcAffineTransformedPoint(
-		region.x + region.width / 2,
-		region.y + region.height / 2,
-		frame.scaleX,
-		frame.scaleY,
-		degreesToRadians(frame.rotation),
-		frame.cx,
-		frame.cy,
-	);
-};
-
-/**
- * Where the box's center of the caption of a `features.text: "label"` shape
- * with an `"auto"` background and some text lies, else null. Cached per object
- * state, so an object a pass did not change is not placed again.
- */
-const resolveCaptionCenter = (
-	obj: ObjectState,
-	registries: LabelBackdropRegistries,
-): Point | null => {
-	if (!hasLabelFill(obj.features?.text) || !isFrame(obj)) {
-		return null;
-	}
-	const captioned = obj as ObjectState &
-		Frame &
-		Partial<LabelTextStyleState> &
-		TextStyleState;
-	if (!isAutoLabelFill(captioned.labelFill)) {
-		return null;
-	}
-	const textSlotKind = registries.objectPartKind.get(
-		obj.type,
-		TEXT_SLOT_PART_KIND,
-	);
-	const measurementGeneration = readTextMeasurementGeneration();
-	const cached = captionCenterCache.get(obj);
-	if (
-		cached !== undefined &&
-		cached.measurementGeneration === measurementGeneration &&
-		cached.textSlotKind === textSlotKind
-	) {
-		return cached.center;
-	}
-	const bodySlot = captioned.text?.[BODY_TEXT_SLOT_ID];
-	const frame = readTransformedFrame(captioned);
-	const center =
-		frame === null ||
-		bodySlot === undefined ||
-		isEmptyRichText(readTextSlotContent(bodySlot.text))
-			? null
-			: calcCaptionCenter(captioned, frame, textSlotKind);
-	captionCenterCache.set(obj, { measurementGeneration, textSlotKind, center });
-	return center;
-};
-
-/**
  * Where the box's center of a connector's label lies — the anchor the box is
  * centered on — for an `"auto"` label on a resolvable path, else null. An empty
  * label counts only while it is open in the editor (`isLabelEdited`), whose box
@@ -232,7 +130,7 @@ const resolveConnectorLabelCenter = (
 		return null;
 	}
 	if (drag !== undefined && !drag.visibleIds.has(obj.id)) {
-		const lastCenter = connectorCenterCache.get(obj);
+		const lastCenter = readCachedConnectorLabelCenter(obj);
 		if (lastCenter !== undefined) {
 			approximation.isApproximate = true;
 			return lastCenter;
@@ -245,7 +143,7 @@ const resolveConnectorLabelCenter = (
 		movePreview !== undefined &&
 		isConnectorShiftedWithOwners(obj, movePreview, objects);
 	const ownerObjects = isShifted ? movePreview.startObjects : objects;
-	const resolved = resolveConnectorPointsCached(
+	const resolved = readCachedConnectorPoints(
 		obj,
 		resolveEndpointOwner(ownerObjects, obj.source),
 		resolveEndpointOwner(ownerObjects, obj.target),
@@ -270,7 +168,7 @@ const resolveConnectorLabelCenter = (
 	const center = isShifted
 		? { x: anchor.x + movePreview.delta.x, y: anchor.y + movePreview.delta.y }
 		: anchor;
-	connectorCenterCache.set(obj, center);
+	writeConnectorLabelCenterCache(obj, center);
 	return center;
 };
 
@@ -397,7 +295,7 @@ export type LabelBackdropPass = {
  * @param rootIds - Root ids in drawing order; a group's `childIds` are walked
  *   depth first where the group stands
  * @param registries - The canvas's registries; a connector's path comes from
- *   the cache the renderer fills (resolveConnectorPointsCached)
+ *   the cache the renderer fills (readCachedConnectorPoints)
  * @param renderScope - When given, only these ids are drawn (an export's
  *   scope, which holds every group above them; buildIdsWithAncestors): an id
  *   outside it is skipped with its subtree, as ObjectsRenderer skips it, so a
@@ -446,7 +344,7 @@ export const resolveLabelBackdrops = (
 					renderScope === undefined ? drag : undefined,
 					approximation,
 				)
-			: resolveCaptionCenter(obj, registries);
+			: readCachedCaptionCenter(obj, registries.objectPartKind);
 		if (center !== null && paintedRegions.length > 0) {
 			const layers = collectLayersAt(center, paintedRegions);
 			if (layers !== null) {

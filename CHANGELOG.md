@@ -15,6 +15,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **`readCachedLabelTextBoxSize` from `@jiscribe/doc`.** What `calcLabelTextBoxSize`
+  answers, measured once per body object.
 - **`ObjectFeatures.transform` takes an object form, one flag per part
   (`@jiscribe/doc`).** `{ turnAndFlip?: boolean; aspectLock?: boolean }`:
   `turnAndFlip` gives the type's doc `rotation` / `flipX` / `flipY` and its
@@ -246,6 +248,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **`calcLabelTextBoxSize` (`@jiscribe/doc`) measures on every call.** It used to
+  keep the size on the body it was given, which its name did not say. The size is
+  the same. The cached form is the new `readCachedLabelTextBoxSize`, with the same
+  arguments; call that one where the same body is sized again and again, as in a
+  drag. `calcLabelTextRegion` and `calcLabelBoxSize` (`@jiscribe/canvas-sdk`) read
+  through it, so they measure as rarely as before.
 - **A shape with its text on the whole height and no stored height is drawn
   only as tall as its text (`@jiscribe/doc`).** With
   `textVerticalBasis: "frame"` (Text box: Full height) and no `height` (Fit
