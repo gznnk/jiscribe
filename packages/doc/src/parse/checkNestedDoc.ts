@@ -16,6 +16,8 @@ const NESTED_DOCUMENT_PLACE: DocumentPlace = { path: "", isNested: true };
  * frame's fields, a `root` array of objects, connectors only at its top), hold no
  * canvas at any depth, have every connector end resolve inside it, and use no id
  * twice — nor any id in `usedElsewhereIds`.
+ * How deep it nests is counted from its own top, not from the file it is to join
+ * (checkNestingDepth).
  *
  * Whether a warning is acceptable is the caller's to decide: an op refuses one,
  * as nothing may be stored that the next save would rewrite, while a paste stores
