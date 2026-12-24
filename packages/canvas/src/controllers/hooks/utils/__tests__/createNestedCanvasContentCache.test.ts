@@ -3,7 +3,7 @@ import { advanceTextMeasurementGeneration } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { createCanvasRegistries } from "../../../registries/createCanvasRegistries";
-import { createNestedCanvasContentReader } from "../createNestedCanvasContentReader";
+import { createNestedCanvasContentCache } from "../createNestedCanvasContentCache";
 
 const rectDoc = (id: string, x: number, y: number) => ({
 	id,
@@ -21,9 +21,11 @@ const nestedDoc = (fields: Partial<CanvasDoc> = {}): CanvasDoc =>
 		...fields,
 	}) as unknown as CanvasDoc;
 
-describe("createNestedCanvasContentReader", () => {
+describe("createNestedCanvasContentCache", () => {
 	it("maps the document's objects in its own space, in document order", () => {
-		const read = createNestedCanvasContentReader(createCanvasRegistries());
+		const { readContent: read } = createNestedCanvasContentCache(
+			createCanvasRegistries(),
+		);
 
 		const content = read(nestedDoc());
 
@@ -32,7 +34,9 @@ describe("createNestedCanvasContentReader", () => {
 	});
 
 	it("shows the content's extent alone when the document declares no padding", () => {
-		const read = createNestedCanvasContentReader(createCanvasRegistries());
+		const { readContent: read } = createNestedCanvasContentCache(
+			createCanvasRegistries(),
+		);
 
 		expect(read(nestedDoc()).paddedContentBox).toEqual({
 			x: 0,
@@ -43,7 +47,9 @@ describe("createNestedCanvasContentReader", () => {
 	});
 
 	it("grows the extent by the document's padding, a side left out being 0", () => {
-		const read = createNestedCanvasContentReader(createCanvasRegistries());
+		const { readContent: read } = createNestedCanvasContentCache(
+			createCanvasRegistries(),
+		);
 
 		const content = read(
 			nestedDoc({ view: { padding: { top: 10, left: 5 } } }),
@@ -58,13 +64,17 @@ describe("createNestedCanvasContentReader", () => {
 	});
 
 	it("shows no box for a document with nothing to measure", () => {
-		const read = createNestedCanvasContentReader(createCanvasRegistries());
+		const { readContent: read } = createNestedCanvasContentCache(
+			createCanvasRegistries(),
+		);
 
 		expect(read(nestedDoc({ root: [] })).paddedContentBox).toBeNull();
 	});
 
 	it("answers the same object for the same document while the measurement stands", () => {
-		const read = createNestedCanvasContentReader(createCanvasRegistries());
+		const { readContent: read } = createNestedCanvasContentCache(
+			createCanvasRegistries(),
+		);
 		const doc = nestedDoc();
 
 		expect(read(doc)).toBe(read(doc));
@@ -73,7 +83,9 @@ describe("createNestedCanvasContentReader", () => {
 	});
 
 	it("maps the document again once the text measurement moves on", () => {
-		const read = createNestedCanvasContentReader(createCanvasRegistries());
+		const { readContent: read } = createNestedCanvasContentCache(
+			createCanvasRegistries(),
+		);
 		const doc = nestedDoc();
 		const before = read(doc);
 
@@ -87,8 +99,10 @@ describe("createNestedCanvasContentReader", () => {
 
 	it("keeps one cache per reader, so canvases with other types never share an answer", () => {
 		const doc = nestedDoc();
-		const readAll = createNestedCanvasContentReader(createCanvasRegistries());
-		const readWithoutRect = createNestedCanvasContentReader(
+		const { readContent: readAll } = createNestedCanvasContentCache(
+			createCanvasRegistries(),
+		);
+		const { readContent: readWithoutRect } = createNestedCanvasContentCache(
 			createCanvasRegistries({ objectTypes: ["ellipse"] }),
 		);
 

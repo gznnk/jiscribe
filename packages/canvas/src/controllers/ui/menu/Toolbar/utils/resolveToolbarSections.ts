@@ -1,6 +1,7 @@
 import { findFirstEndSectionId } from "./findFirstEndSectionId";
 import { isPreviewToggleRegistered } from "./isPreviewToggleRegistered";
 import type { CommandRegistry } from "../../../../commands/CommandRegistry";
+import { LeaveCanvasCommand } from "../../../../commands/view/LeaveCanvasCommand";
 import { ToggleSidebarsCommand } from "../../../../commands/view/ToggleSidebarsCommand";
 import type { Stencil } from "../../../objects/Stencil";
 import type { StencilRegistry } from "../../../objects/StencilRegistry";
@@ -23,6 +24,7 @@ export type ResolvedToolbarItem =
 	| { type: "propertyPanelToggle" }
 	| { type: "sidebarsToggle" }
 	| { type: "previewToggle" }
+	| { type: "leaveCanvas" }
 	| { type: "divider" }
 	| { type: "slot"; id: string; node: React.ReactNode };
 
@@ -42,12 +44,18 @@ export type ToolbarResolutionContext = {
 	stencil: StencilRegistry;
 	/**
 	 * Registry the `command` items are looked up in; an unknown id is dropped,
-	 * and so is a `sidebarsToggle` while `toggleSidebars` is missing, or a
-	 * `previewToggle` while `togglePreview` is. Only the
+	 * and so is a `sidebarsToggle` while `toggleSidebars` is missing, a
+	 * `previewToggle` while `togglePreview` is, or a `leaveCanvas` while the command
+	 * of that name is. Only the
 	 * existence of the command is read here — the button resolves the command
 	 * itself, so the two never disagree.
 	 */
 	command: CommandRegistry;
+	/**
+	 * Whether the bar is that of an opened `canvas` object. A `leaveCanvas` item is
+	 * dropped while false, and put before the sections holding none while true.
+	 */
+	isNestedCanvas: boolean;
 };
 
 /**
@@ -170,10 +178,32 @@ const resolveToolbarItem = (
 			return context.command.get(ToggleSidebarsCommand.id) ? [item] : [];
 		case "previewToggle":
 			return isPreviewToggleRegistered(context.command) ? [item] : [];
+		case "leaveCanvas":
+			return context.isNestedCanvas &&
+				context.command.get(LeaveCanvasCommand.id)
+				? [item]
+				: [];
 		default:
 			return [item];
 	}
 };
+
+/** Stands before the declared sections on an opened canvas when none of them holds the way back. */
+const LEAVE_CANVAS_SECTION: ToolbarSection = {
+	id: "leave-canvas",
+	items: [{ type: "leaveCanvas" }, { type: "divider" }],
+};
+
+const withWayBack = (
+	sections: readonly ToolbarSection[],
+	isNestedCanvas: boolean,
+): readonly ToolbarSection[] =>
+	!isNestedCanvas ||
+	sections.some((section) =>
+		section.items.some((item) => item.type === "leaveCanvas"),
+	)
+		? sections
+		: [LEAVE_CANVAS_SECTION, ...sections];
 
 /**
  * Turns the declared bar into the bar that can actually be drawn: every id
@@ -185,7 +215,7 @@ const resolveToolbarItem = (
  * therefore depends on the registries, which is why the cleanup runs here
  * rather than being baked into the declaration.
  *
- * @param sections Declared bar in display order (`toolbar.sections`, defaulting
+ * @param declaredSections Declared bar in display order (`toolbar.sections`, defaulting
  * to `DEFAULT_TOOLBAR_SECTIONS`); an empty array resolves to an empty bar.
  * @param context Registries and host facts the ids are resolved against.
  * @returns The drawable sections in the given order, each with `align` filled
@@ -202,9 +232,10 @@ const resolveToolbarItem = (
  *   wrong.
  */
 export const resolveToolbarSections = (
-	sections: readonly ToolbarSection[],
+	declaredSections: readonly ToolbarSection[],
 	context: ToolbarResolutionContext,
 ): ResolvedToolbarSection[] => {
+	const sections = withWayBack(declaredSections, context.isNestedCanvas);
 	const seenSectionIds = new Set<string>();
 	for (const section of sections) {
 		if (seenSectionIds.has(section.id)) {

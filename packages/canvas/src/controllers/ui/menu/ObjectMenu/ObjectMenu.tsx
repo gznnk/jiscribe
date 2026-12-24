@@ -14,6 +14,7 @@ import { GroupMenu } from "./items/GroupMenu";
 import { LabelFillMenu } from "./items/LabelStyleMenu";
 import { LineColorMenu } from "./items/LineColorMenu";
 import { LineStyleMenu } from "./items/LineStyleMenu";
+import { OpenCanvasMenu } from "./items/OpenCanvasMenu";
 import { OpenReferenceMenu } from "./items/OpenReferenceMenu";
 import { StrokeColorMenu } from "./items/StrokeColorMenu";
 import { TextFormatMenu } from "./items/TextFormatMenu";
@@ -29,6 +30,7 @@ import type {
 	OpenReferenceHandler,
 } from "./ObjectMenuTypes";
 import { resolveOpenReference } from "./utils/resolveOpenReference";
+import { isNestedCanvasState } from "../../../../states/objects/primitives/canvas/NestedCanvasState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { useSelectionStyleReader } from "../../../hooks/useSelectionStyleReader";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
@@ -126,6 +128,8 @@ const renderItem = (
 			);
 		case "group":
 			return <GroupMenu key="group" canvasState={canvasState} />;
+		case "openCanvas":
+			return <OpenCanvasMenu key="openCanvas" canvasState={canvasState} />;
 		case "openReference":
 			// The section is only built when the host supplies a handler, but a custom
 			// menu definition can name the item without one.
@@ -162,6 +166,17 @@ const buildSystemSections = (
 		systemSections.push({
 			id: "system-group",
 			items: [{ type: "group" }],
+		});
+	}
+
+	const { objectIds } = canvasState.selection;
+	if (
+		objectIds.length === 1 &&
+		isNestedCanvasState(canvasState.objects[objectIds[0]])
+	) {
+		systemSections.push({
+			id: "system-open-canvas",
+			items: [{ type: "openCanvas" }],
 		});
 	}
 

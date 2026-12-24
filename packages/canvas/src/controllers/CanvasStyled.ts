@@ -9,6 +9,8 @@ import { theme } from "../foundation/theme/themeTokens";
 
 type CanvasRootProps = {
 	gestureHandling: CanvasGestureHandling;
+	/** Whether this is an opened canvas's screen, laid over the file's own. */
+	isOverlaid: boolean;
 };
 
 type ViewportProps = {
@@ -22,7 +24,17 @@ type ViewportProps = {
 };
 
 /**
- * Outermost container that takes up full available space and stacks the
+ * The element `<Canvas>` renders: the full available space, holding the screen of
+ * the file's own document and, while a `canvas` object is opened, that one's over it.
+ */
+export const CanvasStack = styled.div`
+	position: relative;
+	width: 100%;
+	height: 100%;
+`;
+
+/**
+ * Outermost container of one screen, that takes up full available space and stacks the
  * full-width toolbar (while the chrome is expanded) above the body row (shape
  * library sidebar + canvas viewport + properties sidebar, see CanvasBody) as a
  * flex column.
@@ -38,7 +50,8 @@ type ViewportProps = {
  * here, not a visual one.
  */
 export const CanvasRoot = styled.div<CanvasRootProps>`
-	position: relative;
+	${(props) =>
+		props.isOverlaid ? "position: absolute; inset: 0;" : "position: relative;"}
 	display: flex;
 	flex-direction: column;
 	width: 100%;

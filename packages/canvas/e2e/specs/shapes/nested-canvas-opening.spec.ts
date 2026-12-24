@@ -1,0 +1,372 @@
+import type { CanvasDoc, NestedCanvasDoc, RectDoc } from "@jiscribe/doc";
+import type { Locator } from "@playwright/test";
+
+import { test, expect } from "../../fixtures";
+import type { CanvasDriver } from "../../support/CanvasDriver";
+import { flushFrames } from "../../support/cdpTouch";
+import { selectors } from "../../support/selectors";
+
+/**
+ * A `canvas` object is opened over the file's own document, edited there as a canvas
+ * of its own, and left again, on one undo history. The file's own screen stays on the
+ * page under it, inert, which is what the driver's locators leave out
+ * (`inShownScreen`).
+ */
+
+const FRAME = { x: 300, y: 200, width: 200, height: 120 };
+const FRAME_CENTER = { x: 400, y: 260 };
+const OUTSIDE_RECT_CENTER = { x: 750, y: 260 };
+
+const createDocText = (innerRoot: unknown[] = createInnerRoot()): string =>
+	JSON.stringify({
+		version: 1,
+		background: "#e8f0ff",
+		root: [
+			{
+				id: "frame",
+				type: "canvas",
+				...FRAME,
+				doc: { version: 1, root: innerRoot },
+			},
+			{ id: "outside", type: "rect", x: 700, y: 200, width: 100, height: 120 },
+		],
+	});
+
+function createInnerRoot(): unknown[] {
+	return [
+		{ id: "inner-a", type: "rect", x: 0, y: 0, width: 160, height: 100 },
+		{ id: "inner-b", type: "rect", x: 240, y: 140, width: 160, height: 100 },
+	];
+}
+
+async function loadDoc(canvas: CanvasDriver, docText = createDocText()) {
+	await canvas.page.evaluate((text) => {
+		(
+			window as unknown as { __setHarnessDoc: (docText: string) => void }
+		).__setHarnessDoc(text);
+	}, docText);
+}
+
+const openedScreen = (canvas: CanvasDriver) =>
+	canvas.page.locator('[data-canvas-screen="opened"]');
+
+const fileScreen = (canvas: CanvasDriver) =>
+	canvas.page.locator('[data-canvas-screen="file"]');
+
+async function doubleClickFrame(canvas: CanvasDriver) {
+	const screen = canvas.toScreen(FRAME_CENTER);
+	await canvas.page.mouse.dblclick(screen.x, screen.y);
+}
+
+async function openFrame(canvas: CanvasDriver) {
+	await doubleClickFrame(canvas);
+	await expect(openedScreen(canvas)).toHaveCount(1);
+}
+
+/** Centre of an object as drawn, in content coordinates. */
+async function centerOf(canvas: CanvasDriver, id: string) {
+	const box = await canvas.objectById(id).boundingBox();
+	if (box === null) {
+		throw new Error(`${id} is not drawn`);
+	}
+	return canvas.toContent({
+		x: box.x + box.width / 2,
+		y: box.y + box.height / 2,
+	});
+}
+
+const xOf = (doc: CanvasDoc, id: string): number =>
+	(doc.root.find((object) => object.id === id) as RectDoc).x;
+
+async function nestedDocOf(
+	canvas: CanvasDriver,
+	frameId = "frame",
+): Promise<CanvasDoc> {
+	const saved = await canvas.savedDoc();
+	return (saved.root.find(({ id }) => id === frameId) as NestedCanvasDoc).doc;
+}
+
+async function nestedXOf(canvas: CanvasDriver, id: string): Promise<number> {
+	return xOf(await nestedDocOf(canvas), id);
+}
+
+/**
+ * Presses one spot as fast as a person can: within a double-click of each other, each
+ * after what the one before did is on the screen.
+ */
+async function pressInQuickSuccession(
+	canvas: CanvasDriver,
+	screen: { x: number; y: number },
+	count: number,
+) {
+	await canvas.page.mouse.move(screen.x, screen.y);
+	for (let press = 0; press < count; press++) {
+		await canvas.page.mouse.down();
+		await canvas.page.mouse.up();
+		await flushFrames(canvas.page);
+	}
+}
+
+async function centerOnScreen(button: Locator) {
+	const box = await button.boundingBox();
+	if (box === null) {
+		throw new Error("the button is not drawn");
+	}
+	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+const leaveButton = (canvas: CanvasDriver) =>
+	canvas.locate(selectors.toolbarCommand("leaveCanvas"));
+
+const interactionStatus = (canvas: CanvasDriver) =>
+	canvas.page.evaluate(() =>
+		(
+			window as unknown as {
+				__canvasHandle: {
+					interaction: {
+						getStatus(): { openCanvasId: string | null; isBusy: boolean };
+					};
+				};
+			}
+		).__canvasHandle.interaction.getStatus(),
+	);
+
+test.describe("opening a nested canvas", () => {
+	test.beforeEach(async ({ canvas }) => {
+		await loadDoc(canvas);
+		await expect(canvas.objectById("frame")).toHaveCount(1);
+	});
+
+	test("a double-click shows its document alone, whole and no larger than life", async ({
+		canvas,
+	}) => {
+		await expect(leaveButton(canvas)).toHaveCount(0);
+		await openFrame(canvas);
+
+		await expect(canvas.objectById("inner-a")).toBeVisible();
+		await expect(canvas.locate('[data-id="outside"]')).toHaveCount(0);
+		await expect(leaveButton(canvas)).toHaveCount(1);
+		const box = await canvas.objectById("inner-a").boundingBox();
+		// Its 160 at zoom 1, and the outline around it.
+		expect(box!.width).toBeCloseTo(162, 0);
+		expect((await interactionStatus(canvas)).openCanvasId).toBe("frame");
+
+		// Under it the file's own screen takes neither the pointer nor the keyboard, and
+		// is not seen.
+		await expect(fileScreen(canvas)).toHaveAttribute("inert", "");
+		await expect(fileScreen(canvas)).toHaveCSS("opacity", "0");
+		// The document has no background of its own: the one its frame lies on shows.
+		expect(await canvas.canvasSurfaceColor()).toBe("rgb(232, 240, 255)");
+	});
+
+	test("Enter opens the selected frame, and the selection menu's button does too", async ({
+		canvas,
+	}) => {
+		await canvas.selectAt(FRAME_CENTER);
+		await canvas.page.keyboard.press("Enter");
+		await expect(openedScreen(canvas)).toHaveCount(1);
+
+		await canvas.page.keyboard.press("Escape");
+		await expect(openedScreen(canvas)).toHaveCount(0);
+
+		await canvas.locate(selectors.objectMenuCommand("enterCanvas")).click();
+		await expect(openedScreen(canvas)).toHaveCount(1);
+	});
+
+	test("an edit in it lands in the file, and undo and redo take it back and forth in place", async ({
+		canvas,
+	}) => {
+		await openFrame(canvas);
+		const from = await centerOf(canvas, "inner-a");
+		await canvas.drag(from, { x: from.x - 60, y: from.y });
+		await expect.poll(() => nestedXOf(canvas, "inner-a")).not.toBe(0);
+		const movedX = await nestedXOf(canvas, "inner-a");
+
+		await canvas.undo();
+		await expect.poll(() => nestedXOf(canvas, "inner-a")).toBe(0);
+		await expect(openedScreen(canvas)).toHaveCount(1);
+
+		await canvas.redo();
+		await expect.poll(() => nestedXOf(canvas, "inner-a")).toBe(movedX);
+		await expect(openedScreen(canvas)).toHaveCount(1);
+	});
+
+	test("undoing past its own edits goes back to the file, where the edit shows", async ({
+		canvas,
+	}) => {
+		await canvas.drag(OUTSIDE_RECT_CENTER, {
+			x: OUTSIDE_RECT_CENTER.x + 80,
+			y: OUTSIDE_RECT_CENTER.y,
+		});
+		await openFrame(canvas);
+		const from = await centerOf(canvas, "inner-a");
+		await canvas.drag(from, { x: from.x - 60, y: from.y });
+		await expect.poll(() => nestedXOf(canvas, "inner-a")).not.toBe(0);
+
+		await canvas.undo();
+		await expect.poll(() => nestedXOf(canvas, "inner-a")).toBe(0);
+		await expect(openedScreen(canvas)).toHaveCount(1);
+		await canvas.undo();
+		await expect(openedScreen(canvas)).toHaveCount(0);
+		expect(xOf(await canvas.savedDoc(), "outside")).toBe(700);
+	});
+
+	test("Escape steps out of the text, then the selection, then the canvas", async ({
+		canvas,
+	}) => {
+		await openFrame(canvas);
+		const target = await centerOf(canvas, "inner-a");
+		await canvas.selectAt(target);
+		await canvas.page.keyboard.press("Enter");
+		await expect(canvas.locate(selectors.textEditor)).toHaveCount(1);
+
+		await canvas.page.keyboard.press("Escape");
+		await expect(canvas.locate(selectors.textEditor)).toHaveCount(0);
+		// The body the text was typed in, then the object, then nothing.
+		for (const remainingOutlineCount of [1, 0]) {
+			await canvas.page.keyboard.press("Escape");
+			await expect(canvas.locate(selectors.selectionOutline)).toHaveCount(
+				remainingOutlineCount,
+			);
+			await expect(openedScreen(canvas)).toHaveCount(1);
+		}
+
+		await canvas.page.keyboard.press("Escape");
+		await expect(openedScreen(canvas)).toHaveCount(0);
+		expect(await canvas.selectedObjectIds()).toEqual(["frame"]);
+		expect((await interactionStatus(canvas)).openCanvasId).toBeNull();
+	});
+
+	test("the back button commits a text being typed", async ({ canvas }) => {
+		await openFrame(canvas);
+		await canvas.selectAt(await centerOf(canvas, "inner-a"));
+		await canvas.page.keyboard.press("Enter");
+		await expect(canvas.locate(selectors.textEditor)).toHaveCount(1);
+		await canvas.page.keyboard.type("typed");
+		await leaveButton(canvas).click();
+
+		await expect(openedScreen(canvas)).toHaveCount(0);
+		expect(JSON.stringify(await nestedDocOf(canvas))).toContain("typed");
+	});
+
+	test("the second press on the back button does not land on undo", async ({
+		canvas,
+	}) => {
+		await canvas.drag(OUTSIDE_RECT_CENTER, {
+			x: OUTSIDE_RECT_CENTER.x + 80,
+			y: OUTSIDE_RECT_CENTER.y,
+		});
+		const saved = await canvas.savedDoc();
+		await openFrame(canvas);
+		await pressInQuickSuccession(
+			canvas,
+			await centerOnScreen(leaveButton(canvas)),
+			2,
+		);
+
+		await expect(openedScreen(canvas)).toHaveCount(0);
+		expect(await canvas.savedDoc()).toEqual(saved);
+	});
+
+	test("quick presses on undo go on as undo after one of them went back to the file", async ({
+		canvas,
+	}) => {
+		const moveOutside = async (x: number) =>
+			canvas.drag(
+				{ x, y: OUTSIDE_RECT_CENTER.y },
+				{ x: x + 40, y: OUTSIDE_RECT_CENTER.y },
+			);
+		await moveOutside(OUTSIDE_RECT_CENTER.x);
+		await moveOutside(OUTSIDE_RECT_CENTER.x + 40);
+		await moveOutside(OUTSIDE_RECT_CENTER.x + 80);
+		await openFrame(canvas);
+		await pressInQuickSuccession(
+			canvas,
+			await centerOnScreen(canvas.locate(selectors.toolbarCommand("undo"))),
+			3,
+		);
+
+		await expect(openedScreen(canvas)).toHaveCount(0);
+		await expect
+			.poll(async () => xOf(await canvas.savedDoc(), "outside"))
+			.toBe(700);
+	});
+
+	test("the third press of a triple click does nothing on the canvas it opened", async ({
+		canvas,
+	}) => {
+		// Filling the screen, so the third press would land on it.
+		await loadDoc(
+			canvas,
+			createDocText([
+				{ id: "wide", type: "rect", x: 0, y: 0, width: 4000, height: 3000 },
+			]),
+		);
+		await pressInQuickSuccession(canvas, canvas.toScreen(FRAME_CENTER), 3);
+
+		await expect(openedScreen(canvas)).toHaveCount(1);
+		await expect(canvas.locate(selectors.control)).toHaveCount(0);
+	});
+
+	test("copied objects go into it and out of it", async ({ canvas }) => {
+		await canvas.selectAt(OUTSIDE_RECT_CENTER);
+		await canvas.page.keyboard.press("Control+c");
+		await openFrame(canvas);
+		await canvas.page.keyboard.press("Control+v");
+		await expect
+			.poll(async () => (await nestedDocOf(canvas)).root.length)
+			.toBe(3);
+
+		await canvas.page.keyboard.press("Escape");
+		await canvas.selectAt(await centerOf(canvas, "inner-a"));
+		await canvas.page.keyboard.press("Control+x");
+		await expect
+			.poll(async () => (await nestedDocOf(canvas)).root.length)
+			.toBe(2);
+		await leaveButton(canvas).click();
+		await expect(openedScreen(canvas)).toHaveCount(0);
+		await canvas.page.keyboard.press("Control+v");
+		await expect
+			.poll(async () => (await canvas.savedDoc()).root.length)
+			.toBe(3);
+	});
+
+	test("a pasted canvas object is left out of it", async ({ canvas }) => {
+		await canvas.selectAt(FRAME_CENTER);
+		await canvas.page.keyboard.press("Control+c");
+		await openFrame(canvas);
+		await canvas.page.keyboard.press("Control+v");
+		await flushFrames(canvas.page);
+		const nestedDoc = await nestedDocOf(canvas);
+		expect(nestedDoc.root.map(({ type }) => type)).toEqual(["rect", "rect"]);
+	});
+
+	test("a document from the host keeps it open while its frame is there", async ({
+		canvas,
+	}) => {
+		await openFrame(canvas);
+		await loadDoc(
+			canvas,
+			createDocText([
+				{ id: "inner-c", type: "rect", x: 0, y: 0, width: 160, height: 100 },
+			]),
+		);
+		await expect(canvas.objectById("inner-c")).toBeVisible();
+		await expect(openedScreen(canvas)).toHaveCount(1);
+
+		await loadDoc(canvas, JSON.stringify({ version: 1, root: [] }));
+		await expect(openedScreen(canvas)).toHaveCount(0);
+		// The keyboard is on the file's own screen without a press there.
+		await canvas.page.keyboard.press("Control+z");
+		await expect(canvas.objectById("frame")).toHaveCount(1);
+	});
+
+	test("the sidebars' form is carried in and out", async ({ canvas }) => {
+		await openFrame(canvas);
+		await canvas.toggleSidebars();
+		await expect(canvas.locate(selectors.propertyPanel)).toBeVisible();
+		await leaveButton(canvas).click();
+		await expect(openedScreen(canvas)).toHaveCount(0);
+		await expect(canvas.locate(selectors.propertyPanel)).toBeVisible();
+	});
+});

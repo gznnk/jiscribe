@@ -240,7 +240,7 @@ describe("canvasReducer (integration)", () => {
 				command("selectAll"),
 				command("start-text-edit"),
 			]);
-			const status = resolveInteractionStatus(editing);
+			const status = resolveInteractionStatus(editing, null);
 			expect(status.editingTextId).toBe("rect-1");
 			expect(status.drawingShapeType).toBeNull();
 		});
@@ -255,7 +255,7 @@ describe("canvasReducer (integration)", () => {
 					},
 				} as CanvasAction,
 			]);
-			const status = resolveInteractionStatus(editing);
+			const status = resolveInteractionStatus(editing, null);
 			expect(status.editingTextId).toBe("rect-1");
 			expect(status.drawingShapeType).toBeNull();
 		});

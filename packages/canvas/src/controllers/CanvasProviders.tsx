@@ -35,7 +35,7 @@ type CanvasProvidersProps = {
 	lookupResolvedImage: ResolvedImageLookup;
 	/** The color from `resolveDocumentSurface`, handed to the default connector label knockout. */
 	documentSurface: string;
-	/** The reader from `createNestedCanvasContentReader`, handed to the nested canvases. */
+	/** The reader from `createNestedCanvasContentCache`, handed to the nested canvases. */
 	nestedCanvasContentReader: NestedCanvasContentReader;
 	viewportElementRef: RefObject<HTMLDivElement | null>;
 	children: ReactNode;

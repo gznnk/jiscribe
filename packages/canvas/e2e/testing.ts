@@ -19,7 +19,7 @@ export { test, expect } from "./fixtures";
 export { AUTO_SCROLL_MARGIN, CanvasDriver } from "./support/CanvasDriver";
 export type { ObjectSnapshot } from "./support/CanvasDriver";
 
-export { selectors } from "./support/selectors";
+export { inShownScreen, selectors } from "./support/selectors";
 export type {
 	AnchorId,
 	ColorSectionId,

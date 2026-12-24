@@ -21,6 +21,12 @@ export type CanvasInteractionStatus = {
 	 * there is no separate flag for any of them.
 	 */
 	drag: DragKind | null;
+	/**
+	 * Id of the `canvas` object opened on a screen of its own, or null while the
+	 * file's own document is on screen. Every other field is about the document on
+	 * screen: with a canvas object opened, `editingTextId` names an object in it.
+	 */
+	openCanvasId: string | null;
 	/** Whether the view is still coasting from a released pan (inertial scrolling). */
 	isInertialScrolling: boolean;
 	/** Id of the object whose text is open in the in-place editor, or null when none is. */
@@ -122,6 +128,8 @@ const resolveEditedObjectId = (
  * @param state - The controller state to read; the transient interaction fields,
  *   plus the selection and the objects an open text edit is resolved against
  *   (readOpenTextEdit), which are read and never written
+ * @param openCanvasId - The canvas object whose document the state is; null for the
+ *   file's own
  * @returns The status, derived fresh on every call
  */
 export const resolveInteractionStatus = (
@@ -135,8 +143,10 @@ export const resolveInteractionStatus = (
 		| "activeModal"
 		| "previewOwner"
 	>,
+	openCanvasId: string | null,
 ): CanvasInteractionStatus => ({
 	drag: state.drag?.kind ?? null,
+	openCanvasId,
 	isInertialScrolling: state.inertialScrolling,
 	editingTextId: resolveEditedObjectId(state),
 	drawingShapeType:
@@ -158,16 +168,19 @@ export const resolveInteractionStatus = (
  *
  * @param canvasState - Current controller state, read at call time (not at
  *   render time) so the handle stays referentially stable
+ * @param openCanvasId - The canvas object whose document that is, fixed for the
+ *   screen's lifetime; null for the file's own
  */
 export const useInteractionHandle = (
 	canvasState: CanvasControllerState,
+	openCanvasId: string | null,
 ): CanvasInteractionHandle => {
 	const canvasStateRef = useCanvasStateMirror(canvasState);
 
 	return useMemo(
 		() => ({
-			getStatus: () => resolveInteractionStatus(canvasStateRef.current),
+			getStatus: () => resolveInteractionStatus(canvasStateRef.current, openCanvasId),
 		}),
-		[canvasStateRef],
+		[canvasStateRef, openCanvasId],
 	);
 };

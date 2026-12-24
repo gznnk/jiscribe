@@ -31,7 +31,7 @@ const idleState: StatusInput = {
 };
 
 const resolve = (overrides: Partial<StatusInput> = {}) =>
-	resolveInteractionStatus({ ...idleState, ...overrides } as StatusInput);
+	resolveInteractionStatus({ ...idleState, ...overrides } as StatusInput, null);
 
 /** A drag of the given kind; its start snapshot is never read by the status. */
 const dragOf = (kind: string): StatusInput["drag"] =>
@@ -55,6 +55,7 @@ describe("resolveInteractionStatus", () => {
 	it("reports an untouched canvas as idle", () => {
 		expect(resolve()).toEqual({
 			drag: null,
+			openCanvasId: null,
 			isInertialScrolling: false,
 			editingTextId: null,
 			drawingShapeType: null,

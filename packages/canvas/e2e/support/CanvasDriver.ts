@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 import { parseViewBox } from "./cdpTouch";
 import {
+	inShownScreen,
 	selectors,
 	type AnchorId,
 	type ColorSectionId,
@@ -100,6 +101,15 @@ export class CanvasDriver {
 	constructor(readonly page: Page) {}
 
 	/**
+	 * Locator for what a selector matches on the screen in sight: with a `canvas`
+	 * object opened, the file's own screen stays on the page under it (see
+	 * {@link inShownScreen}).
+	 */
+	locate(selector: string): Locator {
+		return this.page.locator(inShownScreen(selector));
+	}
+
+	/**
 	 * Open the harness page and wait until it can be driven.
 	 *
 	 * @param search - Query string selecting a variant of the default page
@@ -109,7 +119,7 @@ export class CanvasDriver {
 		await this.page.goto(`/${search}`, { waitUntil: "networkidle" });
 		// The canvas area rather than a preset: the stencil bar holding them is
 		// absent on a variant that mounts expanded.
-		await expect(this.page.locator(selectors.canvasArea).first()).toBeVisible();
+		await expect(this.locate(selectors.canvasArea).first()).toBeVisible();
 		await this.measureOrigin();
 	}
 
@@ -125,7 +135,7 @@ export class CanvasDriver {
 			const el = document.querySelector(canvasArea);
 			const rect = el?.getBoundingClientRect();
 			return { x: rect?.left ?? 0, y: rect?.top ?? 0 };
-		}, selectors.canvasArea);
+		}, inShownScreen(selectors.canvasArea));
 		this.originX = origin.x;
 		this.originY = origin.y;
 	}
@@ -225,8 +235,8 @@ export class CanvasDriver {
 						};
 					}),
 			{
-				objectSelector: selectors.object,
-				connectorSelector: selectors.connectorPolyline,
+				objectSelector: inShownScreen(selectors.object),
+				connectorSelector: inShownScreen(selectors.connectorPolyline),
 				previewSelector: selectors.drawingPreview,
 				pendingConnectorSelector: selectors.pendingConnector,
 			},
@@ -319,7 +329,7 @@ export class CanvasDriver {
 
 	/** Locator for the visible snap guides on an axis: x is vertical, y is horizontal. */
 	snapGuides(axis: "x" | "y") {
-		return this.page.getByTestId(`snap-guide:${axis}`);
+		return this.locate(`[data-testid="snap-guide:${axis}"]`);
 	}
 
 	/**
@@ -328,19 +338,15 @@ export class CanvasDriver {
 	 * coordinates equal screen coordinates.
 	 */
 	async snapGuideCoordinates(axis: "x" | "y"): Promise<number[]> {
-		return this.page.evaluate((targetAxis) => {
-			const attr = targetAxis === "x" ? "x1" : "y1";
-			return [
-				...document.querySelectorAll(
-					`[data-testid="snap-guide:${targetAxis}"]`,
-				),
-			].map((el) => Number(el.getAttribute(attr)));
-		}, axis);
+		return this.snapGuides(axis).evaluateAll(
+			(guides, attr) => guides.map((el) => Number(el.getAttribute(attr))),
+			axis === "x" ? "x1" : "y1",
+		);
 	}
 
 	/** Locator for the visible axis-lock guides on an axis: x is vertical, y is horizontal. */
 	axisLockGuides(axis: "x" | "y") {
-		return this.page.getByTestId(`axis-lock-guide:${axis}`);
+		return this.locate(`[data-testid="axis-lock-guide:${axis}"]`);
 	}
 
 	/**
@@ -349,14 +355,10 @@ export class CanvasDriver {
 	 * equal screen coordinates.
 	 */
 	async axisLockGuideCoordinates(axis: "x" | "y"): Promise<number[]> {
-		return this.page.evaluate((targetAxis) => {
-			const attr = targetAxis === "x" ? "x1" : "y1";
-			return [
-				...document.querySelectorAll(
-					`[data-testid="axis-lock-guide:${targetAxis}"]`,
-				),
-			].map((el) => Number(el.getAttribute(attr)));
-		}, axis);
+		return this.axisLockGuides(axis).evaluateAll(
+			(guides, attr) => guides.map((el) => Number(el.getAttribute(attr))),
+			axis === "x" ? "x1" : "y1",
+		);
 	}
 
 	/**
@@ -431,7 +433,7 @@ export class CanvasDriver {
 					outline.matches(partOutlineSelector) ? "part" : "object",
 				),
 			{
-				outlineSelector: selectors.selectionOutline,
+				outlineSelector: inShownScreen(selectors.selectionOutline),
 				partOutlineSelector: selectors.partOutline,
 			},
 		);
@@ -453,7 +455,7 @@ export class CanvasDriver {
 					Node.DOCUMENT_POSITION_FOLLOWING) !==
 				0
 			);
-		}, selectors.selectionOverlay);
+		}, inShownScreen(selectors.selectionOverlay));
 	}
 
 	/**
@@ -476,7 +478,7 @@ export class CanvasDriver {
 						return marker === null ? id : `${id}/${marker}`;
 					})
 					.filter((descriptor): descriptor is string => descriptor !== null),
-			selectors.control,
+			inShownScreen(selectors.control),
 		);
 	}
 
@@ -514,10 +516,10 @@ export class CanvasDriver {
 				return centers.every((center) => center !== null) ? centers : null;
 			},
 			[
-				selectors.transformControl("topLeft"),
-				selectors.transformControl("topRight"),
-				selectors.transformControl("bottomRight"),
-				selectors.transformControl("bottomLeft"),
+				inShownScreen(selectors.transformControl("topLeft")),
+				inShownScreen(selectors.transformControl("topRight")),
+				inShownScreen(selectors.transformControl("bottomRight")),
+				inShownScreen(selectors.transformControl("bottomLeft")),
 			],
 		);
 		if (screenCorners === null) {
@@ -657,7 +659,7 @@ export class CanvasDriver {
 		const before = await this.captureObjects();
 		const beforeIds = new Set(before.map((obj) => obj.id));
 
-		await this.page.click(selectors.toolButton(tool));
+		await this.locate(selectors.toolButton(tool)).click();
 
 		// Clicking the tool sets drawing mode (state.mode "draw"), but that is an async React
 		// update: dragging the canvas before it arms leaves CanvasEventHandler seeing
@@ -711,8 +713,8 @@ export class CanvasDriver {
 		const before = await this.captureObjects();
 		const beforeIds = new Set(before.map((obj) => obj.id));
 
-		await this.page.click(selectors.categoryButton(categoryId));
-		const item = this.page.locator(selectors.shapeItem(presetId));
+		await this.locate(selectors.categoryButton(categoryId)).click();
+		const item = this.locate(selectors.shapeItem(presetId));
 		await expect(item).toBeVisible();
 		await item.click();
 
@@ -752,7 +754,7 @@ export class CanvasDriver {
 		const before = await this.captureObjects();
 		const beforeIds = new Set(before.map((obj) => obj.id));
 
-		await this.page.click(selectors.toolButton(tool));
+		await this.locate(selectors.toolButton(tool)).click();
 
 		await expect
 			.poll(async () => (await this.captureObjects()).length, {
@@ -782,8 +784,8 @@ export class CanvasDriver {
 		const before = await this.captureObjects();
 		const beforeIds = new Set(before.map((obj) => obj.id));
 
-		await this.page.click(selectors.categoryButton(categoryId));
-		const item = this.page.locator(selectors.shapeItem(presetId));
+		await this.locate(selectors.categoryButton(categoryId)).click();
+		const item = this.locate(selectors.shapeItem(presetId));
 		await expect(item).toBeVisible();
 		await item.click();
 
@@ -810,10 +812,8 @@ export class CanvasDriver {
 	 * before returning and content coordinates keep meaning the same place.
 	 */
 	async openStencilLibrary() {
-		await this.page.click(selectors.stencilLibraryToggle);
-		await expect(
-			this.page.locator(selectors.stencilLibraryPanel),
-		).toBeVisible();
+		await this.locate(selectors.stencilLibraryToggle).click();
+		await expect(this.locate(selectors.stencilLibraryPanel)).toBeVisible();
 		await this.measureOrigin();
 	}
 
@@ -823,10 +823,8 @@ export class CanvasDriver {
 	 * expanded (see collapseSidebars).
 	 */
 	async closeStencilLibrary() {
-		await this.page.click(selectors.stencilLibraryPanelClose);
-		await expect(this.page.locator(selectors.stencilLibraryPanel)).toHaveCount(
-			0,
-		);
+		await this.locate(selectors.stencilLibraryPanelClose).click();
+		await expect(this.locate(selectors.stencilLibraryPanel)).toHaveCount(0);
 		await this.measureOrigin();
 	}
 
@@ -838,7 +836,7 @@ export class CanvasDriver {
 	 * returning, as openStencilLibrary does.
 	 */
 	async toggleSidebars() {
-		const sidebarsToggle = this.page.locator(selectors.sidebarsToggle);
+		const sidebarsToggle = this.locate(selectors.sidebarsToggle);
 		const wasExpanded =
 			(await sidebarsToggle.getAttribute("aria-expanded")) === "true";
 		await sidebarsToggle.click();
@@ -856,7 +854,7 @@ export class CanvasDriver {
 	 * take. Each panel's open flag is kept for the next expand.
 	 */
 	async collapseSidebars() {
-		const sidebarsToggle = this.page.locator(selectors.sidebarsToggle);
+		const sidebarsToggle = this.locate(selectors.sidebarsToggle);
 		if ((await sidebarsToggle.getAttribute("aria-expanded")) === "true") {
 			await this.toggleSidebars();
 		}
@@ -869,8 +867,8 @@ export class CanvasDriver {
 	 * full-width toolbar back above the canvas, so the origin is re-measured.
 	 */
 	async openPropertyPanel() {
-		await this.page.click(selectors.propertyPanelToggle);
-		await expect(this.page.locator(selectors.propertyPanel)).toBeVisible();
+		await this.locate(selectors.propertyPanelToggle).click();
+		await expect(this.locate(selectors.propertyPanel)).toBeVisible();
 		await this.measureOrigin();
 	}
 
@@ -927,8 +925,8 @@ export class CanvasDriver {
 	): Promise<(point: { x: number; y: number }) => { x: number; y: number }> {
 		await this.measureOrigin();
 		const originBefore = { x: this.originX, y: this.originY };
-		const previewToggle = this.page.locator(selectors.previewToggle);
-		const previewExit = this.page.locator(selectors.previewExit);
+		const previewToggle = this.locate(selectors.previewToggle);
+		const previewExit = this.locate(selectors.previewExit);
 		if (isEntering) {
 			await previewToggle.click();
 			await expect(previewExit).toBeVisible();
@@ -951,8 +949,8 @@ export class CanvasDriver {
 	 * chrome stays expanded (see collapseSidebars).
 	 */
 	async closePropertyPanel() {
-		await this.page.click(selectors.propertyPanelClose);
-		await expect(this.page.locator(selectors.propertyPanel)).toHaveCount(0);
+		await this.locate(selectors.propertyPanelClose).click();
+		await expect(this.locate(selectors.propertyPanel)).toHaveCount(0);
 		await this.measureOrigin();
 	}
 
@@ -1001,7 +999,7 @@ export class CanvasDriver {
 		const screen = this.toScreen(point);
 		await this.page.mouse.click(screen.x, screen.y);
 		await this.waitForGestureBatch();
-		await expect(this.page.locator(selectors.control).first()).toBeVisible();
+		await expect(this.locate(selectors.control).first()).toBeVisible();
 	}
 
 	/**
@@ -1046,7 +1044,7 @@ export class CanvasDriver {
 		await this.measureOrigin();
 		const screen = this.toScreen(EMPTY_SPOT);
 		await this.page.mouse.click(screen.x, screen.y);
-		await expect(this.page.locator(selectors.control)).toHaveCount(0);
+		await expect(this.locate(selectors.control)).toHaveCount(0);
 	}
 
 	/**
@@ -1055,7 +1053,7 @@ export class CanvasDriver {
 	 * value ends up confusingly partial rather than empty (#237). Always call this before typing.
 	 */
 	async waitForTextEditor() {
-		await expect(this.page.locator(selectors.textEditor)).toBeVisible();
+		await expect(this.locate(selectors.textEditor)).toBeVisible();
 		await expect(this.textEditorSurface()).toBeFocused();
 	}
 
@@ -1083,13 +1081,13 @@ export class CanvasDriver {
 		await this.measureOrigin();
 		const screen = this.toScreen(EMPTY_SPOT);
 		await this.page.mouse.click(screen.x, screen.y);
-		await expect(this.page.locator(selectors.textEditor)).toHaveCount(0);
+		await expect(this.locate(selectors.textEditor)).toHaveCount(0);
 	}
 
 	/** Cancel a text edit with Escape. */
 	async cancelText() {
 		await this.page.keyboard.press("Escape");
-		await expect(this.page.locator(selectors.textEditor)).toHaveCount(0);
+		await expect(this.locate(selectors.textEditor)).toHaveCount(0);
 	}
 
 	/**
@@ -1097,9 +1095,7 @@ export class CanvasDriver {
 	 * editor's contenteditable div, a shape's and a connector label's alike.
 	 */
 	textEditorSurface() {
-		return this.page.locator(
-			`${selectors.textEditor} [contenteditable="true"]`,
-		);
+		return this.locate(`${selectors.textEditor} [contenteditable="true"]`);
 	}
 
 	/**
@@ -1185,7 +1181,7 @@ export class CanvasDriver {
 					: null;
 
 			return { focused, text, selection: range, scrollTop: surface.scrollTop };
-		}, selectors.textEditor);
+		}, inShownScreen(selectors.textEditor));
 	}
 
 	/** Whether the surface being edited has focus. */
@@ -1225,7 +1221,7 @@ export class CanvasDriver {
 				return "middle";
 			}
 			return null;
-		}, selectors.textEditor);
+		}, inShownScreen(selectors.textEditor));
 	}
 
 	/** Scroll position of the surface being edited. */
@@ -1269,13 +1265,13 @@ export class CanvasDriver {
 		}[]
 	> {
 		return this.page.evaluate(
-			({ targetId, editorSelector }) => {
+			({ shapeSelector, editorSelector }) => {
 				const editor = document.querySelector(
 					`${editorSelector} [contenteditable="true"]`,
 				);
 				let content = editor instanceof HTMLElement ? editor : null;
 				if (!content) {
-					const shape = document.querySelector(`[data-id="${targetId}"]`);
+					const shape = document.querySelector(shapeSelector);
 					let foreignObject: Element | null =
 						shape?.querySelector("foreignObject") ?? null;
 					if (!foreignObject) {
@@ -1317,13 +1313,16 @@ export class CanvasDriver {
 					};
 				});
 			},
-			{ targetId: objectId, editorSelector: selectors.textEditor },
+			{
+				shapeSelector: inShownScreen(`[data-id="${objectId}"]`),
+				editorSelector: inShownScreen(selectors.textEditor),
+			},
 		);
 	}
 
 	/** Toggle an ObjectMenu dropdown section open. */
 	async openObjectMenu(sectionId: string) {
-		await this.page.click(selectors.objectMenuToggle(sectionId));
+		await this.locate(selectors.objectMenuToggle(sectionId)).click();
 	}
 
 	/**
@@ -1335,7 +1334,7 @@ export class CanvasDriver {
 		// Scoped to the section: the panel being closed keeps its input until the frame
 		// that processes the toggle click, and filling that one writes the color to the
 		// property of the previous section.
-		const input = this.page.locator(selectors.objectMenuColorInput(sectionId));
+		const input = this.locate(selectors.objectMenuColorInput(sectionId));
 		await input.fill(cssColor);
 		await input.press("Enter");
 	}
@@ -1357,7 +1356,7 @@ export class CanvasDriver {
 		if (open) {
 			await this.openObjectMenu(sectionId);
 		}
-		await this.page.click(selectors.objectMenuSet(property, value));
+		await this.locate(selectors.objectMenuSet(property, value)).click();
 	}
 
 	/**
@@ -1370,7 +1369,7 @@ export class CanvasDriver {
 	 *   the value
 	 */
 	async dragSliderBy(property: string, dx: number) {
-		const slider = this.page.locator(selectors.objectMenuSlider(property));
+		const slider = this.locate(selectors.objectMenuSlider(property));
 		await expect(slider).toBeVisible();
 		const box = await slider.boundingBox();
 		if (!box) {
@@ -1390,7 +1389,7 @@ export class CanvasDriver {
 	 * @param ratio - Horizontal position on the track, 0 (left end / lowest value) to 1 (right end)
 	 */
 	async clickSliderAt(property: string, ratio: number) {
-		const slider = this.page.locator(selectors.objectMenuSlider(property));
+		const slider = this.locate(selectors.objectMenuSlider(property));
 		await expect(slider).toBeVisible();
 		const box = await slider.boundingBox();
 		if (!box) {
@@ -1412,7 +1411,7 @@ export class CanvasDriver {
 	 * @param repeat - Number of presses, defaults to 1
 	 */
 	async pressSliderKey(property: string, key: string, repeat = 1) {
-		const slider = this.page.locator(selectors.objectMenuSlider(property));
+		const slider = this.locate(selectors.objectMenuSlider(property));
 		await expect(slider).toBeVisible();
 		await slider.focus();
 		for (let i = 0; i < repeat; i++) {
@@ -1425,7 +1424,7 @@ export class CanvasDriver {
 	 * section must already be open; the input is found by its test-only data-testid hook.
 	 */
 	async setNumberInput(property: string, value: number) {
-		const input = this.page.getByTestId(`menu-number-input:${property}`);
+		const input = this.locate(`[data-testid="menu-number-input:${property}"]`);
 		await input.fill(String(value));
 		await input.press("Enter");
 	}
@@ -1433,7 +1432,7 @@ export class CanvasDriver {
 	/** Set the vertical alignment of the selected shape. */
 	async setVerticalAlign(value: "top" | "middle" | "bottom") {
 		await this.openObjectMenu("alignment");
-		await this.page.click(selectors.objectMenuSet("verticalAlign", value));
+		await this.locate(selectors.objectMenuSet("verticalAlign", value)).click();
 	}
 
 	/**
@@ -1442,7 +1441,7 @@ export class CanvasDriver {
 	 * takes it back off.
 	 */
 	async pressBold() {
-		await this.page.click(selectors.objectMenuCommand("toggleBold"));
+		await this.locate(selectors.objectMenuCommand("toggleBold")).click();
 	}
 
 	/** Set the dash style of the selected line, connector or shape border. */
@@ -1450,8 +1449,10 @@ export class CanvasDriver {
 		menuSectionId: "line-style" | "border-style",
 		dashType: "solid" | "dashed" | "dotted",
 	) {
-		await this.page.click(selectors.objectMenuToggle(menuSectionId));
-		await this.page.click(selectors.objectMenuSet("strokeDashType", dashType));
+		await this.locate(selectors.objectMenuToggle(menuSectionId)).click();
+		await this.locate(
+			selectors.objectMenuSet("strokeDashType", dashType),
+		).click();
 	}
 
 	/**
@@ -1466,7 +1467,7 @@ export class CanvasDriver {
 			(await this.captureObjects()).map((obj) => obj.id),
 		);
 
-		const anchor = this.page.locator(selectors.createAnchor(sourceAnchorId));
+		const anchor = this.locate(selectors.createAnchor(sourceAnchorId));
 		await expect(anchor).toBeVisible();
 		const box = await anchor.boundingBox();
 		if (!box) {
@@ -1502,24 +1503,22 @@ export class CanvasDriver {
 		await this.measureOrigin();
 		const screen = this.toScreen(point);
 		await this.page.mouse.click(screen.x, screen.y, { button: "right" });
-		await expect(
-			this.page.locator(selectors.contextMenuAny).first(),
-		).toBeVisible();
+		await expect(this.locate(selectors.contextMenuAny).first()).toBeVisible();
 	}
 
 	/** Whether the canvas's own context menu is shown. */
 	async contextMenuVisible(): Promise<boolean> {
-		return (await this.page.locator(selectors.contextMenuAny).count()) > 0;
+		return (await this.locate(selectors.contextMenuAny).count()) > 0;
 	}
 
 	/** Click a context-menu command item. */
 	async clickContextMenuCommand(commandId: string) {
-		await this.page.click(selectors.contextMenuCommand(commandId));
+		await this.locate(selectors.contextMenuCommand(commandId)).click();
 	}
 
 	/** Click a context-menu callback item. */
 	async clickContextMenuItem(id: string) {
-		await this.page.click(selectors.contextMenuCallback(id));
+		await this.locate(selectors.contextMenuCallback(id)).click();
 	}
 
 	/**
@@ -1551,7 +1550,7 @@ export class CanvasDriver {
 			inspect?: () => Promise<void>;
 		} = {},
 	) {
-		const control = this.page.locator(selectors.transformControl(handle));
+		const control = this.locate(selectors.transformControl(handle));
 		await expect(control).toBeVisible();
 		const box = await control.boundingBox();
 		if (!box) {
@@ -1717,7 +1716,7 @@ export class CanvasDriver {
 		commandId: "bringToFront" | "bringForward" | "sendBackward" | "sendToBack",
 	) {
 		await this.openPropertyPanel();
-		await this.page.click(selectors.propertyPanelCommand(commandId));
+		await this.locate(selectors.propertyPanelCommand(commandId)).click();
 		await this.collapseSidebars();
 	}
 
@@ -1734,7 +1733,7 @@ export class CanvasDriver {
 				);
 			},
 			{
-				objectSelector: selectors.object,
+				objectSelector: inShownScreen(selectors.object),
 				previewSelector: selectors.drawingPreview,
 				targetId: id,
 			},
@@ -1758,8 +1757,8 @@ export class CanvasDriver {
 					.filter((el) => !el.closest(previewSelector))
 					.findIndex((el) => el.getAttribute("data-id") === targetId),
 			{
-				objectSelector: selectors.object,
-				connectorSelector: selectors.connectorPolyline,
+				objectSelector: inShownScreen(selectors.object),
+				connectorSelector: inShownScreen(selectors.connectorPolyline),
 				previewSelector: selectors.drawingPreview,
 				targetId: id,
 			},
@@ -1768,7 +1767,7 @@ export class CanvasDriver {
 
 	/** Locator for a shape by data-id. */
 	objectById(id: string) {
-		return this.page.locator(`[data-id="${id}"]`).first();
+		return this.locate(`[data-id="${id}"]`).first();
 	}
 
 	/**
@@ -1873,44 +1872,48 @@ export class CanvasDriver {
 		textAlign: string;
 		verticalAlign: string;
 	} | null> {
-		return this.page.evaluate((targetId) => {
-			const shape = document.querySelector(`[data-id="${targetId}"]`);
-			if (!shape) {
-				return null;
-			}
-			// Descendants first (under a <g>-rooted shape), then following siblings (the
-			// rect/ellipse fragment).
-			let foreignObject: Element | null = shape.querySelector("foreignObject");
-			if (!foreignObject) {
-				let sibling = shape.nextElementSibling;
-				// The overlay is either a sibling of its own or inside the group
-				// createFrameObject draws every overlay of a shape in.
-				while (sibling && sibling.tagName.toLowerCase() !== "foreignobject") {
-					const nested: Element | null = sibling.hasAttribute("data-id")
-						? null
-						: sibling.querySelector("foreignObject");
-					sibling = nested ?? sibling.nextElementSibling;
+		return this.page.evaluate(
+			(shapeSelector) => {
+				const shape = document.querySelector(shapeSelector);
+				if (!shape) {
+					return null;
 				}
-				foreignObject = sibling;
-			}
-			const wrapper = foreignObject?.firstElementChild as HTMLElement | null;
-			const textDiv = wrapper?.firstElementChild as HTMLElement | null;
-			if (!wrapper || !textDiv) {
-				return null;
-			}
-			const textStyle = getComputedStyle(textDiv);
-			return {
-				fontSize: textStyle.fontSize,
-				fontFamily: textStyle.fontFamily,
-				color: textStyle.color,
-				fontWeight: textStyle.fontWeight,
-				fontStyle: textStyle.fontStyle,
-				textDecoration: textStyle.textDecorationLine,
-				textAlign: textStyle.textAlign,
-				// As written, not as computed (see textEditorVerticalAlign).
-				verticalAlign: wrapper.style.alignItems,
-			};
-		}, id);
+				// Descendants first (under a <g>-rooted shape), then following siblings (the
+				// rect/ellipse fragment).
+				let foreignObject: Element | null =
+					shape.querySelector("foreignObject");
+				if (!foreignObject) {
+					let sibling = shape.nextElementSibling;
+					// The overlay is either a sibling of its own or inside the group
+					// createFrameObject draws every overlay of a shape in.
+					while (sibling && sibling.tagName.toLowerCase() !== "foreignobject") {
+						const nested: Element | null = sibling.hasAttribute("data-id")
+							? null
+							: sibling.querySelector("foreignObject");
+						sibling = nested ?? sibling.nextElementSibling;
+					}
+					foreignObject = sibling;
+				}
+				const wrapper = foreignObject?.firstElementChild as HTMLElement | null;
+				const textDiv = wrapper?.firstElementChild as HTMLElement | null;
+				if (!wrapper || !textDiv) {
+					return null;
+				}
+				const textStyle = getComputedStyle(textDiv);
+				return {
+					fontSize: textStyle.fontSize,
+					fontFamily: textStyle.fontFamily,
+					color: textStyle.color,
+					fontWeight: textStyle.fontWeight,
+					fontStyle: textStyle.fontStyle,
+					textDecoration: textStyle.textDecorationLine,
+					textAlign: textStyle.textAlign,
+					// As written, not as computed (see textEditorVerticalAlign).
+					verticalAlign: wrapper.style.alignItems,
+				};
+			},
+			inShownScreen(`[data-id="${id}"]`),
+		);
 	}
 
 	/**
@@ -1920,7 +1923,7 @@ export class CanvasDriver {
 	 */
 	async visualPolylineFor(id: string) {
 		const points = await this.objectById(id).getAttribute("points");
-		return this.page.locator(`polyline[points="${points}"]:not([data-kind])`);
+		return this.locate(`polyline[points="${points}"]:not([data-kind])`);
 	}
 
 	/**
@@ -1941,7 +1944,9 @@ export class CanvasDriver {
 	/** The canvas pan/zoom state, as the main svg's viewBox. */
 	async getViewBox(): Promise<string | null> {
 		return this.page.evaluate(() => {
-			const svgs = [...document.querySelectorAll("svg")];
+			const svgs = [
+				...document.querySelectorAll<SVGSVGElement>("svg:not([inert] *)"),
+			];
 			let canvas: SVGSVGElement | null = null;
 			let best = 0;
 			for (const svg of svgs) {

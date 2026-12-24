@@ -26,6 +26,7 @@ const createContext = (commandsConfig?: string[]): ToolbarResolutionContext => {
 	return {
 		stencil: registries.stencil,
 		command: registries.command,
+		isNestedCanvas: false,
 	};
 };
 

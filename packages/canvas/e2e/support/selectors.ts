@@ -69,6 +69,16 @@ const STENCIL_BAR = '[data-kind="menu"][data-id="stencil-bar"]';
 const OTHER_SHAPES_POPOVER =
 	'[data-kind="menu"][data-id="other-shapes-popover"]';
 
+/**
+ * Narrows a selector to the screen in sight. While a `canvas` object is opened the
+ * file's own document stays mounted under it, inert, and matches every selector here a
+ * second time; with nothing opened the two match the same.
+ *
+ * @param selector - Any CSS selector, a list included; not a Playwright one
+ */
+export const inShownScreen = (selector: string): string =>
+	`:is(${selector}):not([inert] *)`;
+
 export const selectors = {
 	/**
 	 * The canvas area (the viewport the sidebars and the full-width toolbar take

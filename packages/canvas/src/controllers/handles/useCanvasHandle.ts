@@ -19,6 +19,8 @@ export type UseCanvasHandleParams = {
 	dispatch: Dispatch<CanvasAction>;
 	/** Current controller state; every namespace reads it at call time, not at render time */
 	canvasState: CanvasControllerState;
+	/** The canvas object whose document that is; null for the file's own document */
+	openCanvasId: string | null;
 	/** The canvas's registry bundle, fixed at mount */
 	registries: CanvasRegistries;
 	/** The live canvas `<svg>` (null until CanvasView mounts) */
@@ -44,8 +46,8 @@ export type UseCanvasHandleParams = {
  * Kept beside the namespaces rather than in a component so that adding one — the
  * way `measure`, `history` and `interaction` were added — touches this directory
  * alone: the type, the builder, and this assembly. CanvasScreen only hands the
- * result up (CanvasScreenHandle), and Canvas gives it to the host through its
- * `ref` prop.
+ * result up (CanvasScreenHandle), and Canvas gives the host the one
+ * createCanvasFileHandle makes over its screens'.
  *
  * @param params - See {@link UseCanvasHandleParams}
  * @returns The handle, stable for the canvas's lifetime — every namespace is
@@ -55,6 +57,7 @@ export type UseCanvasHandleParams = {
 export const useCanvasHandle = ({
 	dispatch,
 	canvasState,
+	openCanvasId,
 	registries,
 	svgRef,
 	withSnapshotRenderScope,
@@ -77,7 +80,7 @@ export const useCanvasHandle = ({
 	// same commands the shortcuts use.
 	const measure = useMeasureHandle(canvasState, registries);
 	const history = useHistoryHandle(dispatch, canvasState, registries);
-	const interaction = useInteractionHandle(canvasState);
+	const interaction = useInteractionHandle(canvasState, openCanvasId);
 
 	return useMemo(
 		() => ({

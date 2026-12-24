@@ -10,9 +10,28 @@ import type {
 	NestedCanvasContentReader,
 } from "../../../rendering/objects/NestedCanvasContentReaderContext";
 import { canvasToState } from "../../../states/canvas/CanvasMapper";
+import type { CanvasState } from "../../../states/canvas/CanvasState";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { calcScrollBounds } from "../../utils/camera/calcScrollBounds";
 import type { VisualExtentRegistries } from "../../utils/extent/VisualExtentRegistries";
+
+/** The reader of one `<Canvas>`, and the way to spare it a document already mapped. */
+export type NestedCanvasContentCache = {
+	readContent: NestedCanvasContentReader;
+	/**
+	 * Hands in the objects a document was written from, so that reading it maps
+	 * nothing and gives back the same objects: an edit made in an opened canvas then
+	 * re-renders, in the frame under it, only what it changed. Ignored when the
+	 * document has been read already.
+	 *
+	 * @param doc - The document, as its frame holds it
+	 * @param mappedContent - Its state, measured under the current text measurement
+	 */
+	adoptMappedContent: (
+		doc: CanvasDoc,
+		mappedContent: Pick<CanvasState, "objects" | "rootIds">,
+	) => void;
+};
 
 /**
  * Builds the NestedCanvasContentReader one `<Canvas>` hands its rendering layer
@@ -31,25 +50,24 @@ import type { VisualExtentRegistries } from "../../utils/extent/VisualExtentRegi
  *   the document (canvasToState), the visual-extent ones measure its content
  *   (calcContentBounds)
  */
-export const createNestedCanvasContentReader = (
+export const createNestedCanvasContentCache = (
 	registries: Pick<ICanvasRegistries, "objectMapper" | "objectContentResizer"> &
 		VisualExtentRegistries,
-): NestedCanvasContentReader => {
+): NestedCanvasContentCache => {
 	const contentByDoc = new WeakMap<
 		CanvasDoc,
 		{ measurementGeneration: number; content: NestedCanvasContent }
 	>();
-	return (doc) => {
+	const readContent = (
+		doc: CanvasDoc,
+		mapDoc: () => Pick<CanvasState, "objects" | "rootIds">,
+	): NestedCanvasContent => {
 		const measurementGeneration = readTextMeasurementGeneration();
 		const cached = contentByDoc.get(doc);
 		if (cached?.measurementGeneration === measurementGeneration) {
 			return cached.content;
 		}
-		const { objects, rootIds } = canvasToState(
-			doc,
-			registries.objectMapper,
-			registries.objectContentResizer,
-		);
+		const { objects, rootIds } = mapDoc();
 		// The padded content extent, which is what the scroll wall measures as well.
 		const paddedContentBounds = calcScrollBounds(
 			resolveViewPadding(doc.view?.padding),
@@ -66,5 +84,18 @@ export const createNestedCanvasContentReader = (
 		};
 		contentByDoc.set(doc, { measurementGeneration, content });
 		return content;
+	};
+	return {
+		readContent: (doc) =>
+			readContent(doc, () =>
+				canvasToState(
+					doc,
+					registries.objectMapper,
+					registries.objectContentResizer,
+				),
+			),
+		adoptMappedContent: (doc, mappedContent) => {
+			readContent(doc, () => mappedContent);
+		},
 	};
 };

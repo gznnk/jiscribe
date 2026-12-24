@@ -9,14 +9,15 @@ import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
 
 /**
  * GestureHandler that processes interactions on the top toolbar, the stencil
- * bar and the preview's exit. Handles events with targetKind "menu" and
- * targetId "toolbar", "stencil-bar" or "preview-exit". Only the bar element
+ * bar, the preview's exit and the way back a canvas without a toolbar draws.
+ * Handles events with targetKind "menu" and targetId "toolbar", "stencil-bar",
+ * "preview-exit" or "leave-canvas". Only the bar element
  * carries those attributes (each of the two pills, while the top bar is
  * collapsed); its buttons carry just data-action and resolve their kind/id
  * through closest(), so a press on the bar's empty area arrives here with no
  * targetAction and only dismisses the open menus, the Other shapes popover
- * among them. The exit (PreviewExitButton) is one button carrying all three
- * itself. The stencil bar's presets carry their own `stencil-library` target
+ * among them. The exit (PreviewExitButton) and the way back (LeaveCanvasButton)
+ * are one button each, carrying all three itself. The stencil bar's presets carry their own `stencil-library` target
  * and its "Other shapes" button its own `other-shapes-button`
  * (OtherShapesToggleHandler), so neither reaches here.
  *
@@ -38,7 +39,8 @@ export const ToolbarHandler: GestureHandler = {
 			event.targetKind === "menu" &&
 			(event.targetId === "toolbar" ||
 				event.targetId === "stencil-bar" ||
-				event.targetId === "preview-exit") &&
+				event.targetId === "preview-exit" ||
+				event.targetId === "leave-canvas") &&
 			isPerTargetInteraction(event)
 		);
 	},

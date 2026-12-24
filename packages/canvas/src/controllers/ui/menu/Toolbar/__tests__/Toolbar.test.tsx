@@ -44,6 +44,8 @@ const renderCollapsed = (sections: ToolbarSection[]): HTMLElement => {
 					isStencilLibraryPanelShown={false}
 					isPropertyPanelShown={false}
 					isChromeExpanded={false}
+					isNestedCanvas={false}
+					isScreenHidden={false}
 				/>
 			</ToolbarCommandStateContext>,
 		);

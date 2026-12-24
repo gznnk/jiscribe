@@ -270,6 +270,11 @@ narrows the built-in types only: a plugin's types, and their `svgDefs` with them
 always registered once the plugin is in `plugins`. Export clones the live SVG, so
 plugin-provided defs are included automatically.
 
+**Ids drawn per object.** A clip path or gradient a shape draws with values of its own
+takes its id from React's `useId`, never from the object's id: one object can be on the
+page more than once, at different sizes, when the `canvas` object holding it is opened
+over its own frame.
+
 **`textMeasurer`** (`features.text: "source"`). `measure.textSlot` measures a
 slot as plain text with `layoutVisualLines`, which is wrong for a body the type
 draws itself (Markdown: headings at `em` multiples, block margins, tables). Such a
