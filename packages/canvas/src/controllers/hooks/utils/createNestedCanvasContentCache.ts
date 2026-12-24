@@ -15,19 +15,14 @@ export type NestedCanvasContentCache = {
 	/**
 	 * The whole state `readContent` draws from, for opening the document: the opened
 	 * canvas then starts from the very objects its frame has drawn, so that an edit
-	 * leaves every other one of them the same.
-	 *
-	 * @param doc - The document, as its frame holds it
+	 * leaves every other one of them the same (see readCachedNestedCanvasState).
 	 */
 	readState: (doc: CanvasDoc) => CanvasState;
 	/**
 	 * Hands in the state a document was written from, so that reading it maps
 	 * nothing and gives back the same objects: what an edit made in an opened canvas
-	 * left alone is then not rendered again in its frame. Ignored when the document
-	 * has been read already.
-	 *
-	 * @param doc - The document, as its frame holds it
-	 * @param state - Its state, measured under the current text measurement
+	 * left alone is then not rendered again in its frame (see
+	 * writeNestedCanvasStateCache).
 	 */
 	adoptState: (doc: CanvasDoc, state: CanvasState) => void;
 };
@@ -35,15 +30,19 @@ export type NestedCanvasContentCache = {
 /**
  * Builds the NestedCanvasContentReader one `<Canvas>` hands its rendering layer
  * (and its font and image enumerators), and what goes with it: the functions of
- * readCachedNestedCanvasContent.ts with that canvas's registries.
+ * readCachedNestedCanvasContent.ts with that canvas's registries, and answers of
+ * its own.
  *
  * @param registries - The canvas's own bundle, the same object for its lifetime
  */
 export const createNestedCanvasContentCache = (
 	registries: NestedCanvasContentRegistries,
-): NestedCanvasContentCache => ({
-	readContent: (doc) => readCachedNestedCanvasContent(doc, registries),
-	readState: (doc) => readCachedNestedCanvasState(doc, registries),
-	adoptState: (doc, state) =>
-		writeNestedCanvasStateCache(doc, registries, state),
-});
+): NestedCanvasContentCache => {
+	const cache: NestedCanvasContentCache = {
+		readContent: (doc) => readCachedNestedCanvasContent(cache, doc, registries),
+		readState: (doc) => readCachedNestedCanvasState(cache, doc, registries),
+		adoptState: (doc, state) =>
+			writeNestedCanvasStateCache(cache, doc, registries, state),
+	};
+	return cache;
+};
