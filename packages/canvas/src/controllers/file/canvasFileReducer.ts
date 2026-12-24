@@ -130,7 +130,7 @@ export const createCanvasFileReducer = (
 		request: FileRequest,
 	): CanvasFileState => {
 		switch (request.kind) {
-			case "leaveCanvas":
+			case "closeCanvas":
 				return closeOpenedCanvas({
 					...file,
 					outer: {

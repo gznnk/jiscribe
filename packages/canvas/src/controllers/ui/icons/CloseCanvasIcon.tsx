@@ -1,6 +1,6 @@
 import { memo } from "react";
 
-type LeaveCanvasIconProps = {
+type CloseCanvasIconProps = {
 	width?: number;
 	height?: number;
 };
@@ -14,7 +14,7 @@ type LeaveCanvasIconProps = {
  * Drawn at 24px with whole-number coordinates, for the reason {@link UndoIcon}
  * gives.
  */
-const LeaveCanvasIconComponent: React.FC<LeaveCanvasIconProps> = ({
+const CloseCanvasIconComponent: React.FC<CloseCanvasIconProps> = ({
 	width = 24,
 	height = 24,
 }) => {
@@ -38,4 +38,4 @@ const LeaveCanvasIconComponent: React.FC<LeaveCanvasIconProps> = ({
 	);
 };
 
-export const LeaveCanvasIcon = memo(LeaveCanvasIconComponent);
+export const CloseCanvasIcon = memo(CloseCanvasIconComponent);

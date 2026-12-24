@@ -22,12 +22,12 @@ import {
 	type ResolvedToolbarSection,
 } from "./utils/resolveToolbarSections";
 import { useCanvasMessages } from "../../../../foundation/i18n/CanvasMessagesContext";
-import { LeaveCanvasCommand } from "../../../commands/view/LeaveCanvasCommand";
+import { CloseCanvasCommand } from "../../../commands/view/CloseCanvasCommand";
 import { TogglePreviewCommand } from "../../../commands/view/TogglePreviewCommand";
 import { ToggleSidebarsCommand } from "../../../commands/view/ToggleSidebarsCommand";
 import { commandAction } from "../../../gestures/handlers/menu/utils/menuActions";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
-import { LeaveCanvasIcon } from "../../icons/LeaveCanvasIcon";
+import { CloseCanvasIcon } from "../../icons/CloseCanvasIcon";
 import { PreviewIcon } from "../../icons/PreviewIcon";
 import { SidebarIcon } from "../../icons/SidebarIcon";
 import { StencilCategoryMenu } from "../StencilLibrary/StencilCategoryMenu";
@@ -223,11 +223,11 @@ const ToolbarComponent: React.FC<ToolbarProps> = ({
 						<PreviewIcon />
 					</ToolbarToggleButton>
 				);
-			case "leaveCanvas":
+			case "closeCanvas":
 				return (
 					<ToolbarCommandButton
-						commandId={LeaveCanvasCommand.id}
-						icon={LeaveCanvasIcon}
+						commandId={CloseCanvasCommand.id}
+						icon={CloseCanvasIcon}
 					/>
 				);
 			case "divider":

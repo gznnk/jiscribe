@@ -38,7 +38,7 @@ const makeEvent = (
 
 describe("ToolbarHandler", () => {
 	describe("supports", () => {
-		it("accepts only (kind=menu, id=toolbar, stencil-bar, preview-exit or leave-canvas)", () => {
+		it("accepts only (kind=menu, id=toolbar, stencil-bar, preview-exit or close-canvas)", () => {
 			expect(ToolbarHandler.supports(makeEvent("click", "stencil-bar"))).toBe(
 				true,
 			);
@@ -49,7 +49,7 @@ describe("ToolbarHandler", () => {
 			).toBe(true);
 			expect(
 				ToolbarHandler.supports(
-					makeEvent("click", "leave-canvas", "command:leaveCanvas"),
+					makeEvent("click", "close-canvas", "command:closeCanvas"),
 				),
 			).toBe(true);
 			expect(
@@ -133,10 +133,10 @@ describe("ToolbarHandler", () => {
 					drag: null,
 					pendingBusyCommandId: null,
 				},
-				makeEvent(type, "leave-canvas", "command:leaveCanvas"),
+				makeEvent(type, "close-canvas", "command:closeCanvas"),
 				registries,
 			);
-			expect(next.fileRequest).toEqual({ kind: "leaveCanvas" });
+			expect(next.fileRequest).toEqual({ kind: "closeCanvas" });
 		},
 	);
 

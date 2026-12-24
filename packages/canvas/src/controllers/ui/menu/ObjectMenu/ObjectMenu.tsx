@@ -32,7 +32,7 @@ import type {
 import { resolveOpenReference } from "./utils/resolveOpenReference";
 import { isNestedCanvasState } from "../../../../states/objects/primitives/canvas/NestedCanvasState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
-import { EnterCanvasCommand } from "../../../commands/view/EnterCanvasCommand";
+import { OpenCanvasCommand } from "../../../commands/view/OpenCanvasCommand";
 import { useSelectionStyleReader } from "../../../hooks/useSelectionStyleReader";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import { readPickedPartStyleIntentKinds } from "../../../selection/readers/readPickedPartStyleIntentKinds";
@@ -160,7 +160,7 @@ const renderItem = (
 const buildSystemSections = (
 	canvasState: CanvasControllerState,
 	onOpenReference: OpenReferenceHandler | undefined,
-	hasEnterCanvasCommand: boolean,
+	hasOpenCanvasCommand: boolean,
 ): ObjectMenuSection[] => {
 	const systemSections: ObjectMenuSection[] = [];
 
@@ -173,7 +173,7 @@ const buildSystemSections = (
 
 	const { objectIds } = canvasState.selection;
 	if (
-		hasEnterCanvasCommand &&
+		hasOpenCanvasCommand &&
 		objectIds.length === 1 &&
 		isNestedCanvasState(canvasState.objects[objectIds[0]])
 	) {
@@ -231,7 +231,7 @@ const ObjectMenuComponent: React.FC<ObjectMenuProps> = ({
 		? buildSystemSections(
 				canvasState,
 				onOpenReference,
-				command.get(EnterCanvasCommand.id) !== undefined,
+				command.get(OpenCanvasCommand.id) !== undefined,
 			)
 		: [];
 	const allSections = [...objectSections, ...systemSections];

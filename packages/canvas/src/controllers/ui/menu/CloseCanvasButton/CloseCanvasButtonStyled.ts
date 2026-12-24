@@ -8,7 +8,7 @@ import { floatingBarStyles } from "../floatingBarStyles";
  * A top-bar pill holding one button, where the top left pill sits on a canvas that
  * has a bar. The button is the whole element, so no press on the pill misses it.
  */
-export const LeaveCanvasButtonRoot = styled.button`
+export const CloseCanvasButtonRoot = styled.button`
 	position: absolute;
 	top: ${FLOATING_BAR_INSET}px;
 	left: ${FLOATING_BAR_INSET}px;

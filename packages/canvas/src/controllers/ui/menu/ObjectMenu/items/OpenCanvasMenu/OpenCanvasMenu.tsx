@@ -4,10 +4,10 @@ import { useCanvasLocale } from "../../../../../../foundation/i18n/CanvasLocaleC
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { resolveCommandLabel } from "../../../../../commands/CommandUtils";
-import { EnterCanvasCommand } from "../../../../../commands/view/EnterCanvasCommand";
+import { OpenCanvasCommand } from "../../../../../commands/view/OpenCanvasCommand";
 import { commandAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
 import { useCommandState } from "../../../../../hooks/useCommandState";
-import { EnterCanvasIcon } from "../../../../icons/EnterCanvasIcon";
+import { OpenCanvasIcon } from "../../../../icons/OpenCanvasIcon";
 import {
 	ObjectMenuButton,
 	ObjectMenuItemPositioner,
@@ -27,7 +27,7 @@ const OpenCanvasMenuComponent: React.FC<OpenCanvasMenuProps> = ({
 }) => {
 	const messages = useCanvasMessages();
 	const locale = useCanvasLocale();
-	const resolved = useCommandState(canvasState)(EnterCanvasCommand.id);
+	const resolved = useCommandState(canvasState)(OpenCanvasCommand.id);
 	if (!resolved) {
 		return null;
 	}
@@ -35,9 +35,9 @@ const OpenCanvasMenuComponent: React.FC<OpenCanvasMenuProps> = ({
 		<ObjectMenuItemPositioner>
 			<ObjectMenuButton
 				disabled={!resolved.enabled}
-				data-action={commandAction(EnterCanvasCommand.id)}
+				data-action={commandAction(OpenCanvasCommand.id)}
 			>
-				<EnterCanvasIcon
+				<OpenCanvasIcon
 					title={resolveCommandLabel(resolved.command, messages, locale)}
 				/>
 			</ObjectMenuButton>

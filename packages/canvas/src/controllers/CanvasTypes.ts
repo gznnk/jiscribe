@@ -48,14 +48,14 @@ export type SaveRequest = {
  * file's own document and the opened one together.
  *
  * - `openCanvas`: open the `canvas` object `frameId` names. From the file's own document
- * - `leaveCanvas`: go back to the file's own document. From an opened one
+ * - `closeCanvas`: go back to the file's own document. From an opened one
  * - `undo` / `redo` / `revertHistory`: move the history, which is the file's. From an
  *   opened one; the file's own document moves it itself. `entry` as in
  *   RevertHistoryAction
  */
 export type FileRequest =
 	| { kind: "openCanvas"; frameId: string }
-	| { kind: "leaveCanvas" }
+	| { kind: "closeCanvas" }
 	| { kind: "undo" }
 	| { kind: "redo" }
 	| { kind: "revertHistory"; entry: object };

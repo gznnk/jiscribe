@@ -41,8 +41,8 @@ import { DEFAULT_STENCIL_BAR_PRESET_IDS } from "../StencilBar/stencilBarPresets"
  *   (`toolbar.show === false`) or whose own sections lack this item offers no
  *   way in from the UI, and holds the canvas in preview through the `viewOnly`
  *   prop instead.
- * - `leaveCanvas`: the way back from an opened `canvas` object to the file's own
- *   document (the `leaveCanvas` command). Engine-owned because it is on the bar only
+ * - `closeCanvas`: the way back from an opened `canvas` object to the file's own
+ *   document (the `closeCanvas` command). Engine-owned because it is on the bar only
  *   while one is opened; sections holding none get one put before them then, so the
  *   way back is never missing. Dropped when the host switched the command off via
  *   `CanvasConfig.commands`.
@@ -72,7 +72,7 @@ export type ToolbarItem =
 	| { type: "propertyPanelToggle" }
 	| { type: "sidebarsToggle" }
 	| { type: "previewToggle" }
-	| { type: "leaveCanvas" }
+	| { type: "closeCanvas" }
 	| { type: "divider" }
 	| { type: "slot"; id: string; node: React.ReactNode };
 
@@ -161,7 +161,7 @@ export const DEFAULT_TOOLBAR_HISTORY_SECTION: ToolbarSection = {
 	id: "history",
 	items: [
 		{ type: "divider" },
-		{ type: "leaveCanvas" },
+		{ type: "closeCanvas" },
 		{ type: "divider" },
 		{ type: "command", commandId: "undo", icon: UndoIcon },
 		{ type: "command", commandId: "redo", icon: RedoIcon },

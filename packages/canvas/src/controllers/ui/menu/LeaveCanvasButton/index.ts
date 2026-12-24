@@ -1,1 +1,0 @@
-export { LeaveCanvasButton } from "./LeaveCanvasButton";

@@ -111,7 +111,7 @@ rewrites every event whose `targetKind` is not `"menu"` into one on the backgrou
 no `targetPart` / `targetAction`) before routing it. A press on a shape or a control arrives as a press on the
 background, so the per-target handlers never need to know about preview. Menus still reach their own handler
 (those on screen in preview are the exit, `preview-exit`, and on an opened `canvas` object of a canvas without a
-toolbar the way back, `leave-canvas`). `CanvasEventHandler` branches into preview right
+toolbar the way back, `close-canvas`). `CanvasEventHandler` branches into preview right
 after its `hover` / `zoom` / `scroll` handling (`handlePanOnlyGesture`): a drag with any button pans, and nothing else
 (press, click, doubleClick, longPress) does anything — no selection, no context menu, no text-edit commit.
 Which drags count as a pan that a second touch may turn into a pinch (`isViewportPanDrag`), and which view
