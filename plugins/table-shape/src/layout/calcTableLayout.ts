@@ -2,7 +2,7 @@ import type { Rect } from "@jiscribe/geometry";
 
 import { readCachedCellTextHeight } from "./readCachedCellTextHeight";
 import { resolveTableStrokeWidth } from "./resolveTableStrokeWidth";
-import { readTableCellTextSlotIdRow } from "../schema/tableCellTextSlotIdCache";
+import { readCachedTableCellTextSlotIdRow } from "../schema/readCachedTableCellTextSlotId";
 import {
 	TABLE_MIN_COLUMN_WIDTH,
 	TABLE_MIN_ROW_HEIGHT,
@@ -164,7 +164,7 @@ export const calcTableLayout = (state: TableLayoutSource): TableLayout => {
 	const strokeWidth = resolveTableStrokeWidth(state);
 
 	const cellIdsByRow = rows.map((_, rowIndex) =>
-		readTableCellTextSlotIdRow(rowIndex, columns.length),
+		readCachedTableCellTextSlotIdRow(rowIndex, columns.length),
 	);
 	const rowFloors = rows.map((_, rowIndex) =>
 		calcRowFloor(cellIdsByRow[rowIndex], columns, state.text, strokeWidth),

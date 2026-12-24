@@ -3,7 +3,6 @@ import { memo, useRef } from "react";
 
 import { FontSizeMenuWrapper } from "./FontSizeMenuStyled";
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
-import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { toggleAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
 import {
 	isMixedSelectionValue,
@@ -18,7 +17,7 @@ import {
 	ObjectMenuButton,
 	ObjectMenuItemPositioner,
 } from "../../ObjectMenuStyled";
-import type { StyleIntentUpdater } from "../../ObjectMenuTypes";
+import type { ObjectMenuItemProps } from "../../ObjectMenuTypes";
 
 const SECTION_ID = "font-size";
 const MIN_FONT_SIZE = 1;
@@ -28,22 +27,22 @@ const SLIDER_MIN_FONT_SIZE = 8;
 const SLIDER_MAX_FONT_SIZE = 72;
 const FONT_SIZE_STEP = 2;
 
-type FontSizeMenuProps = {
-	canvasState: CanvasControllerState;
-	onStyleIntent: StyleIntentUpdater;
-};
+type FontSizeMenuProps = Pick<
+	ObjectMenuItemProps,
+	"openSectionId" | "onStyleIntent"
+>;
 
 /**
  * Font size menu.
  * Changes the font size of the selected text object.
  */
 const FontSizeMenuComponent: React.FC<FontSizeMenuProps> = ({
-	canvasState,
+	openSectionId,
 	onStyleIntent,
 }) => {
 	const messages = useCanvasMessages();
 	const menuItemRef = useRef<HTMLDivElement>(null);
-	const isOpen = canvasState.objectMenuOpenId === SECTION_ID;
+	const isOpen = openSectionId === SECTION_ID;
 	const { submenuRef, placement, offsetX } = useSubmenuPosition(
 		menuItemRef,
 		isOpen,

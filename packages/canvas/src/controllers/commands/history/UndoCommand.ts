@@ -1,4 +1,4 @@
-import { dropDocCache } from "../../history/resolveDocSnapshot";
+import { dropDocCache } from "../../history/readCachedSnapshotDoc";
 import {
 	canNavigateHistory,
 	canOfferHistoryNavigation,

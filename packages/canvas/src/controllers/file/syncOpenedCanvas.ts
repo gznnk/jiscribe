@@ -10,10 +10,8 @@ import type {
 	DocSnapshot,
 	HistoryState,
 } from "../CanvasTypes";
-import {
-	createDocSnapshotFromState,
-	resolveDocSnapshot,
-} from "../history/resolveDocSnapshot";
+import { createDocSnapshotFromState } from "../history/createDocSnapshotFromState";
+import { readCachedSnapshotDoc } from "../history/readCachedSnapshotDoc";
 import {
 	canNavigateHistory,
 	restoreHistorySnapshot,
@@ -97,7 +95,7 @@ export const syncOpenedCanvas = (
 	});
 
 	const { objectMapper, objectContentResizer } = nestedRegistries;
-	const committedDoc = resolveDocSnapshot(
+	const committedDoc = readCachedSnapshotDoc(
 		opened.committed,
 		objectMapper,
 		"nested",

@@ -28,14 +28,12 @@ import {
 	leavePreview,
 } from "../commands/view/utils/previewTransitions";
 import { handleGesture } from "../gestures/handlers/handleGesture";
+import { createDocSnapshotFromState } from "../history/createDocSnapshotFromState";
+import { dropDocCache } from "../history/readCachedSnapshotDoc";
 import {
 	MAX_PAST_ENTRIES,
 	recordHistoryIfNeeded,
 } from "../history/recordHistoryIfNeeded";
-import {
-	createDocSnapshotFromState,
-	dropDocCache,
-} from "../history/resolveDocSnapshot";
 import {
 	canNavigateHistory,
 	restoreHistorySnapshot,

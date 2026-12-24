@@ -95,9 +95,9 @@ const ArrowEndField: React.FC<{
  * Below it, the size both heads share (`arrowScale`) in percent. The row stays
  * while both ends are None, the size being kept for when a head is set.
  */
-const ArrowHeadsItemComponent: React.FC<BuiltinItemProps> = ({
-	onStyleIntent,
-}) => {
+const ArrowHeadsItemComponent: React.FC<
+	Pick<BuiltinItemProps, "onStyleIntent">
+> = ({ onStyleIntent }) => {
 	const messages = useCanvasMessages();
 	const startArrow = useSelectionStyle("startArrow");
 	const endArrow = useSelectionStyle("endArrow");

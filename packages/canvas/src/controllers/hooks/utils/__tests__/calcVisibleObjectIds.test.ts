@@ -2,7 +2,7 @@ import type { Point } from "@jiscribe/geometry";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MovePreview } from "../../../../rendering/layers/content/MovePreview";
-import { resolveConnectorPointsCached } from "../../../../rendering/objects/connector/geometry/endpoints";
+import { readCachedConnectorPoints } from "../../../../rendering/objects/connector/geometry/endpoints";
 import type * as RouteOrthogonalConnectorModule from "../../../../rendering/objects/connector/geometry/routing/routeOrthogonalConnector";
 import type { Viewport } from "../../../../rendering/Viewport";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
@@ -503,7 +503,7 @@ describe("calcVisibleObjectIds", () => {
 			});
 			const callsByCulling = outlineCalls;
 
-			resolveConnectorPointsCached(
+			readCachedConnectorPoints(
 				connector,
 				a,
 				b,

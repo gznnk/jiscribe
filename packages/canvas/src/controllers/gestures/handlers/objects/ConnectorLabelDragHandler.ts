@@ -8,7 +8,7 @@ import { calcPolylineLength, type Point } from "@jiscribe/geometry";
 import { isConnectorLabelPart } from "../../../../rendering/objects/connector/ConnectorLabel/isConnectorLabelPart";
 import {
 	listConnectorDrawnLinePoints,
-	resolveConnectorPointsCached,
+	readCachedConnectorPoints,
 	resolveEndpointOwner,
 } from "../../../../rendering/objects/connector/geometry/endpoints";
 import { calcConnectorLabelAnchor } from "../../../../rendering/objects/connector/geometry/label/calcConnectorLabelAnchor";
@@ -328,7 +328,7 @@ const handleDrag = (
 	}
 	const { connector, label } = labeled;
 
-	const resolved = resolveConnectorPointsCached(
+	const resolved = readCachedConnectorPoints(
 		connector,
 		resolveEndpointOwner(snapshot.objects, connector.source),
 		resolveEndpointOwner(snapshot.objects, connector.target),

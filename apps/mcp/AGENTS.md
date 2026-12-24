@@ -318,7 +318,7 @@ they hold.
   `sourceMappingURL`, or a `*.map` is left under `dist/client/`.
 - **`dist/node_modules/` is read at runtime by node resolution**: the two guides
   (`canvas-prompt.md`, `authoring-json.md`) and the measurement fonts
-  (`resolveFontSourceDir`). No JSON schema. Dropping it fails
+  (`readCachedFontSourceDir`). No JSON schema. Dropping it fails
   `read_drawing_guide` and degrades Japanese measurement to an estimate
   (doc-tools falls back without erroring: `measure_text` says nothing, and
   `diagnose_canvas` warns that text was measured by estimate). Only the weights the

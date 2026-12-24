@@ -2,7 +2,7 @@ import type { CanvasDoc } from "@jiscribe/doc";
 
 import { canvasToState } from "../../../states/canvas/CanvasMapper";
 import type { DocSnapshot } from "../../CanvasTypes";
-import { createDocSnapshotFromState } from "../../history/resolveDocSnapshot";
+import { createDocSnapshotFromState } from "../../history/createDocSnapshotFromState";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 
 const registries = createTestRegistries();

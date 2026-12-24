@@ -13,14 +13,14 @@ const flattenedOutlines = new WeakMap<
  * The points a poly state's extent is measured from (collectPolyBoundsPoints),
  * read closed where its type closes the outline (isClosedPoly). A shape with no
  * curve gives its own `points` array; a curved one's flattened outline is kept
- * per `points` array, which a state never writes in place, so the readers that
- * run every frame (the selection frame, the group frame, the hit test) flatten
- * it once.
+ * per `points` array, so the readers that run every frame (the selection frame,
+ * the group frame, the hit test) flatten it once. A write in place to `points`
+ * goes unnoticed; a state never makes one.
  *
  * @param poly - A poly state; one without `features` (a synthetic state) is read open
  * @returns Read-only: the state's own `points` or the cached outline
  */
-export const readPolyBoundsPoints = (poly: {
+export const readCachedPolyBoundsPoints = (poly: {
 	points: readonly PolyVertex[];
 	features?: ObjectFeatures;
 }): readonly Point[] => {

@@ -3,10 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { deepFreezeState } from "./support/deepFreezeState";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import {
-	createDocSnapshotFromState,
-	resolveDocSnapshot,
-} from "../history/resolveDocSnapshot";
+import { createDocSnapshotFromState } from "../history/createDocSnapshotFromState";
+import { readCachedSnapshotDoc } from "../history/readCachedSnapshotDoc";
 import { createInitialControllerState } from "../reducer/createInitialControllerState";
 import { createTestRegistries } from "../registries/createCanvasRegistries";
 
@@ -44,7 +42,7 @@ describe("deepFreezeState", () => {
 		}).toThrow(TypeError);
 	});
 
-	it("keeps history unfrozen so resolveDocSnapshot's write-once memoization works", () => {
+	it("keeps history unfrozen so readCachedSnapshotDoc's write-once memoization works", () => {
 		// the initial state's present is already resolved, so inject a lazy
 		// snapshot to exercise the memoization write path.
 		const base = createInitialControllerState(doc, registries);
@@ -56,9 +54,9 @@ describe("deepFreezeState", () => {
 			},
 		});
 
-		// resolveDocSnapshot updates the snapshot in place to memoize it (see DocSnapshot.ts).
+		// readCachedSnapshotDoc updates the snapshot in place to memoize it (see DocSnapshot in CanvasTypes.ts).
 		// If anything under history is frozen, this throws a TypeError.
-		const resolvedDoc = resolveDocSnapshot(
+		const resolvedDoc = readCachedSnapshotDoc(
 			state.history.present,
 			registries.objectMapper,
 			"file",
