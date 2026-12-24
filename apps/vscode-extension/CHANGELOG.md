@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   file, yet opened in the full editor; they now open as a preview you can pan
   and zoom, with no toolbar or menus. Files in your workspace, including
   virtual workspaces, open for editing as before.
+- **A Canvas in the shape library's Basic section.** It places an empty frame
+  holding a drawing of its own; double-click the frame to draw inside it.
 
 ### Fixed
 

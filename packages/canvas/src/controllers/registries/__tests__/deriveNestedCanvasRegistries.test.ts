@@ -6,20 +6,15 @@ import { deriveNestedCanvasRegistries } from "../deriveNestedCanvasRegistries";
 describe("deriveNestedCanvasRegistries", () => {
 	it("leaves out the stencils that would place an object holding a document", () => {
 		const registries = createCanvasRegistries();
-		registries.stencil.register({
-			...registries.stencil.get("rect")!,
-			id: "nested",
-			objectType: "canvas",
-		});
 		const nested = deriveNestedCanvasRegistries(registries);
 
-		expect(registries.stencil.get("nested")).toBeDefined();
-		expect(nested.stencil.get("nested")).toBeUndefined();
+		expect(registries.stencil.get("canvas")).toBeDefined();
+		expect(nested.stencil.get("canvas")).toBeUndefined();
 		expect(nested.stencil.all().map(({ id }) => id)).toEqual(
 			registries.stencil
 				.all()
 				.map(({ id }) => id)
-				.filter((id) => id !== "nested"),
+				.filter((id) => id !== "canvas"),
 		);
 	});
 

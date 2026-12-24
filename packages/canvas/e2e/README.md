@@ -124,7 +124,7 @@ and closes the Other shapes popover (`selectors.otherShapesPopover`), drawn besi
 the bar and outside it. A press on either bar's empty area only dismisses the
 open menus, the popover among them. A preset button can be identified by its `title`
 attribute, as in `[data-id="stencil-bar"] button[title="Rectangle"]`
-(Rectangle / Ellipse / Polyline / Polygon / Text from core, plus Pin / Card /
+(Rectangle / Ellipse / Polyline / Polygon / Text / Canvas from core, plus Pin / Card /
 Memo from `e2e/plugins/specShapesPlugin` — this harness pins all of them on the
 stencil bar and keeps the category flyout on the top one). The stencil bar is not
 always shown (see Canvas's `stencilBar` prop): draw from it while the chrome is
