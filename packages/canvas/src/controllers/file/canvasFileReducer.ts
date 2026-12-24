@@ -22,7 +22,7 @@ const takeFileRequest = (
 		: { state: { ...state, fileRequest: null }, request: state.fileRequest };
 
 /** Whether an action on the opened document was the person doing something in it. */
-const isPersonsDoing = (
+const hasPersonActed = (
 	previousState: CanvasControllerState,
 	state: CanvasControllerState,
 ): boolean =>
@@ -165,7 +165,7 @@ export const createCanvasFileReducer = (
 		const { state, request } = takeFileRequest(reducedState);
 		const adoptedFile = adoptOpenedState(file, opened, state);
 		const countedFile =
-			file.awaitedHostHistoryCount > 0 && isPersonsDoing(opened.state, state)
+			file.awaitedHostHistoryCount > 0 && hasPersonActed(opened.state, state)
 				? { ...adoptedFile, awaitedHostHistoryCount: 0 }
 				: adoptedFile;
 		return request === null || countedFile.opened === null

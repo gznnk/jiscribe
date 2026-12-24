@@ -42,10 +42,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   surface. A thin outline marks the frame on screen and is left out of an
   export. The frame is picked, moved, resized freely, deleted, ordered, grouped
   and connected to like a shape, and offers no rotation knob, no flip and no
-  text; the property panel shows its position and size only. Paste, Duplicate and an Alt-drag give the copied
-  document fresh ids throughout; a pasted nested document is checked in full
-  against the canvas's shape set and the paste refused if it fails. The fonts
-  and images the nested document draws are loaded with the page's own.
+  text; the property panel shows its position and size only. Paste, Duplicate
+  and an Alt-drag give the copied document fresh ids throughout; a pasted
+  nested document is checked in full against the canvas's shape set and the
+  paste refused if it fails. The fonts and images the nested document draws are
+  loaded with the page's own.
 - **A `canvas` object is opened on a screen of its own and edited there
   (`@jiscribe/canvas`).** A double-click, Enter or the new button in its
   selection menu shows its document alone, whole and no larger than life; the

@@ -1,8 +1,8 @@
 import { readTextMeasurementGeneration } from "@jiscribe/doc";
 
 import type { CanvasFileState, OpenedCanvas } from "./CanvasFileTypes";
-import { changesOutsideFrame } from "./changesOutsideFrame";
 import { closeOpenedCanvas } from "./closeOpenedCanvas";
+import { hasChangeOutsideFrame } from "./hasChangeOutsideFrame";
 import { canvasToStateReusing } from "../../states/canvas/CanvasMapper";
 import { isNestedCanvasState } from "../../states/objects/primitives/canvas/NestedCanvasState";
 import type {
@@ -14,11 +14,13 @@ import {
 	createDocSnapshotFromState,
 	resolveDocSnapshot,
 } from "../history/resolveDocSnapshot";
-import { restoreHistorySnapshot } from "../history/restoreHistorySnapshot";
+import {
+	canNavigateHistory,
+	restoreHistorySnapshot,
+} from "../history/restoreHistorySnapshot";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 import { settleTransition } from "../settle/settleTransition";
-import { isDrawingPath } from "../utils/uiState/isDrawingPath";
 
 /**
  * Why the file's own document changed under the opened one:
@@ -28,10 +30,6 @@ import { isDrawingPath } from "../utils/uiState/isDrawingPath";
  * - `hostHistory`: the same, in answer to an undo or a redo handed to the host
  */
 export type OuterChangeCause = "history" | "document" | "hostHistory";
-
-/** Whether the opened canvas is in the middle of something closing it would throw away. */
-const isMidOperation = (state: CanvasControllerState): boolean =>
-	state.drag !== null || state.mode.kind === "textEdit" || isDrawingPath(state);
 
 /** A history holding the one entry: what the opened document has in place of a stack of its own. */
 const historyOf = (present: DocSnapshot): HistoryState => ({
@@ -119,8 +117,8 @@ export const syncOpenedCanvas = (
 	if (reused === null || reused.isSameAsReference) {
 		const isOutOfSight =
 			cause !== "document" &&
-			!isMidOperation(opened.state) &&
-			changesOutsideFrame(
+			canNavigateHistory(opened.state) &&
+			hasChangeOutsideFrame(
 				previousOuter.history.present.source,
 				outer.history.present.source,
 				opened.frameId,

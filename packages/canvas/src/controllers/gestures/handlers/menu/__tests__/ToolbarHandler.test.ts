@@ -38,13 +38,18 @@ const makeEvent = (
 
 describe("ToolbarHandler", () => {
 	describe("supports", () => {
-		it("accepts only (kind=menu, id=toolbar, stencil-bar or preview-exit)", () => {
+		it("accepts only (kind=menu, id=toolbar, stencil-bar, preview-exit or leave-canvas)", () => {
 			expect(ToolbarHandler.supports(makeEvent("click", "stencil-bar"))).toBe(
 				true,
 			);
 			expect(
 				ToolbarHandler.supports(
 					makeEvent("click", "preview-exit", "command:togglePreview"),
+				),
+			).toBe(true);
+			expect(
+				ToolbarHandler.supports(
+					makeEvent("click", "leave-canvas", "command:leaveCanvas"),
 				),
 			).toBe(true);
 			expect(
@@ -115,6 +120,23 @@ describe("ToolbarHandler", () => {
 				registries,
 			);
 			expect(next.previewOwner).toBeNull();
+		},
+	);
+
+	it.each(["click", "doubleClick"] as const)(
+		"a %s on an opened canvas's floating button asks to go back",
+		(type) => {
+			const next = ToolbarHandler.handle(
+				{
+					...makeState(),
+					isNestedCanvas: true,
+					drag: null,
+					pendingBusyCommandId: null,
+				},
+				makeEvent(type, "leave-canvas", "command:leaveCanvas"),
+				registries,
+			);
+			expect(next.fileRequest).toEqual({ kind: "leaveCanvas" });
 		},
 	);
 

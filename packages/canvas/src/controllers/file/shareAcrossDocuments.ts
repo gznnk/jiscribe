@@ -12,6 +12,13 @@ const SHARED_FIELDS = [
 	"internalClipboard",
 ] as const satisfies readonly (keyof CanvasControllerState)[];
 
+const pickSharedFields = (
+	state: CanvasControllerState,
+): Pick<CanvasControllerState, (typeof SHARED_FIELDS)[number]> =>
+	Object.fromEntries(
+		SHARED_FIELDS.map((field) => [field, state[field]]),
+	) as Pick<CanvasControllerState, (typeof SHARED_FIELDS)[number]>;
+
 /**
  * Carries the shared fields from the document that was just acted on to the other.
  *
@@ -23,10 +30,4 @@ export const shareAcrossDocuments = (
 ): CanvasControllerState =>
 	SHARED_FIELDS.every((field) => from[field] === to[field])
 		? to
-		: {
-				...to,
-				isChromeExpanded: from.isChromeExpanded,
-				stencilLibraryPanel: from.stencilLibraryPanel,
-				propertyPanel: from.propertyPanel,
-				internalClipboard: from.internalClipboard,
-			};
+		: { ...to, ...pickSharedFields(from) };

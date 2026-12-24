@@ -210,6 +210,18 @@ const CanvasScreenComponent = ({
 	const canvasRef = useRef<HTMLDivElement>(null);
 	const svgRef = useRef<SVGSVGElement>(null);
 
+	// The svg paints one color, so what a background of the opened document's own lies
+	// on is painted under it. A gradient, as a second color over the theme's.
+	const containerStyle = useMemo(
+		() =>
+			state.background !== undefined && backgroundBelow !== undefined
+				? {
+						backgroundImage: `linear-gradient(${backgroundBelow}, ${backgroundBelow})`,
+					}
+				: undefined,
+		[state.background, backgroundBelow],
+	);
+
 	const documentSurface = useMemo(
 		() =>
 			resolveDocumentSurface(
@@ -484,8 +496,8 @@ const CanvasScreenComponent = ({
 		resolveCommandState(state, registries, commandId);
 
 	// One element for either form of the bar; where it is mounted depends on the
-	// form (see the two places below). Not in preview, where the only control
-	// is the exit (PreviewExitButton).
+	// form (see the two places below). Not in preview, where the only controls
+	// are ways out (PreviewExitButton, LeaveCanvasButton).
 	const toolbarElement =
 		toolbar?.show !== false && !isPreviewing ? (
 			<ToolbarCommandStateContext value={resolveToolbarCommandState}>
@@ -558,7 +570,7 @@ const CanvasScreenComponent = ({
 						cursor={viewportCursor}
 						isGrabCursorForced={isPanKeyGrabShown}
 					>
-						<Container style={{ backgroundColor: backgroundBelow }}>
+						<Container style={containerStyle}>
 							<CanvasView
 								objects={draftObjects}
 								rootIds={state.rootIds}

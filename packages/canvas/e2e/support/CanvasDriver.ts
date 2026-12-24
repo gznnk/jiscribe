@@ -668,9 +668,9 @@ export class CanvasDriver {
 		await expect
 			.poll(
 				() =>
-					this.page
-						.locator(selectors.toolButton(tool))
-						.evaluate((el) => getComputedStyle(el).cursor),
+					this.locate(selectors.toolButton(tool)).evaluate(
+						(el) => getComputedStyle(el).cursor,
+					),
 				{ message: `${tool} tool enters drawing mode` },
 			)
 			.toBe("crosshair");
@@ -961,9 +961,9 @@ export class CanvasDriver {
 	 * pointerup that picks it.
 	 */
 	async isDrawingMode(): Promise<boolean> {
-		const cursor = await this.page
-			.locator(selectors.canvasArea)
-			.evaluate((el) => getComputedStyle(el).cursor);
+		const cursor = await this.locate(selectors.canvasArea).evaluate(
+			(el) => getComputedStyle(el).cursor,
+		);
 		return cursor === "crosshair";
 	}
 
@@ -1935,8 +1935,7 @@ export class CanvasDriver {
 	 * @returns Browser-normalized `rgb(...)` or `rgba(...)`
 	 */
 	async canvasSurfaceColor(): Promise<string> {
-		return this.page
-			.locator(`${selectors.canvasArea} svg`)
+		return this.locate(`${selectors.canvasArea} svg`)
 			.first()
 			.evaluate((el) => getComputedStyle(el).backgroundColor);
 	}

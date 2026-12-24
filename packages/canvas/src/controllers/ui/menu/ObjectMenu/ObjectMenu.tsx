@@ -32,6 +32,7 @@ import type {
 import { resolveOpenReference } from "./utils/resolveOpenReference";
 import { isNestedCanvasState } from "../../../../states/objects/primitives/canvas/NestedCanvasState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
+import { EnterCanvasCommand } from "../../../commands/view/EnterCanvasCommand";
 import { useSelectionStyleReader } from "../../../hooks/useSelectionStyleReader";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import { readPickedPartStyleIntentKinds } from "../../../selection/readers/readPickedPartStyleIntentKinds";
@@ -159,6 +160,7 @@ const renderItem = (
 const buildSystemSections = (
 	canvasState: CanvasControllerState,
 	onOpenReference: OpenReferenceHandler | undefined,
+	hasEnterCanvasCommand: boolean,
 ): ObjectMenuSection[] => {
 	const systemSections: ObjectMenuSection[] = [];
 
@@ -171,6 +173,7 @@ const buildSystemSections = (
 
 	const { objectIds } = canvasState.selection;
 	if (
+		hasEnterCanvasCommand &&
 		objectIds.length === 1 &&
 		isNestedCanvasState(canvasState.objects[objectIds[0]])
 	) {
@@ -201,7 +204,7 @@ const ObjectMenuComponent: React.FC<ObjectMenuProps> = ({
 }) => {
 	const menuRef = useRef<HTMLDivElement>(null);
 	const readStyle = useSelectionStyleReader(canvasState);
-	const { objectPartKind } = useCanvasRegistries();
+	const { objectPartKind, command } = useCanvasRegistries();
 	// Reported to the positioning hook, which holds the menu still while it is
 	// under the pointer — the Bold toggle resizes an auto-sized text on every
 	// press, and the menu must not walk away between two presses.
@@ -225,7 +228,11 @@ const ObjectMenuComponent: React.FC<ObjectMenuProps> = ({
 		shouldRender &&
 		readPickedPartStyleIntentKinds(canvasState, objectPartKind) === null;
 	const systemSections = showSystemSections
-		? buildSystemSections(canvasState, onOpenReference)
+		? buildSystemSections(
+				canvasState,
+				onOpenReference,
+				command.get(EnterCanvasCommand.id) !== undefined,
+			)
 		: [];
 	const allSections = [...objectSections, ...systemSections];
 

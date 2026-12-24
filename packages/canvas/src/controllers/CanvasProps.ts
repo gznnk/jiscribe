@@ -170,7 +170,8 @@ export type CanvasProps = {
 		 * toggle and any host `slot` items — and the canvas area takes the full
 		 * height. Keyboard
 		 * shortcuts still work (`?` opens the shortcut help, rendered outside the
-		 * bar). The stencil bar is separate (`stencilBar.show`); with both
+		 * bar). An opened `canvas` object still shows one button, the way back,
+		 * over the top left corner. The stencil bar is separate (`stencilBar.show`); with both
 		 * hidden nothing is left to start drawing a new shape from, which suits
 		 * read-mostly hosts (previews, embedded viewers).
 		 */
@@ -188,7 +189,9 @@ export type CanvasProps = {
 		 * `DEFAULT_TOOLBAR_SIDEBARS_SECTION`) rather than restating them; host UI
 		 * packed against the end belongs before the sidebar controls, which are
 		 * meant to keep the far right. A host pinning presets here as well hides
-		 * the stencil bar, or each preset shows twice.
+		 * the stencil bar, or each preset shows twice. One thing is added to the
+		 * sections given: where none holds a `leaveCanvas` item, a section with it
+		 * comes first while a `canvas` object is opened.
 		 *
 		 * While the chrome is expanded (see `CanvasSidebarsState.isExpanded`) the
 		 * sections make one full-width bar above the canvas, whether or not a

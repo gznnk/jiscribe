@@ -20,7 +20,9 @@ import {
 	select,
 } from "./support/fileTestKit";
 import { canvasToState } from "../../../states/canvas/CanvasMapper";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { NestedCanvasState } from "../../../states/objects/primitives/canvas/NestedCanvasState";
+import type { CanvasControllerState } from "../../CanvasTypes";
 import { resolveDocSnapshot } from "../../history/resolveDocSnapshot";
 import type { CanvasFileAction, CanvasFileState } from "../CanvasFileTypes";
 
@@ -469,11 +471,50 @@ describe("canvasFileReducer: both documents", () => {
 	});
 
 	it("re-measures both when fonts arrive", () => {
-		const openedFile = openFrame(createFile());
-		const remeasuredFile = reduceFile(openedFile, { type: "REMEASURE_TEXT" });
-		expect(remeasuredFile.outer.commitVersion).toBe(
-			openedFile.outer.commitVersion,
+		const text = (id: string): unknown => ({
+			id,
+			type: "text",
+			x: 0,
+			y: 0,
+			text: "hello",
+		});
+		const widthOf = (state: CanvasControllerState, id: string): number =>
+			(state.objects[id] as unknown as { width: number }).width;
+		/** The state with the text's box as a fallback face left it. */
+		const withStaleBox = (
+			state: CanvasControllerState,
+			id: string,
+		): CanvasControllerState => ({
+			...state,
+			objects: {
+				...state.objects,
+				[id]: { ...state.objects[id], width: 1 } as ObjectState,
+			},
+		});
+		const openedFile = openFrame(
+			createFile(
+				docOf([text("outer-text"), frameHolding([text("inner-text")])]),
+			),
 		);
-		expect(remeasuredFile.opened?.openKey).toBe(1);
+		const measuredWidth = widthOf(openedFile.outer, "outer-text");
+		expect(measuredWidth).toBeGreaterThan(1);
+
+		const remeasuredFile = reduceFile(
+			{
+				...openedFile,
+				outer: withStaleBox(openedFile.outer, "outer-text"),
+				opened: {
+					...openedFile.opened!,
+					state: withStaleBox(openedStateOf(openedFile), "inner-text"),
+				},
+			},
+			{ type: "REMEASURE_TEXT" },
+		);
+		expect(widthOf(remeasuredFile.outer, "outer-text")).toBe(measuredWidth);
+		expect(widthOf(openedStateOf(remeasuredFile), "inner-text")).toBe(
+			measuredWidth,
+		);
+		// No edit: the documents store no size of a text to have changed.
+		expect(remeasuredFile.outer.history).toBe(openedFile.outer.history);
 	});
 });

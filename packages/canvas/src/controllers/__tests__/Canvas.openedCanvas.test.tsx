@@ -271,21 +271,66 @@ describe("Canvas with a canvas object opened", () => {
 		expect(onCommit.mock.calls[0]![0]).toEqual(docHolding());
 	});
 
-	it("asks the host for an undo pressed in it, and stays open", () => {
-		const onUndo = vi.fn();
-		const canvas = mountCanvas({ onUndo });
-		canvas.open();
-		canvas.press("KeyZ", { ctrlKey: true });
+	it.each([
+		{ step: "undo", keys: { ctrlKey: true } },
+		{ step: "redo", keys: { ctrlKey: true, shiftKey: true } },
+	])(
+		"asks the host for a $step pressed in it, and shows one that changed something else",
+		({ step, keys }) => {
+			const docMovedOutside = {
+				...fileDoc,
+				root: [rect("outside", 80), fileDoc.root[1]],
+			} as unknown as CanvasDoc;
+			const onHistoryKey = vi.fn();
+			const props = {
+				[step === "undo" ? "onUndo" : "onRedo"]: onHistoryKey,
+			};
+			const canvas = mountCanvas(props);
+			canvas.open();
+			canvas.press("KeyZ", keys);
+			expect(onHistoryKey).toHaveBeenCalledTimes(1);
+			expect(canvas.screen("opened")).not.toBeNull();
 
-		expect(onUndo).toHaveBeenCalledTimes(1);
+			canvas.render({ ...props, doc: docMovedOutside });
+			expect(canvas.screen("opened")).toBeNull();
+		},
+	);
+
+	it("stays open through a document changed elsewhere that no key asked for", () => {
+		const canvas = mountCanvas();
+		canvas.open();
+		canvas.render({
+			doc: {
+				...fileDoc,
+				root: [rect("outside", 80), fileDoc.root[1]],
+			} as unknown as CanvasDoc,
+		});
 		expect(canvas.screen("opened")).not.toBeNull();
 	});
 
-	it("holds both screens to the host's preview", () => {
+	it("offers no way in, nor an empty menu, to a host that left the command out", () => {
+		const objectMenu = (canvas: ReturnType<typeof mountCanvas>) =>
+			canvas.container.querySelector('[data-id="object-menu"]');
+		const selectFrame = (canvas: ReturnType<typeof mountCanvas>) => {
+			act(() => {
+				canvas.handle().selection.select(["frame"]);
+			});
+		};
+		const offered = mountCanvas();
+		selectFrame(offered);
+		expect(objectMenu(offered)).not.toBeNull();
+
+		const restricted = mountCanvas({ initialConfig: { commands: ["undo"] } });
+		selectFrame(restricted);
+		expect(objectMenu(restricted)).toBeNull();
+	});
+
+	it("gives way to the host's preview, which is of the file", () => {
 		const canvas = mountCanvas();
 		canvas.open();
 		canvas.render({ viewOnly: true });
 
+		expect(canvas.screen("opened")).toBeNull();
 		expect(
 			canvas.container.querySelectorAll(
 				'[data-kind="menu"][data-id="toolbar"]',

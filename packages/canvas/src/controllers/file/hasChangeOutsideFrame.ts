@@ -14,7 +14,7 @@ import type { DocSnapshotSource } from "../CanvasTypes";
  * @param frameId - The canvas object whose `doc` is not looked at; its place and
  *   size are
  */
-export const changesOutsideFrame = (
+export const hasChangeOutsideFrame = (
 	previous: DocSnapshotSource,
 	next: DocSnapshotSource,
 	frameId: string,

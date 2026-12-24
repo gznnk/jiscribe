@@ -17,18 +17,32 @@ const FRAME = { x: 300, y: 200, width: 200, height: 120 };
 const FRAME_CENTER = { x: 400, y: 260 };
 const OUTSIDE_RECT_CENTER = { x: 750, y: 260 };
 
-const createDocText = (innerRoot: unknown[] = createInnerRoot()): string =>
+const createDocText = (
+	innerRoot: unknown[] = createInnerRoot(),
+	{
+		background = "#e8f0ff",
+		innerBackground,
+		outsideX = 700,
+	}: { background?: string; innerBackground?: string; outsideX?: number } = {},
+): string =>
 	JSON.stringify({
 		version: 1,
-		background: "#e8f0ff",
+		background,
 		root: [
 			{
 				id: "frame",
 				type: "canvas",
 				...FRAME,
-				doc: { version: 1, root: innerRoot },
+				doc: { version: 1, background: innerBackground, root: innerRoot },
 			},
-			{ id: "outside", type: "rect", x: 700, y: 200, width: 100, height: 120 },
+			{
+				id: "outside",
+				type: "rect",
+				x: outsideX,
+				y: 200,
+				width: 100,
+				height: 120,
+			},
 		],
 	});
 
@@ -135,6 +149,9 @@ test.describe("opening a nested canvas", () => {
 	test.beforeEach(async ({ canvas }) => {
 		await loadDoc(canvas);
 		await expect(canvas.objectById("frame")).toHaveCount(1);
+		// A worker's first savedDoc loads the document package, which can take longer
+		// than a poll waits.
+		await canvas.savedDoc();
 	});
 
 	test("a double-click shows its document alone, whole and no larger than life", async ({
@@ -157,6 +174,48 @@ test.describe("opening a nested canvas", () => {
 		await expect(fileScreen(canvas)).toHaveCSS("opacity", "0");
 		// The document has no background of its own: the one its frame lies on shows.
 		expect(await canvas.canvasSurfaceColor()).toBe("rgb(232, 240, 255)");
+	});
+
+	test("its ground looks as it did in the frame, over a see-through background too", async ({
+		canvas,
+	}) => {
+		/** What is painted at a point of the content with nothing on it. */
+		const readGround = async (content: { x: number; y: number }) => {
+			const { x, y } = canvas.toScreen(content);
+			const clip = { x: Math.round(x), y: Math.round(y), width: 1, height: 1 };
+			const png = (await canvas.page.screenshot({ clip })).toString("base64");
+			return canvas.page.evaluate(async (source) => {
+				const image = new Image();
+				image.src = `data:image/png;base64,${source}`;
+				await image.decode();
+				const context = document.createElement("canvas").getContext("2d")!;
+				context.drawImage(image, 0, 0);
+				return [...context.getImageData(0, 0, 1, 1).data];
+			}, png);
+		};
+		const background = "rgba(255, 0, 0, 0.3)";
+		for (const innerBackground of [undefined, "rgba(0, 0, 255, 0.3)"]) {
+			await loadDoc(
+				canvas,
+				createDocText(undefined, { background, innerBackground }),
+			);
+			// Between the two rects, in the frame and on the screen of its own.
+			const groundInFrame = await readGround({ x: 440, y: 230 });
+			await openFrame(canvas);
+			const firstRect = await canvas.objectById("inner-a").boundingBox();
+			const groundOpened = await readGround(
+				canvas.toContent({
+					x: firstRect!.x + firstRect!.width + 40,
+					y: firstRect!.y + firstRect!.height / 2,
+				}),
+			);
+			// Each layer blended rounds once, and the two screens stack them differently.
+			for (const [channel, value] of groundOpened.entries()) {
+				expect(Math.abs(value - groundInFrame[channel]!)).toBeLessThanOrEqual(2);
+			}
+			await leaveButton(canvas).click();
+			await expect(openedScreen(canvas)).toHaveCount(0);
+		}
 	});
 
 	test("Enter opens the selected frame, and the selection menu's button does too", async ({
@@ -359,6 +418,31 @@ test.describe("opening a nested canvas", () => {
 		// The keyboard is on the file's own screen without a press there.
 		await canvas.page.keyboard.press("Control+z");
 		await expect(canvas.objectById("frame")).toHaveCount(1);
+	});
+
+	test("a document changed elsewhere leaves a drag in it going", async ({
+		canvas,
+	}) => {
+		const { page } = canvas;
+		await openFrame(canvas);
+		const from = canvas.toScreen(await centerOf(canvas, "inner-a"));
+		const leftOf = async () =>
+			(await canvas.objectById("inner-a").boundingBox())!.x;
+		const startLeft = await leftOf();
+		await page.mouse.move(from.x, from.y);
+		await page.mouse.down();
+		await page.mouse.move(from.x, from.y - 60, { steps: 4 });
+		await flushFrames(page);
+
+		await loadDoc(canvas, createDocText(undefined, { outsideX: 800 }));
+		await page.mouse.move(from.x - 90, from.y - 60, { steps: 4 });
+		await expect
+			.poll(async () => startLeft - (await leftOf()))
+			.toBeGreaterThan(80);
+		await page.mouse.up();
+
+		await expect.poll(() => nestedXOf(canvas, "inner-a")).toBeLessThan(-80);
+		expect(xOf(await canvas.savedDoc(), "outside")).toBe(800);
 	});
 
 	test("the sidebars' form is carried in and out", async ({ canvas }) => {
