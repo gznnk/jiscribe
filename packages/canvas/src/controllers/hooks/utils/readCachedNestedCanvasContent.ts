@@ -25,12 +25,12 @@ type NestedCanvasEntry = {
 };
 
 /**
- * The entries by the bundle that read the document and then by the document, so
- * two canvases with different plugin sets never answer for each other. Weak on
- * both: a document nothing refers to any more is let go with its entry.
+ * The entries by the owner that asked and then by the document. Weak on both: an
+ * entry goes with its canvas, or with a document nothing refers to any more. Not by
+ * the registries, which canvases without a configuration share and never let go.
  */
-const entriesByRegistries = new WeakMap<
-	NestedCanvasContentRegistries,
+const entriesByOwner = new WeakMap<
+	object,
 	WeakMap<CanvasDoc, NestedCanvasEntry>
 >();
 
@@ -38,25 +38,28 @@ const entriesByRegistries = new WeakMap<
  * A nested document mapped with a canvas's object types, and the box its frame
  * shows measured with that canvas's registries.
  *
- * The last answer stands while `registries` and `doc` are the same objects and the
+ * The last answer stands while `owner` and `doc` are the same objects and the
  * text measurement generation (readTextMeasurementGeneration) is the same: a
  * document kept by reference across moves and unrelated edits is mapped once, and
  * fonts landing re-measure its auto-height boxes. A write in place to the document
  * goes unnoticed.
  *
+ * @param owner - The reader asking, one per `<Canvas>`; two owners never answer for
+ *   each other, so an owner always asks with the same `registries`
  * @param doc - The document, as its frame holds it
- * @param registries - The canvas's own bundle, whose identity is a cache key; the
+ * @param registries - The canvas's own bundle; the
  *   mapper and content resizer map the document (canvasToState), the visual-extent
  *   ones measure its content (calcContentBounds)
  */
 export const readCachedNestedCanvasContent = (
+	owner: object,
 	doc: CanvasDoc,
 	registries: NestedCanvasContentRegistries,
 ): NestedCanvasContent => {
-	let entryByDoc = entriesByRegistries.get(registries);
+	let entryByDoc = entriesByOwner.get(owner);
 	if (entryByDoc === undefined) {
 		entryByDoc = new WeakMap();
-		entriesByRegistries.set(registries, entryByDoc);
+		entriesByOwner.set(owner, entryByDoc);
 	}
 	const measurementGeneration = readTextMeasurementGeneration();
 	const cached = entryByDoc.get(doc);
