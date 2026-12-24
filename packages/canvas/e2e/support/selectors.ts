@@ -445,6 +445,10 @@ export const selectors = {
 	objectMenuColorInput: (sectionId: string) =>
 		`div:has(> [data-action="toggle:${sectionId}"]) ${CSS_COLOR_INPUT}`,
 
+	/** The mark standing in the drawing for the object of that id, which could not be drawn. */
+	undrawnObjectMark: (id: string) =>
+		`[data-undrawn-object]:has([data-id=${toCssString(id)}])`,
+
 	/**
 	 * A notice at the bottom centre of the canvas. A minimized or closed one is not
 	 * in the DOM, so a count of 0 tells neither from one never shown.

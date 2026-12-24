@@ -203,6 +203,8 @@ export type CanvasMessageStrings = {
 	// Notices the canvas shows itself
 	clipboardWriteError: string;
 	exportImageError: string;
+	/** Up while some shapes cannot be drawn. `{count}` is replaced with how many. */
+	noticeUndrawnObjects: string;
 
 	// Notice buttons and details (the canvas's notices and the host's alike)
 	/** Button opening a notice's details */

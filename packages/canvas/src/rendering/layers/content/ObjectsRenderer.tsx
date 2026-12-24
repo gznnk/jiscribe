@@ -2,12 +2,10 @@ import { memo } from "react";
 
 import { ConnectorRenderer } from "./ConnectorRenderer";
 import { useElementReuse } from "./hooks/useElementReuse";
-import {
-	isConnectorShiftedWithOwners,
-	readShiftedStartState,
-} from "./MovePreview";
+import { isConnectorShiftedWithOwners, resolveDrawnState } from "./MovePreview";
 import type { MovePreview } from "./MovePreview";
 import { ObjectRenderBoundary } from "./ObjectRenderBoundary";
+import type { ReportDrawFailure } from "./ObjectRenderBoundary";
 import type { CanvasState } from "../../../states/canvas/CanvasState";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
@@ -34,6 +32,11 @@ type ObjectsRendererProps = Pick<CanvasState, "objects" | "rootIds"> & {
 	 * object's component is not re-rendered per frame. Omit outside a move drag.
 	 */
 	movePreview?: MovePreview;
+	/**
+	 * Told of each object whose drawing threw (ObjectRenderBoundary); a connector's
+	 * is not caught here. Must be referentially stable, or every object is rebuilt.
+	 */
+	onDrawFailure?: ReportDrawFailure;
 };
 
 /**
@@ -43,7 +46,8 @@ type ObjectsRendererProps = Pick<CanvasState, "objects" | "rootIds"> & {
  * - group → expand children recursively (a group's children never include a connector)
  * - connector → drawn by the dedicated ConnectorRenderer since it needs endpoint resolution
  * - otherwise → the component from the registry, each inside its own
- *   ObjectRenderBoundary so one object's throw leaves the rest drawn
+ *   ObjectRenderBoundary so one object's throw leaves the rest drawn, a mark in
+ *   its own place
  *
  * Every drawn object and connector sits in a wrapper `<g>` of its own, outside
  * the boundary, which carries the move preview's shift while a move drag draws
@@ -63,6 +67,7 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 	editingTextSlotId,
 	renderedObjectIds,
 	movePreview,
+	onDrawFailure,
 }) => {
 	const objectComponentRegistry = useObjectComponentRegistry();
 	const shiftTransform = movePreview
@@ -142,12 +147,12 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 
 		// When text editing, add the isEditing prop
 		const isEditing = id === textEditObjectId;
-		// The edited object is drawn from its draft, which its start state lacks.
-		const shiftedStartState = isEditing
-			? null
-			: readShiftedStartState(id, movePreview, objects);
-		const drawnState = shiftedStartState ?? objState;
-		const transform = shiftedStartState ? shiftTransform : undefined;
+		const drawnState = resolveDrawnState(
+			objState,
+			movePreview,
+			textEditObjectId,
+		);
+		const transform = drawnState === objState ? undefined : shiftTransform;
 		// Only the edited object receives the slot id; for the rest the prop stays
 		// undefined so starting/ending an edit does not break their memo.
 		const drawnSlotId = isEditing
@@ -156,7 +161,14 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 		result.push(
 			reuseElement(
 				id,
-				[drawnState, isEditing, drawnSlotId, transform, ObjectComponent],
+				[
+					drawnState,
+					isEditing,
+					drawnSlotId,
+					transform,
+					ObjectComponent,
+					onDrawFailure,
+				],
 				() => (
 					<g key={id} data-canvas-export="flatten" transform={transform}>
 						<ObjectRenderBoundary
@@ -166,6 +178,7 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 							component={ObjectComponent}
 							isEditing={isEditing}
 							editingTextSlotId={drawnSlotId}
+							onDrawFailure={onDrawFailure}
 						/>
 					</g>
 				),

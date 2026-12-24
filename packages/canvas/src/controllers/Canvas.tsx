@@ -45,6 +45,7 @@ import { useDocFonts } from "./hooks/useDocFonts";
 import type { ResolveImage } from "./hooks/useDocImages";
 import { useDocImages } from "./hooks/useDocImages";
 import { useDragCursorLock } from "./hooks/useDragCursorLock";
+import { useDrawFailureNotice } from "./hooks/useDrawFailureNotice";
 import { useExitPreviewOnEscape } from "./hooks/useExitPreviewOnEscape";
 import type { CanvasExportImagePayload } from "./hooks/useExportDialog";
 import { useExportDialog } from "./hooks/useExportDialog";
@@ -704,6 +705,12 @@ const CanvasComponent = ({
 
 	const movePreview =
 		state.drag?.kind === "move" ? state.drag.movePreview : undefined;
+	const reportDrawFailure = useDrawFailureNotice({
+		objects: draftObjects,
+		movePreview,
+		textEditObjectId,
+		dispatchNotices,
+	});
 	const drawingPresetId =
 		state.mode.kind === "draw" ? state.mode.preset.id : null;
 	// Only objects intersecting the visible world rect are rendered (#212). Export clones
@@ -871,6 +878,7 @@ const CanvasComponent = ({
 								isContentPointerInert={drawingPresetId !== null || isPreviewing}
 								renderedObjectIds={renderedObjectIds}
 								movePreview={movePreview}
+								onDrawFailure={reportDrawFailure}
 								showGrid={grid?.show}
 								gridSize={grid?.size}
 								background={state.background}

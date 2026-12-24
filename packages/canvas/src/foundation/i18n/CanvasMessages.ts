@@ -118,6 +118,8 @@ export const defaultCanvasMessages: CanvasMessages = {
 	clipboardWriteError:
 		"Failed to write to the clipboard. Paste inside the app is still available.",
 	exportImageError: "Failed to export the image.",
+	noticeUndrawnObjects:
+		"Shapes that could not be drawn: {count}. Their data is kept.",
 
 	noticeShowDetails: "Show details",
 	noticeHideDetails: "Hide details",

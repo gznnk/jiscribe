@@ -1,3 +1,4 @@
+import { formatDetailLine } from "./formatDetailLine";
 import { isLostOnSave } from "../model/types/SemanticDiagnostic";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 
@@ -12,28 +13,10 @@ export type LossyContent = {
 	details: readonly string[];
 };
 
-/**
- * Longest line kept, in UTF-16 units. A path spells out unknown key names, which a
- * file may make any length and which the parser repeats in one path after another.
- */
-const MAX_LINE_LENGTH = 300;
-
-const cutLine = (line: string): string => {
-	if (line.length <= MAX_LINE_LENGTH) {
-		return line;
-	}
-	// Joined anew from its characters: a bare slice keeps the whole line it was cut
-	// from in memory for as long as it lives.
-	const characters = Array.from(line.slice(0, MAX_LINE_LENGTH - 1));
-	if (/^[\uD800-\uDBFF]$/.test(characters[characters.length - 1])) {
-		characters.pop();
-	}
-	return `${characters.join("")}…`;
-};
-
 const formatLine = ({ path, message }: SemanticDiagnostic): string => {
-	const line = path === "" ? message : `${path}: ${message}`;
-	return cutLine(line).replace(/[\r\n]+/g, " ");
+	// A path spells out unknown key names, which a file may make any length and which
+	// the parser repeats in one path after another.
+	return formatDetailLine(path === "" ? message : `${path}: ${message}`);
 };
 
 /**
@@ -45,8 +28,8 @@ const formatLine = ({ path, message }: SemanticDiagnostic): string => {
  * @param maxDetailLines - Most lines the host shows, an integer of 1 or more. With
  *   more pieces than that, `details` holds one line fewer, which leaves the host the
  *   last line to say how many are not listed (`count - details.length`)
- * @returns `count` 0 and no `details` when a save loses nothing. A line is at most
- *   300 characters, a longer one ending in "…", and holds no line break
+ * @returns `count` 0 and no `details` when a save loses nothing. Each line is
+ *   as {@link formatDetailLine} leaves it
  */
 export const collectLossyContent = (
 	warnings: readonly SemanticDiagnostic[],

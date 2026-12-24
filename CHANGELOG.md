@@ -38,6 +38,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   given and to 300 characters each. A warning about content that is written back as
   it was, an object of an unknown type that has an id, is not counted; it now
   carries `keptOnSave: true`.
+- **`formatDetailLine` (`@jiscribe/doc`).** Makes any text one line of a list shown
+  to a person: 300 characters at most, a longer one ending in "…", with its line
+  breaks turned into spaces. The lines of `collectLossyContent` go through it.
 - **`readCachedLabelTextBoxSize` from `@jiscribe/doc`.** What `calcLabelTextBoxSize`
   answers, measured once per body object.
 - **`ObjectFeatures.transform` takes an object form, one flag per part
@@ -275,6 +278,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   6 seconds.** It used to be a red box at the bottom right that went away after 4.
   It is now one of the canvas's notices, stacked with those the host shows
   through `CanvasHandle.notices`.
+- **Canvas: a shape whose drawing throws is marked, and a notice says so.** It
+  used to vanish with nothing but a console warning, while its data stayed in the
+  document. A dashed frame with a ⚠ now stands in its place, exported images
+  included, and can be selected, moved and deleted as the shape itself. A notice
+  gives the number of such shapes and, under "Show details", the type, id and
+  reason of each; both go once the shape draws again. `messages` takes the new
+  string `noticeUndrawnObjects`, with a `{count}`.
 - **`calcLabelTextBoxSize` (`@jiscribe/doc`) measures on every call.** It used to
   keep the size on the body it was given, which its name did not say. The size is
   the same. The cached form is the new `readCachedLabelTextBoxSize`, with the same
@@ -585,6 +595,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **Canvas: selecting or editing a shape that cannot be drawn no longer takes the
+  canvas down.** Its selection controls and the place of its text are worked out by
+  the same code the drawing threw in, and nothing caught it there. A control that
+  throws is now left out, and a text with no place opens no editor, each with a
+  console warning.
 - **Canvas: Enter presses the focused button of the chrome around a selected
   shape.** With a shape holding text selected, Enter on a button reached by Tab
   opened the shape's text for editing instead of pressing the button. A plain

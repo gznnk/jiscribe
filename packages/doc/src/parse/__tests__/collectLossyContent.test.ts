@@ -12,10 +12,6 @@ const lostWarning = (path: string): SemanticDiagnostic => ({
 const lostWarnings = (count: number): SemanticDiagnostic[] =>
 	Array.from({ length: count }, (_, index) => lostWarning(`root[${index}]`));
 
-/** The one line made of a path whose own length is given; ": dropped" adds 9. */
-const lineOf = (path: string): string =>
-	collectLossyContent([lostWarning(path)], 10).details[0];
-
 describe("collectLossyContent", () => {
 	it("lists what a save loses, and leaves out what it writes back as it was", () => {
 		expect(
@@ -54,17 +50,11 @@ describe("collectLossyContent", () => {
 		});
 	});
 
-	it("keeps a line of 300 characters and cuts a longer one to that, ellipsis included", () => {
-		expect(lineOf("k".repeat(291))).toBe(`${"k".repeat(291)}: dropped`);
-		expect(lineOf("k".repeat(292))).toBe(`${"k".repeat(292)}: dropp…`);
-	});
-
-	it("does not cut a surrogate pair in half", () => {
-		expect(lineOf(`${"k".repeat(298)}😀`)).toBe(`${"k".repeat(298)}…`);
-		expect(lineOf(`${"k".repeat(297)}😀`)).toBe(`${"k".repeat(297)}😀…`);
-	});
-
-	it("puts a line break in a key on the same line", () => {
-		expect(lineOf("root[0].a\r\nb\nc")).toBe("root[0].a b c: dropped");
+	it("keeps a piece on one short line, whatever its key is", () => {
+		const { details } = collectLossyContent(
+			[lostWarning(`a\nb${"k".repeat(300)}`)],
+			10,
+		);
+		expect(details).toEqual([`a b${"k".repeat(296)}…`]);
 	});
 });
