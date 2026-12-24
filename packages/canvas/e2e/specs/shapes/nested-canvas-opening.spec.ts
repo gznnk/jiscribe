@@ -129,7 +129,7 @@ async function centerOnScreen(button: Locator) {
 	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-const leaveButton = (canvas: CanvasDriver) =>
+const closeButton = (canvas: CanvasDriver) =>
 	canvas.locate(selectors.toolbarCommand("closeCanvas"));
 
 const interactionStatus = (canvas: CanvasDriver) =>
@@ -157,12 +157,12 @@ test.describe("opening a nested canvas", () => {
 	test("a double-click shows its document alone, whole and no larger than life", async ({
 		canvas,
 	}) => {
-		await expect(leaveButton(canvas)).toHaveCount(0);
+		await expect(closeButton(canvas)).toHaveCount(0);
 		await openFrame(canvas);
 
 		await expect(canvas.objectById("inner-a")).toBeVisible();
 		await expect(canvas.locate('[data-id="outside"]')).toHaveCount(0);
-		await expect(leaveButton(canvas)).toHaveCount(1);
+		await expect(closeButton(canvas)).toHaveCount(1);
 		const box = await canvas.objectById("inner-a").boundingBox();
 		// Its 160 at zoom 1, and the outline around it.
 		expect(box!.width).toBeCloseTo(162, 0);
@@ -215,7 +215,7 @@ test.describe("opening a nested canvas", () => {
 					2,
 				);
 			}
-			await leaveButton(canvas).click();
+			await closeButton(canvas).click();
 			await expect(openedScreen(canvas)).toHaveCount(0);
 		}
 	});
@@ -332,7 +332,7 @@ test.describe("opening a nested canvas", () => {
 		expect(svgText).toContain(`transform="${matrixEdited}"`);
 		expect(svgText).not.toContain(`transform="${matrixBefore}"`);
 
-		await leaveButton(canvas).click();
+		await closeButton(canvas).click();
 		await expect(inFile).toHaveAttribute("transform", matrixEdited!);
 	});
 
@@ -388,7 +388,7 @@ test.describe("opening a nested canvas", () => {
 		await canvas.page.keyboard.press("Enter");
 		await expect(canvas.locate(selectors.textEditor)).toHaveCount(1);
 		await canvas.page.keyboard.type("typed");
-		await leaveButton(canvas).click();
+		await closeButton(canvas).click();
 
 		await expect(openedScreen(canvas)).toHaveCount(0);
 		expect(JSON.stringify(await nestedDocOf(canvas))).toContain("typed");
@@ -405,7 +405,7 @@ test.describe("opening a nested canvas", () => {
 		await openFrame(canvas);
 		await pressInQuickSuccession(
 			canvas,
-			await centerOnScreen(leaveButton(canvas)),
+			await centerOnScreen(closeButton(canvas)),
 			2,
 		);
 
@@ -468,7 +468,7 @@ test.describe("opening a nested canvas", () => {
 		await expect
 			.poll(async () => (await nestedDocOf(canvas)).root.length)
 			.toBe(2);
-		await leaveButton(canvas).click();
+		await closeButton(canvas).click();
 		await expect(openedScreen(canvas)).toHaveCount(0);
 		await canvas.page.keyboard.press("Control+v");
 		await expect
@@ -556,7 +556,7 @@ test.describe("opening a nested canvas", () => {
 		await openFrame(canvas);
 		await canvas.toggleSidebars();
 		await expect(canvas.locate(selectors.propertyPanel)).toBeVisible();
-		await leaveButton(canvas).click();
+		await closeButton(canvas).click();
 		await expect(openedScreen(canvas)).toHaveCount(0);
 		await expect(canvas.locate(selectors.propertyPanel)).toBeVisible();
 	});

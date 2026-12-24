@@ -189,7 +189,7 @@ const resolveToolbarItem = (
 };
 
 /** Stands before the declared sections on an opened canvas when none of them holds the way back. */
-const LEAVE_CANVAS_SECTION: ToolbarSection = {
+const CLOSE_CANVAS_SECTION: ToolbarSection = {
 	id: "close-canvas",
 	items: [{ type: "closeCanvas" }, { type: "divider" }],
 };
@@ -203,7 +203,7 @@ const withWayBack = (
 		section.items.some((item) => item.type === "closeCanvas"),
 	)
 		? sections
-		: [LEAVE_CANVAS_SECTION, ...sections];
+		: [CLOSE_CANVAS_SECTION, ...sections];
 
 /**
  * Turns the declared bar into the bar that can actually be drawn: every id
