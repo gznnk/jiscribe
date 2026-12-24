@@ -19,6 +19,7 @@ import type {
 	CanvasHandle,
 	CanvasParser,
 	CanvasPlugin,
+	CanvasTheme,
 	OpenReferencePayload,
 	ResolveImage,
 	StencilCategory,
@@ -84,6 +85,7 @@ export type PluginHarnessParams = {
 const emptyDoc: CanvasDoc = { version: 1, root: [] };
 
 type HarnessAppProps = {
+	theme: CanvasTheme;
 	initialConfig: CanvasConfig;
 	toolbarItems: ToolbarItem[] | undefined;
 	stencilBar: StencilBarOptions;
@@ -100,12 +102,13 @@ type HarnessAppProps = {
  * empty one, ?libraryOpen keeps it but mounts expanded with
  * the shape library alone open, and
  * ?defaultToolbar keeps it but gives the canvas its default top bar instead of
- * the page's, ?lightTheme keeps it but draws the canvas in the light preset, and
+ * the page's, ?lightTheme keeps it but draws it in the light preset, and
  * ?viewOnly mounts it with the `viewOnly` prop set. The query switches combine.
  * Restoring a dropped jiscribe export PNG (with .jis in its iTXt) is a
  * contract scenario/image-export-roundtrip depends on, so the harness provides it too.
  */
 function HarnessApp({
+	theme,
 	initialConfig,
 	toolbarItems,
 	stencilBar,
@@ -247,7 +250,7 @@ function HarnessApp({
 			<Canvas
 				ref={canvasHandleRef}
 				doc={loadedDoc}
-				theme={query.has("lightTheme") ? lightCanvasTheme : darkCanvasTheme}
+				theme={theme}
 				initialConfig={initialConfig}
 				resolveImage={resolveImage}
 				onOpenReference={handleOpenReference}
@@ -274,11 +277,10 @@ function HarnessApp({
  * @param params - The plugin set, toolbar and sidebars the page is built around. See {@link PluginHarnessParams}.
  */
 export function mountPluginHarness(params: PluginHarnessParams): void {
+	const query = new URLSearchParams(window.location.search);
 	// ?libraryOpen mounts expanded with the shape library alone open, as a host
 	// restoring that layout does, for specs on what the first paint shows.
-	const initialConfig: CanvasConfig = new URLSearchParams(
-		window.location.search,
-	).has("libraryOpen")
+	const initialConfig: CanvasConfig = query.has("libraryOpen")
 		? {
 				plugins: params.plugins,
 				sidebars: { isExpanded: true, left: { isOpen: true } },
@@ -289,14 +291,16 @@ export function mountPluginHarness(params: PluginHarnessParams): void {
 		: { show: false };
 	const parser = createCanvasParser({ plugins: params.plugins });
 
-	// The specs were written against the demo app's dark default, so the harness pins dark too,
-	// letting the surrounding color follow the canvas.
-	document.documentElement.style.colorScheme = "dark";
-	document.body.style.backgroundColor = darkCanvasTheme.tokens.canvasBg;
+	// The specs were written against the demo app's dark default, so the harness is dark too
+	// unless ?lightTheme asks otherwise. The page around the canvas follows its theme.
+	const theme = query.has("lightTheme") ? lightCanvasTheme : darkCanvasTheme;
+	document.documentElement.style.colorScheme = theme.colorScheme;
+	document.body.style.backgroundColor = theme.tokens.canvasBg;
 
 	ReactDOM.createRoot(document.getElementById("root")!).render(
 		<React.StrictMode>
 			<HarnessApp
+				theme={theme}
 				initialConfig={initialConfig}
 				toolbarItems={params.toolbarItems}
 				stencilBar={stencilBar}
