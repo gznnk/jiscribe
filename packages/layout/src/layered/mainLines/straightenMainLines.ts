@@ -78,10 +78,10 @@ const linkColumns = (
  * Puts each main line of the drawing (see findMainLines) on one column: the centres of
  * its boxes and the points of its edges, moved across the ranks as far as the order of
  * each rank allows. Around them the other boxes of the same connected part are lined up
- * anew, and every container closes in on what it holds. What stays as dagre has it: the
- * ranks and where they lie along the flow, the order of each rank, and the gaps between
- * neighbours. A part with no main line stays where it is but for the room it has to
- * make, and is lined up anew when that pushes it out of shape.
+ * anew, the parts close up to each other (see closeUpParts), and every container closes in
+ * on what it holds. What stays as dagre has it: the ranks and where they lie along the
+ * flow, the order of each rank, and the least gap between neighbours. A part with no main
+ * line keeps its shape, and is lined up anew when making room pushes it out of that.
  *
  * @param placed - Dagre's result; returned as it is when nothing in it has a main line
  * @param nodes - The nodes dagre was given
@@ -106,14 +106,14 @@ export const straightenMainLines = (
 		nodes: nodes.map(({ id }) => ({ id })),
 		containers: [],
 		edges: placed.edges.map(({ edge }) => edge),
-	}).map((part) => ({
-		edges: part.edges,
-		mainLineEdges: findMainLines(
-			part.nodes.map(({ id }) => id),
-			part.edges,
-			rankById,
-		).flat(),
-	}));
+	}).map((part) => {
+		const nodeIds = part.nodes.map(({ id }) => id);
+		return {
+			nodeIds,
+			edges: part.edges,
+			mainLineEdges: findMainLines(nodeIds, part.edges, rankById).flat(),
+		};
+	});
 	const mainLineEdges = parts.flatMap((part) => part.mainLineEdges);
 	if (mainLineEdges.length === 0) {
 		return placed;
@@ -148,6 +148,12 @@ export const straightenMainLines = (
 	placeSlotColumns(
 		columns,
 		parts.map((part) => ({
+			columns: new Set(
+				[
+					...part.nodeIds.map((id) => nodeSlots.get(id) as RankSlot),
+					...part.edges.flatMap(slotsOf),
+				].map(columnOf),
+			),
 			links: linkColumns(
 				part.edges.map(slotsOf),
 				(row) => nodeRows.has(row),

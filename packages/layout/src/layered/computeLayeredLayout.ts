@@ -64,13 +64,13 @@ const toPositionAlongWholePath = (
  * (0, 0); the caller decides where it goes.
  *
  * The stages, in order: dagre places the boxes and routes each edge as a polyline
- * (runDagre); the boxes and points of the flow's main line are put on one line
- * (straightenMainLines) and the whole is moved to the origin (pinToOrigin); each edge's
- * ends are chosen on the facing sides (chooseEdgeAnchors); the polyline becomes a
- * right-angled route (calcOrthogonalPath); routes crossing one gap take lanes, and a
- * gap too narrow for them is widened (spreadGapLanes); every container's title band is
- * kept clear (reserveTitleBands); each label is placed on its route
- * (calcLabelPosition).
+ * (runDagre); the boxes and points of the flow's main line are put on one line and
+ * unconnected flows closed up to each other (straightenMainLines), and the whole is
+ * moved to the origin (pinToOrigin); each edge's ends are chosen on the facing sides
+ * (chooseEdgeAnchors); the polyline becomes a right-angled route (calcOrthogonalPath);
+ * routes crossing one gap take lanes, and a gap too narrow for them is widened
+ * (spreadGapLanes); every container's title band is kept clear (reserveTitleBands);
+ * each label is placed on its route (calcLabelPosition).
  *
  * @param nodes - The boxes to place, each with the size it keeps; ids must be distinct.
  *   A node's `anchorRanges` keeps every edge end on it inside the stretch it gives,

@@ -1,4 +1,4 @@
-import type { Rect } from "@jiscribe/geometry";
+import type { Point, Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import { createLayoutAxis } from "../../../shared/LayoutAxis";
@@ -203,6 +203,73 @@ describe("straightenMainLines", () => {
 		}
 	});
 
+	it.each(["TB", "BT", "LR", "RL"] as const)(
+		"closes unconnected flows and boxes up to a flow its main line made narrower, %s",
+		(direction) => {
+			const graph = graphOf("a>b b>c c>d d>e a>v b>w c>x p>q q>r");
+			const { axis, straightened, placedCentres, centres } = straighten(
+				{ ...graph, nodes: [...graph.nodes, box("alone")] },
+				direction,
+			);
+			const boxExtent = axis.acrossExtent(straightened.nodes[0].bounds);
+
+			// Without closing up, dagre's place would stay, further than the gap from c.
+			expect(placedCentres.p - centres.c).toBeGreaterThan(boxExtent + 80 + 1);
+			expect(centres.r - centres.c).toBeCloseTo(boxExtent + 80);
+			expect(centres.alone - centres.p).toBeCloseTo(boxExtent + 80);
+			for (const id of ["b", "c", "d", "e"]) {
+				expect(centres[id]).toBeCloseTo(centres.a);
+			}
+			for (const id of ["q", "r"]) {
+				expect(centres[id]).toBeCloseTo(centres.p);
+			}
+		},
+	);
+
+	it.each([
+		{ held: "abcdevwxpqr", previous: "c", next: "p", gap: 80 },
+		{ held: "abcdevwx", previous: "frame", next: "p", gap: 50 },
+		{ held: "pqr", previous: "frame", next: "v", gap: 50 },
+	])(
+		"closes $next up to $previous where a container holds $held",
+		({ held, previous, next, gap }) => {
+			const { nodes, edges } = graphOf("a>b b>c c>d d>e a>v b>w c>x p>q q>r");
+			const { straightened } = straighten({
+				nodes: nodes.map((node) =>
+					held.includes(node.id) ? { ...node, parentId: "frame" } : node,
+				),
+				edges,
+				containers: [{ id: "frame", titleHeight: 30 }],
+			});
+			const boundsOf = (searchedId: string): Rect =>
+				[...straightened.nodes, ...straightened.containers].find(
+					({ id }) => id === searchedId,
+				)?.bounds as Rect;
+
+			const { x, width } = boundsOf(previous);
+			expect(boundsOf(next).x - x - width).toBeCloseTo(gap);
+		},
+	);
+
+	it("takes a drawing to start where a container stands once closed in", () => {
+		const { nodes, edges } = graphOf("a>b a>c c>d b>e e>f e>g");
+		const { straightened } = straighten({
+			nodes: [
+				box("alone"),
+				...nodes.map((node) =>
+					"cde".includes(node.id) ? { ...node, parentId: "frame" } : node,
+				),
+			],
+			edges,
+			containers: [{ id: "frame", titleHeight: 0 }],
+		});
+
+		// Both stand at the start already, so nothing is moved away from the box alone.
+		expect(straightened.nodes[0].bounds.x).toBeCloseTo(
+			straightened.containers[0].bounds.x,
+		);
+	});
+
 	it("puts boxes on one column by their own centres, whatever margins they carry", () => {
 		const { straightened, centres } = straighten({
 			nodes: [
@@ -332,82 +399,120 @@ describe("straightenMainLines", () => {
 		},
 	);
 
-	it("keeps dagre's ranks, their order and gaps, and what containers hold, whatever the graph", () => {
-		for (let seed = 1; seed <= 40; seed += 1) {
-			const { direction, nodeSpacing, ...graph } = makeRandomGraph(seed);
-			const { axis, placed, straightened } = straighten(
-				graph,
-				direction,
-				nodeSpacing,
-			);
-			const boundsById = new Map(
-				[...straightened.nodes, ...straightened.containers].map(
-					({ id, bounds }) => [id, bounds] as const,
-				),
-			);
-			const boundsOf = (id: string): Rect => boundsById.get(id) as Rect;
+	it.each([
+		["one flow", makeRandomGraph],
+		["several, in shared containers", makeRandomFlows],
+	])(
+		"keeps dagre's ranks, their order and gaps, and what containers hold, whatever the graph, %s",
+		(_, makeGraph) => {
+			for (let seed = 1; seed <= 100; seed += 1) {
+				const { direction, nodeSpacing, ...graph } = makeGraph(seed);
+				const { axis, placed, straightened } = straighten(
+					graph,
+					direction,
+					nodeSpacing,
+				);
+				const boundsById = new Map(
+					[...straightened.nodes, ...straightened.containers].map(
+						({ id, bounds }) => [id, bounds] as const,
+					),
+				);
+				const boundsOf = (id: string): Rect => boundsById.get(id) as Rect;
+				const pointsByEdge = new Map(
+					straightened.edges.map(({ edge, points }) => [edge, points] as const),
+				);
 
-			const problems: string[] = [];
-			for (const { id, bounds } of [...placed.nodes, ...placed.containers]) {
-				if (axis.alongStart(boundsOf(id)) !== axis.alongStart(bounds)) {
-					problems.push(`${id} is off its rank`);
-				}
-			}
-			for (const items of placed.ranks) {
-				const ids = items.flatMap((item) =>
-					item.kind === "node" ? [item.id] : [],
-				);
-				ids.slice(1).forEach((id, index) => {
-					const previous = boundsOf(ids[index]);
-					const gap =
-						axis.acrossStart(boundsOf(id)) -
-						axis.acrossStart(previous) -
-						axis.acrossExtent(previous);
-					if (gap < nodeSpacing - 0.001) {
-						problems.push(`${id} is ${gap}px after ${ids[index]}`);
+				const problems: string[] = [];
+				for (const { id, bounds } of [...placed.nodes, ...placed.containers]) {
+					if (axis.alongStart(boundsOf(id)) !== axis.alongStart(bounds)) {
+						problems.push(`${id} is off its rank`);
 					}
-				});
-			}
-			const parentById = new Map(
-				[...graph.nodes, ...graph.containers].map(
-					({ id, parentId }) => [id, parentId] as const,
-				),
-			);
-			const isUnder = (id: string, containerId: string): boolean => {
-				const parentId = parentById.get(id);
-				return (
-					parentId !== undefined &&
-					(parentId === containerId || isUnder(parentId, containerId))
-				);
-			};
-			for (const { id: containerId } of graph.containers) {
-				for (const id of parentById.keys()) {
-					if (isUnder(id, containerId)) {
-						if (!isInside(boundsOf(id), boundsOf(containerId))) {
-							problems.push(`${id} sticks out of ${containerId}`);
+				}
+				for (const items of placed.ranks) {
+					const ids = items.flatMap((item) =>
+						item.kind === "node" ? [item.id] : [],
+					);
+					ids.slice(1).forEach((id, index) => {
+						const previous = boundsOf(ids[index]);
+						const gap =
+							axis.acrossStart(boundsOf(id)) -
+							axis.acrossStart(previous) -
+							axis.acrossExtent(previous);
+						if (gap < nodeSpacing - 0.001) {
+							problems.push(`${id} is ${gap}px after ${ids[index]}`);
 						}
-					} else if (
-						id !== containerId &&
-						!isUnder(containerId, id) &&
-						isOverlapping(boundsOf(id), boundsOf(containerId))
-					) {
-						problems.push(`${id} lies on ${containerId}`);
+					});
+					const spans = items.flatMap((item) => {
+						if (item.kind === "node") {
+							const bounds = boundsOf(item.id);
+							const start = axis.acrossStart(bounds);
+							return [
+								{
+									name: item.id,
+									start,
+									end: start + axis.acrossExtent(bounds),
+								},
+							];
+						}
+						if (item.kind === "route") {
+							const across = axis.across(
+								pointsByEdge.get(item.edge)?.[item.pointIndex] as Point,
+							);
+							return [{ name: item.edge.id, start: across, end: across }];
+						}
+						return [];
+					});
+					spans.slice(1).forEach(({ name, start }, index) => {
+						if (start < spans[index].end - 0.001) {
+							problems.push(`${name} runs over ${spans[index].name}`);
+						}
+					});
+				}
+				const parentById = new Map(
+					[...graph.nodes, ...graph.containers].map(
+						({ id, parentId }) => [id, parentId] as const,
+					),
+				);
+				const isUnder = (id: string, containerId: string): boolean => {
+					const parentId = parentById.get(id);
+					return (
+						parentId !== undefined &&
+						(parentId === containerId || isUnder(parentId, containerId))
+					);
+				};
+				for (const { id: containerId } of graph.containers) {
+					for (const id of parentById.keys()) {
+						if (isUnder(id, containerId)) {
+							if (!isInside(boundsOf(id), boundsOf(containerId))) {
+								problems.push(`${id} sticks out of ${containerId}`);
+							}
+						} else if (
+							id !== containerId &&
+							!isUnder(containerId, id) &&
+							isOverlapping(boundsOf(id), boundsOf(containerId))
+						) {
+							problems.push(`${id} lies on ${containerId}`);
+						}
 					}
 				}
+				expect({ seed, problems }).toEqual({ seed, problems: [] });
 			}
-			expect({ seed, problems }).toEqual({ seed, problems: [] });
-		}
-	});
+		},
+	);
 });
+
+/** A function giving a whole number from 0 up to, not including, `count`; the same row of them for a seed every time. */
+function createPick(seed: number): (count: number) => number {
+	let state = seed;
+	return (count) => {
+		state = (state * 1664525 + 1013904223) % 2 ** 32;
+		return Math.floor((state / 2 ** 32) * count);
+	};
+}
 
 /** A graph of 8 to 24 boxes, half of them in up to 3 containers, the same for a seed every time. */
 function makeRandomGraph(seed: number) {
-	let state = seed;
-	const random = (): number => {
-		state = (state * 1664525 + 1013904223) % 2 ** 32;
-		return state / 2 ** 32;
-	};
-	const pick = (count: number): number => Math.floor(random() * count);
+	const pick = createPick(seed);
 	const containers = Array.from(
 		{ length: pick(4) },
 		(_, index): LayoutGraphContainer => ({
@@ -444,6 +549,55 @@ function makeRandomGraph(seed: number) {
 		nodes,
 		edges: [...edges, backEdge],
 		containers,
+		direction: (["TB", "BT", "LR", "RL"] as const)[pick(4)],
+		nodeSpacing: [0, 10, 80][pick(3)],
+	};
+}
+
+/**
+ * A graph of 2 to 4 flows, a flow being 1 to 8 boxes, with up to 3 containers around
+ * boxes of any of them, the same for a seed every time.
+ */
+function makeRandomFlows(seed: number) {
+	const pick = createPick(seed);
+	const flows = Array.from({ length: 2 + pick(3) }, (_, flow) =>
+		Array.from({ length: 1 + pick(8) }, (_, index) =>
+			box(`${flow}-${index}`, { width: 60 + 20 * pick(8) }),
+		),
+	);
+	const edges = flows.flatMap((flow) => [
+		...flow.slice(1).map(({ id }, index) => ({
+			id: `to ${id}`,
+			sourceId: flow[Math.max(0, index - pick(3))].id,
+			targetId: id,
+		})),
+		// Past the boxes between the two.
+		...(flow.length > 2
+			? [
+					{
+						id: `past ${flow[1].id}`,
+						sourceId: flow[0].id,
+						targetId: flow[flow.length - 1].id,
+					},
+				]
+			: []),
+	]);
+	const containers = Array.from(
+		{ length: pick(4) },
+		(_, index): LayoutGraphContainer => ({
+			id: `frame${index}`,
+			titleHeight: pick(2) * 30,
+		}),
+	);
+	const nodes = flows.flat().map((node, index): LayoutGraphNode => {
+		// The first boxes go to one container each, or one could be empty.
+		const container = containers[index] ?? containers[pick(8)];
+		return container === undefined ? node : { ...node, parentId: container.id };
+	});
+	return {
+		nodes,
+		edges,
+		containers: containers.slice(0, nodes.length),
 		direction: (["TB", "BT", "LR", "RL"] as const)[pick(4)],
 		nodeSpacing: [0, 10, 80][pick(3)],
 	};

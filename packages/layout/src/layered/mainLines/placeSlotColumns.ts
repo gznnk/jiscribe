@@ -1,4 +1,5 @@
 import { calcMedian } from "./calcMedian";
+import { closeUpParts } from "./closeUpParts";
 import type { SlotColumn } from "./createSlotColumns";
 import { isStraightStep } from "./isStraightStep";
 import { isAtLeast, isSameCoordinate } from "../../shared/coordinate";
@@ -9,6 +10,8 @@ export type SlotColumnLinks = ReadonlyMap<SlotColumn, readonly SlotColumn[]>;
 
 /** One connected part of the drawing, by its columns; no two parts share one. */
 export type SlotColumnPart = {
+	/** All of its columns: those its boxes stand on and its routes pass. */
+	columns: ReadonlySet<SlotColumn>;
 	links: SlotColumnLinks;
 	/** The columns its main lines run on; none for a part that has no main line. */
 	lineColumns: ReadonlySet<SlotColumn>;
@@ -202,6 +205,30 @@ const hasMainLine = ({ lineColumns }: SlotColumnPart): boolean =>
 const mergeLinks = (parts: readonly SlotColumnPart[]): SlotColumnLinks =>
 	new Map(parts.flatMap(({ links }) => [...links]));
 
+/** The columns the containers' sides stand on. */
+type ContainerColumns = {
+	start: ReadonlySet<SlotColumn>;
+	end: ReadonlySet<SlotColumn>;
+};
+
+/** Moves the containers' sides as near to what they hold as the gaps allow. */
+const closeInContainers = (
+	columns: readonly SlotColumn[],
+	containerColumns: ContainerColumns,
+): void => {
+	// From the inside out, so an outer container closes in on where the inner one ends up.
+	for (const column of [...columns].reverse()) {
+		if (containerColumns.start.has(column)) {
+			column.across = calcRoom(column).max;
+		}
+	}
+	for (const column of columns) {
+		if (containerColumns.end.has(column)) {
+			column.across = calcRoom(column).min;
+		}
+	}
+};
+
 /**
  * Moves the columns to where they stand in the finished layout, every gap between them
  * kept. Changes their `across` in place.
@@ -209,7 +236,8 @@ const mergeLinks = (parts: readonly SlotColumnPart[]): SlotColumnLinks =>
  * The steps, in order: the gaps are opened (openGaps); the columns of each part are
  * lined up with each other (settleColumns), but for a part that has no main line and
  * was not pushed out of shape; where a part has main lines, more of its other routes
- * are got straight (straightenRoutes); the containers close in on what they hold.
+ * are got straight (straightenRoutes); the parts close up to each other (closeUpParts),
+ * the containers closed in on what they hold (closeInContainers) before and after.
  *
  * @param columns - Every column, each after those standing before it on some row, as
  *   createSlotColumns returns them
@@ -219,10 +247,7 @@ const mergeLinks = (parts: readonly SlotColumnPart[]): SlotColumnLinks =>
 export const placeSlotColumns = (
 	columns: readonly SlotColumn[],
 	parts: readonly SlotColumnPart[],
-	containerColumns: {
-		start: ReadonlySet<SlotColumn>;
-		end: ReadonlySet<SlotColumn>;
-	},
+	containerColumns: ContainerColumns,
 ): void => {
 	const moves = openGaps(columns);
 	const linksToSettle = mergeLinks(
@@ -243,15 +268,10 @@ export const placeSlotColumns = (
 		),
 		linksToStraighten,
 	);
-	// From the inside out, so an outer container closes in on where the inner one ends up.
-	for (const column of [...columns].reverse()) {
-		if (containerColumns.start.has(column)) {
-			column.across = calcRoom(column).max;
-		}
-	}
-	for (const column of columns) {
-		if (containerColumns.end.has(column)) {
-			column.across = calcRoom(column).min;
-		}
-	}
+	closeInContainers(columns, containerColumns);
+	closeUpParts(
+		columns,
+		parts.map((part) => part.columns),
+	);
+	closeInContainers(columns, containerColumns);
 };

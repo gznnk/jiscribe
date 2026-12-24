@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Auto layout draws a flow's main line straight.** **Downward** and
   **Rightward** put the shapes along the longest way through the flow on one
   line with the branches beside them, where the line used to step aside at
-  every branch.
+  every branch, and close up flows no line joins to each other.
 
 ### Fixed
 

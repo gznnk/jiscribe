@@ -248,20 +248,23 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 - **Auto layout draws a flow's main line straight (`@jiscribe/layout`).** The
   boxes along the longest way through a flow now stand on one line across the
-  layers and the lines between them run straight, from the middle of one side
-  to the middle of the next, with the branches beside them. Before, each box
-  stood somewhere between its neighbours, so the line stepped aside at every
-  branch. The way is read from the boxes and the lines alone: it starts at the
-  box with the longest way ahead and always goes on into the longest. Of two
-  branches as long as each other it takes the one drawn first when they meet
-  again, and ends before them when they never do, the box they leave standing
-  between the two. Three or more branches about as long as each other cut it:
-  it ends at the box they leave, and a new one starts at the box where they
-  meet. The layers and the order within each are as before, and so is a drawing
-  with no way of three boxes to follow. A line with an end on a connect point
-  its shape's type declares (an ER entity's column) is not followed: the new
-  `LayoutGraphEdge.hasKeptEnd` says so to the layout, which the canvas's
-  commands and `docOps.layoutObjects` set by the new
+  layers and the lines between them run straight, from the middle of one side to
+  the middle of the next, with the branches beside them. Before, each box stood
+  somewhere between its neighbours, so the line stepped aside at every branch.
+  The way is read from the boxes and the lines alone: it starts at the box with
+  the longest way ahead and always goes on into the longest. Of two branches as
+  long as each other it takes the one drawn first when they meet again, and ends
+  before them when they never do, the box they leave standing between the two.
+  Three or more branches about as long as each other cut it: it ends at the box
+  they leave, and a new one starts at the box where they meet. Flows no line
+  joins, and boxes with no line, then close up to each other as far as the node
+  spacing allows, each keeping its shape, so the room a straightened flow gives
+  up is not left beside it; those that stand before each other on different
+  layers move as one. The layers and the order within each are as before, and so
+  is a drawing with no way of three boxes to follow. A line with an end on a
+  connect point its shape's type declares (an ER entity's column) is not
+  followed: the new `LayoutGraphEdge.hasKeptEnd` says so to the layout, which
+  the canvas's commands and `docOps.layoutObjects` set by the new
   `hasEndOnDeclaredConnectPoint` of `@jiscribe/doc`. There is no option for any
   of this.
 - **A shape with its text on the whole height and no stored height is drawn

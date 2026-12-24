@@ -9,6 +9,8 @@ import { orderTopologically } from "../../shared/orderTopologically";
 export type SlotColumn = {
 	/** Where it stands across the ranks, in px. */
 	across: number;
+	/** How far in px it reaches from there toward the rows' start, by the slot reaching furthest. */
+	reachBefore: number;
 	/** The columns next to it toward the start of some row, each with the least px between the two. */
 	before: Map<SlotColumn, number>;
 	/** The columns next to it toward the end of some row, likewise. */
@@ -93,6 +95,7 @@ export const createSlotColumns = (
 		}
 		const column: SlotColumn = {
 			across: calcMedian(slots.map(({ across }) => across)),
+			reachBefore: Math.max(...slots.map(({ reachBefore }) => reachBefore)),
 			before: new Map(),
 			after: new Map(),
 		};
