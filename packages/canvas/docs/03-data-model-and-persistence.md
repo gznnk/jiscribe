@@ -140,7 +140,7 @@ exception during validation). Success (`ok`) carries, besides the doc, `warnings
 
 Validation happens in two stages, preceded by a check of how deep the document nests, a step that
 rewrites the forms the format no longer writes and one that removes unknown content, and followed by one that settles groups of fewer than two members. If the structure does not hold,
-semantic validation is not reached. Every stage reads the document a `canvas` object holds under `doc` as it reads
+semantic validation is not reached. Every stage after `checkNestingDepth` reads the document a `canvas` object holds under `doc` as it reads
 the file's own, one level deep: a `canvas` inside it is a structure error and is not looked into, and the semantic
 stage checks ids across all the file's documents. What each stage of one document's passage looks at, and what it
 does about what it finds:
@@ -162,7 +162,9 @@ The removal and the group settling run last and only once both error gates have 
 Every later stage walks the tree by recursion, and so do the hosts, down to the `JSON.stringify` of a save.
 `checkNestingDepth` therefore refuses a document nested past `MAX_NESTING_DEPTH` before any of them runs, rather
 than letting it open and then fail to be drawn or saved. It judges the document as written, so content a later
-stage would have removed or flattened counts too.
+stage would have removed or flattened counts too, and it counts straight through the documents `canvas` objects
+hold, naming the entry of the file's own `root`. `checkNestedDoc` counts the one document it is given from that
+document's own top.
 
 1. **Migrating an old form `migrateDoc`** — Rewrites a field written in a form the format no longer writes: a
    `"source"` body written as styled runs (read as its plain text), and an empty list of runs (read as the empty

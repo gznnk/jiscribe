@@ -339,8 +339,8 @@ describe("parse: a nested canvas", () => {
 
 describe("how deep a nested document may nest", () => {
 	/** An object holding an object, `depth` levels of them, itself included. */
-	const nest = (depth: number): object =>
-		depth === 1 ? {} : { inner: nest(depth - 1) };
+	const nestObjects = (depth: number): object =>
+		depth === 1 ? {} : { inner: nestObjects(depth - 1) };
 
 	it("counts from the file's own document when parsed with the file", () => {
 		// The file, its `root`, the canvas and its `doc` are above the nested `meta`.
@@ -348,7 +348,7 @@ describe("how deep a nested document may nest", () => {
 			parse(
 				file([
 					nestedCanvas("frame", [], {
-						doc: { version: 1, meta: nest(depth), root: [] },
+						doc: { version: 1, meta: nestObjects(depth), root: [] },
 					}),
 				]),
 			);
@@ -361,7 +361,7 @@ describe("how deep a nested document may nest", () => {
 
 	it("refuses one checked on its own, counted from its own top", () => {
 		const result = checkNestedDoc(
-			{ version: 1, meta: nest(MAX_NESTING_DEPTH), root: [] },
+			{ version: 1, meta: nestObjects(MAX_NESTING_DEPTH), root: [] },
 			createDocValidatorRegistry(),
 			new Set(),
 		);

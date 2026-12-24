@@ -26,7 +26,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   frame is never turned or flipped and has no text, stroke or fill; a new one
   is 320×200 with an empty document. Every parse stage reads the nested
   document as it reads the file's own, and reports its errors with full paths
-  (`root[0].doc.root[1].x`). `ObjectFeatures.nestedDoc` declares the type;
+  (`root[0].doc.root[1].x`), save the nesting depth, which is counted through the
+  whole file. `ObjectFeatures.nestedDoc` declares the type;
   a plugin may not declare it or use `doc` as an extra key. `@jiscribe/doc`
   exports `readNestedDoc`, `readFileDocuments` (`FileDocument`),
   `reissueNestedDocIds`, `calcNestedCanvasFit` (`NestedCanvasFit`),
@@ -621,7 +622,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   and never writes to a node it has returned.
 - **A document nested more than 256 levels deep is refused.** Every object and
   array counts, those in `meta` and under unknown keys included, and a group
-  takes two levels, so about 120 groups fit inside one another. The parser
+  takes two levels, so about 120 groups fit inside one another; the document a
+  `canvas` holds counts from the file's top. The parser
   answers `structure-error` naming the entry of `root`, or the key of the
   document, that goes too deep. A document of some 1,800 nested groups used to
   fail with an `internal-error` reading "Maximum call stack size exceeded"; one
