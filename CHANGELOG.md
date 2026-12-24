@@ -273,9 +273,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   drawing with no line on such a place comes out as before. This holds for every
   type declaring `layoutConnectPlaces`, in the canvas's commands as in the doc
   ops, of which `routeConnectors` now lists as `declaredConnectPoint` only a
-  line on a point in no place (a brace's tip). A large ER diagram takes longer
-  to lay out top to bottom, a second or so at 60 entities, so the two auto
-  layout commands now show a busy label (`Arranging…`) while they run.
+  line on a point in no place (a brace's tip). An ER diagram takes longer to
+  lay out top to bottom, about half a second at 30 entities and two at 60, so
+  the two auto layout commands now show a busy label (`Arranging…`) while they
+  run.
 - **`@jiscribe/layout` takes ends that belong to a place, and arrowheads.** An
   edge names them in `sourceTie` / `targetTie` (how far along each side its end
   may take) and `sourceArrowhead` / `targetArrowhead` (`LayoutEndTie`,
