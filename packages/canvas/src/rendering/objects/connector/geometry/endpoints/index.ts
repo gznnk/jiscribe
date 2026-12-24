@@ -9,5 +9,5 @@ export {
 export type { ResolvedConnectorPath } from "./resolveConnectorPoints";
 export { calcConnectorPathBound } from "./calcConnectorPathBound";
 export { readOwnerGeometry } from "./readOwnerGeometry";
-export { resolveConnectorPointsCached } from "./resolveConnectorPointsCached";
+export { readCachedConnectorPoints } from "./readCachedConnectorPoints";
 export { resolveEndpointOwner } from "./resolveEndpointOwner";

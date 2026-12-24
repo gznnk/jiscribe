@@ -8,7 +8,7 @@ import {
 	listConnectorDrawnLinePoints,
 	listConnectorPathPoints,
 	readOwnerGeometry,
-	resolveConnectorPointsCached,
+	readCachedConnectorPoints,
 } from "../../../objects/connector/geometry/endpoints";
 import { useObjectAnchorRegionRegistry } from "../../../objects/registry/ObjectAnchorRegionRegistryContext";
 import { useObjectExtraConnectPointsRegistry } from "../../../objects/registry/ObjectExtraConnectPointsRegistryContext";
@@ -73,7 +73,7 @@ export const useResolvedConnectorPoints = (
 	return useMemo(() => {
 		// Cached, so a path viewport culling resolved for the same objects this
 		// render is not routed again (calcVisibleObjectIds).
-		const resolved = resolveConnectorPointsCached(
+		const resolved = readCachedConnectorPoints(
 			connectorState,
 			sourceObj,
 			targetObj,

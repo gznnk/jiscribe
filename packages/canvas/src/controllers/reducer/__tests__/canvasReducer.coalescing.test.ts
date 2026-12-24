@@ -4,7 +4,7 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import { createTestState } from "./support/createTestState";
 import { runCommands, testReducerRegistries } from "./support/dispatch";
 import { twoRectsDoc } from "./support/fixtures";
-import { resolveDocSnapshot } from "../../history/resolveDocSnapshot";
+import { readCachedSnapshotDoc } from "../../history/readCachedSnapshotDoc";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { isCowObjects } from "../../utils/cowObjects";
 
@@ -110,7 +110,7 @@ describe("canvasReducer (integration)", () => {
 			toDocSpy.mockRestore();
 
 			// The lazy present still resolves to the committed positions
-			const presentDoc = resolveDocSnapshot(
+			const presentDoc = readCachedSnapshotDoc(
 				state.history.present,
 				testReducerRegistries.objectMapper,
 			);
@@ -129,11 +129,11 @@ describe("canvasReducer (integration)", () => {
 
 			// Each snapshot reflects the state at its own commit, proving later
 			// (immutable) updates cannot leak into stored history entries
-			const initialDoc = resolveDocSnapshot(
+			const initialDoc = readCachedSnapshotDoc(
 				state.history.past[0],
 				testReducerRegistries.objectMapper,
 			);
-			const firstNudgeDoc = resolveDocSnapshot(
+			const firstNudgeDoc = readCachedSnapshotDoc(
 				state.history.past[1],
 				testReducerRegistries.objectMapper,
 			);

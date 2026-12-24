@@ -17,7 +17,7 @@ import { rotatePolyAboutCenter } from "../../../../../behaviors/base/PolyTransfo
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../../registries/ICanvasRegistries";
 import { createCowObjects } from "../../../../../utils/cowObjects";
-import { readPolyFrame } from "../../../../../utils/extent/readPolyFrame";
+import { readCachedPolyFrame } from "../../../../../utils/extent/readCachedPolyFrame";
 import type { CanvasEvent } from "../../../../registry/GestureHandlerTypes";
 
 /** Angle step the rotation snaps to while Shift is held, in degrees */
@@ -36,7 +36,7 @@ const snapAngleToStepDeg = (degrees: number): number =>
  * for it and a drag reaching here anyway changing nothing.
  *
  * A single polygon or polyline stores no angle: its frame is drawn at
- * `selectionPolyRotation` (readPolyFrame), which the drag writes as the frame's
+ * `selectionPolyRotation` (readCachedPolyFrame), which the drag writes as the frame's
  * new angle, and its vertices and their handles turn by the change from the
  * angle at dragStart (`startSnapshot.selectionPolyRotation`) about the center
  * of the frame they started in.
@@ -82,7 +82,7 @@ export function handleRotationDrag(
 			if (startSelectionPolyRotation?.objectId === selectedId) {
 				startPolyRotation = startSelectionPolyRotation.rotation;
 			}
-			startFrame = readPolyFrame(startObject, startPolyRotation);
+			startFrame = readCachedPolyFrame(startObject, startPolyRotation);
 			startPoly = startObject;
 		}
 	}

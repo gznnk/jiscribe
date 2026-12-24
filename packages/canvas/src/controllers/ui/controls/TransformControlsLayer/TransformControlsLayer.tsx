@@ -8,7 +8,7 @@ import { readTransformedFrame } from "../../../../states/objects/utils/readTrans
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
-import { readPolyFrame } from "../../../utils/extent/readPolyFrame";
+import { readCachedPolyFrame } from "../../../utils/extent/readCachedPolyFrame";
 import {
 	readAllowedSelectionTransforms,
 	type AllowedSelectionTransforms,
@@ -59,7 +59,7 @@ type HeldRotatable = {
  * For single selection: shows the resize handles the object's type declares for that
  * very object (ObjectTransformHandlesRegistry.resolve), provided it has transform
  * properties or is a shape of the poly geometry (isPolyGeometryState). The latter is framed by
- * its outline, at the angle its rotation knob left (readPolyFrame), and shows
+ * its outline, at the angle its rotation knob left (readCachedPolyFrame), and shows
  * nothing while one of its vertices is dragged.
  * For multiple selections: shows controls for the multiSelectGroup.
  * In both, the rotation knob is drawn only for a selection that may be turned
@@ -162,7 +162,7 @@ const TransformControlsLayerComponent: React.FC<
 					: 0;
 			// Same reference for the same points and angle, which TransformControls
 			// is memoized on
-			const polyFrame = readPolyFrame(selectedObject, polyRotation);
+			const polyFrame = readCachedPolyFrame(selectedObject, polyRotation);
 			if (!polyFrame) {
 				return null;
 			}

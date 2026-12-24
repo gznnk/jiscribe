@@ -97,7 +97,7 @@ undo / redo / revert はその `source` をそのまま戻す（`restoreHistoryS
 （`calcViewportToRevealHistoryChange`）も 2 つのエントリがコミットしたオブジェクトマップを参照で
 比べるので、その後の再計測で新しくなった箱は変更と読まれない。
 
-- **Doc は present のエントリだけが持つキャッシュ。**`resolveDocSnapshot` が最初の読み出し
+- **Doc は present のエントリだけが持つキャッシュ。**`readCachedSnapshotDoc` が最初の読み出し
   （保存・外部同期の比較）で組み立ててエントリにメモ化する。`present` を離れるエントリは
   書き換えず、キャッシュを外した複製（`dropDocCache`）に置き換えるので、past と future は
   状態だけを持つ。

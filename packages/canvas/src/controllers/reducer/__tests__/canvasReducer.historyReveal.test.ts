@@ -7,7 +7,7 @@ import { createTestState } from "./support/createTestState";
 import { applyActions, runCommands } from "./support/dispatch";
 import { rectDoc, twoRectsDoc } from "./support/fixtures";
 import { createTestSnapshot } from "../../__tests__/support/createTestSnapshot";
-import { createDocSnapshotFromState } from "../../history/resolveDocSnapshot";
+import { createDocSnapshotFromState } from "../../history/createDocSnapshotFromState";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { calcObjectBoundingBox } from "../../utils/extent/calcObjectBoundingBox";
 

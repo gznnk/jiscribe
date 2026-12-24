@@ -14,6 +14,11 @@ import {
 	isSameJsonFieldsExcept,
 	isSameJsonValue,
 } from "./utils/isSameJsonValue";
+import {
+	readCachedConvertedNodes,
+	writeConvertedNodesCache,
+} from "./utils/readCachedConvertedNodes";
+import type { ConvertedNode } from "./utils/readCachedConvertedNodes";
 import { readChildDocs } from "./utils/readChildDocs";
 import { restoreOpaqueObjects } from "./utils/restoreOpaqueObjects";
 import { MetaMapper } from "../objects/base/MetaMapper";
@@ -371,27 +376,6 @@ const buildCanvasState = (
 	};
 };
 
-/** A node {@link canvasToDoc} returned, with the child nodes it was built around for a parent. */
-type ConvertedNode = {
-	doc: ObjectDoc;
-	/** The parent's `children` as built; undefined for a leaf. */
-	children: readonly ObjectDoc[] | undefined;
-};
-
-/**
- * The nodes of the last {@link canvasToDoc} call per mapper registry, by the
- * state each was built from. Only that one conversion is kept, so a history
- * entry's states pin no node once the next conversion ran; the slot itself
- * holds those states and nodes for as long as the registry lives. A kept node
- * is fresh while a state is never written once handed out (canvasToStateReusing,
- * CanvasTypes' DocSnapshot), `toDoc` follows StateToDocMapper's contract, and a
- * registry's mappers stay as `createCanvasRegistries` registered them.
- */
-const previousNodesByMapper = new WeakMap<
-	ObjectMapperRegistry,
-	Map<ObjectState, ConvertedNode>
->();
-
 /**
  * Converts CanvasState (flat structure) to CanvasDoc (tree structure).
  * This reconstructs the tree for serialization/storage.
@@ -412,8 +396,7 @@ export const canvasToDoc = (
 	>,
 	mapper: ObjectMapperRegistry,
 ): CanvasDoc => {
-	const previousNodes =
-		previousNodesByMapper.get(mapper) ?? new Map<ObjectState, ConvertedNode>();
+	const previousNodes = readCachedConvertedNodes(mapper);
 	const convertedNodes = new Map<ObjectState, ConvertedNode>();
 
 	// Helper to reconstruct an object tree from an ID.
@@ -458,7 +441,7 @@ export const canvasToDoc = (
 
 	// Never kept: restoreOpaqueObjects rewrites it in place.
 	const rootDocs = state.rootIds.map((id) => reconstructObject(id));
-	previousNodesByMapper.set(mapper, convertedNodes);
+	writeConvertedNodesCache(mapper, convertedNodes);
 
 	return {
 		version: 1,

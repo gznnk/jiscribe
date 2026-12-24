@@ -24,7 +24,7 @@ import type { ConnectorRouteRegistries } from "../../../../../utils/extent/Visua
  * extents in the start group's rotation-aligned local space; the remaining
  * leaves (connectors, oblique frames and curved polys) are listed for per-frame
  * re-collection. A curved poly's extent is measured from its outline flattened
- * afresh as it is scaled (readPolyBoundsPoints), whose points are not the
+ * afresh as it is scaled (readCachedPolyBoundsPoints), whose points are not the
  * start outline's mapped, so folding it once would leave the frame off the one
  * calcMultiSelectGroupBounds draws.
  *

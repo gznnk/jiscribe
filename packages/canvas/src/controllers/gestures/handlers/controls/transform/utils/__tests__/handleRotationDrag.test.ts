@@ -8,7 +8,7 @@ import type { GroupState } from "../../../../../../../states/objects/primitives/
 import type { CanvasControllerState } from "../../../../../../CanvasTypes";
 import { createTestRegistries } from "../../../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../../../selection/__tests__/support/selectionOf";
-import { readPolyFrame } from "../../../../../../utils/extent/readPolyFrame";
+import { readCachedPolyFrame } from "../../../../../../utils/extent/readCachedPolyFrame";
 import { readAllowedSelectionTransforms } from "../../../../../../utils/readAllowedSelectionTransforms";
 import type { CanvasEvent } from "../../../../../registry/GestureHandlerTypes";
 import { handleRotationDrag } from "../handleRotationDrag";
@@ -320,7 +320,7 @@ describe("handleRotationDrag", () => {
 				objectId: "poly",
 				rotation: 37,
 			});
-			const frame = readPolyFrame({ points: pointsOf(next) }, 37);
+			const frame = readCachedPolyFrame({ points: pointsOf(next) }, 37);
 			expect(frame?.cx).toBeCloseTo(50, 9);
 			expect(frame?.cy).toBeCloseTo(25, 9);
 			expect(frame?.width).toBeCloseTo(100, 9);
@@ -434,7 +434,7 @@ describe("handleRotationDrag", () => {
 			);
 
 			const rotation = rotationOf(next) ?? 0;
-			const frame = readPolyFrame({ points: pointsOf(next) }, rotation);
+			const frame = readCachedPolyFrame({ points: pointsOf(next) }, rotation);
 			expect(frame?.cy).toBeCloseTo(20, 0);
 			expect(frame?.height).toBeCloseTo(60, 0);
 			const [start] = pointsOf(next);
