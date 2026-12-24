@@ -10,8 +10,9 @@ import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
  * Past the parser the tree is still walked by recursion, `JSON.stringify` included,
  * so a document too deep to be walked could be opened but neither drawn nor saved.
  * The first of those walks to overflow is the canvas's, somewhere between 500 and
- * 750 nested groups. Only parsing holds a document to the limit; editing one and
- * serializing it do not.
+ * 750 nested groups. Parsing holds a document to the limit, and so does the check of
+ * a nested one about to be stored (checkNestedDoc), counted from its own top; other
+ * edits and serializing do not.
  */
 export const MAX_NESTING_DEPTH = 256;
 

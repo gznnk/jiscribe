@@ -6,8 +6,9 @@ import type { ObjectDocValidatorRegistry } from "../../registries/ObjectDocValid
 /**
  * Where a document a parse stage walks sits in the file: the file's own, or the
  * one a nested canvas holds under `doc` (ObjectFeatures.nestedDoc). Every stage
- * works on one document at a time and descends into a nested one only from the
- * file's own, so a chain of nested documents costs one level whatever its depth.
+ * past checkNestingDepth, which counts straight through nested documents, works on
+ * one document at a time and descends into a nested one only from the file's own, so
+ * a chain of nested documents costs one level whatever its depth.
  */
 export type DocumentPlace = {
 	/**
