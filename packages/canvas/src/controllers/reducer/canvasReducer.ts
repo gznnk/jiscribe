@@ -27,10 +27,8 @@ import {
 	leavePreview,
 } from "../commands/view/utils/previewTransitions";
 import { handleGesture } from "../gestures/handlers/handleGesture";
-import {
-	createDocSnapshotFromState,
-	dropDocCache,
-} from "../history/resolveDocSnapshot";
+import { createDocSnapshotFromState } from "../history/createDocSnapshotFromState";
+import { dropDocCache } from "../history/readCachedSnapshotDoc";
 import {
 	canNavigateHistory,
 	restoreHistorySnapshot,

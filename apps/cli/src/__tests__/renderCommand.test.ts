@@ -1,4 +1,10 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -172,6 +178,43 @@ describe.skipIf(!isHarnessBuilt)("render in a browser", () => {
 		expect(svg).toMatch(/^<\?xml version="1\.0"/);
 		expect(svg).toMatch(/<svg width="\d+" height="\d+" viewBox=/);
 	}, 120_000);
+
+	it("draws a document nested close to the depth the parser accepts", async (ctx) => {
+		const createRect = (id: string) => ({
+			id,
+			type: "rect",
+			x: 0,
+			y: 0,
+			width: 10,
+			height: 10,
+		});
+		let nested: unknown = createRect("innermost");
+		for (let i = 0; i < 120; i++) {
+			nested = {
+				id: `g${i}`,
+				type: "group",
+				children: [createRect(`r${i}`), nested],
+			};
+		}
+		const input = join(workDir, "nested-groups.jis.json");
+		writeFileSync(input, JSON.stringify({ version: 1, root: [nested] }));
+		const output = join(workDir, "nested-groups.svg");
+
+		const { code, stderr } = await capture(() =>
+			runRenderCommand([input, "-o", output]),
+		);
+		if (code === 1 && /needs a Chromium-based browser/.test(stderr)) {
+			ctx.skip();
+			return;
+		}
+		expect(stderr).toBe("");
+		expect(code).toBe(0);
+		expect(readFileSync(output, "utf8").match(/<rect /g)?.length).toBe(
+			// The 121 shapes and the background
+			122,
+		);
+		// The failure this guards against is a wait with no end
+	}, 30_000);
 
 	describe("the document the image carries", () => {
 		/** The fixture as the parser reads it — what an image of it has to reopen as. */

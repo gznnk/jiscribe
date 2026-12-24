@@ -11,8 +11,8 @@ import type { CanvasParseResult } from "../createCanvasParser";
 import { createCanvasParser } from "../createCanvasParser";
 
 // createCanvasParser builds a dedicated (non-global) registry from a preset/plugin
-// composition and runs the staged pipeline behind `parse` (JSON.parse → migrateDoc →
-// stripUnknownContent → checkStructure → per-type checks → checkSemantics → unknown-key
+// composition and runs the staged pipeline behind `parse` (JSON.parse → checkNestingDepth →
+// migrateDoc → stripUnknownContent → checkStructure → per-type checks → checkSemantics → unknown-key
 // removal → settleGroupTree). The first suite exercises the composition contract, the second the
 // pipeline's wiring through the default parser (kind dispatch, ordering, the no-throw
 // contract); the individual validation rules are covered by checkStructure.test.ts /
@@ -948,6 +948,42 @@ describe("parse: the staged pipeline", () => {
 			// Without short-circuiting, checkSemantics would throw on 5.forEach and yield internal-error.
 			const result = parse(text({ version: 1, root: 5 }));
 			expect(result.kind).toBe("structure-error");
+		});
+	});
+
+	describe("a document nested too deep to be walked", () => {
+		const DEEPER_THAN_THE_STACK = 20_000;
+		const rectText = text(rect("leaf"));
+		/** Built as text: JSON.stringify overflows on the value itself. */
+		const nestedGroupsText = (groupCount: number): string =>
+			`{"version":1,"root":[${Array.from(
+				{ length: groupCount },
+				(_, i) =>
+					`{"id":"g${i}","type":"group","children":[${text(rect(`r${i}`))},`,
+			).join("")}${rectText}${"]}".repeat(groupCount)}]}`;
+
+		it("refuses groups nested past the stack as a structure-error naming the outermost one", () => {
+			const result = parse(nestedGroupsText(DEEPER_THAN_THE_STACK));
+			expect(result.kind).toBe("structure-error");
+			if (result.kind === "structure-error") {
+				expect(
+					result.diagnostics.map(({ path, id }) => ({ path, id })),
+				).toEqual([{ path: "root[0]", id: "g0" }]);
+			}
+		});
+
+		it("refuses an unknown key's value nested past the stack the same way", () => {
+			const result = parse(
+				`{"version":1,"root":[${rectText}],"zz":${"[".repeat(DEEPER_THAN_THE_STACK)}${"]".repeat(DEEPER_THAN_THE_STACK)}}`,
+			);
+			expect(result.kind).toBe("structure-error");
+			if (result.kind === "structure-error") {
+				expect(result.diagnostics.map(({ path }) => path)).toEqual(["zz"]);
+			}
+		});
+
+		it("opens 120 groups inside one another", () => {
+			expect(parse(nestedGroupsText(120)).kind).toBe("ok");
 		});
 	});
 

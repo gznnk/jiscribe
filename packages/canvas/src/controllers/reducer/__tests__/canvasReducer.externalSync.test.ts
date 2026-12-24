@@ -5,7 +5,7 @@ import { createTestState } from "./support/createTestState";
 import { rectDoc, twoRectsDoc } from "./support/fixtures";
 import { canvasToState } from "../../../states/canvas/CanvasMapper";
 import type { CanvasControllerState } from "../../CanvasTypes";
-import { resolveDocSnapshot } from "../../history/resolveDocSnapshot";
+import { readCachedSnapshotDoc } from "../../history/readCachedSnapshotDoc";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import type { CanvasAction } from "../CanvasActions";
@@ -126,7 +126,7 @@ describe("canvasReducer (integration)", () => {
 			});
 
 			expect(
-				resolveDocSnapshot(undone.history.present, registries.objectMapper),
+				readCachedSnapshotDoc(undone.history.present, registries.objectMapper),
 			).toBe(hostDoc);
 		});
 	});

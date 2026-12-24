@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
 	resolveConnectorPoints,
-	resolveConnectorPointsCached,
+	readCachedConnectorPoints,
 } from "../../../../rendering/objects/connector/geometry/endpoints";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
@@ -342,7 +342,7 @@ describe("collectConnectorVertexPoints", () => {
 	it("reuses the route the renderer cached while nothing it read was replaced", () => {
 		const connector = outlinedCenteredConnector();
 		const objects = outlinedObjects();
-		const rendered = resolveConnectorPointsCached(
+		const rendered = readCachedConnectorPoints(
 			connector,
 			objects.ol1,
 			null,

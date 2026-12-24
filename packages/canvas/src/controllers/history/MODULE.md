@@ -16,8 +16,8 @@ source of truth, and this file does not restate them.
 Under `controllers/history/` (this folder), what makes an entry, reads one and moves
 the canvas onto another, whoever asks:
 
-- `resolveDocSnapshot.ts` — an entry made from a committed state
-  (`createDocSnapshotFromState`), the entry read as a Doc (`resolveDocSnapshot`),
+- `createDocSnapshotFromState.ts` — an entry made from a committed state
+- `readCachedSnapshotDoc.ts` — the entry read as a Doc (`readCachedSnapshotDoc`),
   and the entry as it is held once it leaves the present (`dropDocCache`)
 - `restoreHistorySnapshot.ts` — the one transition undo, redo and revert all make,
   and the two guards on it (`canOfferHistoryNavigation`, `canNavigateHistory`)

@@ -4,7 +4,7 @@ import { isConnectorShiftedWithOwners } from "../../../rendering/layers/content/
 import type { MovePreview } from "../../../rendering/layers/content/MovePreview";
 import {
 	listConnectorDrawnLinePoints,
-	resolveConnectorPointsCached,
+	readCachedConnectorPoints,
 	resolveEndpointOwner,
 } from "../../../rendering/objects/connector/geometry/endpoints";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -26,7 +26,7 @@ import type { VisualExtentRegistries } from "../../utils/extent/VisualExtentRegi
  * reusable only while the object itself is unchanged, and for a connector also
  * the path it was boxed from: a connector's geometry follows its owners, so the
  * box stands while its owners are the same objects, or failing that while
- * resolveConnectorPointsCached hands back the same path — which it does through
+ * readCachedConnectorPoints hands back the same path — which it does through
  * a style-only edit of an owner, and not once one moves. A connector's owners
  * are its drag-start ones while a move drag draws it shifted (MovePreview), and
  * its box is then the start path's, shifted by the drag's delta when compared.
@@ -37,7 +37,7 @@ type VisibilityCacheEntry = {
 	/** The object's own state as of the last update, never a drag-start one: compareIndexedStates finds a change by it. */
 	obj: ObjectState;
 	/** The path a connector was boxed from; null for any other object, and for a connector whose `bbox` is a bound. */
-	resolved: ReturnType<typeof resolveConnectorPointsCached>;
+	resolved: ReturnType<typeof readCachedConnectorPoints>;
 	/** A connector's endpoint owners when it was boxed; null for any other object. */
 	sourceOwner: ObjectState | null;
 	/** See `sourceOwner`. */
@@ -200,7 +200,7 @@ export const resolveConnectorEntry = (
 			};
 		}
 	}
-	const resolved = resolveConnectorPointsCached(
+	const resolved = readCachedConnectorPoints(
 		connector,
 		sourceOwner,
 		targetOwner,
