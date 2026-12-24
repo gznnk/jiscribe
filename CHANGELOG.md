@@ -340,6 +340,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   2,000 objects nested four deep, gathering them takes about 0.15 ms a frame
   instead of 1.1, the shapes' own transforms aside; a group holding its objects
   directly costs what it did.
+- **Dragging a shape with the properties sidebar open is faster
+  (`@jiscribe/canvas`).** Every row of the sidebar was drawn again on each
+  frame of the drag; the rows that state only style now stay as they are, and
+  so do the floating menu's items of that kind while the view zooms or scrolls
+  under it. With 200 shapes, in Chromium, the scripts of a drag frame take
+  about 3.2 ms instead of 3.6. What is shown is unchanged.
 - **The properties sidebar offers the vertical alignment for a table and an ER
   entity**, as their floating menu already did. The sidebar and the menu
   derived from a type's features (`createDefaultPropertyPanel`, and the menu of

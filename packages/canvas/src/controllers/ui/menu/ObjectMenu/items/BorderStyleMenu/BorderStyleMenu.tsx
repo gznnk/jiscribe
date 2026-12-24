@@ -6,7 +6,6 @@ import {
 	BorderStyleSection,
 } from "./BorderStyleMenuStyled";
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
-import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import {
 	setAction,
 	toggleAction,
@@ -28,7 +27,7 @@ import {
 	ObjectMenuButton,
 	ObjectMenuItemPositioner,
 } from "../../ObjectMenuStyled";
-import type { StyleIntentUpdater } from "../../ObjectMenuTypes";
+import type { ObjectMenuItemProps } from "../../ObjectMenuTypes";
 
 const SECTION_ID = "border-style";
 
@@ -43,11 +42,12 @@ const MAX_CORNER_RADIUS = 999;
 // Slider covers the common range; larger radii via the number input.
 const SLIDER_MAX_CORNER_RADIUS = 20;
 
-type BorderStyleMenuProps = {
-	canvasState: CanvasControllerState;
+type BorderStyleMenuProps = Pick<
+	ObjectMenuItemProps,
+	"openSectionId" | "onStyleIntent"
+> & {
 	/** Whether to show corner radius control */
 	showRadius?: boolean;
-	onStyleIntent: StyleIntentUpdater;
 };
 
 /**
@@ -55,13 +55,13 @@ type BorderStyleMenuProps = {
  * Controls stroke width, stroke dash type, and corner radius.
  */
 const BorderStyleMenuComponent: React.FC<BorderStyleMenuProps> = ({
-	canvasState,
+	openSectionId,
 	showRadius = true,
 	onStyleIntent,
 }) => {
 	const messages = useCanvasMessages();
 	const menuItemRef = useRef<HTMLDivElement>(null);
-	const isOpen = canvasState.objectMenuOpenId === SECTION_ID;
+	const isOpen = openSectionId === SECTION_ID;
 	const strokeWidth = useSelectionStyle("strokeWidth");
 	const strokeDashType = useSelectionStyle("strokeDashType");
 	const isDashMixed = isMixedSelectionValue(strokeDashType);
