@@ -4,14 +4,14 @@ import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { ConnectorState } from "../../../../../../states/objects/connector/ConnectorState";
+import { readCachedConnectorPoints } from "../readCachedConnectorPoints";
 import { resolveConnectorPoints } from "../resolveConnectorPoints";
-import { resolveConnectorPointsCached } from "../resolveConnectorPointsCached";
 
 type GeometryRegistries = {
-	outline: Parameters<typeof resolveConnectorPointsCached>[3];
-	anchorRegion: Parameters<typeof resolveConnectorPointsCached>[4];
-	extraConnectPoints: Parameters<typeof resolveConnectorPointsCached>[5];
-	geometryKey: Parameters<typeof resolveConnectorPointsCached>[6];
+	outline: Parameters<typeof readCachedConnectorPoints>[3];
+	anchorRegion: Parameters<typeof readCachedConnectorPoints>[4];
+	extraConnectPoints: Parameters<typeof readCachedConnectorPoints>[5];
+	geometryKey: Parameters<typeof readCachedConnectorPoints>[6];
 };
 
 const resolveCachedThrough = (
@@ -20,7 +20,7 @@ const resolveCachedThrough = (
 	targetObj: ObjectState,
 	registries: GeometryRegistries,
 ) =>
-	resolveConnectorPointsCached(
+	readCachedConnectorPoints(
 		connector,
 		sourceObj,
 		targetObj,
@@ -83,7 +83,7 @@ const countingRegistries = (
 	};
 };
 
-describe("resolveConnectorPointsCached", () => {
+describe("readCachedConnectorPoints", () => {
 	it("answers as resolveConnectorPoints does through the same registries", () => {
 		const registries = countingRegistries();
 		const connector = connectorBetween("a", "b");

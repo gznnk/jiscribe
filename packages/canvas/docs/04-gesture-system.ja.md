@@ -178,7 +178,7 @@ COW ビューは履歴と永続化に届く前に平坦化される。
 それらのコントロール自身のドラッグは別の kind なので隠れない。
 変形フレームの層はさらに自分用の prop を 2 つ受け取る。単体の polygon / polyline のフレームの角度
 （`selectionPolyRotation`。選択している間 state に保つ。図形は角度を持たず、頂点が回る）と、頂点をドラッグ中かどうか
-（その図形のフレームは頂点を囲む枠（曲線を持つなら曲線を囲む枠。`readPolyFrame`）で頂点と一緒に動くので、頂点のドラッグ中は回転ノブを隠す）である。
+（その図形のフレームは頂点を囲む枠（曲線を持つなら曲線を囲む枠。`readCachedPolyFrame`）で頂点と一緒に動くので、頂点のドラッグ中は回転ノブを隠す）である。
 ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のドロップダウンが開いている間
 （`objectMenuOpenId !== null`）はスライダーを使えるようにドラッグ中でも隠さない
 （`controllers/ui/menu/ObjectMenu/hooks/useObjectMenuPosition.ts`）。

@@ -15,7 +15,7 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
 import { readTransformedFrame } from "../../../states/objects/utils/readTransformedFrame";
-import { readPolyBoundsPoints } from "../../../states/utils/readPolyBoundsPoints";
+import { readCachedPolyBoundsPoints } from "../../../states/utils/readCachedPolyBoundsPoints";
 
 /**
  * Widens a frame's geometry box by what the type draws outside it, mapping the
@@ -103,8 +103,8 @@ export function calcObjectBoundingBox(
 	}
 
 	if (isPoly(obj)) {
-		// A curve bulging past its vertices is inside the box (readPolyBoundsPoints).
-		const pointsBox = calcPolyBoundingBox(readPolyBoundsPoints(obj));
+		// A curve bulging past its vertices is inside the box (readCachedPolyBoundsPoints).
+		const pointsBox = calcPolyBoundingBox(readCachedPolyBoundsPoints(obj));
 		return pointsBox && visualExtentRegistries
 			? unionArrowHeadsBoundingBox(
 					pointsBox,

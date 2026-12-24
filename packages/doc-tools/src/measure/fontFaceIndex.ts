@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { parseFontWeight, resolveFontSourceDir } from "./fontSourcePackages";
+import { parseFontWeight, readCachedFontSourceDir } from "./fontSourcePackages";
 
 /** One `@font-face` of a fontsource stylesheet: the file, and what it covers. */
 type FontFace = {
@@ -126,7 +126,7 @@ const indexCache = new Map<string, FontFaceIndex | null>();
  * @param italic - Whether to prefer the italic faces, falling back to the upright ones for a family shipping none
  * @returns The index, or null for a family that is not installed or ships no stylesheet
  */
-export const getFontFaceIndex = (
+export const readCachedFontFaceIndex = (
 	family: string,
 	fontWeight: string,
 	italic: boolean,
@@ -138,7 +138,7 @@ export const getFontFaceIndex = (
 		return cached;
 	}
 
-	const dir = resolveFontSourceDir(family);
+	const dir = readCachedFontSourceDir(family);
 	const css = dir === null ? null : readStylesheet(dir, weight, italic);
 	if (dir === null || css === null) {
 		indexCache.set(cacheKey, null);

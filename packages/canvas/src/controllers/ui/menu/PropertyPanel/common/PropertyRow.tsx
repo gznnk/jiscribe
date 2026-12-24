@@ -1,5 +1,3 @@
-import { memo } from "react";
-
 import {
 	PropertyPanelRowContainer,
 	PropertyPanelRowControl,
@@ -18,7 +16,7 @@ type PropertyRowProps = {
  * control in the panel starts on the same line. The label doubles as its own
  * tooltip, so wording the column ellipsises is still readable on hover.
  */
-const PropertyRowComponent: React.FC<PropertyRowProps> = ({
+export const PropertyRow: React.FC<PropertyRowProps> = ({
 	label,
 	children,
 }) => (
@@ -27,5 +25,3 @@ const PropertyRowComponent: React.FC<PropertyRowProps> = ({
 		<PropertyPanelRowControl>{children}</PropertyPanelRowControl>
 	</PropertyPanelRowContainer>
 );
-
-export const PropertyRow = memo(PropertyRowComponent);

@@ -1,3 +1,4 @@
+import { checkNestingDepth } from "./checkNestingDepth";
 import { checkSemantics } from "./checkSemantics";
 import type { UnknownKeyRemoval } from "./checkStructure";
 import { checkStructure } from "./checkStructure";
@@ -32,6 +33,9 @@ import { createDocValidatorRegistry } from "../registries/ObjectDocValidatorRegi
  * stripped doc with those fields removed and its groups settled, so serializing it is
  * what makes a rewrite or a removal stick on save, and what writes a kept object back
  * unchanged.
+ *
+ * `structure-error` also covers a document nested too deep to be walked
+ * ({@link checkNestingDepth}); nothing else about such a document is reported.
  *
  * The error cases carry errors only: a warning never appears among them, since a
  * document reported as unreadable has nothing to save.
@@ -70,8 +74,8 @@ const removeUnknownKey = ({ target, keyPath }: UnknownKeyRemoval): void => {
 };
 
 /**
- * Parses a Canvas document string in stages — JSON syntax → migration of old forms →
- * unknown-content strip → structure → per-type checks → semantics → unknown-key
+ * Parses a Canvas document string in stages — JSON syntax → nesting depth → migration of
+ * old forms → unknown-content strip → structure → per-type checks → semantics → unknown-key
  * removal → group settling — against the given
  * registry (see the stage table in packages/canvas/docs/03-data-model-and-persistence.md).
  * The one body behind every parser's `parse`, so parsers composed from different type
@@ -92,6 +96,12 @@ const parseDocText = (
 	}
 
 	try {
+		// Ahead of every other stage, since they all walk the tree by recursion.
+		const depthErrors = checkNestingDepth(data);
+		if (depthErrors.length > 0) {
+			return { kind: "structure-error", diagnostics: depthErrors };
+		}
+
 		// A field written in a form the format no longer uses is rewritten before it can
 		// be judged, so the validators below only ever see the current form and a document
 		// written by an older build still opens. Reported as ok.warnings, since the next

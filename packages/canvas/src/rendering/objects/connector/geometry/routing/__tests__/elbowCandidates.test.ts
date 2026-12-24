@@ -2,6 +2,7 @@ import type { BoxFeatures, Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import { elbowCandidates } from "../elbowCandidates";
+import { simplifyPath } from "../simplifyPath";
 
 const orthogonal = (pts: Point[]): boolean =>
 	pts.every((p, i) =>
@@ -30,10 +31,10 @@ describe("elbowCandidates", () => {
 	const a: Point = { x: 0, y: 0 };
 	const b: Point = { x: 100, y: 40 };
 
-	it("with free endpoints, enumerates the x/y channels of both stub ends and the midpoint", () => {
-		// box=null, so xs={0,100,50}, ys={0,40,20} → 3 each = 6 candidates total
+	it("with free endpoints, enumerates the x of both stub ends and the midpoint of each axis", () => {
+		// box=null, so xs={0,100,50}, ys={20} → 4 candidates total
 		const candidates = elbowCandidates(a, b, null, null, 20);
-		expect(candidates).toHaveLength(6);
+		expect(candidates).toHaveLength(4);
 		// all are 4-point [a, corner, corner, b] paths with only horizontal/vertical segments
 		for (const { elbow } of candidates) {
 			expect(elbow).toHaveLength(4);
@@ -54,6 +55,43 @@ describe("elbowCandidates", () => {
 				{ x: 50, y: 40 },
 				{ x: 100, y: 40 },
 			],
+			symmetric: true,
+		});
+	});
+
+	// Each stub sits on one of its own box's channels: an x channel off a side face, a y channel off
+	// a top or bottom face.
+	it.each([
+		{
+			faces: "side faces",
+			sourceBox: box(-60, -20, -30, 30),
+			targetBox: box(120, 160, 10, 70),
+		},
+		{
+			faces: "a top and a bottom face",
+			sourceBox: box(-40, 40, 20, 80),
+			targetBox: box(60, 140, -40, 20),
+		},
+	])(
+		"lists no line twice between stubs off $faces",
+		({ sourceBox, targetBox }) => {
+			const lines = elbowCandidates(a, b, sourceBox, targetBox, 20).map(
+				({ elbow }) => JSON.stringify(simplifyPath(elbow)),
+			);
+			expect(new Set(lines).size).toBe(lines.length);
+		},
+	);
+
+	it("an L is symmetric when its horizontal leg runs along the center, whichever end is the source", () => {
+		// Ends 1px apart on y: their midpoint, 0.5, rounds to 1, the y of the lower one.
+		const upper: Point = { x: 0, y: 0 };
+		const lower: Point = { x: 100, y: 1 };
+		expect(elbowCandidates(upper, lower, null, null, 20)).toContainEqual({
+			elbow: [upper, upper, { x: 0, y: 1 }, lower],
+			symmetric: true,
+		});
+		expect(elbowCandidates(lower, upper, null, null, 20)).toContainEqual({
+			elbow: [lower, { x: 0, y: 1 }, upper, upper],
 			symmetric: true,
 		});
 	});

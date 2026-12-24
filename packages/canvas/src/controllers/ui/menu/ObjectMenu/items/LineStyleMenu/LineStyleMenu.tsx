@@ -3,7 +3,6 @@ import { memo, useRef } from "react";
 
 import { LineStyleMenuWrapper, LineStyleSection } from "./LineStyleMenuStyled";
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
-import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import {
 	setAction,
 	toggleAction,
@@ -25,7 +24,7 @@ import {
 	ObjectMenuItemPositioner,
 	ObjectMenuButton,
 } from "../../ObjectMenuStyled";
-import type { StyleIntentUpdater } from "../../ObjectMenuTypes";
+import type { ObjectMenuItemProps } from "../../ObjectMenuTypes";
 
 const SECTION_ID = "line-style";
 
@@ -34,18 +33,18 @@ const MAX_STROKE_WIDTH = 100;
 // Slider covers the common range; thicker lines via the number input.
 const SLIDER_MAX_STROKE_WIDTH = 20;
 
-type LineStyleMenuProps = {
-	canvasState: CanvasControllerState;
-	onStyleIntent: StyleIntentUpdater;
-};
+type LineStyleMenuProps = Pick<
+	ObjectMenuItemProps,
+	"openSectionId" | "onStyleIntent"
+>;
 
 const LineStyleMenuComponent: React.FC<LineStyleMenuProps> = ({
-	canvasState,
+	openSectionId,
 	onStyleIntent,
 }) => {
 	const messages = useCanvasMessages();
 	const menuItemRef = useRef<HTMLDivElement>(null);
-	const isOpen = canvasState.objectMenuOpenId === SECTION_ID;
+	const isOpen = openSectionId === SECTION_ID;
 	const strokeWidth = useSelectionStyle("strokeWidth");
 	const strokeDashType = useSelectionStyle("strokeDashType");
 	const isDashMixed = isMixedSelectionValue(strokeDashType);

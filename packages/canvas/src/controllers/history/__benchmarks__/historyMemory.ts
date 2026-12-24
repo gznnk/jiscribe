@@ -31,11 +31,8 @@ import type { CanvasRegistries } from "../../registries/CanvasRegistries";
 import { createCanvasRegistries } from "../../registries/createCanvasRegistries";
 import { materializeObjects } from "../../utils/cowObjects";
 import { moveSelection } from "../../utils/move/moveSelection";
-import {
-	createDocSnapshotFromState,
-	dropDocCache,
-	resolveDocSnapshot,
-} from "../resolveDocSnapshot";
+import { createDocSnapshotFromState } from "../createDocSnapshotFromState";
+import { dropDocCache, readCachedSnapshotDoc } from "../readCachedSnapshotDoc";
 
 offerTextMeasurement(createEstimateTextMeasurement());
 
@@ -155,7 +152,7 @@ const buildHistory = (
 
 		// What useNotifySaveRequest does on every commit when the host saves.
 		if (mode === "resolved") {
-			resolveDocSnapshot(present, mapper);
+			readCachedSnapshotDoc(present, mapper);
 		}
 	}
 

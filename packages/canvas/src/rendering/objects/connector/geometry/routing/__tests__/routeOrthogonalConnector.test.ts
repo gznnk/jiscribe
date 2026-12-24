@@ -566,6 +566,14 @@ describe("routeOrthogonalConnector", () => {
 			expect(signatures.size).toBe(1);
 		});
 
+		it("the tie goes to the topology whose signature sorts first", () => {
+			// Under the shapes (RDLUR) and over them (RULDR) cost the same here.
+			const { source, target } = wrapAroundEndpoints(50);
+			expect(calcPathSignature(routeOrthogonalConnector(source, target))).toBe(
+				"RDLUR",
+			);
+		});
+
 		it("1px jitter on the symmetric midline does not flip the topology", () => {
 			// Hand tremor while hovering exactly at the symmetric configuration: the tie-breaking
 			// convention is constant, so the topology must not oscillate.
