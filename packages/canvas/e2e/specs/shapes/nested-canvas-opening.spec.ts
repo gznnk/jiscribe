@@ -220,6 +220,66 @@ test.describe("opening a nested canvas", () => {
 		}
 	});
 
+	test("a background that is no color fetches nothing", async ({ canvas }) => {
+		const fetchedUrls: string[] = [];
+		canvas.page.on("request", (request) => {
+			fetchedUrls.push(request.url());
+		});
+		await loadDoc(
+			canvas,
+			createDocText(undefined, {
+				background:
+					'red, red), image-set("http://127.0.0.1:9/fetched.png" 1x), linear-gradient(red',
+				innerBackground: "rgba(0, 0, 255, 0.3)",
+			}),
+		);
+		await openFrame(canvas);
+		await flushFrames(canvas.page);
+		expect(fetchedUrls.filter((url) => url.includes("fetched.png"))).toEqual(
+			[],
+		);
+	});
+
+	test("the file's camera moved meanwhile is the one points are converted through", async ({
+		canvas,
+	}) => {
+		await openFrame(canvas);
+		const readConversion = (camera?: {
+			minX: number;
+			minY: number;
+			zoom: number;
+		}) =>
+			canvas.page.evaluate((nextCamera) => {
+				const { viewport } = (
+					window as unknown as {
+						__canvasHandle: {
+							viewport: {
+								setViewport(camera: object): void;
+								getViewport(): { minX: number; minY: number; zoom: number };
+								toClient(point: object): { x: number; y: number };
+							};
+						};
+					}
+				).__canvasHandle;
+				if (nextCamera !== undefined) {
+					viewport.setViewport(nextCamera);
+				}
+				const { minX, minY } = viewport.getViewport();
+				return {
+					minX,
+					cameraCorner: viewport.toClient({ x: minX, y: minY }),
+				};
+			}, camera);
+		const { cameraCorner } = await readConversion();
+		await readConversion({ minX: 100, minY: 50, zoom: 2 });
+		await flushFrames(canvas.page);
+
+		const moved = await readConversion();
+		expect(moved.minX).toBe(100);
+		expect(moved.cameraCorner.x).toBeCloseTo(cameraCorner.x, 0);
+		expect(moved.cameraCorner.y).toBeCloseTo(cameraCorner.y, 0);
+	});
+
 	test("Enter opens the selected frame, and the selection menu's button does too", async ({
 		canvas,
 	}) => {
@@ -469,6 +529,27 @@ test.describe("opening a nested canvas", () => {
 
 		await expect.poll(() => nestedXOf(canvas, "inner-a")).toBeLessThan(-80);
 		expect(xOf(await canvas.savedDoc(), "outside")).toBe(800);
+	});
+
+	test("a document changed in it stops a pan in it", async ({ canvas }) => {
+		const { page } = canvas;
+		await openFrame(canvas);
+		const viewBoxBefore = await canvas.getViewBox();
+		await page.mouse.move(600, 400);
+		await page.mouse.down({ button: "middle" });
+		await page.mouse.move(700, 460, { steps: 8 });
+		await expect.poll(() => canvas.getViewBox()).not.toBe(viewBoxBefore);
+
+		const [innerA] = createInnerRoot();
+		await loadDoc(canvas, createDocText([innerA]));
+		await expect(canvas.objectById("inner-b")).toHaveCount(0);
+		await expect(openedScreen(canvas)).toHaveCount(1);
+		await flushFrames(page);
+		const viewBoxAfter = await canvas.getViewBox();
+		await page.mouse.move(300, 200, { steps: 8 });
+		await flushFrames(page);
+		expect(await canvas.getViewBox()).toBe(viewBoxAfter);
+		await page.mouse.up({ button: "middle" });
 	});
 
 	test("the sidebars' form is carried in and out", async ({ canvas }) => {

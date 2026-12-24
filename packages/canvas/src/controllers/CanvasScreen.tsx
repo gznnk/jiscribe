@@ -212,15 +212,18 @@ const CanvasScreenComponent = ({
 	const svgRef = useRef<SVGSVGElement>(null);
 
 	// The svg paints one color, so what a background of the opened document's own lies
-	// on is painted under it. A gradient, as a second color over the theme's.
+	// on is painted by the two elements around it: the background below on the nearer
+	// one, the theme's color on the other. Both as `background-color`, since a
+	// document's background is any string and nothing but a color passes there: an
+	// image in it would be fetched.
+	const isBackgroundBelowPainted =
+		state.background !== undefined && backgroundBelow !== undefined;
 	const containerStyle = useMemo(
 		() =>
-			state.background !== undefined && backgroundBelow !== undefined
-				? {
-						backgroundImage: `linear-gradient(${backgroundBelow}, ${backgroundBelow})`,
-					}
+			isBackgroundBelowPainted
+				? { backgroundColor: backgroundBelow }
 				: undefined,
-		[state.background, backgroundBelow],
+		[isBackgroundBelowPainted, backgroundBelow],
 	);
 
 	const documentSurface = useMemo(
@@ -389,8 +392,9 @@ const CanvasScreenComponent = ({
 	const canvasZoomStore = useCanvasZoomStore(state.viewport.zoom);
 	const { snapshotRenderScope, withSnapshotRenderScope } =
 		useSnapshotRenderScope(canvasZoomStore);
-	// From here on, the drawing (the objects, what lies over them and the camera) reads
-	// this one; the chrome around it and everything that acts on the canvas read `state`.
+	// From here on, the objects, what lies over them and the property panel read this
+	// one. The rest of the chrome, everything that acts on the canvas and the svg's own
+	// camera, which the viewport handle converts points through, read `state`.
 	const drawnState = useDrawnState(
 		state,
 		isHidden && snapshotRenderScope === null,
@@ -473,7 +477,7 @@ const CanvasScreenComponent = ({
 
 	// Every layer that positions itself from the camera takes this one (see
 	// useDevicePixelSnappedViewport).
-	const drawnViewport = useDevicePixelSnappedViewport(drawnState.viewport);
+	const drawnViewport = useDevicePixelSnappedViewport(state.viewport);
 	const { minX, minY, zoom } = drawnViewport;
 
 	const toolbarSections = toolbar?.sections ?? DEFAULT_TOOLBAR_SECTIONS;
@@ -577,6 +581,7 @@ const CanvasScreenComponent = ({
 						ref={canvasRef}
 						cursor={viewportCursor}
 						isGrabCursorForced={isPanKeyGrabShown}
+						isThemeColorPainted={isBackgroundBelowPainted}
 					>
 						<Container style={containerStyle}>
 							<CanvasView

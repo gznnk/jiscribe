@@ -21,6 +21,11 @@ type ViewportProps = {
 	 * `data-gesture` token (a text edit surface included), which keep theirs.
 	 */
 	isGrabCursorForced: boolean;
+	/**
+	 * Whether the viewport paints the theme's canvas color itself, under a Container
+	 * given a color of its own.
+	 */
+	isThemeColorPainted: boolean;
 };
 
 /**
@@ -159,6 +164,8 @@ export const Viewport = styled.div<ViewportProps>`
 	min-width: 0;
 	overflow: hidden;
 	${(props) => props.cursor && `cursor: ${props.cursor};`}
+	${(props) =>
+		props.isThemeColorPainted ? `background-color: ${theme.canvasBg};` : ""}
 
 	/* Important, as for the drag cursor in CanvasRoot. The outermost menu or
 	   data-gesture element would pass the grab around it on to whatever inside it
