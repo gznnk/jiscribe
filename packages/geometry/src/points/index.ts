@@ -20,6 +20,7 @@ export * from "./calcCubicBezierTAtArcLength";
 export * from "./calcCubicBezierTAtArcLengthFromEnd";
 export * from "./calcCubicBezierPointAtArcLength";
 export * from "./calcCubicBezierPointAtArcLengthFromEnd";
+export * from "./calcPolylinePointAtRatio";
 export * from "./copyPolyVertex";
 export * from "./mapPolyVertex";
 export * from "./calcPolyEndTangentPoints";

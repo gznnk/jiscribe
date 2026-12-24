@@ -233,6 +233,30 @@ describe("the layout commands write what the doc op writes", () => {
 		});
 	});
 
+	it("for an end on a row past the bottom of its card, which stays", () => {
+		const doc = buildRowCardsDoc();
+		layoutDocOps.connect(doc, {
+			sourceId: "row-card-1",
+			targetId: "row-card-3",
+			sourceAnchor: "row:4:left",
+			targetAnchor: "row:3:right",
+		});
+
+		const viaCommand = expectSameAsDocOps(
+			doc,
+			["row-card-1", "row-card-2", "row-card-3", "rect-1"],
+			LayoutLeftToRightCommand.id,
+			"LR",
+		);
+
+		const connector = viaCommand.objects["connector-6"];
+		expect(isConnectorState(connector) && connector).toMatchObject({
+			source: { anchor: { id: "row:4:left" } },
+			target: { anchor: { id: "row:3:left" } },
+			points: [],
+		});
+	});
+
 	it("for a line between rows out of a group, whose frame nothing keeps off", () => {
 		expectSameAsDocOps(
 			buildGroupedRowCardsDoc(),

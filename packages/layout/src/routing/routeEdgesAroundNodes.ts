@@ -8,7 +8,6 @@ import {
 
 import { EDGE_ROUTE_MARGIN } from "./edgeRoutingCosts";
 import {
-	OUTWARD_DIRECTIONS,
 	isOwnWall,
 	listContendedSideKeys,
 	listEndCandidates,
@@ -23,6 +22,7 @@ import {
 	type PreparedEdge,
 } from "./search/EdgeRouter";
 import {
+	OUTWARD_DIRECTIONS,
 	STEP_X,
 	STEP_Y,
 	createRouteLines,

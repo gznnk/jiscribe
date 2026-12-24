@@ -68,7 +68,7 @@ const toEdgeEndpoint = (
  * the point its place has on that side, or the end as it was where it belongs to no place
  * or its place has no point there.
  */
-const toTurnedEndpoint = (
+const toPlaceEndpoint = (
 	end: EndpointRef,
 	side: LayoutEdgeAnchor["side"],
 	placesOf: LayoutConnectPlacesReader,
@@ -273,7 +273,7 @@ const layOutGraph = (
 		anchor: LayoutEdgeAnchor,
 	): EndpointRef => {
 		if (isOnDeclaredConnectPoint(end)) {
-			return toTurnedEndpoint(end, anchor.side, placesOf);
+			return toPlaceEndpoint(end, anchor.side, placesOf);
 		}
 		const ownerId = end.owner?.id as string;
 		return toEdgeEndpoint(
@@ -390,7 +390,7 @@ const layOutGraph = (
  * facing sides of where its two ends ended up, clear of the ends already on those
  * sides, its route left to the engine. Only a connector whose both ends were
  * arranged is redrawn. An end on a declared connect point goes to its place's point on
- * the facing side, or stays where there is none (toTurnedEndpoint).
+ * the facing side, or stays where there is none (toPlaceEndpoint).
  *
  * @param takenEnds - The ends already written, as ratios of their owner's box
  * @returns Ids of the connectors redrawn
@@ -444,7 +444,7 @@ const redrawContainerConnectors = (
 		box: Rect,
 	): EndpointRef =>
 		isOnDeclaredConnectPoint(end)
-			? toTurnedEndpoint(end, side, placesOf)
+			? toPlaceEndpoint(end, side, placesOf)
 			: toEdgeEndpoint(ownerId, placeEnd(ownerId, side, box));
 	const redrawnIds: string[] = [];
 	for (const srcConnector of collectConnectorsInTreeOrder(state)) {

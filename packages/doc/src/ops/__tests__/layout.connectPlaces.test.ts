@@ -182,7 +182,10 @@ describe("layoutObjects with ends on places their owner's type declares", () => 
 			direction: "LR",
 		});
 
-		expect(result.connectorIds).toEqual(["connector-1", "connector-2"]);
+		expect(result).toMatchObject({
+			connectorIds: ["connector-1", "connector-2"],
+			unroutableConnectorIds: [],
+		});
 		// At x 140 without the loop.
 		expect(readObject(doc, "connector-1").points).toEqual([
 			{ x: 145, y: 20 },
@@ -283,7 +286,8 @@ describe("layoutObjects with ends on places their owner's type declares", () => 
 		// The card touches the foot from below.
 		const result = docOps.layoutObjects(doc, undefined, { rankSpacing: 0 });
 
-		expect(result.connectorIds).toEqual(["connector-1"]);
+		expect(result.connectorIds).toEqual([]);
+		expect(result.unroutableConnectorIds).toEqual(["connector-1"]);
 		const connector = readObject(doc, "connector-1");
 		expect(connector).toMatchObject({
 			source: onPoint("footed-1", "foot"),

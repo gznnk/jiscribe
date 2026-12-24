@@ -50,6 +50,7 @@ describe("layoutObjects", () => {
 			nodeIds: ["rect-1", "rect-2", "rect-3"],
 			containerIds: [],
 			connectorIds: ["connector-1", "connector-2"],
+			unroutableConnectorIds: [],
 			restackedConnectorIds: [],
 		});
 		expect(readObject(doc, "rect-1")).toMatchObject({ x: 40, y: 20 });
@@ -527,7 +528,7 @@ describe("layoutObjects with container shapes and declared connect points", () =
 		},
 	);
 
-	it("keeps a declared connect point on a connector into a container shape", () => {
+	it("keeps a declared connect point in no place on a connector into a container shape", () => {
 		const doc = emptyDoc();
 		regionDocOps.addObject(doc, "region", {
 			x: 0,
@@ -648,7 +649,7 @@ describe("layoutObjects with container shapes and declared connect points", () =
 		expect(isInside(region, box(doc, "rect-3"))).toBe(false);
 	});
 
-	it("keeps an end on a declared connect point and leaves that route to the engine", () => {
+	it("keeps an end on a declared connect point in no place and leaves that route to the engine", () => {
 		const doc = emptyDoc();
 		regionDocOps.addObject(doc, "column-card", { x: 500, y: 0 });
 		regionDocOps.addObject(doc, "rect", {

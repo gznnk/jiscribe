@@ -8,6 +8,7 @@ import {
 import { EDGE_ROUTE_MARGIN, ROUTE_COSTS } from "./edgeRoutingCosts";
 import type { EndCandidate, Obstacle } from "./search/EdgeRouter";
 import {
+	OUTWARD_DIRECTIONS,
 	type RouteDirection,
 	STEP_X,
 	STEP_Y,
@@ -27,14 +28,6 @@ import type {
 	LayoutEndTie,
 	LayoutSide,
 } from "../shared/types";
-
-/** The direction an end on `side` leaves its box in. */
-export const OUTWARD_DIRECTIONS: Record<LayoutSide, RouteDirection> = {
-	top: 0,
-	right: 1,
-	bottom: 2,
-	left: 3,
-};
 
 const OPPOSITE_SIDES: Record<LayoutSide, LayoutSide> = {
 	top: "bottom",

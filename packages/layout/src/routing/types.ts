@@ -137,8 +137,8 @@ export type RoutedEdge = {
 	labelPosition?: number;
 	/**
 	 * Signed distance in px the label's centre is set off the line at `labelPosition`,
-	 * positive toward the left of the direction of travel ((-dy, dx), as a connector's
-	 * label offset reads it); 0 on the line. Only for an edge given a `label`.
+	 * positive toward (-dy, dx) of the direction of travel, as a connector's label offset
+	 * reads it; 0 on the line. Only for an edge given a `label`.
 	 */
 	labelOffset?: number;
 };

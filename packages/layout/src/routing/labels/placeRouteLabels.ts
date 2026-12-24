@@ -195,7 +195,7 @@ const listCandidates = (
 		}
 		const besideDistance =
 			(isHorizontal ? size.height : size.width) / 2 + LABEL_BESIDE_CLEARANCE;
-		// The left of the direction of travel, as the canvas sets an offset off.
+		// (-dy, dx) of the direction of travel, as the canvas sets an offset off.
 		const normal =
 			length === 0
 				? { x: 0, y: 0 }

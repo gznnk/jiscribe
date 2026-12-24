@@ -1,6 +1,7 @@
 import {
 	createCanvasParser,
 	createDocOps,
+	createFrameObjectFactory,
 	type CanvasDoc,
 	type CanvasDocPlugin,
 	type ObjectDoc,
@@ -558,6 +559,65 @@ describe("applyCanvasOp", () => {
 			"cross-1",
 			"rect-1",
 		]);
+	});
+
+	it("says in the result sentence which connectors layoutObjects found no way for", () => {
+		// Met at a foot, which a box right below covers, and at an ear on its right.
+		const footedDocOps = createDocOps({
+			plugins: [
+				{
+					id: "footed-plugin",
+					objects: {
+						footed: {
+							features: { type: "footed", geometry: "rect", connectable: true },
+							validateDoc: () => [],
+							extraConnectPointIds: () => ["foot", "ear"],
+							layoutConnectPlaces: () => [
+								{ bottom: { id: "foot", t: 0.5 } },
+								{ right: { id: "ear", t: 0.5 } },
+							],
+							factory: createFrameObjectFactory({
+								type: "footed",
+								width: 100,
+								height: 100,
+							}),
+						},
+					},
+				},
+			],
+		});
+		const footedDoc: CanvasDoc = { version: 1, root: [] };
+		for (const y of [0, 300, 600]) {
+			footedDocOps.addObject(footedDoc, "footed", { x: 0, y });
+		}
+		footedDocOps.connect(footedDoc, {
+			sourceId: "footed-1",
+			targetId: "footed-2",
+			sourceAnchor: "foot",
+			targetAnchor: "ear",
+		});
+		const layOut = (doc: CanvasDoc) => {
+			const { bridge, history } = createFakeDocBridge(doc);
+			return applyCanvasOp(
+				{ kind: "layoutObjects", rankSpacing: 0 },
+				bridge,
+				history,
+				footedDocOps,
+				builtinToolSet,
+			).text;
+		};
+
+		expect(layOut(footedDoc)).toBe(
+			'laid out "footed-1", "footed-2", "footed-3"; left to the default route: "connector-1" (no way around the shapes between)',
+		);
+
+		footedDocOps.connect(footedDoc, {
+			sourceId: "footed-2",
+			targetId: "footed-3",
+		});
+		expect(layOut(footedDoc)).toBe(
+			'laid out "footed-1", "footed-2", "footed-3", re-anchoring "connector-2"; left to the default route: "connector-1" (no way around the shapes between)',
+		);
 	});
 
 	it("says in the result sentence which connectors routeConnectors redrew, left alone and sent back beneath a caption", () => {

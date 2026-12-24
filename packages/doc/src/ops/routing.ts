@@ -28,8 +28,8 @@ import { calcWorldBoundsOfLocalRect } from "./utils/objectGeometry";
 import { toStoredRouteCorners } from "./utils/routeCorners";
 import {
 	buildConnectorGraphEdge,
+	buildPlaceEndpoint,
 	buildRoutedEndpoint,
-	buildTurnedEndpoint,
 	writeRoutedConnector,
 } from "./utils/routedConnectors";
 import { isTransformed } from "./utils/transformFields";
@@ -54,9 +54,9 @@ import { readChildren } from "../rules/tree/readChildren";
  * Why routeConnectors left a connector as it was, in the order it asks:
  * - `freeEnd`: an end attached to no shape, or to an id the document does not hold
  * - `selfLoop`: both ends on one shape
- * - `declaredConnectPoint`: an end on a connect point its owner's type declares and gives
- *   no other side (a brace's tip; see `ObjectDocDefinition.layoutConnectPlaces`), which
- *   the type, not a side, places
+ * - `declaredConnectPoint`: an end on a connect point its owner's type declares but that
+ *   is in no place (a brace's tip; see `ObjectDocDefinition.layoutConnectPlaces`), so
+ *   nothing says which side it is on
  * - `transformedEnd`: an end on a shape that is rotated or flipped
  * - `unmeasurableEnd`: an end on an object with no box to route around (a group, an
  *   unknown type)
@@ -500,7 +500,7 @@ export const routeConnectors = (
 		anchor: RoutedEdge["source"],
 	): ConnectorDoc["source"] => {
 		if (isOnDeclaredConnectPoint(end)) {
-			return buildTurnedEndpoint(
+			return buildPlaceEndpoint(
 				locatedOwners,
 				end,
 				anchor.side,

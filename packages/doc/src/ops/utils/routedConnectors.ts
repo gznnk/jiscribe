@@ -73,7 +73,7 @@ export const buildConnectorGraphEdge = (
  * @param locatedOwners - What locateObjects found for the doc, the end's owner among the ids it looked for
  * @param placesOf - Answers the places of the end's owner
  */
-export const buildTurnedEndpoint = (
+export const buildPlaceEndpoint = (
 	locatedOwners: ReadonlyMap<string, ObjectLocation>,
 	end: ConnectorDoc["source"],
 	side: LayoutSide,

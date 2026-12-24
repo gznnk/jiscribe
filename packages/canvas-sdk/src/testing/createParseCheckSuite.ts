@@ -50,7 +50,8 @@ export type ParseCheckSuiteParams = {
 	/**
 	 * Doc exercising the plugin's shapes, ideally with a connector to one of them.
 	 * Root objects whose `type` the plugin registers drive both the wired and the
-	 * unwired check, so at least one is required.
+	 * unwired check, so at least one is required; the places a type declares
+	 * (`layoutConnectPlaces`) are checked on them alone.
 	 */
 	sampleDoc: ParseCheckDoc;
 	/** Extra docs that must parse clean. Default: none. */

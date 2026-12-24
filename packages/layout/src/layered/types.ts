@@ -21,8 +21,10 @@ export type LayoutGraphNode = {
 	 * edges' routes stay out of the box grown by it. An edge ending on a side it grows
 	 * runs straight through that much before its first bend, and its label is not put
 	 * there. The box is still what is placed and what edges end on, and the box's centre
-	 * is what a rank is lined up on. Each side must be a finite number of 0 or more; left
-	 * out, the node is its box.
+	 * is what a rank is lined up on. An edge routed around the boxes (see
+	 * computeLayeredLayout) heeds the part below the box alone, as a caption: with no
+	 * margin at the bottom, it may run through the others. Each side must be a finite
+	 * number of 0 or more; left out, the node is its box.
 	 */
 	visualMargin?: LayoutVisualMargin;
 	/** Id of the container the node sits inside, when it does; must be among the containers. */
@@ -86,9 +88,10 @@ export type LayoutGraphEdge = {
 	hasKeptEnd?: boolean;
 	/**
 	 * The place of its node the source end is tied to; left out, the end sits where the
-	 * layout puts it on the side facing the target. Of the sides the tie gives, that one
-	 * is taken where it is among them, else the one the edge gets the best route from (see
-	 * computeLayeredLayout). No main line follows an edge with a tie.
+	 * layout puts it. Where every tie of the edge gives the side of its node facing the
+	 * other one along the rank axis, both ends sit on those sides; else each, a free one
+	 * too, on whichever side the best route comes out from, a tied one among those its tie
+	 * gives (see computeLayeredLayout). No main line follows an edge with a tie.
 	 */
 	sourceTie?: LayoutEndTie;
 	/** The place the target end is tied to, likewise. */
@@ -147,8 +150,9 @@ export type LaidOutEdge = {
 	target: LayoutEdgeAnchor;
 	/**
 	 * Corners of a right-angled route from the source side to the target side that
-	 * stays clear of the boxes in between, of their visual margins and of the other
-	 * routes crossing the same gaps (see spreadGapLanes), excluding the two ends
+	 * stays clear of the boxes in between, of their visual margins (but for what
+	 * {@link LayoutGraphNode.visualMargin} says of an edge routed around the boxes) and of
+	 * the other routes crossing the same gaps (see spreadGapLanes), excluding the two ends
 	 * themselves; empty when the edge runs straight. It crosses the visual margin of
 	 * the side it ends on straight, its first and last corners lying past it, as past an
 	 * arrowhead given there.

@@ -5,6 +5,7 @@ import {
 	calcClearingSlide,
 	isClearOf,
 } from "./calcClearingSlide";
+import { calcRankFacingSides } from "./calcRankFacingSides";
 import type { TakenEnd } from "./createTakenEnds";
 import { type RowIndex, readSlotColumns } from "./RowIndex";
 import { spreadSideEnds } from "./spreadSideEnds";
@@ -44,8 +45,8 @@ const BUNDLE_LABEL_STAGGER = 0.15;
 
 /**
  * Where along a line a bundle's label may sit, so the stagger keeps clear of the ends;
- * measured on the line less the stretch an end runs through its own node's visual
- * margin, which computeLayeredLayout maps back onto the whole line.
+ * measured on the line less its own-margin stretches (see OwnMarginLengths), which
+ * computeLayeredLayout maps back onto the whole line.
  */
 const BUNDLE_LABEL_RANGE = { min: 0.2, max: 0.8 } as const;
 
@@ -85,21 +86,6 @@ export type AnchoredEdge = {
 	 * so their labels do not stack; absent, the label is placed from the route.
 	 */
 	labelPosition?: number;
-};
-
-/** Which sides face each other along the rank axis, read off the two boxes' centres. */
-export const calcRankFacingSides = (
-	source: Rect,
-	target: Rect,
-	axis: LayoutAxis,
-): { sourceSide: LayoutSide; targetSide: LayoutSide } => {
-	const delta =
-		axis.alongStart(target) +
-		axis.alongExtent(target) / 2 -
-		(axis.alongStart(source) + axis.alongExtent(source) / 2);
-	return delta >= 0
-		? { sourceSide: axis.aheadSide, targetSide: axis.behindSide }
-		: { sourceSide: axis.behindSide, targetSide: axis.aheadSide };
 };
 
 /** The stretch of a side several ends fan out over (see {@link EDGE_ANCHOR_FAN_RANGE}). */

@@ -1,10 +1,20 @@
 import type { BoundingBox } from "@jiscribe/geometry";
 
+import type { LayoutSide } from "../../shared/types";
+
 /**
  * A move along the lines: 0 up, 1 right, 2 down, 3 left, so the opposite of
  * `direction` is `(direction + 2) % 4` and an odd one is horizontal.
  */
 export type RouteDirection = 0 | 1 | 2 | 3;
+
+/** The direction an end on `side` leaves its box in. */
+export const OUTWARD_DIRECTIONS: Record<LayoutSide, RouteDirection> = {
+	top: 0,
+	right: 1,
+	bottom: 2,
+	left: 3,
+};
 
 /** How far one move in each direction goes along x, as a line index. */
 export const STEP_X = [0, 1, 0, -1] as const;

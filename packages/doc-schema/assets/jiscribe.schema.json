@@ -4387,7 +4387,7 @@
 							"maximum": 1
 						},
 						"offset": {
-							"description": "Signed perpendicular offset from the path in world units (left of the source→target direction is positive). Optional; defaults to 0.",
+							"description": "Signed perpendicular offset from the path in world units (right of the source→target direction is positive: below a line running right). Optional; defaults to 0.",
 							"type": "number"
 						},
 						"fontColor": {

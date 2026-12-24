@@ -51,8 +51,10 @@ export const listLayoutConnectPlaces = (
 };
 
 /**
- * Answers an object's places (see {@link listLayoutConnectPlaces}) by its id; undefined
- * for an object with none, and for one whose ends are to stay where they are.
+ * Answers an object's places (see {@link listLayoutConnectPlaces}): empty or undefined for
+ * an object with none, and for one whose ends are to stay where they are.
+ *
+ * @param ownerId - Id of the object an end is on; one the reader does not know has no places
  */
 export type LayoutConnectPlacesReader = (
 	ownerId: string,
@@ -61,6 +63,8 @@ export type LayoutConnectPlacesReader = (
 /**
  * A reader that asks `readPlaces` once per owner and keeps the answer, since a type may
  * measure its texts to give it.
+ *
+ * @param readPlaces - Answers one owner's places; an undefined answer is kept as well
  */
 export const createLayoutConnectPlacesReader = (
 	readPlaces: LayoutConnectPlacesReader,

@@ -246,13 +246,14 @@ const rowCardFeatures = {
 	connectable: true,
 } as const;
 
-/** How far down a row card each of its rows is, 0 to 1. */
-const ROW_CARD_RATIOS = [0.2, 0.4, 0.6, 0.8];
+/** How far down a row card each of its rows is, 1 being its bottom, which the last is past. */
+const ROW_CARD_RATIOS = [0.2, 0.4, 0.6, 0.8, 1.2];
 
 /**
  * A type met at its rows from the left (`row:<i>:left`) and the right (`row:<i>:right`),
  * declaring which two points are one row's (`layoutConnectPlaces`) the way an ER entity
- * does its columns, and at a `tip` in no place. Created 100 by 100 with four rows.
+ * does its columns, and at a `tip` in no place. Created 100 by 100 with five rows, the
+ * last sticking out below it.
  */
 export const rowCardPlugin: CanvasPlugin = {
 	id: "row-card-plugin",

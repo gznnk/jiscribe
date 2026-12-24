@@ -29,6 +29,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `@jiscribe/doc/testing`.
 - **`readCachedLabelTextBoxSize` from `@jiscribe/doc`.** What `calcLabelTextBoxSize`
   answers, measured once per body object.
+- **`calcPolylinePointAtRatio` from `@jiscribe/geometry`.** The point a share of the
+  way along a polyline, set off to its side where asked.
 - **`ObjectFeatures.transform` takes an object form, one flag per part
   (`@jiscribe/doc`).** `{ turnAndFlip?: boolean; aspectLock?: boolean }`:
   `turnAndFlip` gives the type's doc `rotation` / `flipX` / `flipY` and its
@@ -273,7 +275,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   drawing with no line on such a place comes out as before. This holds for every
   type declaring `layoutConnectPlaces`, in the canvas's commands as in the doc
   ops, of which `routeConnectors` now lists as `declaredConnectPoint` only a
-  line on a point in no place (a brace's tip). An ER diagram takes longer to
+  line on a point in no place (a brace's tip), and `layoutObjects` lists a line on
+  such a place it found no way for in the new
+  `LayoutObjectsResult.unroutableConnectorIds`. An ER diagram takes longer to
   lay out top to bottom, about half a second at 30 entities and two at 60, so
   the two auto layout commands now show a busy label (`Arranging…`) while they
   run.
@@ -615,6 +619,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **The JSON Schema said a connector label's positive `offset` goes to the left of
+  the line.** It goes to the right, below a line running right. What is drawn is
+  unchanged.
 - **`routeConnectors` no longer fails where the lines to set apart have no
   room.** With lines and the ends of lines crowded between two shapes, it could
   stop with "a group that does not fit has no conflict in the way" and

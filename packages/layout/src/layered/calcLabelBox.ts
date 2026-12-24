@@ -1,8 +1,7 @@
 import {
 	type Point,
 	type Rect,
-	calcEuclideanDistance,
-	calcPolylineLength,
+	calcPolylinePointAtRatio,
 } from "@jiscribe/geometry";
 
 import type { LabelPlacement } from "../shared/labelClearances";
@@ -19,29 +18,7 @@ export const calcLabelBox = (
 	{ position, offset }: LabelPlacement,
 	size: { width: number; height: number },
 ): Rect => {
-	let distance = position * calcPolylineLength(path);
-	let centre = path[0];
-	for (let index = 1; index < path.length; index += 1) {
-		const start = path[index - 1];
-		const end = path[index];
-		const length = calcEuclideanDistance(start.x, start.y, end.x, end.y);
-		if (length === 0) {
-			continue;
-		}
-		const direction = {
-			x: (end.x - start.x) / length,
-			y: (end.y - start.y) / length,
-		};
-		const onSegment = Math.min(distance, length);
-		centre = {
-			x: start.x + direction.x * onSegment - direction.y * offset,
-			y: start.y + direction.y * onSegment + direction.x * offset,
-		};
-		if (distance <= length) {
-			break;
-		}
-		distance -= length;
-	}
+	const centre = calcPolylinePointAtRatio(path, position, offset) as Point;
 	return {
 		x: centre.x - size.width / 2,
 		y: centre.y - size.height / 2,

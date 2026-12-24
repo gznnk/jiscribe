@@ -34,7 +34,7 @@ import type { AiDocBridge } from "./docBridge";
 const KEPT_CONNECTOR_REASON_TEXTS: Record<ConnectorRouteKeptReason, string> = {
 	freeEnd: "an end attached to no shape",
 	selfLoop: "a self loop",
-	declaredConnectPoint: "an end on a connect point that has no other side",
+	declaredConnectPoint: "an end on a connect point that cannot change sides",
 	containerEnd: "an end on a container shape the other end stands in or around",
 	transformedEnd: "an end on a rotated or flipped shape",
 	unmeasurableEnd: "an end on an object with no box of its own",
@@ -535,15 +535,27 @@ const applyDocChange = (
 		}
 		case "layoutObjects": {
 			const { kind: _kind, ids, ...params } = op;
-			const { nodeIds, connectorIds, restackedConnectorIds } =
-				docOps.layoutObjects(draftDoc, ids, params);
-			const laidOut =
+			const {
+				nodeIds,
+				connectorIds,
+				unroutableConnectorIds,
+				restackedConnectorIds,
+			} = docOps.layoutObjects(draftDoc, ids, params);
+			const hasNoConnector =
+				connectorIds.length === 0 && unroutableConnectorIds.length === 0;
+			const reanchored =
 				connectorIds.length === 0
-					? `laid out ${quoteIds(nodeIds)} (no connectors between them)`
-					: `laid out ${quoteIds(nodeIds)}, re-anchoring ${quoteIds(connectorIds)}`;
-			return restackedConnectorIds.length === 0
-				? laidOut
-				: `${laidOut}; sent ${quoteIds(restackedConnectorIds)} back to just beneath the shape whose caption each runs under`;
+					? ""
+					: `, re-anchoring ${quoteIds(connectorIds)}`;
+			const unroutable =
+				unroutableConnectorIds.length === 0
+					? ""
+					: `; left to the default route: ${quoteIds(unroutableConnectorIds)} (${KEPT_CONNECTOR_REASON_TEXTS.unroutable})`;
+			const restacked =
+				restackedConnectorIds.length === 0
+					? ""
+					: `; sent ${quoteIds(restackedConnectorIds)} back to just beneath the shape whose caption each runs under`;
+			return `laid out ${quoteIds(nodeIds)}${hasNoConnector ? " (no connectors between them)" : ""}${reanchored}${unroutable}${restacked}`;
 		}
 		case "routeConnectors": {
 			const { connectorIds, keptConnectorIdsByReason, restackedConnectorIds } =

@@ -1219,7 +1219,7 @@ export class EdgeRouter {
 			this.indexOf(target.anchor),
 		];
 		// A route between two free ends comes back over a stub now and then too. It is left
-		// so, for a drawing with no tied end to come out the same as before there were any.
+		// so: cutting it there would change drawings with no tied end.
 		const route =
 			source.isTied || target.isTied ? cutStubLoops(searched) : searched;
 		const drawn = this.occupy(route, source, target);

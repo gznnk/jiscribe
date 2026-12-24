@@ -3,11 +3,8 @@ import type { Point, Rect } from "@jiscribe/geometry";
 import { calcLabelBox } from "./calcLabelBox";
 import { type OwnMarginLengths, calcLabelPosition } from "./calcLabelPosition";
 import { calcOrthogonalPath } from "./calcOrthogonalPath";
-import {
-	type EdgeToAnchor,
-	calcRankFacingSides,
-	chooseEdgeAnchors,
-} from "./chooseEdgeAnchors";
+import { calcRankFacingSides } from "./calcRankFacingSides";
+import { type EdgeToAnchor, chooseEdgeAnchors } from "./chooseEdgeAnchors";
 import { straightenMainLines } from "./mainLines/straightenMainLines";
 import { pinToOrigin } from "./pinToOrigin";
 import { reserveTitleBands } from "./reserveTitleBands";

@@ -346,7 +346,7 @@ describe("layout commands", () => {
 		expect(Math.min(...corners.map(({ y }) => y))).toBe(0);
 	});
 
-	it("leaves an end on a declared connect point where it is, and the route to the engine", () => {
+	it("leaves an end on a declared connect point in no place where it is, and the route to the engine", () => {
 		const result = runLayout(createState(buildKeptEndsDoc()));
 
 		const connector = result.objects["connector-1"] as ConnectorState;

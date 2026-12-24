@@ -63,7 +63,11 @@ export const growVisualMargins = (
 						};
 			});
 
-/** How far off a side the first route along it has to stay for the arrowheads there, 0 for none. */
+/**
+ * How far off a side the first route along it has to stay for the arrowheads there.
+ *
+ * @param arrowheadLength - The longest arrowhead's, 0 for none
+ */
 const calcSideClearance = (arrowheadLength: number): number =>
 	arrowheadLength === 0
 		? GAP_LANE_SPACING

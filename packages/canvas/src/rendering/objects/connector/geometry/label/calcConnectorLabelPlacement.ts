@@ -4,7 +4,7 @@ import { calcEuclideanDistance, type Point } from "@jiscribe/geometry";
 export type ConnectorLabelPlacement = {
 	/** Ratio over the path length, 0 (source) to 1 (target). */
 	position: number;
-	/** Signed perpendicular distance, positive toward the left of the direction of travel. */
+	/** Signed perpendicular distance, positive toward (-dy, dx) of the direction of travel. */
 	offset: number;
 };
 
@@ -79,7 +79,7 @@ export const calcConnectorLabelPlacement = (
 			nearestDistanceSquared = distanceSquared;
 			placement = {
 				position: (traveledLength + alongLength) / totalLength,
-				// Signed length along the left-facing normal (-dy, dx), matching calcConnectorLabelAnchor.
+				// Signed length along the normal (-dy, dx), matching calcConnectorLabelAnchor.
 				offset: gapX * -dirY + gapY * dirX,
 			};
 		}

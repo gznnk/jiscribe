@@ -11,7 +11,7 @@ import { resolveLayoutScope } from "../resolveLayoutScope";
 const box = (id: string, type: string, x: number, size: number): ObjectDoc =>
 	({ id, type, x, y: 0, width: size, height: size }) as ObjectDoc;
 
-/** Ends on declared connect points stay put, so none is searched a place among the others. */
+/** Ends on a declared connect point in no place stay put, so none is searched a spot among the others. */
 const line = (id: string, sourceId: string, targetId: string): ObjectDoc =>
 	({
 		id,

@@ -18,8 +18,9 @@ type Segment = {
 };
 
 /**
- * How far in px a route runs from each of its ends before it leaves what its own node
- * draws there: the visual margin, or the arrowhead of a tied end where that is longer.
+ * How far in px a route runs from each of its ends before it is clear of what is drawn
+ * there: the visual margin of its own node, or the arrowhead at that end where that is
+ * longer.
  */
 export type OwnMarginLengths = { start: number; end: number };
 

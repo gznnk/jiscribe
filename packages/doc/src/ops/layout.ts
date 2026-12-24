@@ -43,8 +43,8 @@ import { requireObjectBounds, translateObject } from "./utils/objectGeometry";
 import { writeDocPoints } from "./utils/polyFields";
 import {
 	buildConnectorGraphEdge,
+	buildPlaceEndpoint,
 	buildRoutedEndpoint,
-	buildTurnedEndpoint,
 	writeRoutedConnector,
 	writeRoutingAfterReroute,
 } from "./utils/routedConnectors";
@@ -63,6 +63,7 @@ import {
 	toBoxSidePosition,
 } from "../rules/connector/convertEdgeAnchorRatio";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { isSelfLoopConnector } from "../rules/connector/isSelfLoopConnector";
 import type { LayoutConnectPlacesReader } from "../rules/connector/layoutConnectPlaces";
 import { listEdgeAnchoredEnds } from "../rules/connector/listEdgeAnchoredEnds";
 import { isLayoutRouteWritten } from "../rules/connector/routingAfterReroute";
@@ -87,6 +88,12 @@ export type LayoutObjectsResult = {
 	containerIds: string[];
 	/** Ids of the connectors whose ends were re-anchored or whose routes were rewritten. */
 	connectorIds: string[];
+	/**
+	 * Ids of the connectors no way was found for between the boxes, from the places their
+	 * ends stay on (`ObjectDocDefinition.layoutConnectPlaces`): both ends are where they
+	 * were, and the route is left to the engine.
+	 */
+	unroutableConnectorIds: string[];
 	/**
 	 * Ids of the connectors moved back in the stacking order, each to just beneath a
 	 * shape whose caption it runs under (see restackConnectorsUnderLabelTexts), each parent's in the
@@ -255,7 +262,7 @@ type ConnectorWrite = {
  * that cannot be stored leaves the document untouched. An end is
  * written as a ratio of its owner's anchor region, where the layout chose it as one
  * of the box; one on a declared connect point goes to its place's point on the side the
- * layout chose (buildTurnedEndpoint).
+ * layout chose (buildPlaceEndpoint).
  *
  * @returns The connectors written, in the layout's order
  */
@@ -279,7 +286,7 @@ const writeRoutes = (
 		anchor: LaidOutEdge["source"],
 	): ConnectorDoc["source"] => {
 		if (isOnDeclaredConnectPoint(end)) {
-			return buildTurnedEndpoint(
+			return buildPlaceEndpoint(
 				locatedOwners,
 				end,
 				anchor.side,
@@ -329,7 +336,7 @@ const writeRoutes = (
  * is re-anchored between the facing sides of where the container and its other end
  * ended up, clear of the ends already on those sides, its route left to the engine.
  * An end on a declared connect point goes to its place's point on that side, or stays
- * where there is none (buildTurnedEndpoint).
+ * where there is none (buildPlaceEndpoint).
  *
  * @param written - The connectors writeRoutes handled, whose ends are the ones to keep clear of
  * @returns The ids of the connectors redrawn
@@ -401,7 +408,7 @@ const redrawContainerConnectors = (
 		box: Rect,
 	): ConnectorDoc["source"] =>
 		isOnDeclaredConnectPoint(end)
-			? buildTurnedEndpoint(locatedOwners, end, side, placesOf, definitions)
+			? buildPlaceEndpoint(locatedOwners, end, side, placesOf, definitions)
 			: buildEndpoint(
 					locatedOwners,
 					ownerId,
@@ -481,16 +488,19 @@ const redrawContainerConnectors = (
  *   between the facing sides afterwards. An end on a connect point the owner's type
  *   declares keeps its place and may change its side: one on an ER entity's column goes
  *   to whichever of the column's two points the route comes out best from, clear of the
- *   other connectors' arrowheads where there is room. Where the type names no such place
- *   (`layoutConnectPlaces`; a brace's tip), or the owner is rotated or flipped, the end
- *   stays, and that connector's route is left to the engine, as is a self loop's. No
- *   straight line is sought along a connector with an end on a declared point
+ *   arrowheads of the other connectors with such an end where there is room. Where the
+ *   type names no such place (`layoutConnectPlaces`; a brace's tip), or the owner is
+ *   rotated or flipped, the end stays, and that connector's route is left to the engine,
+ *   as is a self loop's, and that of a connector no way is found for between the boxes,
+ *   whose ends both stay. No straight line is sought along a connector with an end on a
+ *   declared point
  * @param params - Direction and gaps; see {@link LayoutObjectsParams}
  * @param definitions - Type table `features.geometry`, `layoutContainer` (and the title band
  *   it answers for each object), the offered connect points, the places they belong to and
  *   the `outline` / `anchorRegion` an end is kept on are read from
  * @returns Which objects moved, which containers were sized around them, which
- *   connectors were re-anchored or rerouted, and which were moved in the stacking order
+ *   connectors were re-anchored or rerouted, which no way was found for, and which were
+ *   moved in the stacking order
  * @throws {@link DocOperationError} for a spacing that is not a finite number of 0 or
  *   more, a direction outside `LayoutDirections`, fewer than 2 placeable objects, an id
  *   that is missing, or a named object with no position of its own — before anything is
@@ -592,10 +602,10 @@ export const layoutObjects = (
 	writePlacements(laidOut, nodes, containerShapes, origin, definitions);
 	// A self loop, or a line the layout found no way for, keeps its ends; its stored
 	// corners belong to where the owners were.
-	const cleared = laidOut.unroutedEdgeIds.map(
+	const unrouted = laidOut.unroutedEdgeIds.map(
 		(id) => connectorById.get(id) as ConnectorDoc,
 	);
-	for (const connector of cleared) {
+	for (const connector of unrouted) {
 		writeDocPoints(connector, [], ConnectorFeatures);
 		writeRoutingAfterReroute(connector);
 	}
@@ -621,9 +631,12 @@ export const layoutObjects = (
 		containerIds: containers.map(({ object }) => object.id),
 		connectorIds: [
 			...written.map(({ id }) => id),
-			...cleared.map(({ id }) => id),
+			...unrouted.filter(isSelfLoopConnector).map(({ id }) => id),
 			...redrawnIds,
 		],
+		unroutableConnectorIds: unrouted
+			.filter((connector) => !isSelfLoopConnector(connector))
+			.map(({ id }) => id),
 		restackedConnectorIds,
 	};
 };
