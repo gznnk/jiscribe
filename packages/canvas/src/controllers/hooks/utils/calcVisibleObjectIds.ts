@@ -35,7 +35,7 @@ type CalcVisibleObjectIdsParams = {
 	 * holds. The visual bounds keep a shape mounted while only what it draws
 	 * outside its geometry box is on screen; a connector's path is resolved
 	 * through the geometry registries and the cache the connector renderer reads
-	 * too (resolveConnectorPointsCached), so a moved owner routes each connector
+	 * too (readCachedConnectorPoints), so a moved owner routes each connector
 	 * once per render rather than once here and again to draw it.
 	 */
 	registries: VisualExtentRegistries;

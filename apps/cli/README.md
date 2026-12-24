@@ -28,6 +28,9 @@ jiscribe guide    <name>       print the drawing guide or the file-format guide
 (`<severity> <file> <objectId> <message>`) and take `--json` for the same content
 as one object. Globs are the shell's: `jiscribe validate 'diagrams/**/*.jis'`.
 
+A reader that stops early (`jiscribe diagnose plan.jis | head -5`) changes neither
+the exit code nor what the command does.
+
 `diagnose` adds to validation what `diagnoseDoc` finds — text overflowing its
 shape or opening a line on a closing mark, a connector label wider than its gap,
 an svg whose reference may resolve to another svg's id, a shape stored with a width or height of 0 or holding a coordinate or size past 1,000,000 px, a font measured only by estimate — and what

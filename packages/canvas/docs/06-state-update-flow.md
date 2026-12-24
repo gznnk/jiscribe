@@ -107,7 +107,7 @@ and the settling passes after the swap compare by reference and only touch what 
 The camera's reveal (`calcViewportToRevealHistoryChange`) diffs the two entries' committed
 object maps by reference too, so boxes a re-measure renewed since do not read as changed.
 
-- **The Doc is a cache of the present entry only.** `resolveDocSnapshot` builds it on first
+- **The Doc is a cache of the present entry only.** `readCachedSnapshotDoc` builds it on first
   read (the save, the external-sync comparison) and memoizes it on the entry. An entry leaving
   `present` is replaced by a copy without it (`dropDocCache`), never written to, so past and
   future hold state only.

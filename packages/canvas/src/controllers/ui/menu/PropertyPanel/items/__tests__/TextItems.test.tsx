@@ -3,7 +3,7 @@
 import { ConnectorFeatures, RectFeatures } from "@jiscribe/doc";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
@@ -40,11 +40,7 @@ const renderedActions = (canvasState: CanvasControllerState): string[] => {
 					readSelectionStyle(canvasState, kind, defaultCanvasRegistries)
 				}
 			>
-				<TextFormatItem
-					canvasState={canvasState}
-					onStyleIntent={vi.fn()}
-					onTransformUpdate={vi.fn()}
-				/>
+				<TextFormatItem />
 			</SelectionStyleReaderContext.Provider>,
 		);
 	});

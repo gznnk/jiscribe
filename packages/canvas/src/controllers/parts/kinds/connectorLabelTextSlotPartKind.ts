@@ -4,7 +4,7 @@ import type { Rect } from "@jiscribe/geometry";
 import { createTextSlotPartKindDefinition } from "./textSlotPartKind";
 import {
 	listConnectorDrawnLinePoints,
-	resolveConnectorPointsCached,
+	readCachedConnectorPoints,
 	resolveEndpointOwner,
 } from "../../../rendering/objects/connector/geometry/endpoints";
 import {
@@ -50,7 +50,7 @@ const calcConnectorLabelTextRegion = (
 	objects: ObjectPartPlacementContext["objects"],
 	registries: ConnectorRouteRegistries,
 ): Rect | null => {
-	const resolved = resolveConnectorPointsCached(
+	const resolved = readCachedConnectorPoints(
 		connector,
 		resolveEndpointOwner(objects, connector.source),
 		resolveEndpointOwner(objects, connector.target),

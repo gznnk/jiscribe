@@ -97,7 +97,8 @@ const isLaidOutAsAuthored = (lines: VisualLine[]): boolean =>
  * measures only the cells whose object or column width changed: a row's height
  * being dragged measures none, a column boundary the two columns beside it. A
  * cell is not measured again at any width its text is known to fit unbroken, so
- * an outer resize measures only the cells whose text wraps.
+ * an outer resize measures only the cells whose text wraps. A write in place to
+ * the cell goes unnoticed.
  *
  * @param cell - The cell, or undefined for a grid position no cell is keyed at
  * @param wrapWidth - Width of the box the text wraps inside, the rules' share already taken off; the text padding is subtracted here, as calcWrappedTextBlockSize subtracts it

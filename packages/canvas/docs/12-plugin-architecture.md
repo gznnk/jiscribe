@@ -312,7 +312,7 @@ is `PropertyPanelItemProps` and nothing else: the slice of the selection, plus
 `onStyleIntent` for a style and `onTransformUpdate` for a number of the
 frame (both types live in
 `packages/canvas/src/controllers/ui/menu/PropertyPanel/PropertyPanelTypes.ts`) —
-never the controller state the built-in rows read. What it may import is the
+never the controller state itself. What it may import is the
 properties sidebar UI kit `@jiscribe/canvas` exports (to a plugin, through
 `@jiscribe/canvas-sdk`): `PropertyRow` for the label column every row
 shares, input controls such as `PropertyNumberField` / `PropertyColorField` for the
