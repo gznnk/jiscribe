@@ -5,6 +5,9 @@ import type { AiHandleControl } from "./types";
 export const OPEN_CANVAS_CLAUSE =
 	"the canvas on screen is that object's own document alone";
 
+/** How the user leaves the canvas object they have open, for the texts that ask them to. */
+export const GO_BACK_CLAUSE = "go back (Escape, or the button beside undo)";
+
 /**
  * Reads which canvas object the user has open, which decides whose document a
  * screen tool selects, measures and draws. It changes whenever the user opens one
@@ -39,5 +42,5 @@ export const appendOpenCanvasNote = <Outcome extends AiCanvasOpOutcome>(
 		? outcome
 		: {
 				...outcome,
-				text: `${outcome.text}\nThe user has canvas "${openCanvasId}" open: ${OPEN_CANVAS_CLAUSE}, so this is about it, in its own coordinates. Ask the user to go back (Escape, or the button beside undo) to work on the outer canvas.`,
+				text: `${outcome.text}\nThe user has canvas "${openCanvasId}" open: ${OPEN_CANVAS_CLAUSE}, so this is about it, in its own coordinates. Ask the user to ${GO_BACK_CLAUSE} to work on the outer canvas.`,
 			};

@@ -31,10 +31,10 @@ import {
 	isSameJsonFieldsExcept,
 	isSameJsonValue,
 	readNestedDoc,
-	resolveDocDefinitions,
 	type CanvasDocDiff,
 } from "@jiscribe/doc";
 
+import { BUILT_IN_DEFINITIONS } from "./builtInDefinitions";
 import type { CanvasMergeConflict } from "../shared/canvasMergeConflict";
 
 /** The key a container keeps its members under (a group's `children`) */
@@ -45,12 +45,6 @@ const ROOT_KEY = "root";
 
 /** The key a canvas object holds its document under */
 const NESTED_DOC_KEY = "doc";
-
-/**
- * The built-in types alone: a plugin's type may not hold a nested document, so they
- * are all it takes to know the types that do
- */
-const BUILT_IN_DEFINITIONS = resolveDocDefinitions(undefined);
 
 /** A container's key in the maps below: an object's id, or null for the root */
 type ContainerId = string | null;

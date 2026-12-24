@@ -11,7 +11,7 @@ import {
 	NESTED_CANVAS_COORDINATES_NOTE,
 } from "../canvasOps";
 import { quoteIds } from "../resultText";
-import { OPEN_CANVAS_CLAUSE } from "./openCanvasNote";
+import { GO_BACK_CLAUSE, OPEN_CANVAS_CLAUSE } from "./openCanvasNote";
 
 /**
  * The built-in types alone: a plugin's type may hold neither children nor a
@@ -40,23 +40,23 @@ export const findOnScreenDoc = (
 	)?.doc ?? null;
 
 /** Where an id is: the canvas object whose document holds it, or null for the outer canvas. */
-type OffScreenHolder = string | null;
+type OtherDocumentHolder = string | null;
 
 /** The holder of each of `ids` that sits in a document other than the one on screen. */
-const findOffScreenHolders = (
+const findOtherDocumentHolders = (
 	ids: readonly string[],
 	drawnDoc: CanvasDoc,
 	openCanvasId: string | null,
-): Map<string, OffScreenHolder> => {
+): Map<string, OtherDocumentHolder> => {
 	const wantedIds = new Set(ids);
-	const holderByOffScreenId = new Map<string, OffScreenHolder>();
+	const holderByOtherDocumentId = new Map<string, OtherDocumentHolder>();
 	const visit = (
 		objects: readonly ObjectDoc[],
-		holderId: OffScreenHolder,
+		holderId: OtherDocumentHolder,
 	): void => {
 		for (const object of objects) {
 			if (wantedIds.has(object.id)) {
-				holderByOffScreenId.set(object.id, holderId);
+				holderByOtherDocumentId.set(object.id, holderId);
 			}
 			visit(readChildren(object, BUILT_IN_DEFINITIONS), holderId);
 		}
@@ -69,12 +69,12 @@ const findOffScreenHolders = (
 			visit(doc.root, holderId);
 		}
 	}
-	return holderByOffScreenId;
+	return holderByOtherDocumentId;
 };
 
 /** Why the ids are out of reach, and what to do instead. */
 const describeOutOfReach = (
-	holders: readonly OffScreenHolder[],
+	holders: readonly OtherDocumentHolder[],
 	openCanvasId: string | null,
 ): string => {
 	const readInstead = "Read it with get_object / get_object_bounds";
@@ -82,7 +82,7 @@ const describeOutOfReach = (
 		return `the canvas on screen is the outer one (${NESTED_CANVAS_COORDINATES_NOTE}). ${readInstead}, or name the canvas object itself`;
 	}
 	const backNote = holders.includes(null)
-		? ", or for what is on the outer canvas, ask the user to go back to it (Escape, or the button beside undo)"
+		? `, or for what is on the outer canvas, ask the user to ${GO_BACK_CLAUSE}`
 		: "";
 	return `the user has canvas "${openCanvasId}" open, and ${OPEN_CANVAS_CLAUSE} (${NESTED_CANVAS_COORDINATES_NOTE}). ${readInstead}${backNote}`;
 };
@@ -101,7 +101,7 @@ const describeOutOfReach = (
  * @returns The ok:false outcome naming each such id and where it is, and while
  *   a canvas object is open, that it is; null when there is none
  */
-export const findOffScreenIdRefusal = (
+export const findOtherDocumentIdRefusal = (
 	ids: readonly string[],
 	drawnDoc: CanvasDoc,
 	openCanvasId: string | null,
@@ -109,11 +109,15 @@ export const findOffScreenIdRefusal = (
 	if (ids.length === 0) {
 		return null;
 	}
-	const holderByOffScreenId = findOffScreenHolders(ids, drawnDoc, openCanvasId);
-	if (holderByOffScreenId.size === 0) {
+	const holderByOtherDocumentId = findOtherDocumentHolders(
+		ids,
+		drawnDoc,
+		openCanvasId,
+	);
+	if (holderByOtherDocumentId.size === 0) {
 		return null;
 	}
-	const placed = [...holderByOffScreenId]
+	const placed = [...holderByOtherDocumentId]
 		.map(([id, holderId]) =>
 			holderId === null
 				? `${quoteIds([id])} on the outer canvas`
@@ -122,6 +126,6 @@ export const findOffScreenIdRefusal = (
 		.join(", ");
 	return {
 		ok: false,
-		text: `${placed}: ${describeOutOfReach([...holderByOffScreenId.values()], openCanvasId)}`,
+		text: `${placed}: ${describeOutOfReach([...holderByOtherDocumentId.values()], openCanvasId)}`,
 	};
 };

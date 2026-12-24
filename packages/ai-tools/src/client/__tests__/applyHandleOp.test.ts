@@ -1156,7 +1156,7 @@ describe("applyHandleOp while the user has a canvas object open", () => {
 			expect(back.result.text).not.toContain(OPEN_NOTE);
 		});
 
-		it("refuses an id that went off screen, rather than measure it there again", async () => {
+		it("refuses an id the document now on screen does not hold, rather than measure it again", async () => {
 			const { result, measureText } = await measureAcross(
 				"rect-1",
 				null,

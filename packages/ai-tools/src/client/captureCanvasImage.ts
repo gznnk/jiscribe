@@ -17,8 +17,8 @@ import {
 	type AiHandleOp,
 } from "../canvasOps";
 import { formatNumber, formatRect, quoteIds } from "../resultText";
-import { findOffScreenIdRefusal } from "./offScreenIdRefusal";
 import { appendOpenCanvasNote, readOpenCanvasId } from "./openCanvasNote";
+import { findOtherDocumentIdRefusal } from "./otherDocumentIdRefusal";
 import { resolveAiRegion } from "./resolveAiRegion";
 import { toBase64 } from "./toBase64";
 import type { AiHandleControl, CapturePng } from "./types";
@@ -212,7 +212,7 @@ const captureOnScreen = async (
  *   selection and to check that named ids draw something before capturing
  * @param drawnDoc - The whole document handed to the canvas on screen: an id it
  *   holds in another document than the one on screen is refused
- *   (findOffScreenIdRefusal)
+ *   (findOtherDocumentIdRefusal)
  * @returns The tool result; imagePngBase64 is filled in when ok=true, and the
  *   text names the world rect the image covers and its pixel size
  */
@@ -229,7 +229,7 @@ export const captureCanvasImage = async (
 	}
 	const openCanvasId = readOpenCanvasId(handleControl);
 	return (
-		findOffScreenIdRefusal(op.ids ?? [], drawnDoc, openCanvasId) ??
+		findOtherDocumentIdRefusal(op.ids ?? [], drawnDoc, openCanvasId) ??
 		appendOpenCanvasNote(
 			await captureOnScreen(op, capturePng, handleControl),
 			openCanvasId,

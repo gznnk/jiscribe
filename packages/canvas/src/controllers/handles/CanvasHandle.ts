@@ -20,10 +20,11 @@ import type { CanvasViewportHandle } from "./useViewportHandle";
  * live state at call time (see useCanvasStateMirror), so a host can hold on to
  * `ref.current.viewport` and keep calling it.
  *
- * While the person has a `canvas` object opened, every namespace but `export` is about
- * its document: ids, coordinates and the camera are that document's own.
- * `interaction.getStatus().openCanvasId` says which it is. `export` stays with the whole
- * file unless its `document` option says otherwise.
+ * While the person has a `canvas` object opened, `viewport`, `selection`, `measure` and
+ * `interaction` are about its document: ids, coordinates and the camera are that
+ * document's own. `interaction.getStatus().openCanvasId` says which it is. `export` stays
+ * with the whole file unless its `document` option says otherwise, and `history` is the
+ * file's one stack throughout.
  */
 export type CanvasHandle = {
 	/** Pan/zoom control and world/screen conversion (see {@link CanvasViewportHandle}). */

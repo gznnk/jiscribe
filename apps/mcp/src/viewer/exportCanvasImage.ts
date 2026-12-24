@@ -4,7 +4,7 @@
 
 import {
 	appendOpenCanvasNote,
-	findOffScreenIdRefusal,
+	findOtherDocumentIdRefusal,
 	findOnScreenDoc,
 	formatNumber,
 	formatRect,
@@ -144,7 +144,7 @@ const exportOnScreen = async (
  *   there is something to draw before drawing it
  * @param drawnDoc The whole document handed to the canvas: the top-level ids of
  *   the one of its documents on screen decide whether the whole drawing draws
- *   anything, and an id held in another is refused (findOffScreenIdRefusal)
+ *   anything, and an id held in another is refused (findOtherDocumentIdRefusal)
  * @returns On success the bytes as base64 and a text naming what was drawn, for a
  *   PNG with its pixel size and the world rect it covers; otherwise the reason
  */
@@ -161,7 +161,7 @@ export const exportCanvasImage = async (
 		};
 	}
 	const openCanvasId = readOpenCanvasId(handleControl);
-	const offScreenRefusal = findOffScreenIdRefusal(
+	const offScreenRefusal = findOtherDocumentIdRefusal(
 		op.ids ?? [],
 		drawnDoc,
 		openCanvasId,

@@ -21,12 +21,12 @@ import type { CanvasDoc } from "@jiscribe/doc";
 import type { Point, Rect } from "@jiscribe/geometry";
 
 import type { AiCanvasOpOutcome, AiHandleOp, AiRect } from "../canvasOps";
-import { findOffScreenIdRefusal } from "./offScreenIdRefusal";
 import {
 	appendOpenCanvasNote,
 	OPEN_CANVAS_CLAUSE,
 	readOpenCanvasId,
 } from "./openCanvasNote";
+import { findOtherDocumentIdRefusal } from "./otherDocumentIdRefusal";
 import { resolveAiRegion } from "./resolveAiRegion";
 import type { AiHandleControl, AiViewSnapshot } from "./types";
 import {
@@ -309,7 +309,7 @@ const describeContainments = (
 	];
 };
 
-/** The ids an operation names, which findOffScreenIdRefusal checks. */
+/** The ids an operation names, which findOtherDocumentIdRefusal checks. */
 const readNamedIds = (
 	op: Exclude<AiHandleOp, { kind: "captureCanvas" }>,
 ): readonly string[] => {
@@ -576,7 +576,7 @@ const applyMeasureText = async (
  * @param handleControl - The way in to the canvas on screen; the host injects it
  * @param drawnDoc - The whole document handed to the canvas on screen: an id it
  *   holds in another document than the one on screen is refused
- *   (findOffScreenIdRefusal)
+ *   (findOtherDocumentIdRefusal)
  * @returns The outcome of applying; when ok=false, text is the error message
  *   written for the AI. A measurement of zero results is still ok=true as long
  *   as there was something to measure, and only nothing to measure at all makes
@@ -597,7 +597,7 @@ export const applyHandleOp = async (
 			: { ok: true, text: describeInteractionStatus(status) };
 	}
 	const openCanvasId = readOpenCanvasId(handleControl);
-	const offScreenRefusal = findOffScreenIdRefusal(
+	const offScreenRefusal = findOtherDocumentIdRefusal(
 		readNamedIds(op),
 		drawnDoc,
 		openCanvasId,

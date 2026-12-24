@@ -91,6 +91,33 @@ export function compactCanvasDocJson(objectIds: readonly string[]): string {
 }
 
 /**
+ * A canvas document holding one `canvas` object, itself holding a document of rects:
+ * the shape of what is committed while the person has that object open.
+ *
+ * @param innerObjectIds - one rect per id in the nested document, in z-order
+ */
+export function nestedCanvasDocJson(innerObjectIds: readonly string[]): string {
+	return JSON.stringify(
+		{
+			version: 1,
+			root: [
+				{
+					id: "sub",
+					type: "canvas",
+					x: 0,
+					y: 0,
+					width: 320,
+					height: 200,
+					doc: { version: 1, root: innerObjectIds.map(rectObject) },
+				},
+			],
+		},
+		null,
+		2,
+	);
+}
+
+/**
  * A canvas document whose only fault is semantic: two objects share an id.
  *
  * JSON syntax and schema-expressible structure are both intact, so this is the

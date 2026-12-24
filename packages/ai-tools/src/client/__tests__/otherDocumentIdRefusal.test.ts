@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { findOffScreenIdRefusal, findOnScreenDoc } from "../offScreenIdRefusal";
+import {
+	findOtherDocumentIdRefusal,
+	findOnScreenDoc,
+} from "../otherDocumentIdRefusal";
 import { createNestedDrawnDoc } from "./nestedDrawnDoc";
 
 /**
@@ -13,9 +16,9 @@ const refusalTextOf = (
 	ids: readonly string[],
 	openCanvasId: string | null,
 ): string | undefined =>
-	findOffScreenIdRefusal(ids, createNestedDrawnDoc(), openCanvasId)?.text;
+	findOtherDocumentIdRefusal(ids, createNestedDrawnDoc(), openCanvasId)?.text;
 
-describe("findOffScreenIdRefusal", () => {
+describe("findOtherDocumentIdRefusal", () => {
 	it("passes the ids of the outer canvas outside, a canvas object's own among them", () => {
 		expect(refusalTextOf(["rect-1", "canvas-1"], null)).toBeUndefined();
 	});

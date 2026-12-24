@@ -41,7 +41,11 @@ export type AiSelectionResult = {
 export type AiViewSnapshot = {
 	/** The camera (top-left world coordinate and zoom) together with the measured on-screen size of the drawing area */
 	viewport: Viewport;
-	/** The world rect on screen right now; a shape placed inside it lands in front of the user */
+	/**
+	 * The world rect on screen right now, in the coordinates of the document on screen:
+	 * the file's own, or that of the canvas object the user has open. A shape added to
+	 * that document inside the rect lands in front of the user
+	 */
 	visibleWorldRect: Rect;
 };
 

@@ -63,9 +63,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   toolbar item `leaveCanvas` (in `DEFAULT_TOOLBAR_HISTORY_SECTION`; put before
   a host's sections holding none), and a floating button in its place while
   `toolbar.show` is false. `interaction.getStatus()` gains `openCanvasId`. The
-  ref's namespaces and `onSelectionChange` answer for the document on screen,
-  in its own ids and coordinates; `onViewportChange` keeps to the file's own,
-  as does `ref.export` unless `CanvasExportOptions.document` is `"open"`.
+  ref's `viewport`, `selection`, `measure` and `interaction`, and
+  `onSelectionChange`, answer for the document on screen, in its own ids and
+  coordinates; `onViewportChange` keeps to the file's own, as does `ref.export`
+  unless `CanvasExportOptions.document` is `"open"`, and `ref.history` is the
+  file's one stack.
 - **The document ops and the AI tools reach inside a `canvas` object
   (`@jiscribe/doc`, `@jiscribe/ai-tools`, `@jiscribe/doc-tools`).** An op
   naming ids works on the document holding them, in that document's
@@ -85,12 +87,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `canvasId`. Screen tools are about the document on screen, that of the
   `canvas` object the person has open or the file's own: an id held in another
   is refused, naming where it is, and while one is open every answer names it
-  (`@jiscribe/ai-tools/client` exports `findOffScreenIdRefusal`,
+  (`@jiscribe/ai-tools/client` exports `findOtherDocumentIdRefusal`,
   `findOnScreenDoc`, `readOpenCanvasId` and `appendOpenCanvasNote` for a
   host's own tools; `applyHandleOp` and `captureCanvasImage` take the drawn
-  document, and `CapturePng` has to pass `options.document` on). `diagnoseDoc`, `diagnoseImageSources` and the write-back's
-  coordinate bound check every document of the file, a finding inside a canvas
-  carrying `canvasId` (`Diagnostic.canvasId`).
+  document, and `CapturePng` has to pass `options.document` on).
+  `diagnoseDoc`, `diagnoseImageSources` and the write-back's coordinate bound
+  check every document of the file, a finding inside a canvas carrying
+  `canvasId` (`Diagnostic.canvasId`).
 - **`ObjectFeatures.transform` takes an object form, one flag per part
   (`@jiscribe/doc`).** `{ turnAndFlip?: boolean; aspectLock?: boolean }`:
   `turnAndFlip` gives the type's doc `rotation` / `flipX` / `flipY` and its

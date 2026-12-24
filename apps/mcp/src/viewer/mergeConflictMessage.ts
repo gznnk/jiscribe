@@ -8,10 +8,10 @@ import {
 	isRichText,
 	isTextRows,
 	readFileDocuments,
-	resolveDocDefinitions,
 	richTextToPlain,
 } from "@jiscribe/doc";
 
+import { BUILT_IN_DEFINITIONS } from "./builtInDefinitions";
 import type { CanvasMergeConflict } from "../shared/canvasMergeConflict";
 
 /** What the message opens with, the dropped changes following it */
@@ -32,12 +32,6 @@ const docFieldNames: Record<string, string> = {
 	background: "背景色",
 	view: "表示範囲",
 };
-
-/**
- * The built-in types alone: a plugin's type may not hold a nested document, so they
- * are all it takes to find the nested ones
- */
-const BUILT_IN_DEFINITIONS = resolveDocDefinitions(undefined);
 
 type JsonRecord = Record<string, unknown>;
 

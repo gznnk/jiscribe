@@ -14,9 +14,9 @@ export {
 	readOpenCanvasId,
 } from "./client/openCanvasNote";
 export {
-	findOffScreenIdRefusal,
+	findOtherDocumentIdRefusal,
 	findOnScreenDoc,
-} from "./client/offScreenIdRefusal";
+} from "./client/otherDocumentIdRefusal";
 export { toBase64 } from "./client/toBase64";
 // How result text writes numbers, ids and rects, for a host answering an op of
 // its own in the same shape
