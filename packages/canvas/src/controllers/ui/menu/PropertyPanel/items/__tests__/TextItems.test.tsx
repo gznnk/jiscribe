@@ -49,9 +49,9 @@ const renderedActions = (
 				value={(kind) => readSelectionStyle(canvasState, kind, registries)}
 			>
 				<TextFormatItem
-					canvasState={canvasState}
+					selection={canvasState.selection}
+					isLinkFieldFocusRequested={false}
 					onStyleIntent={vi.fn()}
-					onTransformUpdate={vi.fn()}
 					onLinkFieldFocus={vi.fn()}
 				/>
 			</SelectionStyleReaderContext.Provider>,

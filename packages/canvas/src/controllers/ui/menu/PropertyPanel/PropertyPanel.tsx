@@ -146,19 +146,11 @@ const META_SECTION_ID = "meta";
 const META_SECTION_LABEL = "Meta";
 
 /**
- * The component each built-in item kind draws itself with. Exhaustive over
- * {@link PropertyPanelBuiltinItemKey}: a `custom` row never reaches the lookup,
- * being dispatched on the discriminator first.
+ * The built-in rows that read nothing but the selection's style, which they get
+ * through the reader context. They are not handed the controller state (see
+ * {@link BuiltinItemProps}).
  */
-const ITEM_COMPONENTS: Record<
-	PropertyPanelBuiltinItemKey,
-	React.ComponentType<BuiltinItemProps>
-> = {
-	position: PositionItem,
-	size: SizeItem,
-	rotation: RotationItem,
-	lockAspectRatio: LockAspectRatioItem,
-	autoHeight: AutoHeightItem,
+const STYLE_ITEM_COMPONENTS = {
 	fill: FillItem,
 	fillOpacity: FillOpacityItem,
 	strokeColor: StrokeColorItem,
@@ -170,12 +162,73 @@ const ITEM_COMPONENTS: Record<
 	fontFamily: FontFamilyItem,
 	fontSize: FontSizeItem,
 	fontColor: FontColorItem,
-	textFormat: TextFormatItem,
 	textAlign: TextAlignItem,
 	verticalAlign: VerticalAlignItem,
 	textVerticalBasis: TextVerticalBasisItem,
+} satisfies Partial<
+	Record<
+		PropertyPanelBuiltinItemKey,
+		React.ComponentType<Pick<BuiltinItemProps, "onStyleIntent">>
+	>
+>;
+
+type StyleItemKey = keyof typeof STYLE_ITEM_COMPONENTS;
+
+const isStyleItemKey = (
+	value: PropertyPanelBuiltinItemKey,
+): value is StyleItemKey => value in STYLE_ITEM_COMPONENTS;
+
+/**
+ * The rest of the built-in rows, which read the controller state. Between them
+ * the two tables hold every {@link PropertyPanelBuiltinItemKey} exactly once, but
+ * `textFormat`, whose row takes props of its own (renderBuiltinItem).
+ */
+const CANVAS_STATE_ITEM_COMPONENTS: Record<
+	Exclude<PropertyPanelBuiltinItemKey, StyleItemKey | "textFormat">,
+	React.ComponentType<BuiltinItemProps>
+> = {
+	position: PositionItem,
+	size: SizeItem,
+	rotation: RotationItem,
+	lockAspectRatio: LockAspectRatioItem,
+	autoHeight: AutoHeightItem,
 	textLayout: TextLayoutItem,
 	labelBackgroundColor: LabelFillItem,
+};
+
+const renderBuiltinItem = (
+	itemKey: PropertyPanelBuiltinItemKey,
+	{
+		canvasState,
+		onStyleIntent,
+		onTransformUpdate,
+		onLinkFieldFocus,
+	}: BuiltinItemProps & Pick<PropertyPanelProps, "onLinkFieldFocus">,
+): React.ReactNode => {
+	if (itemKey === "textFormat") {
+		return (
+			<TextFormatItem
+				key={itemKey}
+				selection={canvasState.selection}
+				isLinkFieldFocusRequested={canvasState.linkFieldFocusRequest !== null}
+				onStyleIntent={onStyleIntent}
+				onLinkFieldFocus={onLinkFieldFocus}
+			/>
+		);
+	}
+	if (isStyleItemKey(itemKey)) {
+		const StyleItem = STYLE_ITEM_COMPONENTS[itemKey];
+		return <StyleItem key={itemKey} onStyleIntent={onStyleIntent} />;
+	}
+	const CanvasStateItem = CANVAS_STATE_ITEM_COMPONENTS[itemKey];
+	return (
+		<CanvasStateItem
+			key={itemKey}
+			canvasState={canvasState}
+			onStyleIntent={onStyleIntent}
+			onTransformUpdate={onTransformUpdate}
+		/>
+	);
 };
 
 type PropertyPanelAccordionProps = {
@@ -330,8 +383,8 @@ const PropertyPanelComponent: React.FC<PropertyPanelProps> = ({
 										isExpanded={isExpanded}
 									>
 										{section.items.map((item) => {
-											// A plugin row is handed the narrowed props, not the
-											// controller state the built-in rows read.
+											// A plugin row is handed the narrowed props, never the
+											// controller state itself.
 											if (item.type === "custom") {
 												return (
 													<item.component
@@ -344,16 +397,12 @@ const PropertyPanelComponent: React.FC<PropertyPanelProps> = ({
 													/>
 												);
 											}
-											const ItemComponent = ITEM_COMPONENTS[item.type];
-											return (
-												<ItemComponent
-													key={item.type}
-													canvasState={canvasState}
-													onStyleIntent={onStyleIntent}
-													onTransformUpdate={onTransformUpdate}
-													onLinkFieldFocus={onLinkFieldFocus}
-												/>
-											);
+											return renderBuiltinItem(item.type, {
+												canvasState,
+												onStyleIntent,
+												onTransformUpdate,
+												onLinkFieldFocus,
+											});
 										})}
 									</PropertyPanelAccordion>
 								);

@@ -2,7 +2,7 @@
  * Every cell id a layout has asked for, as `[row][column]`. Grow-only: an id is
  * the same string for the life of the process, so a layout pass, run every frame
  * of a drag, reads its ids rather than building one string per cell. Filled only
- * by {@link readTableCellTextSlotIdRow}, whose counts come from a grid that
+ * by {@link readCachedTableCellTextSlotIdRow}, whose counts come from a grid that
  * exists; a single id asked for is formatted, not stored, so an arbitrary
  * position cannot grow it.
  */
@@ -16,8 +16,10 @@ const cellIdRows: string[][] = [];
  * @param column - Column index, 0-based from the left
  * @returns The id a layout already stored for that position, or a newly formatted one of the same spelling
  */
-export const readTableCellTextSlotId = (row: number, column: number): string =>
-	cellIdRows[row]?.[column] ?? `r${row}c${column}`;
+export const readCachedTableCellTextSlotId = (
+	row: number,
+	column: number,
+): string => cellIdRows[row]?.[column] ?? `r${row}c${column}`;
 
 /** Formats one row's ids afresh, for a row the store does not take. */
 const formatIdRow = (row: number, columnCount: number): string[] =>
@@ -35,7 +37,7 @@ const formatIdRow = (row: number, columnCount: number): string[] =>
  * @param columnCount - How many ids the caller reads; 0 reads none
  * @returns The ids, read only. A stored row holds at least `columnCount` ids, more when a wider grid filled it, so read indices below `columnCount` alone
  */
-export const readTableCellTextSlotIdRow = (
+export const readCachedTableCellTextSlotIdRow = (
 	row: number,
 	columnCount: number,
 ): readonly string[] => {

@@ -2,7 +2,6 @@ import { memo, useRef } from "react";
 
 import { HighlightMenuWrapper } from "./HighlightMenuStyled";
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
-import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { toggleAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
 import {
 	selectionMixedValues,
@@ -18,14 +17,14 @@ import {
 	ObjectMenuButton,
 	ObjectMenuItemPositioner,
 } from "../../ObjectMenuStyled";
+import type { ObjectMenuItemProps } from "../../ObjectMenuTypes";
 
 const SECTION_ID = "highlight";
 const SWATCH_SIZE = 24;
 /** What the icon paints for text with no highlight. */
 const NO_HIGHLIGHT_COLOR = "transparent";
 
-type HighlightMenuProps = {
-	canvasState: CanvasControllerState;
+type HighlightMenuProps = Pick<ObjectMenuItemProps, "openSectionId"> & {
 	onSectionClose: () => void;
 };
 
@@ -34,12 +33,12 @@ type HighlightMenuProps = {
  * selection has no text to paint behind.
  */
 const HighlightMenuComponent: React.FC<HighlightMenuProps> = ({
-	canvasState,
+	openSectionId,
 	onSectionClose,
 }) => {
 	const messages = useCanvasMessages();
 	const menuItemRef = useRef<HTMLDivElement>(null);
-	const isOpen = canvasState.objectMenuOpenId === SECTION_ID;
+	const isOpen = openSectionId === SECTION_ID;
 	const { submenuRef, placement, offsetX } = useSubmenuPosition(
 		menuItemRef,
 		isOpen,

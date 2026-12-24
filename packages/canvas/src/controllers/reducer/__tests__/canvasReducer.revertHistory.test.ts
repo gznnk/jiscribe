@@ -12,7 +12,7 @@ import { rectDoc } from "./support/fixtures";
 import { createTestPathDrawMode } from "../../__tests__/support/createTestPathDraw";
 import { createTestSnapshot } from "../../__tests__/support/createTestSnapshot";
 import type { CanvasControllerState, DocSnapshot } from "../../CanvasTypes";
-import { resolveDocSnapshot } from "../../history/resolveDocSnapshot";
+import { readCachedSnapshotDoc } from "../../history/readCachedSnapshotDoc";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 
 /**
@@ -103,7 +103,7 @@ describe("canvasReducer (integration)", () => {
 				createTestState(docAt(30), { selection: selectionOf(["rect-1"]) }),
 				[command("move-right")],
 			);
-			resolveDocSnapshot(
+			readCachedSnapshotDoc(
 				committed.history.present,
 				testReducerRegistries.objectMapper,
 			);

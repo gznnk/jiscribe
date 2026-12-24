@@ -1,7 +1,7 @@
 import { calcRotatedPoint, degreesToRadians } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
-import { readPolyFrame } from "../readPolyFrame";
+import { readCachedPolyFrame } from "../readCachedPolyFrame";
 
 /** A 100 x 50 rectangle centered on (200, 100), turned by `rotationDeg` */
 const createTurnedRectanglePoints = (rotationDeg: number) =>
@@ -14,14 +14,14 @@ const createTurnedRectanglePoints = (rotationDeg: number) =>
 		calcRotatedPoint(point.x, point.y, 200, 100, degreesToRadians(rotationDeg)),
 	);
 
-describe("readPolyFrame", () => {
+describe("readCachedPolyFrame", () => {
 	it("gives the outline's axis-aligned bounding box at angle 0", () => {
 		const points = [
 			{ x: 10, y: 20 },
 			{ x: 110, y: 20 },
 			{ x: 60, y: 90 },
 		];
-		expect(readPolyFrame({ points }, 0)).toEqual({
+		expect(readCachedPolyFrame({ points }, 0)).toEqual({
 			cx: 60,
 			cy: 55,
 			width: 100,
@@ -33,7 +33,7 @@ describe("readPolyFrame", () => {
 	});
 
 	it("fits a frame turned by the angle tightly around straight sides", () => {
-		const frame = readPolyFrame(
+		const frame = readCachedPolyFrame(
 			{ points: createTurnedRectanglePoints(30) },
 			30,
 		);
@@ -52,8 +52,8 @@ describe("readPolyFrame", () => {
 			{ x: 0, y: 0, handleOut: { x: 0, y: -80 } },
 			{ x: 100, y: 0, handleIn: { x: 0, y: -80 } },
 		];
-		const axisAligned = readPolyFrame({ points }, 0);
-		const turned = readPolyFrame({ points }, 90);
+		const axisAligned = readCachedPolyFrame({ points }, 0);
+		const turned = readCachedPolyFrame({ points }, 90);
 		expect(axisAligned?.height).toBeGreaterThan(55);
 		expect(turned?.rotation).toBe(90);
 		expect(turned?.width).toBeCloseTo(axisAligned?.height ?? NaN, 9);
@@ -64,14 +64,14 @@ describe("readPolyFrame", () => {
 
 	it("gives the same reference for the same points array and angle", () => {
 		const points = createTurnedRectanglePoints(30);
-		const first = readPolyFrame({ points }, 30);
-		expect(readPolyFrame({ points }, 30)).toBe(first);
-		expect(readPolyFrame({ points }, 45)).not.toBe(first);
-		expect(readPolyFrame({ points: [...points] }, 30)).not.toBe(first);
+		const first = readCachedPolyFrame({ points }, 30);
+		expect(readCachedPolyFrame({ points }, 30)).toBe(first);
+		expect(readCachedPolyFrame({ points }, 45)).not.toBe(first);
+		expect(readCachedPolyFrame({ points: [...points] }, 30)).not.toBe(first);
 	});
 
 	it("gives null for a shape with no vertices", () => {
-		expect(readPolyFrame({ points: [] }, 0)).toBeNull();
-		expect(readPolyFrame({ points: [] }, 30)).toBeNull();
+		expect(readCachedPolyFrame({ points: [] }, 0)).toBeNull();
+		expect(readCachedPolyFrame({ points: [] }, 30)).toBeNull();
 	});
 });

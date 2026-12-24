@@ -76,6 +76,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `findTextRunStyleProblem` (why a style may not be written on a run).
   `@jiscribe/ai-tools-sdk` exports `textRunMarkSchema` for a plugin tool
   decorating part of a text.
+- **`readCachedLabelTextBoxSize` from `@jiscribe/doc`.** What `calcLabelTextBoxSize`
+  answers, measured once per body object.
 - **`ObjectFeatures.transform` takes an object form, one flag per part
   (`@jiscribe/doc`).** `{ turnAndFlip?: boolean; aspectLock?: boolean }`:
   `turnAndFlip` gives the type's doc `rotation` / `flipX` / `flipY` and its
@@ -314,6 +316,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **The desktop app (proof of concept) opens a `mailto:` link in the mail app.**
   It used to open `http:` and `https:` links only, in the system browser; any
   other scheme still opens nothing.
+- **`calcLabelTextBoxSize` (`@jiscribe/doc`) measures on every call.** It used to
+  keep the size on the body it was given, which its name did not say. The size is
+  the same. The cached form is the new `readCachedLabelTextBoxSize`, with the same
+  arguments; call that one where the same body is sized again and again, as in a
+  drag. `calcLabelTextRegion` and `calcLabelBoxSize` (`@jiscribe/canvas-sdk`) read
+  through it, so they measure as rarely as before.
 - **A shape with its text on the whole height and no stored height is drawn
   only as tall as its text (`@jiscribe/doc`).** With
   `textVerticalBasis: "frame"` (Text box: Full height) and no `height` (Fit
@@ -371,6 +379,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   queued the state at a lower cost; it now works it out once per search. A
   hundred connectors among a hundred shapes route in roughly 15 to 20% less
   time. The routes are unchanged.
+- **Routing a connector as it is drawn is faster (`@jiscribe/canvas`).** An
+  orthogonal connector without vertices is routed again in every frame that
+  moves one of its ends, by comparing about a dozen candidate lines. Two of them
+  repeated others, and every candidate was costed in full, even one that already
+  crossed the shapes more often than the best so far; neither happens any more.
+  A hundred connectors on a dragged shape route in roughly 30 to 40% less time.
+  The routes are unchanged.
 - **Ordering a few shapes by depth no longer costs an entry for every root of
   the document (`@jiscribe/canvas`).** A hit test over two overlapping shapes,
   run on every pointer event while a connector end is dragged, indexed all the
@@ -408,6 +423,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   2,000 objects nested four deep, gathering them takes about 0.15 ms a frame
   instead of 1.1, the shapes' own transforms aside; a group holding its objects
   directly costs what it did.
+- **Dragging a shape with the properties sidebar open is faster
+  (`@jiscribe/canvas`).** Every row of the sidebar was drawn again on each
+  frame of the drag; the rows that state only style now stay as they are, and
+  so do the floating menu's items of that kind while the view zooms or scrolls
+  under it. With 200 shapes, in Chromium, the scripts of a drag frame take
+  about 3.2 ms instead of 3.6. What is shown is unchanged.
 - **The properties sidebar offers the vertical alignment for a table and an ER
   entity**, as their floating menu already did. The sidebar and the menu
   derived from a type's features (`createDefaultPropertyPanel`, and the menu of
@@ -578,6 +599,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   because its nodes are shared with other docs the canvas builds (copy it
   before editing), and a plugin mapper's `toDoc` depends on its state alone
   and never writes to a node it has returned.
+- **A document nested more than 256 levels deep is refused.** Every object and
+  array counts, those in `meta` and under unknown keys included, and a group
+  takes two levels, so about 120 groups fit inside one another. The parser
+  answers `structure-error` naming the entry of `root`, or the key of the
+  document, that goes too deep. A document of some 1,800 nested groups used to
+  fail with an `internal-error` reading "Maximum call stack size exceeded"; one
+  between the two limits opened, but could overflow when drawn or saved.
 
 ### Removed
 
@@ -653,6 +681,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   handle sideways or re-anchoring a connector end dropped to the arrow or to
   another shape's cursor. The canvas now holds the pressed element's cursor
   until release; the rotation knob and a pan show `grabbing`.
+- **CLI: `render` no longer waits forever on a deeply nested document.** About
+  60 groups inside one another, or a `meta` some 120 levels deep, was enough;
+  such a document is now drawn.
 - **Operations on a very large document no longer fail with "Maximum call stack
   size exceeded".** With well over a hundred thousand objects in the document,
   in one group or in one call, operations such as adding objects, dissolving a
@@ -699,6 +730,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   read it as that same one-line box (`calcOneLineAutoHeight`, exported from
   `@jiscribe/doc`) where they read a height of 0; and `diagnose` reports it as
   an error naming the type, the width and the font size.
+- **CLI: a reader that stops early no longer fails the command.** With the output
+  piped into `head` and the like, a write after the pipe had closed ended the
+  command with an `EPIPE` stack trace and exit code 1, an `op` that had already
+  saved its edit included. The command now runs to its end and exits with the
+  code it gives any other reader.
 - **CLI: `op` names a file it cannot read.** A directory where the file should
   be was answered `failed to read file: EISDIR: illegal operation on a
 directory, read`, naming nothing; the path is now in the message whenever

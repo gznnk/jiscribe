@@ -64,7 +64,9 @@ const render = (canvasState: CanvasControllerState): HTMLDivElement => {
 				}
 			>
 				<TextFormatMenu
-					canvasState={canvasState}
+					selection={canvasState.selection}
+					openSectionId={canvasState.objectMenuOpenId}
+					isLinkFieldFocusRequested={canvasState.linkFieldFocusRequest !== null}
 					onStyleIntent={vi.fn()}
 					onSectionClose={onSectionClose}
 					onLinkFieldFocus={onLinkFieldFocus}

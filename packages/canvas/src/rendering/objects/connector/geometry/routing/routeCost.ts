@@ -7,6 +7,8 @@ import {
 	type Point,
 } from "@jiscribe/geometry";
 
+import { calcPathSignature } from "./pathSignature";
+
 /**
  * Whether an axis-aligned segment passes through the interior of a box.
  *
@@ -191,22 +193,21 @@ export type RouteCost = {
  *
  * @param fullPath - Path as drawn, including stub legs; turns and length must be measured here
  *   because legs not aligned with the elbow add corners the elbow alone does not show
- * @param simplifiedElbow - Elbow between the stubs; crossings and intrusions must be measured here
- *   because the legs legitimately cross their own face
+ * @param simplifiedElbow - Elbow between the stubs; intrusions, and the `crossings` passed in, must be
+ *   measured here because the legs legitimately cross their own face
+ * @param crossings - `countBoxCrossings` of `simplifiedElbow` against the raw boxes, which the caller
+ *   counts first to skip a candidate that cannot win
  * @param obstacles - Precomputed geometry from {@link buildObstacleBoxes}
  */
 export const calcRouteCost = (
 	fullPath: Point[],
 	simplifiedElbow: Point[],
+	crossings: number,
 	obstacles: ObstacleBoxes,
 ): RouteCost => {
 	const turns = Math.max(fullPath.length - 2, 0);
 	return {
-		crossings: countBoxCrossings(
-			simplifiedElbow,
-			obstacles.source,
-			obstacles.target,
-		),
+		crossings,
 		reversals: countReversals(fullPath),
 		intrusions: countBoxCrossings(
 			simplifiedElbow,
@@ -242,17 +243,15 @@ export const compareCost = (a: RouteCost, b: RouteCost): number =>
 	compareAesthetic(a.aesthetic, b.aesthetic);
 
 /**
- * A route candidate as seen by the total-order comparison: the cost plus the intrinsic
- * tie-breaking keys (topology signature and the concrete path).
+ * A route candidate as seen by the total-order comparison: the cost, plus what the intrinsic
+ * tie-breaking keys (centering, topology signature and the concrete path) are read from.
  */
 export type RouteChoice = {
 	/** The primary comparison keys. */
 	cost: RouteCost;
 	/** Whether the candidate bends at the midline between the two shapes (the ideal S/Z crossover). */
 	symmetric: boolean;
-	/** The candidate's topology signature (`calcPathSignature` of the full path). */
-	signature: string;
-	/** The candidate's full path (the final tie-breaking key). */
+	/** The candidate's full path: the topology signature is read from it, and it is itself the final key. */
 	path: Point[];
 };
 
@@ -299,5 +298,5 @@ const compareSignatures = (a: string, b: string): number => {
 export const compareRouteChoices = (a: RouteChoice, b: RouteChoice): number =>
 	compareCost(a.cost, b.cost) ||
 	Number(b.symmetric) - Number(a.symmetric) ||
-	compareSignatures(a.signature, b.signature) ||
+	compareSignatures(calcPathSignature(a.path), calcPathSignature(b.path)) ||
 	comparePaths(a.path, b.path);

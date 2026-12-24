@@ -2,7 +2,6 @@ import { memo, useRef } from "react";
 
 import { LinkMenuWrapper } from "./LinkMenuStyled";
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
-import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import {
 	EDIT_LINK_COMMAND_ID,
 	LINK_SECTION_ID,
@@ -25,11 +24,14 @@ import {
 	ObjectMenuButton,
 	ObjectMenuItemPositioner,
 } from "../../ObjectMenuStyled";
-import type { StyleIntentUpdater } from "../../ObjectMenuTypes";
+import type { ObjectMenuItemProps } from "../../ObjectMenuTypes";
 
-type LinkMenuProps = {
-	canvasState: CanvasControllerState;
-	onStyleIntent: StyleIntentUpdater;
+type LinkMenuProps = Pick<
+	ObjectMenuItemProps,
+	"selection" | "openSectionId" | "onStyleIntent"
+> & {
+	/** Whether the link field is to take the focus (`linkFieldFocusRequest`). */
+	isLinkFieldFocusRequested: boolean;
 	onSectionClose: () => void;
 	onLinkFieldFocus: () => void;
 };
@@ -44,14 +46,16 @@ type LinkMenuProps = {
  * other section's does.
  */
 const LinkMenuComponent: React.FC<LinkMenuProps> = ({
-	canvasState,
+	selection,
+	openSectionId,
+	isLinkFieldFocusRequested,
 	onStyleIntent,
 	onSectionClose,
 	onLinkFieldFocus,
 }) => {
 	const messages = useCanvasMessages();
 	const menuItemRef = useRef<HTMLDivElement>(null);
-	const isOpen = canvasState.objectMenuOpenId === LINK_SECTION_ID;
+	const isOpen = openSectionId === LINK_SECTION_ID;
 	const { submenuRef, placement, offsetX } = useSubmenuPosition(
 		menuItemRef,
 		isOpen,
@@ -90,8 +94,8 @@ const LinkMenuComponent: React.FC<LinkMenuProps> = ({
 				>
 					<LinkMenuWrapper>
 						<LinkField
-							selection={canvasState.selection}
-							isFocusRequested={canvasState.linkFieldFocusRequest !== null}
+							selection={selection}
+							isFocusRequested={isLinkFieldFocusRequested}
 							onFocused={onLinkFieldFocus}
 							onStyleIntent={onStyleIntent}
 							onClose={onSectionClose}

@@ -232,6 +232,7 @@ export {
 } from "./rules/text/label/calcLabelTextRegion";
 export { calcLabelTextBoxSize } from "./rules/text/label/calcLabelTextBoxSize";
 export { LABEL_TEXT_STYLE_DEFAULTS } from "./rules/text/label/labelTextStyleDefaults";
+export { readCachedLabelTextBoxSize } from "./rules/text/label/readCachedLabelTextBoxSize";
 // The text-region declaration a doc definition carries, and the answer most types
 // give: the whole box.
 export type { ObjectDocTextRegionCalculator } from "./plugin/ObjectDocTextRegion";

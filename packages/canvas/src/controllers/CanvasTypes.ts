@@ -187,7 +187,7 @@ export type DocSnapshotSource = Pick<
  * change keeps its identity and the per-object caches downstream (memoized
  * renders, connector routes, text layout) still hold. Rebuilding the Doc tree
  * (`canvasToDoc`) is O(N) over all objects, so `doc` is only built when
- * something reads the present entry as a Doc (`resolveDocSnapshot`: the save,
+ * something reads the present entry as a Doc (`readCachedSnapshotDoc`: the save,
  * the external-sync comparison), and an entry leaving `present` is replaced by
  * one without it (`dropDocCache`) so past and future hold state only.
  *
@@ -964,7 +964,7 @@ export type CanvasControllerState = CanvasState & {
 
 	/**
 	 * The angle the frame of a sole selected polygon or polyline is drawn at
-	 * (readPolyFrame), which the shape itself does not store: written by its
+	 * (readCachedPolyFrame), which the shape itself does not store: written by its
 	 * rotation knob, so the frame and the knob stay where the drag left them.
 	 * null for an unturned frame. Dropped once the selection is no longer that
 	 * shape alone (reconcileSelection) and with the rest of the UI state

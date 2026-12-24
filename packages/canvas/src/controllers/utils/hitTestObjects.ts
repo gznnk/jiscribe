@@ -26,7 +26,7 @@ import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../states/objects/primitives/group/GroupState";
 import { readTransformedFrame } from "../../states/objects/utils/readTransformedFrame";
-import { readPolyBoundsPoints } from "../../states/utils/readPolyBoundsPoints";
+import { readCachedPolyBoundsPoints } from "../../states/utils/readCachedPolyBoundsPoints";
 
 /** Extra reach (world px) a line-like shape is hit from, beyond half its stroke. */
 export const DEFAULT_HIT_TOLERANCE = 4;
@@ -130,7 +130,7 @@ export const isPointOnObject = (
 	if (isPoly(object)) {
 		const isClosed = object.features?.fill === true;
 		// A curved outline is tested flattened, well within the reach a hit allows.
-		const outline = readPolyBoundsPoints(object);
+		const outline = readCachedPolyBoundsPoints(object);
 		const path = isClosed ? [...outline, outline[0]] : outline;
 		return (
 			(isClosed && isPointInPolygon(point, outline)) ||

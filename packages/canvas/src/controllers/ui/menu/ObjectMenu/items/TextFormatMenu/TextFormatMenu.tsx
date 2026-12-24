@@ -1,17 +1,19 @@
 import { memo } from "react";
 
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
-import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { BoldIcon } from "../../../../icons/BoldIcon";
 import { useTextFormatToggles } from "../../../hooks/useTextFormatToggles";
 import { ObjectMenuButton } from "../../ObjectMenuStyled";
-import type { StyleIntentUpdater } from "../../ObjectMenuTypes";
+import type { ObjectMenuItemProps } from "../../ObjectMenuTypes";
 import { HighlightMenu } from "../HighlightMenu";
 import { LinkMenu } from "../LinkMenu";
 
-type TextFormatMenuProps = {
-	canvasState: CanvasControllerState;
-	onStyleIntent: StyleIntentUpdater;
+type TextFormatMenuProps = Pick<
+	ObjectMenuItemProps,
+	"selection" | "openSectionId" | "onStyleIntent"
+> & {
+	/** Whether the link field is to take the focus (`linkFieldFocusRequest`). */
+	isLinkFieldFocusRequested: boolean;
 	/** Closes the open section (CLOSE_OBJECT_MENU_SECTION). */
 	onSectionClose: () => void;
 	/** The link field has taken the focus it was asked to (LINK_FIELD_FOCUSED). */
@@ -27,7 +29,9 @@ type TextFormatMenuProps = {
  * useTextFormatToggles).
  */
 const TextFormatMenuComponent: React.FC<TextFormatMenuProps> = ({
-	canvasState,
+	selection,
+	openSectionId,
+	isLinkFieldFocusRequested,
 	onStyleIntent,
 	onSectionClose,
 	onLinkFieldFocus,
@@ -46,11 +50,13 @@ const TextFormatMenuComponent: React.FC<TextFormatMenuProps> = ({
 				<BoldIcon title={messages.menuBold} />
 			</ObjectMenuButton>
 			<HighlightMenu
-				canvasState={canvasState}
+				openSectionId={openSectionId}
 				onSectionClose={onSectionClose}
 			/>
 			<LinkMenu
-				canvasState={canvasState}
+				selection={selection}
+				openSectionId={openSectionId}
+				isLinkFieldFocusRequested={isLinkFieldFocusRequested}
 				onStyleIntent={onStyleIntent}
 				onSectionClose={onSectionClose}
 				onLinkFieldFocus={onLinkFieldFocus}
