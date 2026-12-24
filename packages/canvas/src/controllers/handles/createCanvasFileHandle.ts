@@ -3,8 +3,8 @@ import type { CanvasHandle } from "./CanvasHandle";
 /**
  * The handle `<Canvas>` gives its host, over the ones its screens have: that of the
  * file's own document, which lives as long as the canvas, and that of a canvas object
- * opened over it. `history` and `interaction` answer for the screen in sight; the rest
- * is the file's own document's, whatever is opened.
+ * opened over it. Every namespace answers for the screen in sight but `export`, whose
+ * `document` option picks one, the file's own by default.
  *
  * @param outerHandle - The handle of the file's own document
  * @param readShownHandle - Gives the handle of the screen in sight, `outerHandle` while
@@ -15,7 +15,46 @@ export const createCanvasFileHandle = (
 	outerHandle: CanvasHandle,
 	readShownHandle: () => CanvasHandle,
 ): CanvasHandle => ({
-	...outerHandle,
+	viewport: {
+		setViewport: (camera) => {
+			readShownHandle().viewport.setViewport(camera);
+		},
+		getViewport: () => readShownHandle().viewport.getViewport(),
+		centerOn: (point, options) =>
+			readShownHandle().viewport.centerOn(point, options),
+		fitToContent: (options) => readShownHandle().viewport.fitToContent(options),
+		fitToSelection: (options) =>
+			readShownHandle().viewport.fitToSelection(options),
+		fitToRect: (rect, options) =>
+			readShownHandle().viewport.fitToRect(rect, options),
+		getVisibleWorldRect: () => readShownHandle().viewport.getVisibleWorldRect(),
+		toWorld: (clientPoint) => readShownHandle().viewport.toWorld(clientPoint),
+		toClient: (worldPoint) => readShownHandle().viewport.toClient(worldPoint),
+	},
+	selection: {
+		getSelectedIds: () => readShownHandle().selection.getSelectedIds(),
+		select: (ids) => readShownHandle().selection.select(ids),
+	},
+	export: {
+		toSvgString: (options) =>
+			(options?.document === "open"
+				? readShownHandle()
+				: outerHandle
+			).export.toSvgString(options),
+		capturePng: (options) =>
+			(options?.document === "open"
+				? readShownHandle()
+				: outerHandle
+			).export.capturePng(options),
+	},
+	measure: {
+		visualBounds: (ids) => readShownHandle().measure.visualBounds(ids),
+		textSlot: (id, slotId) => readShownHandle().measure.textSlot(id, slotId),
+		connectorPath: (id) => readShownHandle().measure.connectorPath(id),
+		findOverlaps: (ids) => readShownHandle().measure.findOverlaps(ids),
+		hitTest: (target, options) =>
+			readShownHandle().measure.hitTest(target, options),
+	},
 	// Whether the history may move is up to the screen in sight, which may have a text
 	// open; moved it is on the outer one, which is there for the next call even when
 	// this one closes the opened canvas.

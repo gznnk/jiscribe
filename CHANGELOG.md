@@ -62,9 +62,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   without `leaveCanvas` the canvas throws at mount). New
   toolbar item `leaveCanvas` (in `DEFAULT_TOOLBAR_HISTORY_SECTION`; put before
   a host's sections holding none), and a floating button in its place while
-  `toolbar.show` is false. `interaction.getStatus()` gains `openCanvasId` and,
-  with `history` and `onSelectionChange`, answers for the document on screen;
-  `onViewportChange` and the other handles keep to the file's own.
+  `toolbar.show` is false. `interaction.getStatus()` gains `openCanvasId`. The
+  ref's namespaces and `onSelectionChange` answer for the document on screen,
+  in its own ids and coordinates; `onViewportChange` keeps to the file's own,
+  as does `ref.export` unless `CanvasExportOptions.document` is `"open"`.
 - **The document ops and the AI tools reach inside a `canvas` object
   (`@jiscribe/doc`, `@jiscribe/ai-tools`, `@jiscribe/doc-tools`).** An op
   naming ids works on the document holding them, in that document's

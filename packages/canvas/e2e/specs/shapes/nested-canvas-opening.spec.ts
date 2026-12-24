@@ -240,7 +240,7 @@ test.describe("opening a nested canvas", () => {
 		);
 	});
 
-	test("the file's camera moved meanwhile is the one points are converted through", async ({
+	test("the viewport handle moves its camera, and converts points through it", async ({
 		canvas,
 	}) => {
 		await openFrame(canvas);
@@ -331,6 +331,14 @@ test.describe("opening a nested canvas", () => {
 		const svgText = await canvas.exportedSvgText();
 		expect(svgText).toContain(`transform="${matrixEdited}"`);
 		expect(svgText).not.toContain(`transform="${matrixBefore}"`);
+
+		// The opened document alone, when asked for: its shapes, and it as the source.
+		const openedSvgText = await canvas.exportedSvgText({ document: "open" });
+		expect(openedSvgText).toContain('data-id="inner-a"');
+		expect(openedSvgText).not.toContain('data-id="outside"');
+		expect(await canvas.savedDoc({ document: "open" })).toEqual(
+			await nestedDocOf(canvas),
+		);
 
 		await leaveButton(canvas).click();
 		await expect(inFile).toHaveAttribute("transform", matrixEdited!);

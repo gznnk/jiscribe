@@ -242,6 +242,44 @@ describe("Canvas with a canvas object opened", () => {
 		).not.toBe(null);
 	});
 
+	it("answers the selection, the camera and the measurements from the canvas in sight", () => {
+		const canvas = mountCanvas({
+			initialConfig: { viewport: { minX: 250, minY: 50, zoom: 1 } },
+		});
+		const { selection, viewport, measure } = canvas.handle();
+		const fileBounds = measure.visualBounds(["outside"]);
+		expect(fileBounds).not.toBeNull();
+		expect(measure.visualBounds(["inner"])).toBeNull();
+
+		canvas.open();
+		expect(selection.getSelectedIds()).toEqual([]);
+		act(() => {
+			expect(selection.select(["inner", "outside"])).toEqual({
+				selectedIds: ["inner"],
+				ignoredIds: ["outside"],
+			});
+		});
+		expect(selection.getSelectedIds()).toEqual(["inner"]);
+		// The same place in the two documents.
+		expect(measure.visualBounds(["inner"])).toEqual(fileBounds);
+		expect(measure.visualBounds(["outside"])).toBeNull();
+		expect(measure.hitTest({ x: 20, y: 20 })).toEqual(["inner"]);
+		act(() => {
+			viewport.setViewport({ minX: 7, minY: 8, zoom: 2 });
+		});
+		expect(viewport.getViewport()).toMatchObject({ minX: 7, minY: 8, zoom: 2 });
+
+		canvas.press("Escape");
+		canvas.press("Escape");
+		expect(selection.getSelectedIds()).toEqual(["frame"]);
+		expect(viewport.getViewport()).toMatchObject({
+			minX: 250,
+			minY: 50,
+			zoom: 1,
+		});
+		expect(measure.visualBounds(["inner"])).toBeNull();
+	});
+
 	it("reports the selection in sight, and no camera but the file's own", () => {
 		const onSelectionChange = vi.fn<(ids: string[]) => void>();
 		const onViewportChange = vi.fn();
