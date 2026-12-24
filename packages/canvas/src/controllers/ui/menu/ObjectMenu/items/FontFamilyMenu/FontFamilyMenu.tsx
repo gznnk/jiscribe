@@ -2,7 +2,6 @@ import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc";
 import { memo, useRef } from "react";
 
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
-import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { toggleAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
 import {
 	isMixedSelectionValue,
@@ -20,12 +19,11 @@ import {
 	ObjectMenuButton,
 	ObjectMenuItemPositioner,
 } from "../../ObjectMenuStyled";
+import type { ObjectMenuItemProps } from "../../ObjectMenuTypes";
 
 const SECTION_ID = "font-family";
 
-type FontFamilyMenuProps = {
-	canvasState: CanvasControllerState;
-};
+type FontFamilyMenuProps = Pick<ObjectMenuItemProps, "openSectionId">;
 
 /**
  * Font family menu.
@@ -33,12 +31,12 @@ type FontFamilyMenuProps = {
  * ships faces for (CANVAS_FONT_FAMILIES).
  */
 const FontFamilyMenuComponent: React.FC<FontFamilyMenuProps> = ({
-	canvasState,
+	openSectionId,
 }) => {
 	const messages = useCanvasMessages();
 	usePreviewFonts(messages);
 	const menuItemRef = useRef<HTMLDivElement>(null);
-	const isOpen = canvasState.objectMenuOpenId === SECTION_ID;
+	const isOpen = openSectionId === SECTION_ID;
 	const { submenuRef, placement, offsetX } = useSubmenuPosition(
 		menuItemRef,
 		isOpen,
