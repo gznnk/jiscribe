@@ -141,7 +141,7 @@ test.describe("offering a canvas object", () => {
 	/** Presses the opened canvas's back button; the screen under it has none. */
 	const goBack = async (canvas: CanvasDriver): Promise<void> => {
 		await openedScreen(canvas)
-			.locator(selectors.toolbarCommand("leaveCanvas"))
+			.locator(selectors.toolbarCommand("closeCanvas"))
 			.click();
 		await expect(openedScreen(canvas)).toHaveCount(0);
 	};
