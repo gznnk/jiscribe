@@ -29,6 +29,8 @@ export type {
 	CanvasInteractionHandle,
 	CanvasInteractionStatus,
 } from "./controllers/handles/useInteractionHandle";
+export type { CanvasNoticesHandle } from "./controllers/handles/useNoticesHandle";
+export type { CanvasNotice } from "./controllers/notices/CanvasNotice";
 export type {
 	CanvasExportIdsRegion,
 	CanvasExportOptions,
