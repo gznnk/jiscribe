@@ -107,7 +107,7 @@ export const select = (...ids: string[]): CanvasAction => ({
 
 /** The file with its frame opened by Enter. */
 export const openFrame = (file: CanvasFileState): CanvasFileState =>
-	reduceFile(file, onOuter(select(FRAME_ID)), onOuter(command("enterCanvas")));
+	reduceFile(file, onOuter(select(FRAME_ID)), onOuter(command("openCanvas")));
 
 /** The state of the opened document; throws when none is opened. */
 export const openedStateOf = (file: CanvasFileState): CanvasControllerState => {

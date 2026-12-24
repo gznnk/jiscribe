@@ -1,7 +1,7 @@
 import { findFirstEndSectionId } from "./findFirstEndSectionId";
 import { isPreviewToggleRegistered } from "./isPreviewToggleRegistered";
 import type { CommandRegistry } from "../../../../commands/CommandRegistry";
-import { LeaveCanvasCommand } from "../../../../commands/view/LeaveCanvasCommand";
+import { CloseCanvasCommand } from "../../../../commands/view/CloseCanvasCommand";
 import { ToggleSidebarsCommand } from "../../../../commands/view/ToggleSidebarsCommand";
 import type { Stencil } from "../../../objects/Stencil";
 import type { StencilRegistry } from "../../../objects/StencilRegistry";
@@ -24,7 +24,7 @@ export type ResolvedToolbarItem =
 	| { type: "propertyPanelToggle" }
 	| { type: "sidebarsToggle" }
 	| { type: "previewToggle" }
-	| { type: "leaveCanvas" }
+	| { type: "closeCanvas" }
 	| { type: "divider" }
 	| { type: "slot"; id: string; node: React.ReactNode };
 
@@ -45,14 +45,14 @@ export type ToolbarResolutionContext = {
 	/**
 	 * Registry the `command` items are looked up in; an unknown id is dropped,
 	 * and so is a `sidebarsToggle` while `toggleSidebars` is missing, a
-	 * `previewToggle` while `togglePreview` is, or a `leaveCanvas` while the command
+	 * `previewToggle` while `togglePreview` is, or a `closeCanvas` while the command
 	 * of that name is. Only the
 	 * existence of the command is read here — the button resolves the command
 	 * itself, so the two never disagree.
 	 */
 	command: CommandRegistry;
 	/**
-	 * Whether the bar is that of an opened `canvas` object. A `leaveCanvas` item is
+	 * Whether the bar is that of an opened `canvas` object. A `closeCanvas` item is
 	 * dropped while false, and put before the sections holding none while true.
 	 */
 	isNestedCanvas: boolean;
@@ -178,9 +178,9 @@ const resolveToolbarItem = (
 			return context.command.get(ToggleSidebarsCommand.id) ? [item] : [];
 		case "previewToggle":
 			return isPreviewToggleRegistered(context.command) ? [item] : [];
-		case "leaveCanvas":
+		case "closeCanvas":
 			return context.isNestedCanvas &&
-				context.command.get(LeaveCanvasCommand.id)
+				context.command.get(CloseCanvasCommand.id)
 				? [item]
 				: [];
 		default:
@@ -190,8 +190,8 @@ const resolveToolbarItem = (
 
 /** Stands before the declared sections on an opened canvas when none of them holds the way back. */
 const LEAVE_CANVAS_SECTION: ToolbarSection = {
-	id: "leave-canvas",
-	items: [{ type: "leaveCanvas" }, { type: "divider" }],
+	id: "close-canvas",
+	items: [{ type: "closeCanvas" }, { type: "divider" }],
 };
 
 const withWayBack = (
@@ -200,7 +200,7 @@ const withWayBack = (
 ): readonly ToolbarSection[] =>
 	!isNestedCanvas ||
 	sections.some((section) =>
-		section.items.some((item) => item.type === "leaveCanvas"),
+		section.items.some((item) => item.type === "closeCanvas"),
 	)
 		? sections
 		: [LEAVE_CANVAS_SECTION, ...sections];

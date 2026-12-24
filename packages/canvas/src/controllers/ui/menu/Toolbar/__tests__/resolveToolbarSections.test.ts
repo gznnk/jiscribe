@@ -373,7 +373,7 @@ describe("resolveToolbarSections", () => {
 		);
 		expect(history!.id).toBe("history");
 		expect(history!.items.map(({ type }) => type)).toEqual([
-			"leaveCanvas",
+			"closeCanvas",
 			"divider",
 			"command",
 			"command",
@@ -391,7 +391,7 @@ describe("resolveToolbarSections", () => {
 			itemTypes(
 				resolveToolbarSections(sections, createContext(undefined, true)),
 			),
-		).toEqual([["leaveCanvas", "divider"], ["stencilPreset"]]);
+		).toEqual([["closeCanvas", "divider"], ["stencilPreset"]]);
 	});
 
 	it("offers no way back where the host switched the command off", () => {

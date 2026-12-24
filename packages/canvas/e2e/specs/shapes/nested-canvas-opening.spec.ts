@@ -130,7 +130,7 @@ async function centerOnScreen(button: Locator) {
 }
 
 const leaveButton = (canvas: CanvasDriver) =>
-	canvas.locate(selectors.toolbarCommand("leaveCanvas"));
+	canvas.locate(selectors.toolbarCommand("closeCanvas"));
 
 const interactionStatus = (canvas: CanvasDriver) =>
 	canvas.page.evaluate(() =>
@@ -290,7 +290,7 @@ test.describe("opening a nested canvas", () => {
 		await canvas.page.keyboard.press("Escape");
 		await expect(openedScreen(canvas)).toHaveCount(0);
 
-		await canvas.locate(selectors.objectMenuCommand("enterCanvas")).click();
+		await canvas.locate(selectors.objectMenuCommand("openCanvas")).click();
 		await expect(openedScreen(canvas)).toHaveCount(1);
 	});
 

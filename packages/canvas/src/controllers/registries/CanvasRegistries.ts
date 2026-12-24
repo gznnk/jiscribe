@@ -91,8 +91,8 @@ export type CanvasCapabilities = {
 	/** Enabled object types. Default: all registered types. */
 	objectTypes?: ObjectType[];
 	/**
-	 * Enabled command ids. Default: all registered commands. Listing `enterCanvas`
-	 * (which opens a `canvas` object) without `leaveCanvas` throws at mount.
+	 * Enabled command ids. Default: all registered commands. Listing `openCanvas`
+	 * (which opens a `canvas` object) without `closeCanvas` throws at mount.
 	 */
 	commands?: string[];
 	/**

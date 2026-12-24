@@ -56,8 +56,8 @@ import { CanvasControlLayers } from "./ui/controls/CanvasControlLayers";
 import { TextEditorLayer } from "./ui/editors/TextEditorLayer";
 import { BusyIndicator } from "./ui/feedback/BusyIndicator";
 import { ErrorToast } from "./ui/feedback/ErrorToast";
+import { CloseCanvasButton } from "./ui/menu/CloseCanvasButton";
 import { ContextMenu } from "./ui/menu/ContextMenu";
-import { LeaveCanvasButton } from "./ui/menu/LeaveCanvasButton";
 import { ObjectMenu } from "./ui/menu/ObjectMenu";
 import type { NestedCanvasContentReader } from "../rendering/objects/NestedCanvasContentReaderContext";
 import type { ResolvedImageLookup } from "../rendering/objects/ResolvedImagesContext";
@@ -509,7 +509,7 @@ const CanvasScreenComponent = ({
 
 	// One element for either form of the bar; where it is mounted depends on the
 	// form (see the two places below). Not in preview, where the only controls
-	// are ways out (PreviewExitButton, LeaveCanvasButton).
+	// are ways out (PreviewExitButton, CloseCanvasButton).
 	const toolbarElement =
 		toolbar?.show !== false && !isPreviewing ? (
 			<ToolbarCommandStateContext value={resolveToolbarCommandState}>
@@ -663,7 +663,7 @@ const CanvasScreenComponent = ({
 						{!isFullWidthToolbarShown && toolbarElement}
 						{isPreviewExitShown && <PreviewExitButton />}
 						{state.isNestedCanvas && toolbar?.show === false && (
-							<LeaveCanvasButton />
+							<CloseCanvasButton />
 						)}
 						<ViewportOverlay>
 							<BusyIndicator

@@ -46,9 +46,9 @@ import { ToggleTextVerticalBasisCommand } from "../commands/shape/ToggleTextVert
 import { CommitTextEditCommand } from "../commands/text/CommitTextEditCommand";
 import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
 import { toggleTextFormatCommands } from "../commands/text/ToggleTextFormatCommands";
-import { EnterCanvasCommand } from "../commands/view/EnterCanvasCommand";
+import { CloseCanvasCommand } from "../commands/view/CloseCanvasCommand";
 import { EscapeCanvasCommand } from "../commands/view/EscapeCanvasCommand";
-import { LeaveCanvasCommand } from "../commands/view/LeaveCanvasCommand";
+import { OpenCanvasCommand } from "../commands/view/OpenCanvasCommand";
 import { ResetZoomCommand } from "../commands/view/ResetZoomCommand";
 import { ShortcutHelpCommand } from "../commands/view/ShortcutHelpCommand";
 import { TogglePreviewCommand } from "../commands/view/TogglePreviewCommand";
@@ -124,8 +124,8 @@ export const ALL_COMMANDS: Command[] = [
 	// Text format commands: bold / italic / underline / strikethrough
 	...toggleTextFormatCommands,
 	// Opening a canvas object and going back
-	EnterCanvasCommand,
-	LeaveCanvasCommand,
+	OpenCanvasCommand,
+	CloseCanvasCommand,
 	EscapeCanvasCommand,
 	// View commands
 	ZoomInCommand,
@@ -160,7 +160,7 @@ export const ALL_COMMANDS: Command[] = [
  * built-in and the contributed set with one list. A contributed id that is
  * already taken throws (`CommandRegistry.register`).
  *
- * Throws when `enterCanvas` ends up registered without `leaveCanvas`, whose buttons
+ * Throws when `openCanvas` ends up registered without `closeCanvas`, whose buttons
  * are the way back on every device.
  */
 export const initializeCommands = (
@@ -182,11 +182,11 @@ export const initializeCommands = (
 		)
 		.registerAll(contributed.filter(isEnabled), "contributed");
 	if (
-		registries.command.get(EnterCanvasCommand.id) !== undefined &&
-		registries.command.get(LeaveCanvasCommand.id) === undefined
+		registries.command.get(OpenCanvasCommand.id) !== undefined &&
+		registries.command.get(CloseCanvasCommand.id) === undefined
 	) {
 		throw new Error(
-			`the command "${EnterCanvasCommand.id}" is enabled without "${LeaveCanvasCommand.id}": a person who opened a canvas object would have no way back`,
+			`the command "${OpenCanvasCommand.id}" is enabled without "${CloseCanvasCommand.id}": a person who opened a canvas object would have no way back`,
 		);
 	}
 };

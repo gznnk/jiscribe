@@ -21,7 +21,7 @@ import type {
 	CanvasControllerState,
 	SnapFeedback,
 } from "../../../CanvasTypes";
-import { EnterCanvasCommand } from "../../../commands/view/EnterCanvasCommand";
+import { OpenCanvasCommand } from "../../../commands/view/OpenCanvasCommand";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
 import { selectTextSlot } from "../../../selection/writers/selectTextSlot";
@@ -531,10 +531,10 @@ export const ObjectEventHandler: GestureHandler = {
 
 		// Handle the double-click event
 		if (event.type === "doubleClick") {
-			// Opens what EnterCanvasCommand opens, so a canvas without that command
+			// Opens what OpenCanvasCommand opens, so a canvas without that command
 			// offers no way in here either.
 			if (
-				registries.command.get(EnterCanvasCommand.id) !== undefined &&
+				registries.command.get(OpenCanvasCommand.id) !== undefined &&
 				canOpenNestedCanvas(nextState, targetObject.id)
 			) {
 				return {
