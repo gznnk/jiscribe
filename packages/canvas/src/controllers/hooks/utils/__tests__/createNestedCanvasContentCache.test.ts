@@ -97,6 +97,31 @@ describe("createNestedCanvasContentCache", () => {
 		expect(read(doc)).toBe(after);
 	});
 
+	it("answers an adopted document with the objects it was written from", () => {
+		const { readContent, adoptMappedContent } = createNestedCanvasContentCache(
+			createCanvasRegistries(),
+		);
+		const mapped = readContent(nestedDoc());
+		const doc = nestedDoc();
+		adoptMappedContent(doc, mapped);
+
+		const adopted = readContent(doc);
+		expect(adopted.objects).toBe(mapped.objects);
+		expect(adopted.rootIds).toBe(mapped.rootIds);
+		expect(adopted.paddedContentBox).toEqual(mapped.paddedContentBox);
+	});
+
+	it("keeps the answer already given when the document is adopted after it", () => {
+		const { readContent, adoptMappedContent } = createNestedCanvasContentCache(
+			createCanvasRegistries(),
+		);
+		const doc = nestedDoc();
+		const content = readContent(doc);
+		adoptMappedContent(doc, { objects: {}, rootIds: [] });
+
+		expect(readContent(doc)).toBe(content);
+	});
+
 	it("keeps one cache per reader, so canvases with other types never share an answer", () => {
 		const doc = nestedDoc();
 		const { readContent: readAll } = createNestedCanvasContentCache(

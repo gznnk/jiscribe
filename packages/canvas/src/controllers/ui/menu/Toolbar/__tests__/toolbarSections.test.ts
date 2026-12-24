@@ -210,6 +210,8 @@ describe("the sections of the default bar", () => {
 		expect(DEFAULT_TOOLBAR_HISTORY_SECTION.align).toBeUndefined();
 		expect(itemNames(DEFAULT_TOOLBAR_HISTORY_SECTION)).toEqual([
 			"divider",
+			"leaveCanvas",
+			"divider",
 			"undo",
 			"redo",
 		]);

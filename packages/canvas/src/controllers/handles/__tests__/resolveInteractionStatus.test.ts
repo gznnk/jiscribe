@@ -52,6 +52,12 @@ const armedTool = {
 const pathOpen = createTestPathDrawMode();
 
 describe("resolveInteractionStatus", () => {
+	it("names the canvas object the status is of", () => {
+		expect(resolveInteractionStatus(idleState, "frame").openCanvasId).toBe(
+			"frame",
+		);
+	});
+
 	it("reports an untouched canvas as idle", () => {
 		expect(resolve()).toEqual({
 			drag: null,

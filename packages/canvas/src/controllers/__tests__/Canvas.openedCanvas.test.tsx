@@ -1,0 +1,295 @@
+// @vitest-environment jsdom
+
+import type { CanvasDoc } from "@jiscribe/doc";
+import { act, createRef } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { Canvas } from "../Canvas";
+import type { CanvasProps } from "../CanvasProps";
+import type { CanvasHandle } from "../handles/CanvasHandle";
+import {
+	DEFAULT_TOOLBAR_HISTORY_SECTION,
+	type ToolbarSection,
+} from "../ui/menu/Toolbar/toolbarSections";
+
+/**
+ * What the host and the browser see of a `canvas` object being opened: two screens,
+ * of which the one under is out of reach, one handle, one of each host node, and the
+ * keyboard on the screen in sight. What opening does to the documents is
+ * canvasFileReducer's.
+ */
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+class ResizeObserverStub {
+	observe() {}
+	unobserve() {}
+	disconnect() {}
+}
+
+const roots: { unmount: () => void }[] = [];
+
+beforeEach(() => {
+	vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+	vi.stubGlobal("matchMedia", () => new EventTarget());
+	// jsdom answers false until something on the page was focused.
+	vi.spyOn(document, "hasFocus").mockReturnValue(true);
+});
+
+afterEach(() => {
+	act(() => {
+		roots.splice(0).forEach((root) => {
+			root.unmount();
+		});
+	});
+	document.body.replaceChildren();
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
+
+const rect = (id: string, x: number): unknown => ({
+	id,
+	type: "rect",
+	x,
+	y: 0,
+	width: 40,
+	height: 40,
+});
+
+const docHolding = (...children: unknown[]): CanvasDoc =>
+	({
+		version: 1,
+		root: [
+			rect("outside", 0),
+			{
+				id: "frame",
+				type: "canvas",
+				x: 200,
+				y: 0,
+				width: 300,
+				height: 200,
+				doc: { version: 1, root: children },
+			},
+		],
+	}) as unknown as CanvasDoc;
+
+const fileDoc = docHolding(rect("inner", 0));
+
+const mountCanvas = (props: Partial<CanvasProps> = {}) => {
+	const container = document.createElement("div");
+	document.body.append(container);
+	const root = createRoot(container);
+	roots.push(root);
+	const ref = createRef<CanvasHandle>();
+	const render = (nextProps: Partial<CanvasProps>) => {
+		act(() => {
+			root.render(<Canvas doc={fileDoc} ref={ref} {...nextProps} />);
+		});
+	};
+	render(props);
+
+	const screen = (kind: "file" | "opened") =>
+		container.querySelector<HTMLElement>(`[data-canvas-screen="${kind}"]`);
+	const press = (code: string, init: KeyboardEventInit = {}) => {
+		act(() => {
+			(screen("opened") ?? screen("file"))!.dispatchEvent(
+				new KeyboardEvent("keydown", {
+					code,
+					bubbles: true,
+					cancelable: true,
+					...init,
+				}),
+			);
+		});
+	};
+	const handle = () => ref.current!;
+	return {
+		container,
+		render,
+		screen,
+		press,
+		handle,
+		open: () => {
+			act(() => {
+				handle().selection.select(["frame"]);
+			});
+			press("Enter");
+		},
+	};
+};
+
+describe("Canvas with a canvas object opened", () => {
+	it("keeps the file's own screen mounted under the opened one, out of reach", () => {
+		const canvas = mountCanvas();
+		const fileScreen = canvas.screen("file")!;
+		expect(fileScreen.hasAttribute("inert")).toBe(false);
+
+		canvas.open();
+		expect(canvas.screen("file")).toBe(fileScreen);
+		expect(fileScreen.hasAttribute("inert")).toBe(true);
+		expect(fileScreen.style.opacity).toBe("0");
+		expect(canvas.screen("opened")!.hasAttribute("inert")).toBe(false);
+
+		canvas.press("Escape");
+		expect(canvas.screen("opened")).toBeNull();
+		expect(fileScreen.hasAttribute("inert")).toBe(false);
+		expect(fileScreen.style.opacity).toBe("");
+	});
+
+	it("moves the keyboard to the screen in sight, on opening, on going back and when a document closes it", () => {
+		const canvas = mountCanvas();
+		expect(document.activeElement).toBe(canvas.screen("file"));
+
+		canvas.open();
+		expect(document.activeElement).toBe(canvas.screen("opened"));
+
+		canvas.press("Escape");
+		expect(document.activeElement).toBe(canvas.screen("file"));
+
+		canvas.open();
+		canvas.render({
+			doc: { version: 1, root: [] } as unknown as CanvasDoc,
+		});
+		expect(canvas.screen("opened")).toBeNull();
+		expect(document.activeElement).toBe(canvas.screen("file"));
+	});
+
+	it("leaves the focus of the page alone when it was not on the canvas", () => {
+		const canvas = mountCanvas({ autoFocus: false });
+		const hostField = document.createElement("input");
+		document.body.append(hostField);
+		hostField.focus();
+
+		canvas.open();
+		expect(canvas.screen("opened")).not.toBeNull();
+		expect(document.activeElement).toBe(hostField);
+	});
+
+	it("mounts a host's toolbar node once, on the screen in sight", () => {
+		const sections: ToolbarSection[] = [
+			{
+				id: "file",
+				items: [
+					{ type: "slot", id: "file", node: <b data-testid="host-node" /> },
+				],
+			},
+			DEFAULT_TOOLBAR_HISTORY_SECTION,
+		];
+		const canvas = mountCanvas({ toolbar: { sections } });
+		canvas.open();
+
+		const hostNodes = canvas.container.querySelectorAll(
+			'[data-testid="host-node"]',
+		);
+		expect(hostNodes).toHaveLength(1);
+		expect(canvas.screen("opened")!.contains(hostNodes[0]!)).toBe(true);
+	});
+
+	it("gives a canvas without a toolbar a button for the way back, in the opened one alone", () => {
+		const canvas = mountCanvas({ toolbar: { show: false } });
+		const leaveButton = () =>
+			canvas.container.querySelector('[data-id="leave-canvas"]');
+		expect(leaveButton()).toBeNull();
+
+		canvas.open();
+		expect(canvas.screen("opened")!.contains(leaveButton())).toBe(true);
+	});
+
+	it("hands the host one handle for good, whose status names the canvas in sight", () => {
+		const canvas = mountCanvas();
+		const handle = canvas.handle();
+		const { history, interaction } = handle;
+		expect(interaction.getStatus().openCanvasId).toBeNull();
+
+		canvas.open();
+		expect(canvas.handle()).toBe(handle);
+		expect(canvas.handle().interaction).toBe(interaction);
+		expect(canvas.handle().history).toBe(history);
+		expect(interaction.getStatus().openCanvasId).toBe("frame");
+
+		canvas.press("Escape");
+		expect(interaction.getStatus().openCanvasId).toBeNull();
+	});
+
+	it("answers the history handle from the canvas in sight, and moves the one history", () => {
+		const canvas = mountCanvas();
+		const { history } = canvas.handle();
+		canvas.open();
+		const mark = history.mark();
+		expect(history.canUndo()).toBe(false);
+
+		canvas.press("KeyA", { ctrlKey: true });
+		canvas.press("Delete");
+		expect(history.canUndo()).toBe(true);
+		act(() => {
+			expect(history.undo()).toBe(true);
+		});
+		expect(
+			canvas.screen("opened")!.querySelector('[data-id="inner"]'),
+		).not.toBe(null);
+		act(() => {
+			expect(history.redo()).toBe(true);
+		});
+		expect(canvas.screen("opened")!.querySelector('[data-id="inner"]')).toBe(
+			null,
+		);
+		act(() => {
+			history.revertTo(mark);
+		});
+		expect(
+			canvas.screen("opened")!.querySelector('[data-id="inner"]'),
+		).not.toBe(null);
+	});
+
+	it("reports the selection in sight, and no camera but the file's own", () => {
+		const onSelectionChange = vi.fn<(ids: string[]) => void>();
+		const onViewportChange = vi.fn();
+		const canvas = mountCanvas({ onSelectionChange, onViewportChange });
+		canvas.open();
+		expect(onSelectionChange).toHaveBeenLastCalledWith([]);
+		onViewportChange.mockClear();
+
+		canvas.press("KeyA", { ctrlKey: true });
+		expect(onSelectionChange).toHaveBeenLastCalledWith(["inner"]);
+		canvas.press("Equal", { ctrlKey: true });
+		expect(onViewportChange).not.toHaveBeenCalled();
+
+		canvas.press("Escape");
+		canvas.press("Escape");
+		expect(onSelectionChange).toHaveBeenLastCalledWith(["frame"]);
+	});
+
+	it("saves an edit made in it as one document, the file's", () => {
+		const onCommit = vi.fn<(doc: CanvasDoc, saveNonce: string) => void>();
+		const canvas = mountCanvas({ onCommit });
+		canvas.open();
+		canvas.press("KeyA", { ctrlKey: true });
+		canvas.press("Delete");
+
+		expect(onCommit).toHaveBeenCalledTimes(1);
+		expect(onCommit.mock.calls[0]![0]).toEqual(docHolding());
+	});
+
+	it("asks the host for an undo pressed in it, and stays open", () => {
+		const onUndo = vi.fn();
+		const canvas = mountCanvas({ onUndo });
+		canvas.open();
+		canvas.press("KeyZ", { ctrlKey: true });
+
+		expect(onUndo).toHaveBeenCalledTimes(1);
+		expect(canvas.screen("opened")).not.toBeNull();
+	});
+
+	it("holds both screens to the host's preview", () => {
+		const canvas = mountCanvas();
+		canvas.open();
+		canvas.render({ viewOnly: true });
+
+		expect(
+			canvas.container.querySelectorAll(
+				'[data-kind="menu"][data-id="toolbar"]',
+			),
+		).toHaveLength(0);
+	});
+});

@@ -108,6 +108,22 @@ const expectSameAsDocOp = (
 };
 
 describe("the routeConnectors command", () => {
+	it("leaves the file's converted nodes for its next save when run in an opened canvas", () => {
+		const { objectMapper } = layoutRegistries;
+		const fileState = createState(buildCrossingDoc());
+		const saved = canvasToDoc(fileState, objectMapper, "file");
+
+		const routed = runRouteConnectors({
+			...createState(buildCrossingDoc()),
+			isNestedCanvas: true,
+		});
+
+		expect(routed.commitVersion).toBe(fileState.commitVersion + 1);
+		expect(canvasToDoc(fileState, objectMapper, "file").root[0]).toBe(
+			saved.root[0],
+		);
+	});
+
 	it("registers once under its id, in the arrange category, with no shortcut", () => {
 		expect(routeCommand.id).toBe("routeConnectors");
 		expect(routeCommand.category).toBe("arrange");
