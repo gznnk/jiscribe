@@ -146,7 +146,7 @@ A label's background is the exception — a connector label's `fill`, and the `l
 to the document surface color (so the label knocks out the line behind it). That
 is the document's `background` when it is opaque, otherwise what shows through it: for the page's own
 document the theme's canvas colour, `theme.canvasBg`, which stays a CSS variable and so still follows the
-theme, and for the document a nested canvas holds the surface around its frame. `<Canvas>` works it out from `state.background`
+theme, and for the document a nested canvas holds, opened or drawn in its frame, the surface around that frame. `CanvasScreen` works it out from `state.background`
 (`rendering/objects/utils/resolveDocumentSurface.ts`) and hands it down through `DocumentSurfaceContext`
 (`rendering/objects/DocumentSurfaceContext.ts`), which the labels and
 the label-fill swatches read; image export bakes the labels' computed style, so it follows too. Opaque means

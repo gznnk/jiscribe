@@ -33,7 +33,7 @@ export const INITIAL_VIEWPORT: Viewport = {
 /**
  * Builds the initial CanvasControllerState from a CanvasDoc.
  *
- * Both production (useCanvasReducer) and integration tests share this so the
+ * Both production (useCanvasFileReducer) and integration tests share this so the
  * default values of the initial state do not drift apart.
  *
  * The viewport starts at {@link INITIAL_VIEWPORT}; `initialCamera` seeds its

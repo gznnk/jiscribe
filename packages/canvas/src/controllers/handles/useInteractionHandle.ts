@@ -179,7 +179,8 @@ export const useInteractionHandle = (
 
 	return useMemo(
 		() => ({
-			getStatus: () => resolveInteractionStatus(canvasStateRef.current, openCanvasId),
+			getStatus: () =>
+				resolveInteractionStatus(canvasStateRef.current, openCanvasId),
 		}),
 		[canvasStateRef, openCanvasId],
 	);

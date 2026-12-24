@@ -142,8 +142,8 @@ foreignObject に `display="none"` を付ける。テキストオーバーレイ
 `resolveLabelFill`（`rendering/objects/utils/resolveLabelFill.ts`）が auto と
 未指定を文書の面の色へ解決する（背後の線を抜くため）。これは文書の `background` が不透明ならその色、
 そうでなければ透けて見える下の色になる。ページ自身の文書ならテーマのキャンバス色 `theme.canvasBg` で、
-こちらは CSS 変数のままなのでテーマに追従する。入れ子のキャンバスが持つ文書なら、その枠の周りの面の色。
-`<Canvas>` が `state.background` からこれを求め（`rendering/objects/utils/resolveDocumentSurface.ts`）、
+こちらは CSS 変数のままなのでテーマに追従する。入れ子のキャンバスが持つ文書なら、枠の中に描くときも開いたときも、その枠の周りの面の色。
+`CanvasScreen` が `state.background` からこれを求め（`rendering/objects/utils/resolveDocumentSurface.ts`）、
 `DocumentSurfaceContext`（`rendering/objects/DocumentSurfaceContext.ts`）で配る。読むのは両方のラベルと
 ラベル背景のスウォッチで、画像エクスポートはラベルの computed style を
 焼き込むのでこれにも揃う。

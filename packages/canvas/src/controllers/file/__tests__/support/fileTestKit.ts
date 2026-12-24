@@ -7,8 +7,8 @@ import type { CanvasAction } from "../../../reducer/CanvasActions";
 import { createInitialControllerState } from "../../../reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { deriveNestedCanvasRegistries } from "../../../registries/deriveNestedCanvasRegistries";
-import type { CanvasFileAction, CanvasFileState } from "../../CanvasFileTypes";
 import { createCanvasFileReducer } from "../../canvasFileReducer";
+import type { CanvasFileAction, CanvasFileState } from "../../CanvasFileTypes";
 
 export const fileTestRegistries = createTestRegistries();
 export const nestedTestRegistries =

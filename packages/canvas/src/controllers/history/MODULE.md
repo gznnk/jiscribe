@@ -37,7 +37,8 @@ Elsewhere under `controllers/` (paths below are relative to it):
 
 Code that decides when the history moves stays with the one deciding, not here.
 The calls to `recordHistoryIfNeeded` and the cases that adopt a document or revert to
-a mark are in `reducer/canvasReducer.ts`. The commands are
+a mark are in `reducer/canvasReducer.ts`; `file/` records an edit made in an opened
+`canvas` object, and brings that one in line when the history moves. The commands are
 `commands/history/`, and the host's handle (`ref.current.history`) is
 `handles/useHistoryHandle.ts`. `hooks/useNotifySaveRequest.ts` and
 `hooks/useSyncExternalDoc.ts` read the present entry as a Doc for the save and for

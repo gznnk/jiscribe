@@ -7,7 +7,10 @@ import type {
 	ScrollBoundsConfig,
 } from "../CanvasTypes";
 import { createCanvasFileReducer } from "../file/canvasFileReducer";
-import type { CanvasFileAction, CanvasFileState } from "../file/CanvasFileTypes";
+import type {
+	CanvasFileAction,
+	CanvasFileState,
+} from "../file/CanvasFileTypes";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import { createInitialControllerState } from "../reducer/createInitialControllerState";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";

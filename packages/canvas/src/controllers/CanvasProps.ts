@@ -52,7 +52,9 @@ export type CanvasProps = {
 	/**
 	 * Called when the selection changes with the selected ids in order (empty
 	 * when nothing is selected). Shapes and the connector are mutually exclusive
-	 * and reported through the same list.
+	 * and reported through the same list. It is the selection on screen: with a
+	 * `canvas` object opened, the ids are of objects in it
+	 * (`ref.current.interaction.getStatus().openCanvasId` names it).
 	 */
 	onSelectionChange?: (selectedIds: string[]) => void;
 	/**
@@ -62,7 +64,8 @@ export type CanvasProps = {
 	 * Duplicate or a repeated Paste); not on container resize. Read-only:
 	 * persist or mirror it, but do not feed it back into `initialConfig.viewport`
 	 * or drive the view from it; the canvas owns the live camera and programmatic
-	 * moves go through `ref.current.viewport`.
+	 * moves go through `ref.current.viewport`. The camera of the file's own
+	 * document only; an opened `canvas` object's is not reported.
 	 */
 	onViewportChange?: (viewport: Camera) => void;
 	/**
@@ -255,7 +258,8 @@ export type CanvasProps = {
 	 * No chrome is drawn, not even the exit the preview entered from the
 	 * toolbar's toggle shows, and `togglePreview` is refused while it is set,
 	 * so only the host can end it. Live: turning it on mid-drag cancels the
-	 * drag and commits an open text edit; turning it off returns to editing,
+	 * drag, commits an open text edit and leaves an opened `canvas` object;
+	 * turning it off returns to editing,
 	 * without restoring a preview the user had toggled before. Not persisted (`onSidebarsChange`
 	 * does not report it).
 	 */

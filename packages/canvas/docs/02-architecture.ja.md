@@ -29,13 +29,14 @@ packages/canvas/src/
 │   ├── i18n/               # CanvasMessages・ロケール別の文言・ロケールと文言の Context
 │   └── hooks/              # canvas を知らない hook（useConstant / useLatestRef / useDevicePixelRatio）
 ├── controllers/            # 状態管理 + ビジネスロジック
-│   ├── Canvas.tsx          # 公開コンポーネント: 状態・保存と同期・読み込んだフォントと画像（props は CanvasProps.ts）
+│   ├── Canvas.tsx          # 公開コンポーネント: 状態・保存と同期・読み込んだフォントと画像と、それを映す画面（props は CanvasProps.ts）
 │   ├── CanvasScreen.tsx    # 1 つの文書の画面: 描画領域・その周りの UI・ポインタとキーボード
 │   ├── gestures/           # ジェスチャー認識 + ハンドラ + そのレジストリ（GestureHandlerRegistry / ObjectBehaviorRegistry）
 │   ├── behaviors/          # ObjectBehavior 実装（型ごとの移動・変形・回転）
 │   ├── commands/           # Command パターン（操作の種類ごとのサブフォルダ）+ CommandRegistry
 │   ├── reducer/            # canvasReducer + CanvasActions
-│   ├── hooks/              # useCanvasReducer / useSyncExternalDoc など
+│   ├── file/               # canvasFileReducer: ファイル自身の文書と、その上に開いた `canvas` オブジェクト（履歴は 1 本）
+│   ├── hooks/              # useCanvasFileReducer / useSyncExternalDoc など
 │   ├── registries/         # レジストリのバンドルの生成と配線（createCanvasRegistries など）
 │   ├── parts/              # 型がパーツについて宣言するもの。kinds/（中核のパーツの kind）+ utils/（範囲・削除）（MODULE.md 参照）
 │   ├── history/            # undo の履歴のエントリ: 作る・Doc として読む・キャンバスを別のエントリへ移す（MODULE.md 参照）
@@ -113,6 +114,7 @@ State を Props として受け取り SVG を描画するコンポーネント�
 - **behaviors/**: `ObjectBehaviorRegistry` に登録される `ObjectBehavior` 実装（契約は `gestures/registry/ObjectBehaviorTypes.ts` の `ObjectBehaviorEntry`）。型ごとの Controller は `primitives/` と `connector/` に置き、挙動が独自の型（例: text / connector）だけが持つ。それ以外は Controller を持たない。枠（Frame）で表せる型（例: rect / ellipse / group）は `base/FrameController.ts` の `createFrameBehavior` で、頂点ベースの型（例: polygon / polyline）は `base/PolyController.ts` の `createPolyBehavior` で作る（どれを使うかは `registries/applyObjectDefinition.ts` の `BUILTIN_OBJECT_DEFINITIONS` 参照）。変形の共通ロジックも `base/` にあり、グループの変形・回転を子孫すべてへ伝える `GroupChildrenTransform.ts` もここに置く。`gestures` / `commands` / `reducer` / `utils` からレジストリ経由で使われる。
 - **commands/**: ショートカット・メニュー・ツールバー共通の操作 → [コマンドシステム](./05-command-system.ja.md)。
 - **reducer/**: アクションを各ハンドラへ振り分ける → [状態更新フロー](./06-state-update-flow.ja.md)。
+- **file/**: ファイル自身の文書と、開いた `canvas` オブジェクトを持ち、どちらも `reducer/` に通す → [状態更新フロー](./06-state-update-flow.ja.md)の「ファイルの上に開いた canvas オブジェクト」。
 - **ui/**: 変形コントロールやメニューなど UI 制御ロジック。
 
 依存: `controllers → rendering → states / @jiscribe/doc`。制御層は描画層の**上**に乗るので、UI コントローラが描画層のコンポーネント（例: `PendingConnectorOverlay` → `ConnectorRenderer`、`ArrowHeadIconPreview` → `Arrow`）や registry Context（`RenderingRegistriesProvider` など）を import するのは、上位が下位の部品を組み立てる通常の合成であって例外ではない。

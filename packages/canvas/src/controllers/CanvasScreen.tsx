@@ -106,9 +106,7 @@ type CanvasScreenHostProps = Pick<
 	| "stencilLibrary"
 	| "initialConfig"
 > &
-	Required<
-		Pick<CanvasProps, "theme" | "locale" | "gestureHandling">
-	>;
+	Required<Pick<CanvasProps, "theme" | "locale" | "gestureHandling">>;
 
 type CanvasScreenProps = CanvasScreenHostProps & {
 	/** The state of the document on this screen, owned by `<Canvas>`. */

@@ -230,9 +230,9 @@ describe("canvasFileReducer: leaving", () => {
 			openFrame(createFile()),
 			onOpened(select("inner-1")),
 		);
-		expect(
-			reduceFile(selectedFile, onOpened(command("escapeCanvas"))),
-		).toBe(selectedFile);
+		expect(reduceFile(selectedFile, onOpened(command("escapeCanvas")))).toBe(
+			selectedFile,
+		);
 
 		const clearedFile = reduceFile(
 			selectedFile,

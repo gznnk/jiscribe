@@ -42,11 +42,27 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   surface. A thin outline marks the frame on screen and is left out of an
   export. The frame is picked, moved, resized freely, deleted, ordered, grouped
   and connected to like a shape, and offers no rotation knob, no flip and no
-  text; double-clicking it does nothing yet, and the property panel shows its
-  position and size only. Paste, Duplicate and an Alt-drag give the copied
+  text; the property panel shows its position and size only. Paste, Duplicate and an Alt-drag give the copied
   document fresh ids throughout; a pasted nested document is checked in full
   against the canvas's shape set and the paste refused if it fails. The fonts
   and images the nested document draws are loaded with the page's own.
+- **A `canvas` object is opened on a screen of its own and edited there
+  (`@jiscribe/canvas`).** A double-click, Enter or the new button in its
+  selection menu shows its document alone, whole and no larger than life; the
+  new item left of undo on the toolbar, or Escape once nothing is selected or
+  open, goes back. An edit made there is one edit of the file: one save, one
+  step of the one undo history, in which an undo that changed something else
+  goes back to show it. Objects are copied, cut and pasted between the two;
+  a `canvas` object is neither offered nor pasted inside one. The file's own
+  document stays mounted underneath, `inert`, so an export taken meanwhile is
+  still of the whole file. New commands `enterCanvas`, `leaveCanvas` and
+  `escapeCanvas`: a host listing `CanvasConfig.commands` names them to have
+  this, and without `enterCanvas` a canvas object stays display-only. New
+  toolbar item `leaveCanvas` (in `DEFAULT_TOOLBAR_HISTORY_SECTION`; put before
+  a host's sections holding none), and a floating button in its place while
+  `toolbar.show` is false. `interaction.getStatus()` gains `openCanvasId` and,
+  with `history` and `onSelectionChange`, answers for the document on screen;
+  `onViewportChange` and the other handles keep to the file's own.
 - **The document ops and the AI tools reach inside a `canvas` object
   (`@jiscribe/doc`, `@jiscribe/ai-tools`, `@jiscribe/doc-tools`).** An op
   naming ids works on the document holding them, in that document's

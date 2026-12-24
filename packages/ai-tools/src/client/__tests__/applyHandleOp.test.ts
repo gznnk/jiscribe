@@ -758,6 +758,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 			createFakeHandleControl({
 				getInteractionStatus: () => ({
 					drag: "move",
+					openCanvasId: null,
 					isInertialScrolling: false,
 					editingTextId: "rect-1",
 					drawingShapeType: null,
@@ -782,6 +783,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 			createFakeHandleControl({
 				getInteractionStatus: () => ({
 					drag: null,
+					openCanvasId: null,
 					isInertialScrolling: false,
 					editingTextId: "rect-1",
 					drawingShapeType: null,
@@ -803,6 +805,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 			createFakeHandleControl({
 				getInteractionStatus: () => ({
 					drag: "move",
+					openCanvasId: null,
 					isInertialScrolling: false,
 					editingTextId: null,
 					drawingShapeType: null,
@@ -825,6 +828,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 			createFakeHandleControl({
 				getInteractionStatus: () => ({
 					drag: null,
+					openCanvasId: null,
 					isInertialScrolling: false,
 					editingTextId: null,
 					drawingShapeType: "polygon",
@@ -850,6 +854,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 			createFakeHandleControl({
 				getInteractionStatus: () => ({
 					drag: null,
+					openCanvasId: null,
 					isInertialScrolling: false,
 					editingTextId: null,
 					drawingShapeType: "polygon",
@@ -872,6 +877,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 			createFakeHandleControl({
 				getInteractionStatus: () => ({
 					drag: null,
+					openCanvasId: null,
 					isInertialScrolling: true,
 					editingTextId: null,
 					drawingShapeType: null,
@@ -894,6 +900,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 			createFakeHandleControl({
 				getInteractionStatus: () => ({
 					drag: null,
+					openCanvasId: null,
 					isInertialScrolling: false,
 					editingTextId: null,
 					drawingShapeType: null,
