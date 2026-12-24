@@ -523,6 +523,7 @@ export const routeEdgesCountingWork = (
 			),
 			obstacles,
 			origins,
+			prepared,
 		);
 		for (const { points } of drawnPaths) {
 			router.drawPath(points);

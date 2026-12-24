@@ -20,6 +20,10 @@ import {
  * joins neighbouring nodes along a line. Nodes are numbered row by row, left to right.
  */
 export type RouteGraph = {
+	/** The lines it reaches over: the nodes past them are left out, and the links to those. */
+	span: GridSpan;
+	/** How many nodes it would have, did it reach over every line. */
+	fullNodeCount: number;
 	/** Each node's column among the lines' xs. */
 	nodeXi: Int32Array;
 	/** Each node's row among the lines' ys. */
@@ -176,11 +180,14 @@ export const findLinkCovering = (
  *   weighs the band a margin around it
  * @param origins - The points of interest as line indices, x then y for each, every
  *   one a node whatever crosses it
+ * @param span - The lines to build it for (see RouteGraph.span): what a node or a link
+ *   within them is does not depend on how far they go
  */
 export const buildRouteGraph = (
 	lines: RouteLines,
 	obstacles: readonly BoundingBox[],
 	origins: Int32Array,
+	span: GridSpan,
 ): RouteGraph => {
 	const { xs, ys } = lines;
 	const nx = xs.length;
@@ -195,14 +202,14 @@ export const buildRouteGraph = (
 	}));
 	const bands: GridSpan[] = [];
 	for (const box of boxes) {
-		const span = toGridSpan(lines, box);
-		for (let yi = span.top; yi <= span.bottom; yi += 1) {
-			for (let xi = span.left; xi < span.right; xi += 1) {
+		const boxSpan = toGridSpan(lines, box);
+		for (let yi = boxSpan.top; yi <= boxSpan.bottom; yi += 1) {
+			for (let xi = boxSpan.left; xi < boxSpan.right; xi += 1) {
 				stepsH[yi * (nx - 1) + xi] = BLOCKED;
 			}
 		}
-		for (let xi = span.left; xi <= span.right; xi += 1) {
-			for (let yi = span.top; yi < span.bottom; yi += 1) {
+		for (let xi = boxSpan.left; xi <= boxSpan.right; xi += 1) {
+			for (let yi = boxSpan.top; yi < boxSpan.bottom; yi += 1) {
 				stepsV[xi * (ny - 1) + yi] = BLOCKED;
 			}
 		}
@@ -247,6 +254,7 @@ export const buildRouteGraph = (
 	const isCovered = (flags: number): boolean =>
 		(flags & (COVERED_FORWARD | COVERED_BACKWARD)) !== 0;
 
+	let fullNodeCount = 0;
 	const nodeXis: number[] = [];
 	const nodeYis: number[] = [];
 	const rowStart = new Int32Array(ny + 1);
@@ -260,7 +268,16 @@ export const buildRouteGraph = (
 			const onV =
 				(yi > 0 && isCovered(stepsV[xi * (ny - 1) + yi - 1])) ||
 				(yi < ny - 1 && isCovered(stepsV[xi * (ny - 1) + yi]));
-			if (isOrigin[yi * nx + xi] === 1 || (onH && onV)) {
+			if (isOrigin[yi * nx + xi] !== 1 && !(onH && onV)) {
+				continue;
+			}
+			fullNodeCount += 1;
+			if (
+				xi >= span.left &&
+				xi <= span.right &&
+				yi >= span.top &&
+				yi <= span.bottom
+			) {
 				nodeXis.push(xi);
 				nodeYis.push(yi);
 				columnCounts[xi] += 1;
@@ -378,14 +395,14 @@ export const buildRouteGraph = (
 		((fromBorderSides + toBorderSides) * ROUTE_COSTS.borderCrossing) / 2;
 
 	const borders = lines.borders;
-	for (let yi = 0; yi < ny; yi += 1) {
+	for (let yi = span.top; yi <= span.bottom; yi += 1) {
 		const weighPoint = sweepBands(bandsByRow[yi], true, borders?.nearH);
 		let lastNode = -1;
 		let cost = 0;
 		// The weight at the current point, NaN until a covered step needs it.
 		let weight = Number.NaN;
 		let node = rowStart[yi];
-		for (let xi = 0; xi < nx; xi += 1) {
+		for (let xi = span.left; xi <= span.right; xi += 1) {
 			if (node < rowStart[yi + 1] && nodeXi[node] === xi) {
 				if (lastNode >= 0) {
 					link(lastNode, node, 1, cost);
@@ -394,7 +411,7 @@ export const buildRouteGraph = (
 				cost = 0;
 				node += 1;
 			}
-			if (xi < nx - 1 && isCovered(stepsH[yi * (nx - 1) + xi])) {
+			if (xi < span.right && isCovered(stepsH[yi * (nx - 1) + xi])) {
 				if (Number.isNaN(weight)) {
 					weight = weighPoint(xi, yi);
 				}
@@ -414,13 +431,13 @@ export const buildRouteGraph = (
 			}
 		}
 	}
-	for (let xi = 0; xi < nx; xi += 1) {
+	for (let xi = span.left; xi <= span.right; xi += 1) {
 		const weighPoint = sweepBands(bandsByColumn[xi], false, borders?.nearV);
 		let lastNode = -1;
 		let cost = 0;
 		let weight = Number.NaN;
 		let index = columnStart[xi];
-		for (let yi = 0; yi < ny; yi += 1) {
+		for (let yi = span.top; yi <= span.bottom; yi += 1) {
 			if (index < columnStart[xi + 1] && nodeYi[columnNodes[index]] === yi) {
 				const node = columnNodes[index];
 				if (lastNode >= 0) {
@@ -430,7 +447,7 @@ export const buildRouteGraph = (
 				cost = 0;
 				index += 1;
 			}
-			if (yi < ny - 1 && isCovered(stepsV[xi * (ny - 1) + yi])) {
+			if (yi < span.bottom && isCovered(stepsV[xi * (ny - 1) + yi])) {
 				if (Number.isNaN(weight)) {
 					weight = weighPoint(xi, yi);
 				}
@@ -451,6 +468,8 @@ export const buildRouteGraph = (
 		}
 	}
 	return {
+		span,
+		fullNodeCount,
 		nodeXi,
 		nodeYi,
 		rowStart,

@@ -157,7 +157,10 @@ export const stepIndex = (
 	}
 };
 
-/** A box placed on the lines: the indices of its four edges among them. */
+/**
+ * A box placed on the lines: the indices of its four edges among them, or of the
+ * outermost lines within it.
+ */
 export type GridSpan = {
 	left: number;
 	right: number;
@@ -195,6 +198,26 @@ const findLineAtOrAfter = (lines: Float64Array, value: number): number => {
 		}
 	}
 	return low;
+};
+
+/**
+ * The lines a box reaches over, as the indices of the outermost ones within it, its edges
+ * included; `right` lies below `left`, or `bottom` below `top`, where there is none.
+ */
+export const toLinesWithin = (
+	{ xs, ys }: Pick<RouteLines, "xs" | "ys">,
+	box: BoundingBox,
+): GridSpan => {
+	const findLastWithin = (lines: Float64Array, value: number): number => {
+		const index = findLineAtOrAfter(lines, value);
+		return lines[index] === value ? index : index - 1;
+	};
+	return {
+		left: findLineAtOrAfter(xs, box.left),
+		right: findLastWithin(xs, box.right),
+		top: findLineAtOrAfter(ys, box.top),
+		bottom: findLastWithin(ys, box.bottom),
+	};
 };
 
 /**

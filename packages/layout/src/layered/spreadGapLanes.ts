@@ -102,6 +102,10 @@ const countPairCrossings = (upper: GapRun, lower: GapRun): number => {
 	return crossings;
 };
 
+/** Whether the route comes to the run straight from a tied end, or goes on to one. */
+const isOfTiedEnd = ({ isFromTied, isToTied }: GapRun): boolean =>
+	isFromTied || isToTied;
+
 /**
  * Whether the two routes would lie on one line between their lanes when `upper` takes
  * the one nearer the smaller rank coordinate: `upper` goes on past the gap at about the
@@ -139,13 +143,19 @@ const orderRuns = (runs: readonly GapRun[]): GapRun[] => {
 			countPairCrossings(left, right) - countPairCrossings(right, left) ||
 			left.from - right.from,
 	);
-	const requiredEdges = ordered.flatMap((upper, upperIndex) =>
-		ordered.flatMap((lower, lowerIndex): [number, number][] =>
-			upper !== lower && overlapsAbove(lower, upper)
-				? [[upperIndex, lowerIndex]]
-				: [],
-		),
-	);
+	const requiredEdges: [number, number][] = [];
+	ordered.forEach((upper, upperIndex) => {
+		ordered.forEach((lower, lowerIndex) => {
+			// Asked of a run of a tied end alone: a gap may hold thousands of others.
+			if (
+				(isOfTiedEnd(upper) || isOfTiedEnd(lower)) &&
+				upper !== lower &&
+				overlapsAbove(lower, upper)
+			) {
+				requiredEdges.push([upperIndex, lowerIndex]);
+			}
+		});
+	});
 	return requiredEdges.length === 0
 		? ordered
 		: orderTopologically(ordered.length, requiredEdges).map(

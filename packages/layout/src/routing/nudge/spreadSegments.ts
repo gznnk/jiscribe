@@ -9,6 +9,7 @@ import {
 	type NudgePass,
 	type RouteSegment,
 	WALL_CLEARANCE,
+	WIDEST_PAIR_GAP,
 	acrossOf,
 	calcSegmentSpan,
 	isAlongside,
@@ -30,12 +31,6 @@ import {
 	type SeparationVariable,
 	solveSeparation,
 } from "../../shared/solveSeparation";
-
-/**
- * How far apart in px two segments may stand for the pair scan to look at them: the
- * widest gap either a lane or an end pair keeps.
- */
-const PAIR_SCAN_SPACING = Math.max(GAP_LANE_SPACING, EDGE_END_SPACING);
 
 /**
  * How many times the decided order is made again for facing pairs found standing
@@ -276,7 +271,7 @@ const listSegmentPairs = (
 		for (
 			let second = first + 1;
 			second < segments.length &&
-			segments[second].position - segments[first].position < PAIR_SCAN_SPACING;
+			segments[second].position - segments[first].position < WIDEST_PAIR_GAP;
 			second += 1
 		) {
 			const a = segments[first];
@@ -379,89 +374,77 @@ const listSegmentPairs = (
 	}
 };
 
+/** The group being spread, and where the segments around it stand. */
+type SegmentGroup = {
+	segments: readonly RouteSegment[];
+	/**
+	 * The movable segments that may move here, by index; every other one the pairs name
+	 * stands at its entry in `positions`.
+	 */
+	members: ReadonlySet<number>;
+	positions: readonly number[];
+};
+
 /**
- * Whole-px positions for a group's members, the pairs set in the order of `sequence`
- * (every pair's segment earlier in it on the low side), the conflicting ones at
- * least `spacing` apart, and the end pairs at least their own gap or `endCap`,
- * whichever is less. A member may stay where it stands or move to any whole px of
- * its channel. Going back from the last place, each takes the greatest position its
- * pairs with the places after it leave; then going on from the first, each takes the
- * one nearest the solver's that its pairs with the places before it leave, below its
- * greatest, which such a position always is. A place left no greatest is where the
- * group does not fit: following from it the pairs that held each place down, the
- * first conflict met is the one in the way, or an end pair whose group before this one
- * took less room for it than `endCap` asks for. There always is one, and a conflict at
- * the narrowest cap, as the pairs but conflicts then all leave every segment room to
- * stand where it stands. A member that keeps its position keeps its coordinate exactly.
- *
- * @param sequence - Every segment the pairs name, as indices into `segments`
- * @param endCap - Caps the least separation of an end pair: a conflicting one keeps
- *   at least the lesser of this and its end gap, an order one the lesser of this and
- *   its own gap
- * @param members - The movable segments that may move here; every other one the
- *   pairs name stands at its entry in `positions`
- * @returns The new position of each member that moves, by its index; for a group
- *   that does not fit, the pair in the way, a conflict where `endCap` is
- *   LEAST_LANE_SPACING; undefined when `sequence` reverses a pair that must keep its own
- *   order
- * @throws Error for a group that does not fit with no such pair in the way, which the
- *   pairs it is given never make
+ * A group's segments in one order, the first place on the low side, its pairs as gaps
+ * between two places, and how far up each place may stand (see calcGreatest).
  */
-const arrangeGroup = (
-	segments: readonly RouteSegment[],
-	pairs: readonly SegmentPair[],
-	sequence: readonly number[],
+type OrderedGroup = {
+	/** The segment at each place, by index: every one the pairs name. */
+	sequence: readonly number[];
+	/** The lower place of each pair. */
+	lefts: Int32Array;
+	/** The higher place of each pair. */
+	rights: Int32Array;
+	/** What each pair keeps between its two places; see calcPairGap. */
+	gaps: Float64Array;
+	/** The pairs by their lower place, each place's in the pairs' own order. */
+	outs: Int32Array;
+	/** Where each place's pairs start in `outs`, and past the last place its length. */
+	outStarts: Int32Array;
+	/** The greatest position each place after `stuckPlace` may take. */
+	greatest: Float64Array;
+	/**
+	 * The pair that holds each place from `stuckPlace` on below its own greatest, -1 for
+	 * none.
+	 */
+	heldBy: Int32Array;
+	/** The last place its pairs leave no position; -1 when the group fits. */
+	stuckPlace: number;
+};
+
+/**
+ * What a pair keeps between its two segments.
+ *
+ * @param spacing - What the conflicts keep, the end pairs aside
+ * @param endCap - Caps what an end pair keeps: a conflicting one the lesser of this and
+ *   its end gap, an order one the lesser of this and its own gap
+ */
+const calcPairGap = (
+	{ kind, gap, endGap }: SegmentPair,
 	spacing: number,
 	endCap: number,
-	members: ReadonlySet<number>,
-	positions: readonly number[],
-): Map<number, number> | SegmentPair | undefined => {
-	// Tried once per conflict that does not fit, on groups of thousands of pairs: the
-	// pass that looks for such a conflict reads plain number arrays, and the objects
-	// the solver takes are made only for an order that fits.
-	const placeOf = new Int32Array(segments.length);
-	sequence.forEach((node, index) => {
-		placeOf[node] = index;
-	});
-	const count = sequence.length;
-	const lefts = new Int32Array(pairs.length);
-	const rights = new Int32Array(pairs.length);
-	const gaps = new Float64Array(pairs.length);
-	// How many constraints have each place on their low side, then where each
-	// place's run of them starts in `outs`, the constraints' own order kept.
-	const outStarts = new Int32Array(count + 1);
-	for (let index = 0; index < pairs.length; index += 1) {
-		const pair = pairs[index];
-		const { kind, gap, endGap } = pair;
-		const firstPlace = placeOf[pair.first];
-		const secondPlace = placeOf[pair.second];
-		if (kind !== "conflict" && firstPlace > secondPlace) {
-			return undefined;
-		}
-		const left = Math.min(firstPlace, secondPlace);
-		lefts[index] = left;
-		rights[index] = Math.max(firstPlace, secondPlace);
-		if (kind === "conflict") {
-			gaps[index] = endGap === undefined ? spacing : Math.min(endGap, endCap);
-		} else {
-			gaps[index] = endGap === undefined ? gap : Math.min(gap, endCap);
-		}
-		outStarts[left + 1] += 1;
+): number => {
+	if (endGap === undefined) {
+		return kind === "conflict" ? spacing : gap;
 	}
-	for (let place = 0; place < count; place += 1) {
-		outStarts[place + 1] += outStarts[place];
-	}
-	const outs = new Int32Array(pairs.length);
-	const outFills = outStarts.slice(0, count);
-	for (let index = 0; index < pairs.length; index += 1) {
-		outs[outFills[lefts[index]]] = index;
-		outFills[lefts[index]] += 1;
-	}
+	return Math.min(kind === "conflict" ? endGap : gap, endCap);
+};
 
-	const greatest = new Float64Array(count);
-	/** The constraint that held each place below its own greatest, -1 when none did. */
-	const heldBy = new Int32Array(count).fill(-1);
-	for (let place = count - 1; place >= 0; place -= 1) {
+/**
+ * Work out how far up each place may stand, from place `from` down: a member where it
+ * stands or on any whole px of its channel, at the greatest its pairs with the places after
+ * it leave. It ends at the first place left none, where the group does not fit.
+ *
+ * @param from - Every place after it has been worked out before
+ */
+const calcGreatest = (
+	{ segments, members, positions }: SegmentGroup,
+	ordered: OrderedGroup,
+	from: number,
+): void => {
+	const { sequence, rights, gaps, outs, outStarts, greatest, heldBy } = ordered;
+	for (let place = from; place >= 0; place -= 1) {
 		let most = Infinity;
 		let holder = -1;
 		for (let at = outStarts[place]; at < outStarts[place + 1]; at += 1) {
@@ -490,26 +473,145 @@ const arrangeGroup = (
 			}
 		}
 		if (best === -Infinity) {
-			for (let index = holder; index !== -1; index = heldBy[rights[index]]) {
-				const pair = pairs[index];
-				if (
-					pair.kind === "conflict" ||
-					(pair.endGap !== undefined && endCap > LEAST_LANE_SPACING)
-				) {
-					return pair;
-				}
-			}
-			throw new Error(
-				"nudgeRoutes: a group that does not fit has no pair in the way",
-			);
+			heldBy[place] = holder;
+			ordered.stuckPlace = place;
+			return;
 		}
 		greatest[place] = best;
 		heldBy[place] = best < high ? holder : -1;
 	}
+	ordered.stuckPlace = -1;
+};
 
+/**
+ * Set a group in the order of `sequence` (every pair's segment earlier in it on the low
+ * side) and work out how far up each place may stand.
+ *
+ * @param sequence - Every segment the pairs name, by index
+ * @param spacing - See calcPairGap
+ * @param endCap - See calcPairGap
+ * @returns Undefined when `sequence` reverses a pair that must keep its own order
+ */
+const setInOrder = (
+	group: SegmentGroup,
+	pairs: readonly SegmentPair[],
+	sequence: readonly number[],
+	spacing: number,
+	endCap: number,
+): OrderedGroup | undefined => {
+	// Made once per order and spacing tried, on groups of thousands of pairs: plain
+	// number arrays, the objects the solver takes being made for the one order taken.
+	const placeOf = new Int32Array(group.segments.length);
+	sequence.forEach((node, index) => {
+		placeOf[node] = index;
+	});
+	const count = sequence.length;
+	const lefts = new Int32Array(pairs.length);
+	const rights = new Int32Array(pairs.length);
+	const gaps = new Float64Array(pairs.length);
+	const outStarts = new Int32Array(count + 1);
+	for (let index = 0; index < pairs.length; index += 1) {
+		const pair = pairs[index];
+		const firstPlace = placeOf[pair.first];
+		const secondPlace = placeOf[pair.second];
+		if (pair.kind !== "conflict" && firstPlace > secondPlace) {
+			return undefined;
+		}
+		lefts[index] = Math.min(firstPlace, secondPlace);
+		rights[index] = Math.max(firstPlace, secondPlace);
+		gaps[index] = calcPairGap(pair, spacing, endCap);
+		outStarts[lefts[index] + 1] += 1;
+	}
+	for (let place = 0; place < count; place += 1) {
+		outStarts[place + 1] += outStarts[place];
+	}
+	const outs = new Int32Array(pairs.length);
+	const outFills = outStarts.slice(0, count);
+	for (let index = 0; index < pairs.length; index += 1) {
+		outs[outFills[lefts[index]]] = index;
+		outFills[lefts[index]] += 1;
+	}
+	const ordered: OrderedGroup = {
+		sequence,
+		lefts,
+		rights,
+		gaps,
+		outs,
+		outStarts,
+		greatest: new Float64Array(count),
+		heldBy: new Int32Array(count),
+		stuckPlace: -1,
+	};
+	calcGreatest(group, ordered, count - 1);
+	return ordered;
+};
+
+/** Whether the group fits the order, given as setInOrder returns it. */
+const isFitting = (ordered: OrderedGroup | undefined): boolean =>
+	ordered?.stuckPlace === -1;
+
+/**
+ * Have the pair at `index` keep `gap` from here on, and work out the places that hang on it
+ * again: those from its lower one down.
+ */
+const changePairGap = (
+	group: SegmentGroup,
+	ordered: OrderedGroup,
+	index: number,
+	gap: number,
+): void => {
+	if (gap === ordered.gaps[index]) {
+		return;
+	}
+	ordered.gaps[index] = gap;
+	// Below the place left no position, nothing has been worked out yet.
+	if (ordered.lefts[index] >= ordered.stuckPlace) {
+		calcGreatest(group, ordered, ordered.lefts[index]);
+	}
+};
+
+/**
+ * The conflict that keeps a group from fitting its order: the first one met following, from
+ * the place left no position, the pairs that held each place down. There always is one with
+ * the end pairs at their narrowest cap, as the pairs but conflicts then all leave every
+ * segment room to stand where it stands.
+ *
+ * @returns The conflict's index into `pairs`
+ * @throws Error for a group with no such conflict, which the pairs it is given never make
+ */
+const findConflictInTheWay = (
+	pairs: readonly SegmentPair[],
+	{ rights, heldBy, stuckPlace }: OrderedGroup,
+): number => {
+	for (
+		let index = heldBy[stuckPlace];
+		index !== -1;
+		index = heldBy[rights[index]]
+	) {
+		if (pairs[index].kind === "conflict") {
+			return index;
+		}
+	}
+	throw new Error(
+		"nudgeRoutes: a group that does not fit has no conflict in the way",
+	);
+};
+
+/**
+ * Whole-px positions for the members of a group that fits its order. Going on from the
+ * first place, each takes the position nearest the solver's that its pairs with the places
+ * before it leave, below its greatest, which such a position always is. A member that keeps
+ * its position keeps its coordinate exactly.
+ *
+ * @returns The new position of each member that moves, by its index
+ */
+const placeMembers = (
+	{ segments, members, positions }: SegmentGroup,
+	{ sequence, lefts, rights, gaps, greatest }: OrderedGroup,
+): Map<number, number> => {
 	const constraints: SeparationConstraint[] = [];
 	const ins: number[][] = sequence.map(() => []);
-	for (let index = 0; index < pairs.length; index += 1) {
+	for (let index = 0; index < gaps.length; index += 1) {
 		constraints.push({
 			left: lefts[index],
 			right: rights[index],
@@ -607,7 +709,7 @@ const partsEveryStub = (
  * New positions for one group's members. The conflicts that keep the group from
  * fitting even at LEAST_LANE_SPACING, end pairs at it too, in the decided order or
  * the current one, are found one at a time where the current order fails (see
- * arrangeGroup). One with a fixed segment is turned the other way round, once: the
+ * findConflictInTheWay). One with a fixed segment is turned the other way round, once: the
  * other segment then passes the fixed one on the side it has the room on. One already
  * turned and any without a fixed segment is kept as it stands instead (see
  * toOrderPair), so it holds back no other.
@@ -621,71 +723,53 @@ const partsEveryStub = (
  * takes the widest end cap from the spacing's share of EDGE_END_SPACING down to
  * LEAST_LANE_SPACING that fits, and only a group that fits with none goes on to a
  * narrower spacing. Empty when nothing moves.
- *
- * @param members - See arrangeGroup
- * @param positions - See arrangeGroup
  */
 const spreadGroup = (
-	segments: readonly RouteSegment[],
+	group: SegmentGroup,
 	groupPairs: readonly SegmentPair[],
-	members: ReadonlySet<number>,
-	positions: readonly number[],
 ): Map<number, number> => {
-	const nodes = [
-		...new Set(groupPairs.flatMap(({ first, second }) => [first, second])),
+	const { segments } = group;
+	const pairs = [...groupPairs];
+	/** The current order, which reverses no pair. */
+	const currentOrder = [
+		...new Set(pairs.flatMap(({ first, second }) => [first, second])),
 	].sort((a, b) => a - b);
-	const localIndex = new Map(nodes.map((node, index) => [node, index]));
-	let pairs = groupPairs;
-	/** The nodes in their current order, but for the swapped pairs `isTurned` picks. */
-	const orderNodes = (isTurned: (pair: SegmentPair) => boolean): number[] =>
-		orderTopologically(
-			nodes.length,
-			pairs.map((pair) => {
-				const edge = [
-					localIndex.get(pair.first) as number,
-					localIndex.get(pair.second) as number,
-				] as const;
-				return pair.isSwapped && isTurned(pair)
-					? ([edge[1], edge[0]] as const)
-					: edge;
-			}),
-		).map((index) => nodes[index]);
-	/** The decided order and then the current one, which alone stands for both when they agree. */
-	const listOrders = (): number[][] => {
-		const decided = orderNodes(() => true);
-		return decided.every((node, index) => node === nodes[index])
-			? [nodes]
-			: [decided, nodes];
+	const placeInCurrent = new Map(
+		currentOrder.map((node, place) => [node, place]),
+	);
+	/** The pair as orderTopologically takes it, its second segment first when turned. */
+	const toOrderEdge = (
+		{ first, second }: SegmentPair,
+		isTurned: boolean,
+	): [number, number] => {
+		const firstPlace = placeInCurrent.get(first) as number;
+		const secondPlace = placeInCurrent.get(second) as number;
+		return isTurned ? [secondPlace, firstPlace] : [firstPlace, secondPlace];
 	};
-	let orders = listOrders();
-	const arrangeInOrder = (
-		order: readonly number[],
-		spacing: number,
-		endCap: number,
-	) =>
-		arrangeGroup(segments, pairs, order, spacing, endCap, members, positions);
-	/** The arrangement in the first of `orders` that fits, or the pair in the way in the last. */
-	const arrange = (
-		spacing: number,
-		endCap: number,
-	): Map<number, number> | SegmentPair => {
-		let arrangement: ReturnType<typeof arrangeInOrder>;
-		for (const order of orders) {
-			arrangement = arrangeInOrder(order, spacing, endCap);
-			if (arrangement instanceof Map) {
-				break;
-			}
-		}
-		// The current order reverses no pair, so it fits or names the one in the way.
-		return arrangement as Map<number, number> | SegmentPair;
+	const orderNodes = (edges: readonly [number, number][]): number[] =>
+		orderTopologically(currentOrder.length, edges).map(
+			(place) => currentOrder[place],
+		);
+	const decidedEdges = pairs.map((pair) => toOrderEdge(pair, pair.isSwapped));
+	/** The decided order, or the current one itself when the two agree. */
+	const listDecidedOrder = (): readonly number[] => {
+		const decided = orderNodes(decidedEdges);
+		return decided.every((node, place) => node === currentOrder[place])
+			? currentOrder
+			: decided;
 	};
+	const setAtLeast = (order: readonly number[]): OrderedGroup | undefined =>
+		setInOrder(group, pairs, order, LEAST_LANE_SPACING, LEAST_LANE_SPACING);
+
+	const inCurrentOrder = setAtLeast(currentOrder) as OrderedGroup;
+	let decidedOrder = listDecidedOrder();
+	const setInDecidedOrder = (): OrderedGroup | undefined =>
+		decidedOrder === currentOrder ? inCurrentOrder : setAtLeast(decidedOrder);
+	let inDecidedOrder = setInDecidedOrder();
 	const turned = new Set<SegmentPair>();
-	for (
-		let atLeastSpacing = arrange(LEAST_LANE_SPACING, LEAST_LANE_SPACING);
-		!(atLeastSpacing instanceof Map);
-		atLeastSpacing = arrange(LEAST_LANE_SPACING, LEAST_LANE_SPACING)
-	) {
-		const blocking = atLeastSpacing;
+	while (!isFitting(inDecidedOrder) && !isFitting(inCurrentOrder)) {
+		const index = findConflictInTheWay(pairs, inCurrentOrder);
+		const blocking = pairs[index];
 		const isTurnable =
 			!turned.has(blocking) &&
 			(segments[blocking.first].isFixed || segments[blocking.second].isFixed);
@@ -693,29 +777,59 @@ const spreadGroup = (
 			? { ...blocking, isSwapped: !blocking.isSwapped, partsStubs: false }
 			: toOrderPair(segments, blocking);
 		turned.add(replacing);
-		pairs = pairs.map((pair) => (pair === blocking ? replacing : pair));
-		// The orders follow from which pairs are swapped alone.
+		pairs[index] = replacing;
+		const gap = calcPairGap(replacing, LEAST_LANE_SPACING, LEAST_LANE_SPACING);
+		changePairGap(group, inCurrentOrder, index, gap);
+		// The decided order follows from which pairs are swapped alone.
 		if (isTurnable || blocking.isSwapped) {
-			orders = listOrders();
+			decidedEdges[index] = toOrderEdge(replacing, replacing.isSwapped);
+			decidedOrder = listDecidedOrder();
+			inDecidedOrder = setInDecidedOrder();
+		} else if (inDecidedOrder !== undefined) {
+			const { sequence, lefts } = inDecidedOrder;
+			if (sequence[lefts[index]] === replacing.first) {
+				changePairGap(group, inDecidedOrder, index, gap);
+			} else {
+				// It turned the pair, which is no conflict any more and must keep its order.
+				inDecidedOrder = undefined;
+			}
 		}
 	}
 	if (!pairs.some(({ kind }) => kind === "conflict")) {
 		return new Map();
 	}
+	let orders =
+		decidedOrder === currentOrder
+			? [currentOrder]
+			: [decidedOrder, currentOrder];
 	if (pairs.some(({ isSwapped, partsStubs }) => isSwapped && partsStubs)) {
 		const partingOrders = [
-			orders[0],
-			orderNodes(({ partsStubs }) => partsStubs),
+			decidedOrder,
+			orderNodes(
+				pairs.map((pair) =>
+					toOrderEdge(pair, pair.isSwapped && pair.partsStubs),
+				),
+			),
 		].filter(
-			(order) =>
-				partsEveryStub(pairs, order) &&
-				arrangeInOrder(order, LEAST_LANE_SPACING, LEAST_LANE_SPACING) instanceof
-					Map,
+			(order) => partsEveryStub(pairs, order) && isFitting(setAtLeast(order)),
 		);
 		if (partingOrders.length > 0) {
 			orders = partingOrders;
 		}
 	}
+	/** The group in the first of `orders` it fits; undefined when it fits none. */
+	const arrange = (
+		spacing: number,
+		endCap: number,
+	): OrderedGroup | undefined => {
+		for (const order of orders) {
+			const ordered = setInOrder(group, pairs, order, spacing, endCap);
+			if (isFitting(ordered)) {
+				return ordered;
+			}
+		}
+		return undefined;
+	};
 	const hasEndPairs = pairs.some(({ endGap }) => endGap !== undefined);
 	for (
 		let spacing = GAP_LANE_SPACING;
@@ -723,11 +837,11 @@ const spreadGroup = (
 		spacing -= 1
 	) {
 		const atLeastEndCap = arrange(spacing, LEAST_LANE_SPACING);
-		if (!(atLeastEndCap instanceof Map)) {
+		if (atLeastEndCap === undefined) {
 			continue;
 		}
 		if (!hasEndPairs) {
-			return atLeastEndCap;
+			return placeMembers(group, atLeastEndCap);
 		}
 		for (
 			let endCap = Math.round((spacing * EDGE_END_SPACING) / GAP_LANE_SPACING);
@@ -735,11 +849,11 @@ const spreadGroup = (
 			endCap -= 1
 		) {
 			const arrangement = arrange(spacing, endCap);
-			if (arrangement instanceof Map) {
-				return arrangement;
+			if (arrangement !== undefined) {
+				return placeMembers(group, arrangement);
 			}
 		}
-		return atLeastEndCap;
+		return placeMembers(group, atLeastEndCap);
 	}
 	return new Map();
 };
@@ -814,10 +928,8 @@ export const nudgeAlong = (
 			continue;
 		}
 		for (const [node, position] of spreadGroup(
-			segments,
+			{ segments, members, positions },
 			groupPairs,
-			members,
-			positions,
 		)) {
 			positions[node] = position;
 			moves.set(node, position);

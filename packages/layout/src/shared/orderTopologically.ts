@@ -6,11 +6,21 @@ export const orderTopologically = (
 	count: number,
 	edges: readonly (readonly [number, number])[],
 ): number[] => {
-	const successors: number[][] = Array.from({ length: count }, () => []);
-	const inDegrees = new Array<number>(count).fill(0);
-	for (const [from, to] of edges) {
-		successors[from].push(to);
-		inDegrees[to] += 1;
+	// Each node's successors, from `successorStarts` of it up to that of the next.
+	const successorStarts = new Int32Array(count + 1);
+	const inDegrees = new Int32Array(count);
+	for (const edge of edges) {
+		successorStarts[edge[0] + 1] += 1;
+		inDegrees[edge[1]] += 1;
+	}
+	for (let node = 0; node < count; node += 1) {
+		successorStarts[node + 1] += successorStarts[node];
+	}
+	const successors = new Int32Array(edges.length);
+	const successorFills = successorStarts.slice(0, count);
+	for (const edge of edges) {
+		successors[successorFills[edge[0]]] = edge[1];
+		successorFills[edge[0]] += 1;
 	}
 	// Kept descending, so the earliest ready node is popped from the end.
 	const ready: number[] = [];
@@ -48,7 +58,12 @@ export const orderTopologically = (
 		}
 		isPlaced[index] = true;
 		sequence.push(index);
-		for (const successor of successors[index]) {
+		for (
+			let at = successorStarts[index];
+			at < successorStarts[index + 1];
+			at += 1
+		) {
+			const successor = successors[at];
 			inDegrees[successor] -= 1;
 			if (inDegrees[successor] === 0 && !isPlaced[successor]) {
 				makeReady(successor);

@@ -117,6 +117,7 @@ const prepareScene = (
 				),
 				obstacles,
 				origins,
+				[...prepared.values()],
 			),
 	};
 };

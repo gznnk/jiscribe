@@ -7,7 +7,7 @@ import {
 	isSameCoordinate,
 	signOf,
 } from "../../shared/coordinate";
-import { GAP_LANE_SPACING } from "../../shared/edgeSpacing";
+import { EDGE_END_SPACING, GAP_LANE_SPACING } from "../../shared/edgeSpacing";
 import type { LayoutArrowhead } from "../../shared/types";
 
 /**
@@ -15,6 +15,12 @@ import type { LayoutArrowhead } from "../../shared/types";
  * conflict that keeps its group from fitting even at this is kept as it stands.
  */
 export const LEAST_LANE_SPACING = 2;
+
+/**
+ * The widest gap in px any two parallel segments keep, as lanes or as ends sharing a
+ * side: two standing this far apart have nothing to do with each other.
+ */
+export const WIDEST_PAIR_GAP = Math.max(GAP_LANE_SPACING, EDGE_END_SPACING);
 
 /**
  * The gap in px two parallel segments of one route joined by a single segment keep at

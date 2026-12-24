@@ -8,8 +8,10 @@ import {
 	type RouteToNudge,
 	type SegmentOnPath,
 	type SegmentWalk,
+	WIDEST_PAIR_GAP,
 	acrossOf,
 	alongOf,
+	calcOverlap,
 	calcSegmentSpan,
 	isAlongside,
 	isZeroLength,
@@ -32,11 +34,54 @@ const toStretch = (segment: SegmentOnPath, isVertical: boolean): Stretch => ({
 	sideKeys: listStubEnds(segment).map(({ sideKey }) => sideKey),
 });
 
+/** One route's segments running along one axis, and the box they all lie in, as `Stretch` has it. */
+type RouteStretches = {
+	stretches: readonly Stretch[];
+	/** The least and the greatest `position` among them: Infinity and -Infinity for none. */
+	lowest: number;
+	highest: number;
+	/** The least `from` among them; Infinity for none. */
+	from: number;
+	/** The greatest `to`; -Infinity for none. */
+	to: number;
+};
+
+/** A path read in place of one route's; see SegmentWalk.standIn. */
+type StandIn = NonNullable<SegmentWalk["standIn"]>;
+
+/** The segments of one route running along the axis; one of no length runs along neither. */
+const listRouteStretches = (
+	route: RouteToNudge,
+	routeIndex: number,
+	isVertical: boolean,
+	standIn?: StandIn,
+): RouteStretches => {
+	const stretches: Stretch[] = [];
+	walkRouteSegments(
+		route,
+		routeIndex,
+		{ isVertical, skipZeroLength: true, standIn },
+		(segment) => {
+			stretches.push(toStretch(segment, isVertical));
+		},
+	);
+	return {
+		stretches,
+		lowest: Math.min(...stretches.map(({ position }) => position)),
+		highest: Math.max(...stretches.map(({ position }) => position)),
+		from: Math.min(...stretches.map(({ from }) => from)),
+		to: Math.max(...stretches.map(({ to }) => to)),
+	};
+};
+
 /**
  * Each route's segments along each axis as last listed, by axis (vertical at 1) and
  * route index: a route's entry is dropped when its path changes (see dropStretches).
  */
-type StretchCache = [(Stretch[] | undefined)[], (Stretch[] | undefined)[]];
+type StretchCache = [
+	(RouteStretches | undefined)[],
+	(RouteStretches | undefined)[],
+];
 
 const createStretchCache = (): StretchCache => [[], []];
 
@@ -47,78 +92,76 @@ const dropStretches = (cache: StretchCache, routeIndex: number): void => {
 };
 
 /**
- * Every segment running along the axis, with `standIn` in place of its route; a
- * segment of no length runs along neither axis. The other routes' segments are read
- * from `cache` and kept there.
- */
-const listStretches = (
-	routes: readonly RouteToNudge[],
-	standIn: SegmentWalk["standIn"],
-	isVertical: boolean,
-	cache: StretchCache,
-): Stretch[] => {
-	const cached = cache[isVertical ? 1 : 0];
-	const stretches: Stretch[] = [];
-	routes.forEach((route, routeIndex) => {
-		const isStoodIn = standIn?.routeIndex === routeIndex;
-		let ofRoute = isStoodIn ? undefined : cached[routeIndex];
-		if (ofRoute === undefined) {
-			const listed: Stretch[] = [];
-			walkRouteSegments(
-				route,
-				routeIndex,
-				{ isVertical, skipZeroLength: true, standIn },
-				(segment) => {
-					listed.push(toStretch(segment, isVertical));
-				},
-			);
-			if (!isStoodIn) {
-				cached[routeIndex] = listed;
-			}
-			ofRoute = listed;
-		}
-		for (const stretch of ofRoute) {
-			stretches.push(stretch);
-		}
-	});
-	return stretches;
-};
-
-/**
- * Whether `moved`, which stood at `previous`, keeps clear of each of `others` it runs
- * alongside (see isAlongside): on the side it stood on, neither touching nor passing
+ * Whether `moved`, which stood at `previous`, keeps clear of `other` where it runs
+ * alongside it (see isAlongside): on the side it stood on, neither touching nor passing
  * it, and no nearer than the gap they keep (the end gap for two stubs sharing a side,
  * the lane spacing otherwise) or than they stood, whichever is less. A pair not
  * alongside before stood at that gap.
  */
+const keepsSpacingTo = (
+	other: Stretch,
+	moved: Stretch,
+	previous: Pick<Stretch, "position" | "from" | "to">,
+	endGaps: ReadonlyMap<string, number>,
+): boolean => {
+	if (!isAlongside(moved, other)) {
+		return true;
+	}
+	const distance = moved.position - other.position;
+	const previousDistance = previous.position - other.position;
+	const previousSide = signOf(previousDistance);
+	if (
+		signOf(distance) === 0 ||
+		(previousSide !== 0 && signOf(distance) !== previousSide)
+	) {
+		return false;
+	}
+	const gap = findEndGap(moved, other, endGaps) ?? GAP_LANE_SPACING;
+	const required = isAlongside(
+		{ ...previous, routeIndex: moved.routeIndex },
+		other,
+	)
+		? Math.min(gap, Math.abs(previousDistance))
+		: gap;
+	return isAtLeast(Math.abs(distance), required);
+};
+
+/**
+ * Whether `moved`, which stood at `previous`, keeps its spacing (see keepsSpacingTo) to
+ * every segment parallel to it, with `standIn` in place of its route. The other routes'
+ * segments are read from `cache` and kept there.
+ */
 const keepsSpacing = (
 	moved: Stretch,
 	previous: Pick<Stretch, "position" | "from" | "to">,
-	others: readonly Stretch[],
-	endGaps: ReadonlyMap<string, number>,
-): boolean =>
-	others.every((other) => {
-		if (!isAlongside(moved, other)) {
-			return true;
-		}
-		const distance = moved.position - other.position;
-		const previousDistance = previous.position - other.position;
-		const previousSide = signOf(previousDistance);
-		if (
-			signOf(distance) === 0 ||
-			(previousSide !== 0 && signOf(distance) !== previousSide)
-		) {
-			return false;
-		}
-		const gap = findEndGap(moved, other, endGaps) ?? GAP_LANE_SPACING;
-		const required = isAlongside(
-			{ ...previous, routeIndex: moved.routeIndex },
-			other,
-		)
-			? Math.min(gap, Math.abs(previousDistance))
-			: gap;
-		return isAtLeast(Math.abs(distance), required);
+	isVertical: boolean,
+	{ routes, endGaps }: NudgeContext,
+	standIn: StandIn,
+	cache: StretchCache,
+): boolean => {
+	// A segment further off than this neither comes too near nor is passed.
+	const lowest = Math.min(moved.position, previous.position) - WIDEST_PAIR_GAP;
+	const highest = Math.max(moved.position, previous.position) + WIDEST_PAIR_GAP;
+	const cached = cache[isVertical ? 1 : 0];
+	return routes.every((route, routeIndex) => {
+		const ofRoute =
+			routeIndex === standIn.routeIndex
+				? listRouteStretches(route, routeIndex, isVertical, standIn)
+				: (cached[routeIndex] ??= listRouteStretches(
+						route,
+						routeIndex,
+						isVertical,
+					));
+		return (
+			ofRoute.highest < lowest ||
+			ofRoute.lowest > highest ||
+			!isAtLeast(calcOverlap(moved, ofRoute), 0) ||
+			ofRoute.stretches.every((other) =>
+				keepsSpacingTo(other, moved, previous, endGaps),
+			)
+		);
 	});
+};
 
 /**
  * How many crossings `pieces` make with the segments of `routes` strictly inside
@@ -219,12 +262,13 @@ const measureJog = (
  * neighbours left out.
  */
 const straightenJog = (
-	{ routes, borders, endGaps, arrowheads }: NudgeContext,
+	context: NudgeContext,
 	routeIndex: number,
 	jogIndex: number,
 	movedIndex: number,
 	stretchCache: StretchCache,
 ): Point[] | undefined => {
+	const { routes, borders, arrowheads } = context;
 	const route = routes[routeIndex];
 	const { path } = route;
 	const isBefore = movedIndex < jogIndex;
@@ -239,26 +283,6 @@ const straightenJog = (
 	): SegmentOnPath => ({ route, routeIndex, path: segmentPath, segmentIndex });
 	const moved = toStretch(segmentOn(path, movedIndex), isVertical);
 	const coordinate = acrossOf(path[partnerIndex], isVertical);
-	if (
-		!isInChannel(
-			coordinate,
-			moved.position,
-			calcSegmentChannel({
-				route,
-				segmentIndex: movedIndex,
-				position: moved.position,
-				from: moved.from,
-				to: moved.to,
-				borders,
-				isVertical,
-				clearance: GAP_LANE_SPACING,
-				arrowheads,
-				arrowheadClearance: GAP_LANE_SPACING,
-			}),
-		)
-	) {
-		return undefined;
-	}
 
 	const farIndex = isBefore ? movedIndex - 1 : movedIndex + 1;
 	const beyondIndex = isBefore ? farIndex - 1 : farIndex + 1;
@@ -311,13 +335,10 @@ const straightenJog = (
 				),
 			},
 			moved,
-			listStretches(
-				routes,
-				{ routeIndex, path: straightened, skipped: new Set([mergedIndex]) },
-				isVertical,
-				stretchCache,
-			),
-			endGaps,
+			isVertical,
+			context,
+			{ routeIndex, path: straightened, skipped: new Set([mergedIndex]) },
+			stretchCache,
 		)
 	) {
 		return undefined;
@@ -327,13 +348,31 @@ const straightenJog = (
 		!keepsSpacing(
 			toStretch(segmentOn(straightened, newFarIndex), !isVertical),
 			toStretch(segmentOn(path, farIndex), !isVertical),
-			listStretches(
-				routes,
-				{ routeIndex, path: straightened, skipped: new Set([newFarIndex]) },
-				!isVertical,
-				stretchCache,
-			),
-			endGaps,
+			!isVertical,
+			context,
+			{ routeIndex, path: straightened, skipped: new Set([newFarIndex]) },
+			stretchCache,
+		)
+	) {
+		return undefined;
+	}
+	// Looks at every box and arrowhead, so it is asked of the few moves left.
+	if (
+		!isInChannel(
+			coordinate,
+			moved.position,
+			calcSegmentChannel({
+				route,
+				segmentIndex: movedIndex,
+				position: moved.position,
+				from: moved.from,
+				to: moved.to,
+				borders,
+				isVertical,
+				clearance: GAP_LANE_SPACING,
+				arrowheads,
+				arrowheadClearance: GAP_LANE_SPACING,
+			}),
 		)
 	) {
 		return undefined;

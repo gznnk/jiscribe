@@ -13,6 +13,7 @@ import {
 	findNode,
 } from "./RouteGraph";
 import {
+	type GridSpan,
 	type RouteDirection,
 	type RouteLines,
 	STEP_X,
@@ -25,6 +26,7 @@ import {
 	snapToGridResolution,
 	GRID_STEP,
 	stepIndex,
+	toLinesWithin,
 } from "./RouteGrid";
 import { RouteSearchQueue } from "./RouteSearchQueue";
 import { isAtLeast, isSameCoordinate } from "../../shared/coordinate";
@@ -97,11 +99,43 @@ const SEARCH_WINDOW_GROWTH = 2;
 
 /**
  * How many states (node × 4 + direction) the route graphs the router keeps may hold in
- * all, at some 23 bytes each: about 160 MB. A graph that would take the total past it
- * drops the graphs used longest ago until it fits; the graph in use is kept even when
- * it alone is past it.
+ * all, at some 23 bytes each: about 160 MB. Each counts as if it reached over every line
+ * (see RouteGraph.fullNodeCount). A graph that would take the total past it drops the
+ * graphs used longest ago until it fits; the graph in use is kept even when it alone is
+ * past it.
  */
 const MAX_KEPT_GRAPH_STATES = 7_000_000;
+
+/**
+ * The target ends one search may finish at, each list in the order of the candidates, and
+ * how it has come to them so far.
+ */
+type SearchTargets = {
+	/** The node at the tip of each one's stub, or -1 where the graph has none. */
+	targetNodes: readonly number[];
+	targetNodeSet: ReadonlySet<number>;
+	/** What finishing at each one costs on top of the way to its tip: its side and its stub. */
+	targetCosts: readonly number[];
+	/** What the cheapest route found so far to each one costs; Infinity before any. */
+	finishCosts: number[];
+	/** The state that route comes to the tip in, or -1 before any. */
+	finishFrom: number[];
+	/**
+	 * The tips the graph has a node at, as the lines place them, so the estimate adds up
+	 * exactly with the costs, and the way a route comes in to each.
+	 */
+	reachableTips: readonly { x: number; y: number; arrival: RouteDirection }[];
+};
+
+/** Names the graph an edge is searched on, by the obstacles left out of it. */
+const toGraphKey = (excluded: readonly Obstacle[]): string =>
+	excluded.map(({ index }) => index).join(",");
+
+const isSpanInside = (inner: GridSpan, outer: GridSpan): boolean =>
+	inner.left >= outer.left &&
+	inner.right <= outer.right &&
+	inner.top >= outer.top &&
+	inner.bottom <= outer.bottom;
 
 /** Where a finish entry stands among the directions in the search's tie-break: after them all. */
 const FINISH_DIRECTION = 4;
@@ -179,9 +213,35 @@ const isPartingFrom = (
  * count as tied.
  */
 type FixedRun = {
-	/** Every unit step it runs, as toDrawnStep numbers. */
-	steps: number[];
+	/** The line it lies on, as a toLineKey number. */
+	lineKey: number;
+	/** Where on that line it starts, as the index of the line crossing there; less than `to`. */
+	from: number;
+	/** Where on that line it ends. */
+	to: number;
 	ends: RunEnds;
+};
+
+/** The line running through a point in `direction` and the opposite one, as one number. */
+const toLineKey = ({ xi, yi }: LinePoint, direction: RouteDirection): number =>
+	isHorizontalDirection(direction) ? yi * 2 : xi * 2 + 1;
+
+/** The run from one point of the lines straight to another. */
+const toFixedRun = (
+	from: LinePoint,
+	to: LinePoint,
+	ends: RunEnds,
+): FixedRun => {
+	const direction = directionOf(from, to);
+	const [start, end] = isHorizontalDirection(direction)
+		? [from.xi, to.xi]
+		: [from.yi, to.yi];
+	return {
+		lineKey: toLineKey(from, direction),
+		from: Math.min(start, end),
+		to: Math.max(start, end),
+		ends,
+	};
 };
 
 /** A line and which way a route runs along it, as one number: that of every point on the line. */
@@ -216,11 +276,13 @@ export class EdgeRouter {
 	/** The points of interest every graph runs its lines from; see buildRouteGraph. */
 	private readonly origins: Int32Array;
 	/**
-	 * One graph per set of obstacles edges leave out, keyed by their indices, the one
-	 * used longest ago first; see MAX_KEPT_GRAPH_STATES.
+	 * One graph per set of obstacles edges leave out, by toGraphKey, the one used longest
+	 * ago first; see MAX_KEPT_GRAPH_STATES.
 	 */
 	private readonly graphs = new Map<string, RouteGraph>();
-	/** How many states the graphs in `graphs` hold in all. */
+	/** The lines the first searches of all of a graph's edges reach over, by toGraphKey. */
+	private readonly firstSpans = new Map<string, GridSpan>();
+	/** How many states the graphs in `graphs` count as in all. */
 	private keptStateCount = 0;
 	/** How many stubs of each end run along each unit step, by end and then step. */
 	private readonly stubStepsByEnd = new Map<string, Map<number, number>>();
@@ -231,8 +293,8 @@ export class EdgeRouter {
 	private readonly drawnRouteByEdge = new Map<RoutableEdge, DrawnRoute>();
 	/** The edges whose routes run along each unit step, by toDrawnStep number. */
 	private readonly edgesByStep = new Map<number, Set<RoutableEdge>>();
-	/** The fixed runs along each unit step, by toDrawnStep number. */
-	private readonly fixedRunsByStep = new Map<number, Set<FixedRun>>();
+	/** The fixed runs on each line, by toLineKey number. */
+	private readonly fixedRunsByLine = new Map<number, Set<FixedRun>>();
 	/**
 	 * How many states every search so far took off its queue in all, plus the states
 	 * of every graph built: a measure of the work done that does not depend on the
@@ -269,11 +331,14 @@ export class EdgeRouter {
 	/**
 	 * @param origins - The points of interest, each lying on the lines: every end
 	 *   candidate's anchor and tip among them
+	 * @param edges - The edges to be routed: a graph is built only as far as their first
+	 *   searches reach, and over every line when one has to look further
 	 */
 	constructor(
 		lines: RouteLines,
 		obstacles: readonly Obstacle[],
 		origins: readonly Point[],
+		edges: readonly PreparedEdge[],
 	) {
 		this.lines = lines;
 		this.obstacles = obstacles;
@@ -283,21 +348,70 @@ export class EdgeRouter {
 				indexOfGridLine(lines.ys, y),
 			]),
 		);
+		for (const edge of edges) {
+			const key = toGraphKey(edge.excluded);
+			const others = this.firstSpans.get(key);
+			this.firstSpans.set(
+				key,
+				unionBoundingBoxes([
+					...(others === undefined ? [] : [others]),
+					...this.listFirstSpans(edge),
+				]) as GridSpan,
+			);
+		}
 	}
 
-	private graphFor(excluded: readonly Obstacle[]): RouteGraph {
-		const key = excluded.map(({ index }) => index).join(",");
-		let graph = this.graphs.get(key);
-		if (graph === undefined) {
+	/**
+	 * The lines the first search for an edge reaches over: those within its window, and
+	 * those of its end candidates' tips, which may lie past it.
+	 */
+	private listFirstSpans(edge: PreparedEdge): GridSpan[] {
+		const { sourceBox, targetBox, sources, targets } = edge;
+		const around = unionBoundingBoxes([sourceBox, targetBox]) as BoundingBox;
+		return [
+			toLinesWithin(this.lines, growBox(around, SEARCH_WINDOW_REACH)),
+			...[...sources, ...targets].map(({ tip }) => {
+				const { xi, yi } = this.indexOf(tip);
+				return { left: xi, right: xi, top: yi, bottom: yi };
+			}),
+		];
+	}
+
+	/** The graph of every obstacle but `excluded`, reaching at least over the lines of `window`. */
+	private graphFor(
+		excluded: readonly Obstacle[],
+		window: GridSpan,
+	): RouteGraph {
+		const key = toGraphKey(excluded);
+		const kept = this.graphs.get(key);
+		let graph = kept;
+		if (graph === undefined || !isSpanInside(window, graph.span)) {
 			const excludedSet = new Set(excluded);
+			const firstSpan = this.firstSpans.get(key);
 			graph = buildRouteGraph(
 				this.lines,
 				this.obstacles
 					.filter((obstacle) => !excludedSet.has(obstacle))
 					.map(({ box }) => box),
 				this.origins,
+				firstSpan !== undefined && isSpanInside(window, firstSpan)
+					? firstSpan
+					: {
+							left: 0,
+							right: this.lines.xs.length - 1,
+							top: 0,
+							bottom: this.lines.ys.length - 1,
+						},
 			);
 			const stateCount = graph.nodeXi.length * 4;
+			if (stateCount > this.bestCost.length) {
+				this.bestCost = new Float64Array(stateCount).fill(Infinity);
+				this.cameFrom = new Int32Array(stateCount);
+				this.remainingEstimate = new Float64Array(stateCount);
+			}
+		}
+		if (kept === undefined) {
+			const stateCount = graph.fullNodeCount * 4;
 			// Building a graph is work as searching one is: a state built counts as one searched.
 			this.searchedStateCount += stateCount;
 			for (const [keptKey, keptGraph] of this.graphs) {
@@ -305,14 +419,9 @@ export class EdgeRouter {
 					break;
 				}
 				this.graphs.delete(keptKey);
-				this.keptStateCount -= keptGraph.nodeXi.length * 4;
+				this.keptStateCount -= keptGraph.fullNodeCount * 4;
 			}
 			this.keptStateCount += stateCount;
-			if (stateCount > this.bestCost.length) {
-				this.bestCost = new Float64Array(stateCount).fill(Infinity);
-				this.cameFrom = new Int32Array(stateCount);
-				this.remainingEstimate = new Float64Array(stateCount);
-			}
 		} else {
 			this.graphs.delete(key);
 		}
@@ -329,6 +438,7 @@ export class EdgeRouter {
 	private applyDrawnSteps(graph: RouteGraph): void {
 		const nx = this.lines.xs.length;
 		const ny = this.lines.ys.length;
+		const { span } = graph;
 		// Each link once, by the node it leaves right or down from and that direction.
 		const staleLinks = new Set<number>();
 		const addLink = (node: number, direction: RouteDirection): void => {
@@ -346,6 +456,9 @@ export class EdgeRouter {
 			if ((drawnStep & 1) === 0) {
 				const yi = Math.floor(step / (nx - 1));
 				const xi = step % (nx - 1);
+				if (yi < span.top || yi > span.bottom) {
+					continue;
+				}
 				addLink(findLinkCovering(graph, true, yi, xi, xi + 1, true), 1);
 				for (const atXi of [xi, xi + 1]) {
 					addLink(findLinkCovering(graph, false, atXi, yi, yi, false), 2);
@@ -353,6 +466,9 @@ export class EdgeRouter {
 			} else {
 				const xi = Math.floor(step / (ny - 1));
 				const yi = step % (ny - 1);
+				if (xi < span.left || xi > span.right) {
+					continue;
+				}
 				addLink(findLinkCovering(graph, false, xi, yi, yi + 1, true), 2);
 				for (const atYi of [yi, yi + 1]) {
 					addLink(findLinkCovering(graph, true, atYi, xi, xi, false), 1);
@@ -505,22 +621,21 @@ export class EdgeRouter {
 		steps: number,
 		ends: RunEnds,
 	): number {
+		const isHorizontal = isHorizontalDirection(direction);
+		const crossingLines = isHorizontal ? this.lines.xs : this.lines.ys;
+		const start = isHorizontal ? xi : yi;
+		const end = start + steps * (STEP_X[direction] + STEP_Y[direction]);
 		let cost = 0;
-		let atXi = xi;
-		let atYi = yi;
-		for (let index = 0; index < steps; index += 1) {
-			const runs = this.fixedRunsByStep.get(
-				toDrawnStep(stepIndex(this.lines, atXi, atYi, direction), direction),
-			);
-			for (const run of runs ?? []) {
-				if (!isPartingFrom(ends, run.ends)) {
-					cost +=
-						this.stepLength(atXi, atYi, direction) *
-						ROUTE_COSTS.fixedOverlapPerPx;
-				}
+		for (const run of this.fixedRunsByLine.get(
+			toLineKey({ xi, yi }, direction),
+		) ?? []) {
+			const sharedFrom = Math.max(run.from, Math.min(start, end));
+			const sharedTo = Math.min(run.to, Math.max(start, end));
+			if (sharedFrom < sharedTo && !isPartingFrom(ends, run.ends)) {
+				cost +=
+					(crossingLines[sharedTo] - crossingLines[sharedFrom]) *
+					ROUTE_COSTS.fixedOverlapPerPx;
 			}
-			atXi += STEP_X[direction];
-			atYi += STEP_Y[direction];
 		}
 		return cost;
 	}
@@ -686,18 +801,12 @@ export class EdgeRouter {
 					? { tiedSpotKeys: [spotKey, otherSpotKey] }
 					: { tiedSpotKeys: [spotKey], freeSpotKey: otherSpotKey };
 			}
-			runs.push(this.toFixedRun(fromEnd[0], fromEnd[bend], ends));
+			runs.push(toFixedRun(fromEnd[0], fromEnd[bend], ends));
 			if (isEndToEnd) {
 				break;
 			}
 		}
 		return runs;
-	}
-
-	private toFixedRun(from: LinePoint, to: LinePoint, ends: RunEnds): FixedRun {
-		const steps: number[] = [];
-		this.walkSteps(from, to, (key) => steps.push(key));
-		return { steps, ends };
 	}
 
 	/**
@@ -790,22 +899,18 @@ export class EdgeRouter {
 			if (delta === 1) {
 				this.addFixedRun(run);
 			} else {
-				for (const key of run.steps) {
-					this.fixedRunsByStep.get(key)?.delete(run);
-				}
+				this.fixedRunsByLine.get(run.lineKey)?.delete(run);
 			}
 		}
 	}
 
 	private addFixedRun(run: FixedRun): void {
-		for (const key of run.steps) {
-			let runs = this.fixedRunsByStep.get(key);
-			if (runs === undefined) {
-				runs = new Set();
-				this.fixedRunsByStep.set(key, runs);
-			}
-			runs.add(run);
+		let runs = this.fixedRunsByLine.get(run.lineKey);
+		if (runs === undefined) {
+			runs = new Set();
+			this.fixedRunsByLine.set(run.lineKey, runs);
 		}
+		runs.add(run);
 	}
 
 	/**
@@ -864,18 +969,21 @@ export class EdgeRouter {
 		for (let index = 1; index <= last; index += 1) {
 			const from = points[index - 1];
 			const to = points[index];
-			const run = this.toFixedRun(from, to, {
-				tiedSpotKeys: [
-					...(index === 1 ? [this.toSpotKey(from, directionOf(from, to))] : []),
-					...(index === last
-						? [this.toSpotKey(to, directionOf(to, from))]
-						: []),
-				],
-			});
-			for (const key of run.steps) {
+			this.walkSteps(from, to, (key) => {
 				this.countStep(key, 1);
-			}
-			this.addFixedRun(run);
+			});
+			this.addFixedRun(
+				toFixedRun(from, to, {
+					tiedSpotKeys: [
+						...(index === 1
+							? [this.toSpotKey(from, directionOf(from, to))]
+							: []),
+						...(index === last
+							? [this.toSpotKey(to, directionOf(to, from))]
+							: []),
+					],
+				}),
+			);
 		}
 	}
 
@@ -930,7 +1038,6 @@ export class EdgeRouter {
 	 * @returns The route, or undefined when no target can be reached
 	 */
 	route(prepared: PreparedEdge): RoutedEdge | undefined {
-		const graph = this.graphFor(prepared.excluded);
 		const around = unionBoundingBoxes([
 			prepared.sourceBox,
 			prepared.targetBox,
@@ -954,7 +1061,7 @@ export class EdgeRouter {
 					window.top <= sharedBorder.top &&
 					window.right >= sharedBorder.right &&
 					window.bottom >= sharedBorder.bottom;
-				const routed = this.searchWithin(prepared, graph, {
+				const routed = this.searchWithin(prepared, {
 					left: Math.max(window.left, inside.left),
 					top: Math.max(window.top, inside.top),
 					right: Math.min(window.right, inside.right),
@@ -975,7 +1082,7 @@ export class EdgeRouter {
 				window.top <= ys[0] &&
 				window.right >= xs[xs.length - 1] &&
 				window.bottom >= ys[ys.length - 1];
-			const routed = this.searchWithin(prepared, graph, window);
+			const routed = this.searchWithin(prepared, window);
 			if (routed !== undefined || coversAll) {
 				return routed;
 			}
@@ -984,11 +1091,12 @@ export class EdgeRouter {
 
 	private searchWithin(
 		prepared: PreparedEdge,
-		graph: RouteGraph,
 		window: BoundingBox,
 	): RoutedEdge | undefined {
+		const linesWithin = toLinesWithin(this.lines, window);
+		const graph = this.graphFor(prepared.excluded, linesWithin);
 		try {
-			return this.search(prepared, graph, window);
+			return this.search(prepared, graph, linesWithin);
 		} finally {
 			for (const state of this.reached) {
 				this.bestCost[state] = Infinity;
@@ -998,50 +1106,77 @@ export class EdgeRouter {
 		}
 	}
 
+	/** The node of `graph` at a point of the lines, or -1 where it has none. */
+	private nodeAt(graph: RouteGraph, point: Point): number {
+		const { xi, yi } = this.indexOf(point);
+		return findNode(graph, xi, yi);
+	}
+
 	/**
-	 * @param window - The search reaches no node outside it, edges included
+	 * The target ends as a search starts out with them.
+	 *
+	 * @param tiedRunLines - See collectTiedRunLines
+	 */
+	private setUpTargets(
+		targets: readonly EndCandidate[],
+		graph: RouteGraph,
+		tiedRunLines: ReadonlyMap<number, readonly number[]>,
+	): SearchTargets {
+		const { xs, ys } = this.lines;
+		const { nodeXi, nodeYi } = graph;
+		const targetNodes = targets.map(({ tip }) => this.nodeAt(graph, tip));
+		return {
+			targetNodes,
+			targetNodeSet: new Set(targetNodes),
+			targetCosts: targets.map(
+				(candidate) =>
+					candidate.sideCost +
+					this.calcStubCost(
+						candidate,
+						oppositeDirection(candidate.outward),
+						tiedRunLines,
+					),
+			),
+			finishCosts: targets.map(() => Infinity),
+			finishFrom: targets.map(() => -1),
+			reachableTips: targets.flatMap((candidate, index) =>
+				targetNodes[index] < 0
+					? []
+					: [
+							{
+								x: xs[nodeXi[targetNodes[index]]],
+								y: ys[nodeYi[targetNodes[index]]],
+								arrival: oppositeDirection(candidate.outward),
+							},
+						],
+			),
+		};
+	}
+
+	/**
+	 * @param window - The lines the search goes along no further than; within the graph's
+	 *   own (see RouteGraph.span)
 	 */
 	private search(
 		{ edge, sources, targets }: PreparedEdge,
 		graph: RouteGraph,
-		window: BoundingBox,
+		window: GridSpan,
 	): RoutedEdge | undefined {
 		const { lines, reached, queue, bestCost, cameFrom, remainingEstimate } =
 			this;
 		const { xs, ys } = lines;
 		const ny = ys.length;
 		const { nodeXi, nodeYi, neighbours, linkCosts, drawnCosts } = graph;
-		const nodeAt = (point: Point): number => {
-			const { xi, yi } = this.indexOf(point);
-			return findNode(graph, xi, yi);
-		};
-		const targetNodes = targets.map(({ tip }) => nodeAt(tip));
-		const targetNodeSet = new Set(targetNodes);
 		const tiedRunLines = this.collectTiedRunLines(sources, targets);
-		const targetCosts = targets.map(
-			(candidate) =>
-				candidate.sideCost +
-				this.calcStubCost(
-					candidate,
-					oppositeDirection(candidate.outward),
-					tiedRunLines,
-				),
-		);
-		const finishCosts = targets.map(() => Infinity);
-		const finishFrom = targets.map(() => -1);
-		// The tips as the lines place them, so the estimate adds up exactly with the costs.
-		const reachableTargets = targets.flatMap((candidate, index) =>
-			targetNodes[index] < 0
-				? []
-				: [
-						{
-							x: xs[nodeXi[targetNodes[index]]],
-							y: ys[nodeYi[targetNodes[index]]],
-							arrival: oppositeDirection(candidate.outward),
-						},
-					],
-		);
-		if (reachableTargets.length === 0) {
+		const {
+			targetNodes,
+			targetNodeSet,
+			targetCosts,
+			finishCosts,
+			finishFrom,
+			reachableTips,
+		} = this.setUpTargets(targets, graph, tiedRunLines);
+		if (reachableTips.length === 0) {
 			return undefined;
 		}
 		const estimate = (
@@ -1050,7 +1185,7 @@ export class EdgeRouter {
 			direction: RouteDirection,
 		): number => {
 			let best = Infinity;
-			for (const tip of reachableTargets) {
+			for (const tip of reachableTips) {
 				const remaining =
 					Math.abs(tip.x - x) +
 					Math.abs(tip.y - y) +
@@ -1085,7 +1220,7 @@ export class EdgeRouter {
 		};
 		const sourceOfStart = new Map<number, number>();
 		sources.forEach((candidate, index) => {
-			const node = nodeAt(candidate.tip);
+			const node = this.nodeAt(graph, candidate.tip);
 			if (node < 0) {
 				return;
 			}
@@ -1155,13 +1290,13 @@ export class EdgeRouter {
 				if (next < 0 || direction === oppositeDirection(arrival)) {
 					continue;
 				}
-				const nextX = xs[nodeXi[next]];
-				const nextY = ys[nodeYi[next]];
+				const nextXi = nodeXi[next];
+				const nextYi = nodeYi[next];
 				if (
-					nextX < window.left ||
-					nextX > window.right ||
-					nextY < window.top ||
-					nextY > window.bottom
+					nextXi < window.left ||
+					nextXi > window.right ||
+					nextYi < window.top ||
+					nextYi > window.bottom
 				) {
 					continue;
 				}
@@ -1182,7 +1317,7 @@ export class EdgeRouter {
 						xi,
 						yi,
 						direction,
-						Math.abs(nodeXi[next] - xi) + Math.abs(nodeYi[next] - yi),
+						Math.abs(nextXi - xi) + Math.abs(nextYi - yi),
 						{ tiedSpotKeys },
 					);
 				}
