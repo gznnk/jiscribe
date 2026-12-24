@@ -188,12 +188,12 @@ describe("Canvas with a canvas object opened", () => {
 
 	it("gives a canvas without a toolbar a button for the way back, in the opened one alone", () => {
 		const canvas = mountCanvas({ toolbar: { show: false } });
-		const leaveButton = () =>
+		const closeButton = () =>
 			canvas.container.querySelector('[data-id="close-canvas"]');
-		expect(leaveButton()).toBeNull();
+		expect(closeButton()).toBeNull();
 
 		canvas.open();
-		expect(canvas.screen("opened")!.contains(leaveButton())).toBe(true);
+		expect(canvas.screen("opened")!.contains(closeButton())).toBe(true);
 	});
 
 	it("hands the host one handle for good, whose status names the canvas in sight", () => {
