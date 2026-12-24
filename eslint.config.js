@@ -37,7 +37,7 @@ const docCuratedEntriesOnly = {
  * Left out on purpose:
  * - registries/ is the wiring layer; reaching into every layer is its job.
  * - the files directly under controllers/ are shared vocabulary (CanvasTypes) and
- *   the composition root (Canvas.tsx), not a layer.
+ *   the composition roots (Canvas.tsx, CanvasScreen.tsx), not a layer.
  *
  * madge (pnpm dep:check) only reports cycles, so nothing else catches a value edge
  * that runs the wrong way.

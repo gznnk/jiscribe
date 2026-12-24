@@ -51,8 +51,8 @@ type CanvasViewProps = {
 } & Pick<CanvasState, "objects" | "rootIds" | "background">;
 
 /**
- * Not memoized on purpose: Canvas passes the overlay layers as `children`,
- * new JSX every render, so a memo here could never bail out. The heavy part,
+ * Not memoized on purpose: CanvasScreen passes the overlay layers as
+ * `children`, new JSX every render, so a memo here could never bail out. The heavy part,
  * ObjectsRenderer, keeps its own memo.
  */
 export const CanvasView: React.FC<CanvasViewProps> = ({

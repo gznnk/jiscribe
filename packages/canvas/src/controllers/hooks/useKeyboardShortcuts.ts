@@ -36,8 +36,8 @@ export type UseKeyboardShortcutsParams = {
 	 */
 	processPendingGestures: () => void;
 	/**
-	 * Passed in explicitly (not read via context) because Canvas is the provider
-	 * of the registries context and so cannot consume it via a hook.
+	 * Passed in explicitly (not read via context) because CanvasScreen renders the
+	 * provider of the registries context and so cannot consume it via a hook.
 	 */
 	registries: CanvasRegistries;
 };

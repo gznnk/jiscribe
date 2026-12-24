@@ -27,7 +27,10 @@ import {
 	leavePreview,
 } from "../commands/view/utils/previewTransitions";
 import { handleGesture } from "../gestures/handlers/handleGesture";
-import { recordHistoryIfNeeded } from "../history/recordHistoryIfNeeded";
+import {
+	MAX_PAST_ENTRIES,
+	recordHistoryIfNeeded,
+} from "../history/recordHistoryIfNeeded";
 import {
 	createDocSnapshotFromState,
 	dropDocCache,
@@ -706,7 +709,7 @@ export const createCanvasReducer =
  * @param doc - The document as the host passed it, held as the new entry's
  *   `openedDoc`: saving or comparing the entry answers the host's own doc, not
  *   a rebuild of it
- * @param past - The undo stack to keep, capped here at the newest 50 entries.
+ * @param past - The undo stack to keep, capped here at the newest {@link MAX_PAST_ENTRIES}.
  *   The one thing the two actions disagree on: an external edit to the same
  *   document keeps the stack, another document drops it (pass `[]`)
  */
@@ -726,7 +729,7 @@ const adoptDocumentState = (
 	// (do not carry over the recorded value from a preceding nudge).
 	historyCoalesce: { recorded: null, pending: null },
 	history: {
-		past: past.slice(-50),
+		past: past.slice(-MAX_PAST_ENTRIES),
 		present: createDocSnapshotFromState(payload, doc),
 		// Cleared either way: a redo would reapply an edit that the incoming
 		// document knows nothing about.

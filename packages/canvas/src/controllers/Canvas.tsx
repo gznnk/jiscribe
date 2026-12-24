@@ -1,5 +1,6 @@
 ﻿import {
 	memo,
+	type RefObject,
 	useCallback,
 	useImperativeHandle,
 	useLayoutEffect,
@@ -26,6 +27,16 @@ import { createCanvasRegistries, defaultCanvasRegistries } from "./registries";
 import { collectDocFontRequests } from "./utils/collectDocFontRequests";
 import { resolveCanvasMessages } from "../foundation/i18n/CanvasMessages";
 import { darkCanvasTheme } from "../foundation/theme/themePresets";
+
+/** Throws rather than answering null, so a reset or a handle never goes missing silently. */
+const readScreenHandle = (
+	screenRef: RefObject<CanvasScreenHandle | null>,
+): CanvasScreenHandle => {
+	if (screenRef.current === null) {
+		throw new Error("the canvas screen did not attach its handle");
+	}
+	return screenRef.current;
+};
 
 const CanvasComponent = ({
 	doc,
@@ -58,8 +69,9 @@ const CanvasComponent = ({
 		[locale, messages],
 	);
 
-	// Canvas is the registries provider, so its own hooks take `registries` as an
-	// argument: reading the context here yields the default, missing plugin types.
+	// The hooks below take `registries` as an argument: this sits above the provider
+	// CanvasScreen renders, so reading the context here yields the default, missing
+	// plugin types.
 	const [registries] = useState(() =>
 		initialConfig
 			? createCanvasRegistries(initialConfig)
@@ -116,7 +128,7 @@ const CanvasComponent = ({
 
 	const screenRef = useRef<CanvasScreenHandle>(null);
 	const resetGestureState = useCallback(() => {
-		screenRef.current?.resetGestureState();
+		readScreenHandle(screenRef).resetGestureState();
 	}, []);
 
 	// Shared between the save-delivery and external-sync hooks so overlapping saves that
@@ -161,12 +173,7 @@ const CanvasComponent = ({
 
 	// The screen's handle is in place by now: a child's refs attach ahead of its
 	// parent's. It stays the same object for the screen's lifetime.
-	useImperativeHandle(ref, () => {
-		if (screenRef.current === null) {
-			throw new Error("the canvas screen did not attach its handle");
-		}
-		return screenRef.current.canvasHandle;
-	}, []);
+	useImperativeHandle(ref, () => readScreenHandle(screenRef).canvasHandle, []);
 
 	return (
 		<CanvasScreen

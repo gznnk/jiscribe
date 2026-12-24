@@ -29,7 +29,7 @@ type TextEditorHandlers = {
 type TextEditSessionParams = {
 	canvasState: CanvasControllerState;
 	dispatch: Dispatch<CanvasAction>;
-	/** Passed in rather than read from context: Canvas is the registries provider. */
+	/** Passed in rather than read from context: CanvasScreen renders the registries provider. */
 	registries: CanvasRegistries;
 };
 

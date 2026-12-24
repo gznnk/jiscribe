@@ -25,7 +25,8 @@ import type { createSelfSaveNonceTracker } from "./utils/createSelfSaveNonceTrac
  * @param selfSaveNonceTracker - Shared tracker; each delivered nonce is registered
  *   so useSyncExternalDoc can recognize its fold-back as a self-save
  * @param registries - Passed in explicitly (not read via context) because Canvas
- *   is the provider of the registries context and so cannot consume it via a hook
+ *   sits above the provider of the registries context and so cannot consume it via
+ *   a hook
  */
 export const useNotifySaveRequest = (
 	state: CanvasControllerState,

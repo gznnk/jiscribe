@@ -8,6 +8,9 @@ import type { CanvasControllerState } from "../CanvasTypes";
  */
 const HISTORY_COALESCE_WINDOW_MS = 1000;
 
+/** How many entries `past` holds; the oldest go first. */
+export const MAX_PAST_ENTRIES = 50;
+
 /**
  * Records history if commitVersion has changed, and also raises a save request.
  * Only a reducer may call this, once per action, after everything else the action does.
@@ -41,7 +44,9 @@ export const recordHistoryIfNeeded = (
 
 	const past = canMerge
 		? state.history.past
-		: [...state.history.past, dropDocCache(state.history.present)].slice(-50);
+		: [...state.history.past, dropDocCache(state.history.present)].slice(
+				-MAX_PAST_ENTRIES,
+			);
 
 	return {
 		...state,

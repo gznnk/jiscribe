@@ -33,8 +33,8 @@ type ToolbarCommandButtonProps = {
  * `resolveToolbarSections` already performs on the declaration.
  *
  * Not `memo`-wrapped: it subscribes to ToolbarCommandStateContext, whose value
- * is rebuilt on every Canvas render, and the bar re-renders only when Canvas
- * does — so a memo here could never skip a render, only imply it did.
+ * is rebuilt on every CanvasScreen render, and the bar re-renders only when
+ * CanvasScreen does — so a memo here could never skip a render, only imply it did.
  */
 export const ToolbarCommandButton: React.FC<ToolbarCommandButtonProps> = ({
 	commandId,
