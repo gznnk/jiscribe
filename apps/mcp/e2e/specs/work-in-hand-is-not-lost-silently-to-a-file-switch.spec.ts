@@ -15,6 +15,7 @@ import {
 	WARNING_NOTICE_SELECTOR,
 	warningNotice,
 } from "../support/fixtures";
+import { installNoticeLog, readNoticeLog } from "../support/noticeLog";
 
 /** How far the rectangle is dragged, in screen pixels */
 const DRAG_DX = 70;
@@ -34,42 +35,6 @@ const MARQUEE_SWITCH_LIMIT_MS = DRAG_RELEASE_WAIT_MS - 300;
 /** The notice's text for what a switch took from under the person's hands */
 const lostInHandPattern = (fileName: string, whatWasLost: string): RegExp =>
 	new RegExp(`^${fileName}: .*${whatWasLost}.*保存されませんでした$`);
-
-/** What the page leaves on its window for the cross-directory spec to read */
-type NoticeLogWindow = Window & { lostEditsNoticeTexts: string[] };
-
-/**
- * Records the text of every notice of lost edits put up, so that one gone again a
- * moment later still counts, and one said twice counts twice
- *
- * @param noticeSelector WARNING_NOTICE_SELECTOR, handed over since this runs in the
- *   page
- */
-const installLostEditsNoticeLog = (noticeSelector: string): void => {
-	const logWindow = window as unknown as NoticeLogWindow;
-	logWindow.lostEditsNoticeTexts = [];
-	new MutationObserver((mutations) => {
-		for (const mutation of mutations) {
-			for (const addedNode of mutation.addedNodes) {
-				if (!(addedNode instanceof Element)) {
-					continue;
-				}
-				const notices = addedNode.matches(noticeSelector)
-					? [addedNode]
-					: [...addedNode.querySelectorAll(noticeSelector)];
-				for (const notice of notices) {
-					logWindow.lostEditsNoticeTexts.push(notice.textContent ?? "");
-				}
-			}
-		}
-	}).observe(document, { subtree: true, childList: true });
-};
-
-/** The texts the log above has recorded */
-const readLostEditsNoticeLog = async (page: Page): Promise<string[]> =>
-	await page.evaluate(
-		() => (window as unknown as NoticeLogWindow).lostEditsNoticeTexts,
-	);
 
 /** Presses the rectangle and drags it, leaving the button down */
 async function dragWithoutReleasing(page: Page): Promise<void> {
@@ -222,7 +187,7 @@ test("an edit refused by the host of another directory is said to be lost once, 
 	workspace,
 	openInViewer,
 }) => {
-	await page.addInitScript(installLostEditsNoticeLog, WARNING_NOTICE_SELECTOR);
+	await installNoticeLog(page, WARNING_NOTICE_SELECTOR);
 	await mkdir(join(workspace.dirPath, "one"));
 	await mkdir(join(workspace.dirPath, "two"));
 	const firstPath = await workspace.writeDoc(
@@ -266,7 +231,7 @@ test("an edit refused by the host of another directory is said to be lost once, 
 	// The page has taken the next document, which is when the loss would be said a
 	// second time; the refusal itself is not shown at all
 	await expectNoFileState(page);
-	const noticeTexts = await readLostEditsNoticeLog(page);
+	const noticeTexts = await readNoticeLog(page);
 	expect(noticeTexts).toHaveLength(1);
 	expect(noticeTexts[0]).toMatch(lostInHandPattern("a.jis.json", "直前の変更"));
 	expect((await workspace.readDoc(firstPath)).root[0].text).toBe("hello");
@@ -279,7 +244,7 @@ test("text still being typed when the page moves to another directory is said to
 	workspace,
 	openInViewer,
 }) => {
-	await page.addInitScript(installLostEditsNoticeLog, WARNING_NOTICE_SELECTOR);
+	await installNoticeLog(page, WARNING_NOTICE_SELECTOR);
 	await mkdir(join(workspace.dirPath, "one"));
 	await mkdir(join(workspace.dirPath, "two"));
 	const firstPath = await workspace.writeDoc(
@@ -298,6 +263,6 @@ test("text still being typed when the page moves to another directory is said to
 	await expect(warningNotice(page)).toHaveText(
 		lostInHandPattern("a.jis.json", "入力中のテキスト"),
 	);
-	expect(await readLostEditsNoticeLog(page)).toHaveLength(1);
+	expect(await readNoticeLog(page)).toHaveLength(1);
 	expect((await workspace.readDoc(firstPath)).root[0].text).toBe("hello");
 });

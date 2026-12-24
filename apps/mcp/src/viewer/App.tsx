@@ -7,11 +7,13 @@
 // between the two.
 //
 // What the person is told is drawn by the canvas (CanvasHandle.notices), in one of
-// two ways. A state of the file (a broken or missing one, a failed write) stays up
-// until it is resolved (./fileState). Something that happened — a save that needed
-// no keystroke, edits that did not make it into the file — goes on its own, since
-// there is nothing about it left to resolve. Once the canvas has thrown there is
-// nothing to draw either on, and a bar in its place says both (./canvasFailure).
+// three ways. A state of the file (a broken or missing one, a failed write) stays up
+// until it is resolved (./fileState). What an edit would lose from the file stays up
+// until the person closes it (./lossyContent). Something that happened — a save that
+// needed no keystroke, edits that did not make it into the file — goes on its own,
+// since there is nothing about it left to resolve. Once the canvas has thrown there is
+// nothing to draw any of them on, and a bar in its place says the first and the last
+// (./canvasFailure); with no canvas there are no more edits to lose anything by.
 //
 // Its other job is answering the queries only the drawn result can answer (capture,
 // camera, selection, measurement, export_image's file). Reading the file does not
@@ -59,6 +61,14 @@ import { exportCanvasImage } from "./exportCanvasImage";
 import { requestHostAction } from "./files";
 import { showFileState, type FileState } from "./fileState";
 import { isDocEditingDrag } from "./isDocEditingDrag";
+import {
+	formatLostContentMessage,
+	isSameDocLossyContent,
+	LOSSY_CONTENT_GONE_MESSAGE,
+	noLossyContent,
+	showLossyContent,
+	type DocLossyContent,
+} from "./lossyContent";
 import { calcDocLoadId } from "./ownEcho";
 import { createDocImageResolver } from "./resolveDocImage";
 import { useCanvasCommitWait } from "./useCanvasCommitWait";
@@ -67,7 +77,7 @@ import {
 	type SendEditsDropped,
 	type ViewerOpOutcome,
 } from "./useCanvasHostSocket";
-import { useDocSync, type WorkInHand } from "./useDocSync";
+import { useDocSync, type DocSyncOptions, type WorkInHand } from "./useDocSync";
 import { viewerTheme } from "./viewerTheme";
 import { createViewOnlySwitch } from "./viewOnlySwitch";
 import {
@@ -143,6 +153,14 @@ export function App() {
 	// for when that is
 	const [isViewOnly, setIsViewOnly] = useState(false);
 	const [viewOnlySwitch] = useState(createViewOnlySwitch);
+	// The same, as soon as the host asks. Goes for the notice of what an edit would
+	// lose, there being no edits while view-only: the host asks along with the
+	// document, and isViewOnly would leave the notice up until it is put on
+	const [isViewOnlyAsked, setIsViewOnlyAsked] = useState(false);
+	// Replaced only by something different, so that a notice the person closed is not
+	// put up again by a frame that changes nothing about it
+	const [docLossyContent, setDocLossyContent] =
+		useState<DocLossyContent | null>(null);
 
 	const shownWarningsRef = useRef<readonly ShownWarning[]>([]);
 	const canvasHandleRef = useRef<CanvasHandle | null>(null);
@@ -218,6 +236,30 @@ export function App() {
 		[showNotice],
 	);
 
+	const reportLossyContent = useCallback<DocSyncOptions["reportLossyContent"]>(
+		(identity, lossyContent, goneContent) => {
+			const reported: DocLossyContent = { identity, lossyContent };
+			setDocLossyContent((previous) =>
+				previous !== null && isSameDocLossyContent(previous, reported)
+					? previous
+					: reported,
+			);
+			if (goneContent === null) {
+				return;
+			}
+			if (goneContent.isLostByOwnWrite) {
+				showNotice(
+					formatLostContentMessage(identity.relPath, goneContent.count),
+					"warning",
+				);
+			} else if (!isViewOnlyAsked) {
+				// Said for the notice that goes with it; hidden, there was none
+				showNotice(LOSSY_CONTENT_GONE_MESSAGE, "info");
+			}
+		},
+		[isViewOnlyAsked, showNotice],
+	);
+
 	// The socket's sender, which useCanvasHostSocket gives back only after
 	// useDocSync has been handed what reports through it
 	const sendEditsDroppedRef = useRef<SendEditsDropped | null>(null);
@@ -240,6 +282,7 @@ export function App() {
 	} = useDocSync({
 		reportFileState: setFileState,
 		reportLostEdits,
+		reportLossyContent,
 		isPersonInteracting,
 		readWorkInHand,
 		reportEditsDropped,
@@ -268,6 +311,17 @@ export function App() {
 			showFileState(notices, fileState);
 		}
 	}, [fileState]);
+	useEffect(() => {
+		const notices = canvasHandleRef.current?.notices;
+		if (notices !== undefined) {
+			showLossyContent(
+				notices,
+				isViewOnlyAsked || docLossyContent === null
+					? noLossyContent
+					: docLossyContent.lossyContent,
+			);
+		}
+	}, [docLossyContent, isViewOnlyAsked]);
 
 	const registerCanvas = useCallback((handle: CanvasHandle | null) => {
 		canvasHandleRef.current = handle;
@@ -427,8 +481,9 @@ export function App() {
 	 * committed; one held past the wait is cancelled, and said so in a notice
 	 */
 	const handleViewOnly = useCallback(
-		(isViewOnlyAsked: boolean): void => {
-			const step = viewOnlySwitch.receive(isViewOnlyAsked);
+		(isViewOnlyReceived: boolean): void => {
+			setIsViewOnlyAsked(isViewOnlyReceived);
+			const step = viewOnlySwitch.receive(isViewOnlyReceived);
 			if (step.kind === "turn-off") {
 				setIsViewOnly(false);
 				return;

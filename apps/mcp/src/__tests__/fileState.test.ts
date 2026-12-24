@@ -2,6 +2,7 @@ import type { CanvasNotice, CanvasNoticesHandle } from "@jiscribe/canvas";
 import { describe, expect, it } from "vitest";
 
 import {
+	dropSaveFailed,
 	fileStateKinds,
 	showFileState,
 	type FileState,
@@ -20,6 +21,18 @@ const createNotices = () => {
 	};
 	return { notices, readShown: () => [...shownById.values()] };
 };
+
+describe("dropSaveFailed", () => {
+	it("drops a failed save alone, not what is wrong with the file", () => {
+		const broken: FileState = { kind: "file-broken", message: "broken" };
+
+		expect(
+			dropSaveFailed({ kind: "save-failed", message: "not saved" }),
+		).toBeNull();
+		expect(dropSaveFailed(broken)).toBe(broken);
+		expect(dropSaveFailed(null)).toBeNull();
+	});
+});
 
 describe("showFileState", () => {
 	it.each(fileStateKinds)(

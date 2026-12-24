@@ -180,17 +180,25 @@ by the text on it, or its type — what was not saved. A newer file that arrives
 being typed waits until the person lets go. The window knows a document by
 the host that sent it as well as by its path, so a file of the same name in
 another directory starts afresh — its undo history does not reach back into
-the previous file — while a reconnect to the same host keeps it. An edit is
-written only to the document it was made on: before another file goes on
-display the window writes out what it holds, and an edit the canvas hands over
-after the switch is reported in a notice rather than saved into the new file.
+the previous file — while a reconnect to the same host keeps it. Nothing is
+written until someone edits: Ctrl+S, another file going on display or the
+window closing leaves a file nobody edited as it was. An edit is written only to
+the document it was made on: before another file goes on display the window
+writes out what it holds, and an edit the canvas hands over after the switch is
+reported in a notice rather than saved into the new file.
 Such notices go on their own after a few seconds, since there is nothing left
 to resolve. What lasts until it is fixed — a broken or missing file, a write
 that failed — is a notice that stays until then; it can be minimized to a ⚠
 mark, not dismissed, and a broken file's lists what the parser found under its
-"Show details" button. Notices are drawn over the bottom of the canvas. Should
-the canvas itself fail to draw, a bar in its place says so, along with whatever
-else there is to say.
+"Show details" button. A file can also hold something the window cannot take in
+(a key or a value it does not know, an old way of writing one): it is drawn
+without it, and the first edit saved, here or by a tool, drops it from the file
+or rewrites it. A notice says how much of it there is, listed under "Show
+details", and stays until it is closed or the file has none any more; a save
+that loses it is told in a notice of its own. While view-only, when the window
+writes nothing, it is not shown. Notices are drawn over the bottom of the
+canvas. Should the canvas itself fail to draw, a bar in its place says so, along
+with whatever else there is to say.
 
 `open_canvas` with `headless: true` opens a window-less Chromium instead, so the
 15 screen-side tools have something to work with while the user's screen stays

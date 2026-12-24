@@ -29,6 +29,16 @@ export type FileState = {
 };
 
 /**
+ * The state once no write is owed any more: a failed one no longer holds, while what
+ * is wrong with the file itself does.
+ *
+ * @param fileState What is said now, null for nothing
+ */
+export const dropSaveFailed = (
+	fileState: FileState | null,
+): FileState | null => (fileState?.kind === "save-failed" ? null : fileState);
+
+/**
  * Puts the state on the canvas as a notice that stays until it is resolved, and takes
  * down those of the other kinds.
  *

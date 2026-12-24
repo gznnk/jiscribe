@@ -59,7 +59,8 @@ export async function expectFileOnDisplay(
 
 /**
  * Asserts the viewer is telling of nothing wrong: the canvas has not thrown, and
- * neither a state of the file nor a warning is up, minimized or not. Worth stating
+ * no state of the file, no warning and nothing an edit would lose from the file is
+ * up, minimized or not. Worth stating
  * wherever a test drives an edit through the page: a write that was refused, or
  * an edit that went nowhere, leaves the canvas looking right and says so only
  * there.
@@ -70,6 +71,7 @@ export async function expectNoViewerError(page: Page): Promise<void> {
 	await expect(canvasFailureBar(page)).toHaveCount(0);
 	await expectNoFileState(page);
 	await expect(warningNotice(page)).toHaveCount(0);
+	await expect(lossyContentNotice(page)).toHaveCount(0);
 }
 
 /**
@@ -105,6 +107,18 @@ export function fileStateNotice(page: Page): Locator {
 	);
 }
 
+/**
+ * The notice of what an edit would drop from the file on display or rewrite in it,
+ * which stays up until the person closes it.
+ *
+ * @param page The viewer page
+ */
+export function lossyContentNotice(page: Page): Locator {
+	return page.locator(
+		selectors.notice({ source: "host", lifetime: "untilDismissed" }),
+	);
+}
+
 /** How long a notice saying edits did not reach the file stays up */
 export const LOST_EDITS_NOTICE_DURATION_MS = TIMED_NOTICE_DURATIONS_MS.warning;
 
@@ -120,7 +134,8 @@ export const WARNING_NOTICE_SELECTOR = selectors.notice({
 
 /**
  * The viewer's warning notices: edits of the person's that did not reach the
- * file, and a host action the host refused. They are alerts, where the Ctrl+S
+ * file, content a save lost from it, and a host action the host refused. They are
+ * alerts, where the Ctrl+S
  * notice is a status, and unlike a file's state they go on their own.
  *
  * @param page The viewer page

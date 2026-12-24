@@ -80,6 +80,14 @@ covers that.
   finished, so the viewer holds a file arriving meanwhile, as it does during a
   drag, and takes it in once the shape is placed, which joins it as a new
   object. The AI may go on editing in the meantime.
+- **The viewer says what an edit would lose from the file.** A file holding
+  something the viewer cannot take in (a key or a value it does not know, an old
+  way of writing one) is drawn without it, and the first edit saved, by a person
+  or a tool, drops it from the file or rewrites it. The viewer said nothing of
+  it. A notice now says how many such pieces the file has, listed under its "Show
+  details" button, and stays until it is closed; a save that loses them is told
+  of too, naming the file, and so is a newer file that comes without them. The
+  notice is not shown while the viewer is view-only.
 
 ### Changed
 
@@ -142,6 +150,21 @@ covers that.
 
 ### Fixed
 
+- **The viewer no longer writes to a file nobody edited.** Ctrl+S, opening
+  another file and closing the window wrote the drawing out whenever its text
+  differed from the file's. A file holding something the viewer cannot take in
+  lost it that way, one laid out differently was reformatted, and one deleted in
+  the meantime could be created again. Nor does it write once every edit has been
+  undone, which did the same to such files.
+- **A save whose answer alone was lost is not reported as failed once the viewer
+  has seen the file hold it.** It said the save had failed and sent it again. An
+  edit undone in the meantime is now saved too, where the file kept the edit.
+- **An edit refused because another file was open is saved once its own file is
+  back on display.** It stayed on screen and out of the file until the next edit
+  or Ctrl+S.
+- **A failed save is no longer reported once the edit is undone.** With the
+  drawing back to what the file holds there is nothing left to save, but the
+  notice stayed up.
 - **The viewer goes on saying what is wrong with the file once the canvas has
   failed to draw.** The bar shown in its place named that failure alone, so a
   broken file or a failed save went unsaid from then on. The bar now lists them
