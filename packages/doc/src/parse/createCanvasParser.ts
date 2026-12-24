@@ -86,10 +86,10 @@ export type DocDataParseResult = Exclude<
 /**
  * Runs the parser's stages — nesting depth → migration of old forms →
  * unknown-content strip → structure → per-type checks → semantics → unknown-key
- * removal → group settling — on one document's data against the given registry (see the stage table in
- * packages/canvas/docs/03-data-model-and-persistence.md). The file's own document
- * takes the nested documents its canvases hold along (DocumentPlace); a nested one
- * checked on its own is refused any canvas it holds.
+ * removal → group settling — on one document's data against the given registry
+ * (see the stage table in packages/canvas/docs/03-data-model-and-persistence.md).
+ * The file's own document takes the nested documents its canvases hold along
+ * (DocumentPlace); a nested one checked on its own is refused any canvas it holds.
  *
  * @param data - The document as JSON data, the caller's own: the unknown-key
  *   removal writes into it in place
