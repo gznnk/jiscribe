@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   file, yet opened in the full editor; they now open as a preview you can pan
   and zoom, with no toolbar or menus. Files in your workspace, including
   virtual workspaces, open for editing as before.
+- **The canvas says so before an edit loses something of the file.** A file holding
+  what this version cannot read (an unknown property, say) opened without a word on
+  the canvas, and the first edit dropped it. A notice at the bottom centre now gives
+  the number of such items, with each under **Show details**, until you close it;
+  `.jis.png` and `.jis.svg` files have it too.
 
 ### Changed
 
