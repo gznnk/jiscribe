@@ -6,8 +6,9 @@ import {
 	TEXT_INLINE_STYLE_KEYS,
 	TEXT_SLOT_STYLE_KEYS,
 } from "@jiscribe/doc";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { stubCssColorSupport } from "../../../../foundation/color/__tests__/support/stubCssColorSupport";
 import {
 	hasOwnedEndpoint,
 	hasValidIdAndType,
@@ -206,6 +207,51 @@ describe("validateStateUtils", () => {
 			).toBe(false);
 		});
 
+		describe("the marks of a run", () => {
+			beforeEach(stubCssColorSupport);
+			afterEach(() => vi.unstubAllGlobals());
+
+			/** Whether one run carrying `marks` passes, wherever a slot can hold it. */
+			const acceptsMarks = (marks: Record<string, unknown>): boolean[] => {
+				const run = { text: "hi", ...marks };
+				return [
+					isValidTextStyleState({ text: { body: { text: [run] } } }, "body"),
+					isValidTextStyleState(
+						{ text: { name: { text: "x" }, rows: { text: ["id", [run]] } } },
+						"slots",
+					),
+					isValidTextStyleState(
+						{ text: { label: { text: [run] } } },
+						"pathLabel",
+					),
+				];
+			};
+
+			it.each([
+				{ link: "https://example.com/" },
+				{ link: "mailto:a@example.com" },
+				{ highlight: "#ffe08a" },
+				{ code: true },
+			])("takes %o in a body, a row and a connector label", (marks) => {
+				expect(acceptsMarks(marks)).toEqual([true, true, true]);
+			});
+
+			// The paste is refused whole where the parser is milder with some: it drops
+			// a link that may not be opened, and cannot tell that a highlight is no color.
+			it.each([
+				{ link: "javascript:alert(1)" },
+				{ link: "/settings" },
+				{ link: 1 },
+				{ highlight: "auto" },
+				{ highlight: "red;}body{x:y" },
+				{ highlight: "notacolor" },
+				{ code: false },
+				{ code: "true" },
+			])("refuses %o in a body, a row and a connector label", (marks) => {
+				expect(acceptsMarks(marks)).toEqual([false, false, false]);
+			});
+		});
+
 		it("checks every slot, not only the first", () => {
 			expect(
 				isValidTextStyleState(
@@ -377,8 +423,8 @@ describe("validateStateUtils", () => {
 	});
 
 	// The paste boundary holds the two opacities to the same range the doc side
-	// does; colors cannot be exercised here (isCssColor needs a browser), so these
-	// stand for the fill group's runtime coverage.
+	// does. They stand for the fill group's runtime coverage, its color needing a
+	// browser (isCssColor).
 	describe("paint opacity", () => {
 		const opacityFields: [string, (o: StateRecord) => boolean][] = [
 			["fillOpacity", isValidFillStyleState],

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { InlineTextStyle, RichText } from "@jiscribe/doc";
+import type { RichText, TextRunStyle } from "@jiscribe/doc";
 import {
 	isSameRichText,
 	normalizeRichText,
@@ -49,7 +49,7 @@ const pick = <T>(random: () => number, values: readonly T[]): T =>
 
 const ALPHABET = "abcXY .\n";
 
-const RUN_STYLES: readonly InlineTextStyle[] = [
+const RUN_STYLES: readonly TextRunStyle[] = [
 	{},
 	{ fontWeight: "bold" },
 	{ fontStyle: "italic" },
@@ -57,6 +57,11 @@ const RUN_STYLES: readonly InlineTextStyle[] = [
 	{ fontSize: 24 },
 	{ textDecoration: "underline" },
 	{ fontWeight: "bold", fontSize: 12 },
+	{ link: "https://example.com/" },
+	{ link: "https://example.com/", fontWeight: "bold" },
+	{ link: "mailto:a@example.com", highlight: "#ffe08a" },
+	{ code: true },
+	{ highlight: "#ffe08a", code: true },
 ];
 
 /** A random body: a plain string, or runs mixing styles, newlines and empty pieces. */

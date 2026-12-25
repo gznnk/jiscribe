@@ -967,6 +967,27 @@ describe("CanvasToolDescriptor.inputSchema", () => {
 		}
 	});
 
+	it("takes a mark to set on a stretch of text, and null to take it off", () => {
+		for (const mark of [
+			{ link: "https://example.com" },
+			{ highlight: "yellow" },
+			{ code: true },
+			{ link: null, highlight: null, code: null },
+		]) {
+			expect(
+				parseArgs("set_text_styles", {
+					entries: [{ id: "a", match: "hi", ...mark }],
+				}).success,
+				`set_text_styles should take ${JSON.stringify(mark)}`,
+			).toBe(true);
+		}
+		expect(
+			parseArgs("set_text_styles", {
+				entries: [{ id: "a", match: "hi", code: false }],
+			}).success,
+		).toBe(false);
+	});
+
 	it("refuses a weight off the shipped ladder, numeric or not", () => {
 		expect(
 			parseArgs("add_objects", {

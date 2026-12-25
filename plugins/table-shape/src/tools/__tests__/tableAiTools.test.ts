@@ -661,8 +661,71 @@ describe("table_set_text_style", () => {
 				match: "r0",
 			}).text,
 		).toBe(
-			"no style given: pass at least one of fontColor, fontSize, fontFamily, fontWeight, fontStyle, textDecoration",
+			"no style given: pass at least one of fontColor, fontSize, fontFamily, fontWeight, fontStyle, textDecoration, link, highlight, code",
 		);
+	});
+
+	it("sets a mark, and takes one off with null, saying which it did", () => {
+		const { callTool, readTable } = setUp();
+		const stretch = { id: "t1", row: 0, column: 0, match: "c0" };
+
+		expect(
+			callTool("table_set_text_style", {
+				...stretch,
+				link: "https://example.com",
+				highlight: "yellow",
+				code: true,
+			}).text,
+		).toBe('set link, highlight, code on "c0" in cell [0,0]');
+		expect(readTable().cells[0][0]).toEqual([
+			{ text: "r0" },
+			{
+				text: "c0",
+				link: "https://example.com",
+				highlight: "yellow",
+				code: true,
+			},
+		]);
+
+		expect(
+			callTool("table_set_text_style", {
+				...stretch,
+				fontWeight: "bold",
+				link: null,
+				highlight: null,
+			}).text,
+		).toBe('set fontWeight and cleared link, highlight on "c0" in cell [0,0]');
+		expect(readTable().cells[0][0]).toEqual([
+			{ text: "r0" },
+			{ text: "c0", fontWeight: "bold", code: true },
+		]);
+
+		expect(
+			callTool("table_set_text_style", { ...stretch, code: null }).text,
+		).toBe('cleared code on "c0" in cell [0,0]');
+	});
+
+	it("refuses a value the document could not hold, leaving the table as it was", () => {
+		const { callTool, currentDoc } = setUp();
+		const before = structuredClone(currentDoc());
+
+		for (const [style, problem] of [
+			[{ link: "javascript:alert(1)" }, /^link: must be an absolute/],
+			[{ link: "docs/setup.md" }, /^link: must be an absolute/],
+			[{ highlight: "auto" }, /^highlight: must be a CSS color other than/],
+			[{ fontColor: "red; } body {" }, /^fontColor: must be a safe CSS color/],
+		] as const) {
+			const outcome = callTool("table_set_text_style", {
+				id: "t1",
+				row: 0,
+				column: 0,
+				match: "c0",
+				...style,
+			});
+			expect(outcome.ok).toBe(false);
+			expect(outcome.text).toMatch(problem);
+		}
+		expect(currentDoc()).toEqual(before);
 	});
 
 	it("names the one cell a single-cell call misses", () => {

@@ -4,7 +4,7 @@ import { ARROW_STYLE_KEYS } from "../../../model/objects/base/ArrowStyleDoc";
 import { FILL_STYLE_KEYS } from "../../../model/objects/base/FillStyleDoc";
 import { RADIUS_STYLE_KEYS } from "../../../model/objects/base/RadiusStyleDoc";
 import { STROKE_STYLE_KEYS } from "../../../model/objects/base/StrokeStyleDoc";
-import { TEXT_INLINE_STYLE_KEYS } from "../../../model/objects/types/text/InlineTextStyle";
+import { TEXT_RUN_STYLE_KEYS } from "../../../model/objects/types/text/TextRunMarks";
 import { TEXT_SLOT_STYLE_KEYS } from "../../../model/objects/types/text/TextSlot";
 import type { SemanticDiagnostic } from "../../../model/types/SemanticDiagnostic";
 import {
@@ -14,7 +14,7 @@ import {
 	validateStrokeStyleFields,
 } from "../../fieldGroups/validateStyleFields";
 import {
-	validateInlineTextStyleFields,
+	validateTextRunStyleFields,
 	validateTextSlotStyleFields,
 	validateTextStyleFields,
 } from "../../fieldGroups/validateTextFields";
@@ -37,7 +37,7 @@ const fieldTables: [string, GroupValidator, readonly string[]][] = [
 	["fill", validateFillStyleFields, FILL_STYLE_KEYS],
 	["radius", validateRadiusStyleFields, RADIUS_STYLE_KEYS],
 	["arrow", validateArrowFields, ARROW_STYLE_KEYS],
-	["inline text", validateInlineTextStyleFields, TEXT_INLINE_STYLE_KEYS],
+	["text run", validateTextRunStyleFields, TEXT_RUN_STYLE_KEYS],
 	["slot text", validateTextSlotStyleFields, TEXT_SLOT_STYLE_KEYS],
 ];
 

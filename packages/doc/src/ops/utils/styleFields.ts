@@ -49,6 +49,7 @@ import {
 	validateLabelTextFields,
 	validateTextSlotStyleFields,
 } from "../../validators/fieldGroups/validateTextFields";
+import { describeFieldProblems } from "../../validators/fields/describeFieldProblems";
 import { DocOperationError } from "../errors";
 
 /**
@@ -216,13 +217,7 @@ const requireValidStyle = (style: StyleParams): void => {
 	if (diagnostics.length === 0) {
 		return;
 	}
-	// Paths are built as `${path}.${name}` and the path here is the style itself, so the
-	// leading dot is what is left of the empty prefix
-	throw new DocOperationError(
-		diagnostics
-			.map(({ path, message }) => `${path.replace(/^\./, "")}: ${message}`)
-			.join("; "),
-	);
+	throw new DocOperationError(describeFieldProblems(diagnostics));
 };
 
 /**

@@ -15,6 +15,7 @@ it (authoring steps in `packages/canvas/docs/13-authoring-plugins.md`).
 | `textSlotStyleSchema`                     | The typography of a whole body of text as zod schemas, the vocabulary `set_style` speaks        |
 | `textMatchSchema`                         | Which characters to decorate (`match` / `occurrence`), the stretch `set_text_styles` takes      |
 | `inlineTextStyleSchema`                   | The typography a stretch carries on its own, the vocabulary `set_text_styles` speaks            |
+| `textRunMarkSchema`                       | The marks a stretch carries (`link` / `highlight` / `code`), `null` taking one off              |
 | `canonicalizeFontWeight`                  | The spelling a document keeps for a weight a tool accepted (`"700"` is stored as `"bold"`)      |
 | `AI_FONT_WEIGHTS`                         | The weights a tool lets the model write, `"400"` / `"700"` included                             |
 
@@ -23,9 +24,9 @@ the host puts them into its declarations as they are, and the MCP SDK declares
 tools from zod alone. zod is a peer dependency, so the plugin and the host read
 the same zod; a plugin takes it as a peer and a dev dependency at the version the
 workspace catalog pins. The shared vocabulary (`textSlotStyleSchema`,
-`textMatchSchema`, `inlineTextStyleSchema`) is zod too, and the built-in
-`set_style` / `set_text_styles` declare their arguments from the same values, so a
-plugin tool styling text cannot drift from them.
+`textMatchSchema`, `inlineTextStyleSchema`, `textRunMarkSchema`) is zod too, and
+the built-in `set_style` / `set_text_styles` declare their arguments from the same
+values, so a plugin tool styling text cannot drift from them.
 
 It is a package of its own because neither neighbour can hold it: `@jiscribe/doc`
 is the document model, and `@jiscribe/ai-tools` develops against the shipped
