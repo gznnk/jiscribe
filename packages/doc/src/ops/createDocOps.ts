@@ -371,9 +371,11 @@ export type DocOps = {
 	getText(doc: CanvasDoc, id: string, slot?: string): string;
 	/**
 	 * Style a stretch of one object's text, named by the text it holds, leaving the
-	 * rest of it as it is.
+	 * rest of it as it is: its typography, and its marks (`link`, `highlight`, `code`),
+	 * which `null` takes off.
 	 * Throws `DocOperationError` for a missing id, a type or slot whose text is styled
-	 * only as a whole, an unknown slot, or a stretch that does not occur.
+	 * only as a whole, an unknown slot, a value the document could not hold, or a
+	 * stretch that does not occur.
 	 */
 	setInlineTextStyle(
 		doc: CanvasDoc,

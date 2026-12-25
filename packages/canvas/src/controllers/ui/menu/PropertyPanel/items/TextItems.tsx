@@ -8,6 +8,7 @@ import {
 	commandAction,
 	setAction,
 } from "../../../../gestures/handlers/menu/utils/menuActions";
+import type { CanvasSelection } from "../../../../selection/CanvasSelection";
 import {
 	isMixedSelectionValue,
 	selectionMixedValues,
@@ -21,9 +22,12 @@ import { AlignMiddleIcon } from "../../../icons/AlignMiddleIcon";
 import { AlignRightIcon } from "../../../icons/AlignRightIcon";
 import { AlignTopIcon } from "../../../icons/AlignTopIcon";
 import { BoldIcon } from "../../../icons/BoldIcon";
+import { CodeIcon } from "../../../icons/CodeIcon";
 import { ItalicIcon } from "../../../icons/ItalicIcon";
 import { StrikethroughIcon } from "../../../icons/StrikethroughIcon";
 import { UnderlineIcon } from "../../../icons/UnderlineIcon";
+import { HighlightSwatches } from "../../common/HighlightSwatches";
+import { LinkField } from "../../common/LinkField";
 import {
 	useSelectedTextAlign,
 	useSelectedVerticalAlign,
@@ -33,6 +37,7 @@ import {
 	ObjectMenuFontFamilyList,
 	usePreviewFonts,
 } from "../../ObjectMenu/common/ObjectMenuFontFamilyList";
+import type { StyleIntentUpdater } from "../../ObjectMenu/ObjectMenuTypes";
 import { useSelectionStyle } from "../../SelectionStyleReaderContext";
 import { PropertyCheckbox } from "../common/PropertyCheckbox";
 import { PropertyColorField } from "../common/PropertyColorField";
@@ -131,15 +136,40 @@ const FontColorItemComponent: React.FC<
 
 export const FontColorItem = memo(FontColorItemComponent);
 
+/** Diameter that fits the highlight's swatches in the control column, on one line. */
+const HIGHLIGHT_SWATCH_SIZE = 20;
+
 /**
- * Bold / italic / underline / strikethrough. Each button runs its format's
- * command, the one the keyboard shortcut runs too (see useTextFormatToggles).
- * A format nothing selected answers for is left out (a source-language body
- * takes none of them).
+ * What of the controller state the link field needs besides the selection's style,
+ * picked out so that the row holds still through a drag (see BuiltinItemProps).
  */
-const TextFormatItemComponent: React.FC = () => {
+type TextFormatItemProps = {
+	/** The selection whose link the field states. */
+	selection: CanvasSelection;
+	/** Whether the link field is to take the focus (`linkFieldFocusRequest`). */
+	isLinkFieldFocusRequested: boolean;
+	onStyleIntent: StyleIntentUpdater;
+	/** The link field has taken the focus it was asked to (LINK_FIELD_FOCUSED). */
+	onLinkFieldFocus: () => void;
+};
+
+/**
+ * The formats, the highlight and the link of the selected text, a row each. A
+ * format's button runs its command, the one the keyboard shortcut runs too (see
+ * useTextFormatToggles). A button or a row nothing selected answers for is left
+ * out: a source-language body takes none of them, and the inline code, the
+ * highlight and the link need text to be put on.
+ */
+const TextFormatItemComponent: React.FC<TextFormatItemProps> = ({
+	selection,
+	isLinkFieldFocusRequested,
+	onStyleIntent,
+	onLinkFieldFocus,
+}) => {
 	const messages = useCanvasMessages();
 	const toggles = useTextFormatToggles();
+	const highlight = useSelectionStyle("highlight");
+	const link = useSelectionStyle("link");
 	const options = [
 		{
 			id: "bold",
@@ -165,22 +195,45 @@ const TextFormatItemComponent: React.FC = () => {
 			title: messages.menuStrikethrough,
 			content: <StrikethroughIcon title={messages.menuStrikethrough} />,
 		},
-	];
+		{
+			id: "code",
+			toggle: toggles.code,
+			title: messages.menuCode,
+			content: <CodeIcon title={messages.menuCode} />,
+		},
+	].filter(({ toggle }) => toggle.isAnswered);
 
 	return (
-		<PropertyRow label={messages.propertyPanelRowStyle}>
-			<PropertySegmentedControl
-				options={options
-					.filter(({ toggle }) => toggle.isAnswered)
-					.map(({ id, toggle, title, content }) => ({
-						id,
-						action: toggle.action,
-						title,
-						content,
-						isActive: toggle.isActive,
-					}))}
-			/>
-		</PropertyRow>
+		<>
+			{options.length > 0 && (
+				<PropertyRow label={messages.propertyPanelRowStyle}>
+					<PropertySegmentedControl
+						options={options.map(({ id, toggle, title, content }) => ({
+							id,
+							action: toggle.action,
+							title,
+							content,
+							isActive: toggle.isActive,
+						}))}
+					/>
+				</PropertyRow>
+			)}
+			{highlight.kind !== "none" && (
+				<PropertyRow label={messages.menuHighlight}>
+					<HighlightSwatches swatchSize={HIGHLIGHT_SWATCH_SIZE} />
+				</PropertyRow>
+			)}
+			{link.kind !== "none" && (
+				<PropertyRow label={messages.menuLink}>
+					<LinkField
+						selection={selection}
+						isFocusRequested={isLinkFieldFocusRequested}
+						onFocused={onLinkFieldFocus}
+						onStyleIntent={onStyleIntent}
+					/>
+				</PropertyRow>
+			)}
+		</>
 	);
 };
 

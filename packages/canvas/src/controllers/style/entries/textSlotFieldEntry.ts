@@ -1,4 +1,4 @@
-import { textSlotEntry } from "./textSlotEntry";
+import { readResolvedSlotField, textSlotEntry } from "./textSlotEntry";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { StyleEntry } from "../StyleEntry";
 import type {
@@ -27,8 +27,10 @@ export const textSlotFieldEntry = <
 >(
 	field: K,
 ): StyleEntry<TState, StyleIntentValueType<K>> =>
-	textSlotEntry<TState, StyleIntentValueType<K>>(field, (slot, value) =>
-		Object.is((slot as Record<string, unknown>)[field], value)
-			? slot
-			: { ...slot, [field]: value },
+	textSlotEntry<TState, StyleIntentValueType<K>>(
+		(slot, value) =>
+			Object.is((slot as Record<string, unknown>)[field], value)
+				? slot
+				: { ...slot, [field]: value },
+		readResolvedSlotField(field),
 	);

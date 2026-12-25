@@ -19,8 +19,6 @@ import type { ObjectTransformHandlesRegistry } from "../ui/controls/ObjectTransf
 import type { SelectionControlRegistry } from "../ui/controls/SelectionControlRegistry";
 import type { ObjectTextEditLineBreaksRegistry } from "../ui/editors/ObjectTextEditLineBreaksRegistry";
 import type { ObjectTextEditOverflowRegistry } from "../ui/editors/ObjectTextEditOverflowRegistry";
-import type { ObjectMenuRegistry } from "../ui/menu/ObjectMenu/ObjectMenuRegistry";
-import type { PropertyPanelRegistry } from "../ui/menu/PropertyPanel/PropertyPanelRegistry";
 
 /**
  * The full set of UI registries a single `<Canvas>` instance operates against (see
@@ -75,8 +73,6 @@ export type CanvasRegistries = Omit<
 	// --- Commands / UI ---
 
 	command: CommandRegistry;
-	objectMenu: ObjectMenuRegistry;
-	propertyPanel: PropertyPanelRegistry;
 };
 
 /**

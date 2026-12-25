@@ -212,6 +212,27 @@ describe("text set in a font the canvas does not ship", () => {
 		).toEqual([]);
 	});
 
+	it("does not take the link of a run holding no character for text", () => {
+		expect(
+			findFontWarnings(
+				docOf({
+					id: "record",
+					type: "record",
+					x: 0,
+					y: 0,
+					width: 200,
+					height: 120,
+					text: {
+						name: {
+							text: [{ text: "", link: "https://example.com" }],
+							fontFamily: UNSHIPPED,
+						},
+					},
+				}),
+			),
+		).toEqual([]);
+	});
+
 	it("does not look into a group's children for the group, nor into meta", () => {
 		const diagnostics = findFontWarnings(
 			docOf(

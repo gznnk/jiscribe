@@ -879,6 +879,27 @@ export type CanvasControllerState = CanvasState & {
 	objectMenuOpenId: string | null;
 
 	/**
+	 * Standing request for the link field to take the focus once, holding the
+	 * selection it was made for; null when none is. Raised only by the `editLink`
+	 * command and lowered by the field as it takes the focus (LINK_FIELD_FOCUSED),
+	 * so a field mounted for any other reason leaves the focus where it is. Also
+	 * lowered without a field having answered, so that none answers it later:
+	 * once the selection is no longer the one it was made for
+	 * (reconcileSelection), on entering preview, and by resetUiState.
+	 */
+	linkFieldFocusRequest: CanvasSelection | null;
+
+	/**
+	 * The highlight color last picked from a menu, which the `toggleHighlight`
+	 * command writes; null until one is picked, where the command falls back to
+	 * the first of HIGHLIGHT_PRESET_COLORS. Written by applyStyleAction alone, and
+	 * shared by the file and an opened `canvas` object (shareAcrossDocuments). Not
+	 * part of CanvasDoc and carries no history: undo / redo and a doc swap leave
+	 * it as it is.
+	 */
+	lastHighlightColor: string | null;
+
+	/**
 	 * StencilLibrary category whose toolbar flyout is open; only one at a time, null when
 	 * none. Cleared alongside objectMenuOpenId by the selection/press handlers, commands and
 	 * resetUiState, and by Escape — there is no central clear in handleGesture.
@@ -920,8 +941,8 @@ export type CanvasControllerState = CanvasState & {
 	isChromeExpanded: boolean;
 
 	/**
-	 * Who put the canvas into preview, the view-only state where a press pans and
-	 * nothing else is edited or selected (see `isPreviewing`): `"host"` for the
+	 * Who put the canvas into preview, the view-only state where nothing is edited
+	 * or selected (see `isPreviewing`): `"host"` for the
 	 * `viewOnly` prop, which no control on the canvas can leave; `"toggle"` for
 	 * the `togglePreview` command; null while editing. Neither entering nor
 	 * leaving touches `isChromeExpanded` or the panels, so the chrome comes back

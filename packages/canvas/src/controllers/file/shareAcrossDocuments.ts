@@ -2,14 +2,15 @@ import type { CanvasControllerState } from "../CanvasTypes";
 
 /**
  * What the file's own document and an opened one have in common: the chrome the
- * person arranged, and what was copied. The undo history is shared as well, on
- * terms of its own (see OpenedCanvas).
+ * person arranged, what was copied, and the highlight color last picked. The undo
+ * history is shared as well, on terms of its own (see OpenedCanvas).
  */
 const SHARED_FIELDS = [
 	"isChromeExpanded",
 	"stencilLibraryPanel",
 	"propertyPanel",
 	"internalClipboard",
+	"lastHighlightColor",
 ] as const satisfies readonly (keyof CanvasControllerState)[];
 
 const pickSharedFields = (

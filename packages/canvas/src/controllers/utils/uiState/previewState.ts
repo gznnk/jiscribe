@@ -1,8 +1,8 @@
 import type { CanvasControllerState } from "../../CanvasTypes";
 
 /**
- * Whether the canvas is in preview: a press pans, the wheel and pinch zoom,
- * and nothing is edited, selected or opened, whoever entered it.
+ * Whether the canvas is in preview: a drag pans, the wheel and pinch zoom, a
+ * click on a link opens it, and nothing is edited or selected, whoever entered it.
  *
  * @param state - Only `previewOwner` is read
  */

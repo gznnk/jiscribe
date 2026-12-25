@@ -25,6 +25,7 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { NestedCanvasState } from "../../../states/objects/primitives/canvas/NestedCanvasState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { readCachedSnapshotDoc } from "../../history/readCachedSnapshotDoc";
+import type { CanvasAction } from "../../reducer/CanvasActions";
 import type { CanvasFileAction, CanvasFileState } from "../CanvasFileTypes";
 
 /** The document a save would write, and what the opened one resolves to. */
@@ -37,6 +38,29 @@ const savedDocOf = (file: CanvasFileState): CanvasDoc =>
 
 const nudgeInner = (file: CanvasFileState, id = "inner-1"): CanvasFileState =>
 	reduceFile(file, onOpened(select(id)), onOpened(command("move-right-large")));
+
+/** A frame holding a rect with text to style. */
+const docWithInnerText = docOf([
+	frameHolding([{ ...(rect("inner-1", 0, 0) as object), text: "hello" }]),
+]);
+
+/** A click on an item of the selection's floating menu, named by its data-action. */
+const pressMenuItem = (targetAction: string): CanvasAction =>
+	({
+		type: "GESTURE",
+		gesture: {
+			type: "click",
+			button: 0,
+			targetKind: "menu",
+			targetId: "object-menu",
+			targetAction,
+			last: { x: 0, y: 0 },
+			clientLast: { x: 0, y: 0 },
+			delta: { x: 0, y: 0 },
+			clientDelta: { x: 0, y: 0 },
+			mods: { shift: false, alt: false, ctrl: false, meta: false },
+		},
+	}) as unknown as CanvasAction;
 
 /** What useSyncExternalDoc dispatches for a document the host hands in. */
 const syncWith = (doc: CanvasDoc): CanvasFileAction =>
@@ -216,6 +240,40 @@ describe("canvasFileReducer: editing the opened canvas", () => {
 		expect(openedStateOf(reopenedFile).internalClipboard).toBe(
 			copiedFile.outer.internalClipboard,
 		);
+	});
+
+	it("shares the highlight color last picked, both ways", () => {
+		const file = createFile(docWithInnerText);
+		const openedFile = openFrame({
+			...file,
+			outer: { ...file.outer, lastHighlightColor: "#3b82f680" },
+		});
+		const highlightedFile = reduceFile(
+			openedFile,
+			onOpened(select("inner-1")),
+			onOpened(command("toggleHighlight")),
+		);
+		expect(frameDocOf(highlightedFile).root[0]).toMatchObject({
+			text: [{ text: "hello", highlight: "#3b82f680" }],
+		});
+
+		const pickedFile = reduceFile(
+			highlightedFile,
+			onOpened(pressMenuItem("set:highlight:#22c55e80")),
+		);
+		expect(pickedFile.outer.lastHighlightColor).toBe("#22c55e80");
+	});
+
+	it("keeps the link field asked for on the screen it was asked for on", () => {
+		const askedFile = reduceFile(
+			openFrame(createFile(docWithInnerText)),
+			onOpened(select("inner-1")),
+			onOpened(command("editLink")),
+		);
+		expect(openedStateOf(askedFile).objectMenuOpenId).toBe("link");
+		expect(openedStateOf(askedFile).linkFieldFocusRequest).not.toBeNull();
+		expect(askedFile.outer.objectMenuOpenId).toBeNull();
+		expect(askedFile.outer.linkFieldFocusRequest).toBeNull();
 	});
 });
 

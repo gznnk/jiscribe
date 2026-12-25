@@ -3,8 +3,10 @@ import styled from "@emotion/styled";
 import { theme } from "../../../../foundation/theme/themeTokens";
 
 /**
- * The nested document's drawing: seen, never hit. Its objects carry hit areas
- * of their own that ask for the pointer, so the override reaches every element.
+ * The nested document's drawing: seen, never hit, but for the links a press may
+ * reach in preview (ContentGroup, whose rule for them outweighs this one). Its
+ * objects carry hit areas of their own that ask for the pointer, so the override
+ * reaches every element.
  */
 export const NestedCanvasDrawingGroup = styled.g`
 	pointer-events: none;

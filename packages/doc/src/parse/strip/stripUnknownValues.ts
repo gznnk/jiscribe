@@ -5,6 +5,11 @@ import { isConnectorRouting } from "../../model/objects/types/ConnectorRouting";
 import { isStrokeDashType } from "../../model/objects/types/StrokeDashType";
 import { isTextAlign } from "../../model/objects/types/text/TextAlign";
 import { isTextLayout } from "../../model/objects/types/text/TextLayout";
+import {
+	hasTextLinkUrlForm,
+	isTextLinkUrl,
+	TEXT_LINK_URL_REQUIREMENT,
+} from "../../model/objects/types/text/TextLinkUrl";
 import { isTextVerticalBasis } from "../../model/objects/types/text/TextVerticalBasis";
 import { isVerticalAlign } from "../../model/objects/types/text/VerticalAlign";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
@@ -47,22 +52,44 @@ const passthroughKeys: ReadonlySet<string> = new Set([
 /** Shared so a node with nothing to strip is answered without an allocation. */
 const noWarnings: readonly SemanticDiagnostic[] = [];
 
-export type StripUnknownEnumValuesResult = {
-	/** The node with unknown enum values removed (the input itself when nothing was removed). */
+export type StripUnknownValuesResult = {
+	/** The node with the unknown values removed (the input itself when nothing was removed). */
 	node: ObjectTreeNode;
 	/** One diagnostic per dropped field, in the order the walk met them. */
 	warnings: readonly SemanticDiagnostic[];
 };
 
 /**
- * Allocation-free detection of an unknown pure-enum value anywhere in the subtree
- * ({@link passthroughKeys} excluded). Parsing runs per
- * text edit in the VSCode host, so the common all-valid document must not pay the
- * copying walk below; this scan is what lets it exit with reads only.
+ * Whether an array element is a run whose link is a URL this build does not open. A
+ * newer build may admit more of them, so the link is dropped as an unknown enum value
+ * is and the document opens; a `link` that is no string is corruption, left for
+ * the run's validator to reject.
+ *
+ * A run is told by its shape alone — `text` a string — and only among the elements
+ * of an array, `link` being a name a shape may hold something else under: a node, a
+ * text slot held by name and a connector label carrying one are not asked. Anything
+ * else of that shape in an array is, a table's cell included.
  */
-const containsUnknownEnumValue = (value: unknown): boolean => {
+const isRunWithUnknownLink = (value: unknown): value is ObjectTreeNode =>
+	isObject(value) &&
+	isString(value.link) &&
+	isString(value.text) &&
+	!isTextLinkUrl(value.link);
+
+/** {@link containsUnknownValue} for an array element, which may be a run. */
+const hasUnknownValueInElement = (element: unknown): boolean =>
+	isRunWithUnknownLink(element) || containsUnknownValue(element);
+
+/**
+ * Detection of a value to strip anywhere in the subtree ({@link passthroughKeys}
+ * excluded). Parsing runs per text edit in the VSCode host, so the common all-valid
+ * document must not pay the copying walk below; this scan is what lets it exit with
+ * reads only. The one thing it allocates is the URL a link is parsed into, so a
+ * document without links pays nothing for them.
+ */
+const containsUnknownValue = (value: unknown): boolean => {
 	if (isArray(value)) {
-		return value.some(containsUnknownEnumValue);
+		return value.some(hasUnknownValueInElement);
 	}
 	if (!isObject(value)) {
 		return false;
@@ -80,31 +107,45 @@ const containsUnknownEnumValue = (value: unknown): boolean => {
 		) {
 			return true;
 		}
-		if (containsUnknownEnumValue(propValue)) {
+		if (containsUnknownValue(propValue)) {
 			return true;
 		}
 	}
 	return false;
 };
 
-/** Any value below a node: an array, a nested object, or a leaf that is left alone. */
-const stripEnumValue = (
+/**
+ * Any value below a node: an array, a nested object, or a leaf that is left alone.
+ * Reached only once {@link containsUnknownValue} has found something in the node, and
+ * asks it nothing more: asked again at each level, it would judge one link as many
+ * times as the link is levels deep.
+ */
+const stripValue = (
 	value: unknown,
 	path: string,
 	ownerId: string | undefined,
 ): { value: unknown; warnings: readonly SemanticDiagnostic[] } => {
-	if (!containsUnknownEnumValue(value)) {
-		return { value, warnings: noWarnings };
-	}
 	if (isArray(value)) {
 		const warnings: SemanticDiagnostic[] = [];
 		let changed = false;
 		const strippedElements = value.map((element, index) => {
-			const strippedElement = stripEnumValue(
-				element,
-				`${path}[${index}]`,
-				ownerId,
-			);
+			const elementPath = `${path}[${index}]`;
+			let kept = element;
+			if (isRunWithUnknownLink(element)) {
+				warnings.push({
+					path: `${elementPath}.link`,
+					message: `A link ${TEXT_LINK_URL_REQUIREMENT}: this one was ignored and will be dropped on save.`,
+					severity: "warning",
+					// The schema states the form, and leaves what only a URL parser finds.
+					...(hasTextLinkUrlForm(element.link as string)
+						? { beyondSchema: true }
+						: {}),
+					...(ownerId !== undefined ? { id: ownerId } : {}),
+				});
+				const { link: _unknownLink, ...withoutLink } = element;
+				kept = withoutLink;
+			}
+			const strippedElement = stripValue(kept, elementPath, ownerId);
 			for (const warning of strippedElement.warnings) {
 				warnings.push(warning);
 			}
@@ -116,16 +157,16 @@ const stripEnumValue = (
 	if (!isObject(value)) {
 		return { value, warnings: noWarnings };
 	}
-	const strippedRecord = stripRecordEnumFields(value, path, ownerId);
+	const strippedRecord = stripRecordFields(value, path, ownerId);
 	return { value: strippedRecord.node, warnings: strippedRecord.warnings };
 };
 
 /** The entries of one record, {@link passthroughKeys} copied as they are. */
-const stripRecordEnumFields = (
+const stripRecordFields = (
 	record: ObjectTreeNode,
 	path: string,
 	ownerId: string | undefined,
-): StripUnknownEnumValuesResult => {
+): StripUnknownValuesResult => {
 	const warnings: SemanticDiagnostic[] = [];
 	let changed = false;
 	const stripped: Record<string, unknown> = {};
@@ -149,7 +190,7 @@ const stripRecordEnumFields = (
 			changed = true;
 			return;
 		}
-		const strippedProp = stripEnumValue(propValue, `${path}.${key}`, ownerId);
+		const strippedProp = stripValue(propValue, `${path}.${key}`, ownerId);
 		for (const warning of strippedProp.warnings) {
 			warnings.push(warning);
 		}
@@ -160,10 +201,12 @@ const stripRecordEnumFields = (
 };
 
 /**
- * Removes unknown pure-enum values at any depth of one object node (flat fields, the
- * connector label, text slots, …). Structural recursion into group children and
- * into a nested canvas's document is owned by the tree walk, so `children` and
- * `doc` are passed through untouched, and so is the host-owned `meta`.
+ * Removes the values this build does not know at any depth of one object node: a
+ * pure-enum field holding a string outside its set (flat fields, the connector label,
+ * text slots, …), and the link of a run whose URL is not one it opens
+ * (isTextLinkUrl). Structural recursion into group children and into a nested
+ * canvas's document is owned by the tree walk, so `children` and `doc` are passed
+ * through untouched, and so is the host-owned `meta`.
  *
  * @param node - The object node to strip; its `children` and `doc` are not read
  * @param path - Diagnostic path of the node, which each stripped field is appended to
@@ -172,13 +215,13 @@ const stripRecordEnumFields = (
  * @returns The stripped node — the input itself when nothing was removed, subtrees
  *   copied only along paths where something was dropped — and one warning per field
  */
-export const stripUnknownEnumValues = (
+export const stripUnknownValues = (
 	node: ObjectTreeNode,
 	path: string,
 	ownerId: string | undefined,
-): StripUnknownEnumValuesResult => {
-	if (!containsUnknownEnumValue(node)) {
+): StripUnknownValuesResult => {
+	if (!containsUnknownValue(node)) {
 		return { node, warnings: noWarnings };
 	}
-	return stripRecordEnumFields(node, path, ownerId);
+	return stripRecordFields(node, path, ownerId);
 };

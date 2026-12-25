@@ -10,7 +10,7 @@ export type ValidateDocResult = {
 	/** Every finding the parser reported, in the order it reported them. */
 	diagnostics: Diagnostic[];
 	/**
-	 * The document as the parser read it — unknown properties and enum values
+	 * The document as the parser read it — unknown properties, enum values and links
 	 * already removed, which is what the warnings report. Present whenever the
 	 * parser accepted the text, warnings or not, so a caller can go on diagnosing a
 	 * document the canvas would open.
@@ -38,7 +38,7 @@ const toSemanticDiagnostics = (
  * of the wrong type or missing, a broken value, and the cross-object rules no JSON
  * schema can express (duplicate ids, a connector pointing at nothing). A warning is
  * content the parser leaves out instead: an unknown property, an unknown enum value,
- * an object of a type this build does not ship. **The document opens, and the
+ * a link to a URL the canvas does not open, an object of a type this build does not ship. **The document opens, and the
  * reported field is gone from the file the next time it is saved** — `doc` is
  * already without it.
  *
@@ -47,7 +47,7 @@ const toSemanticDiagnostics = (
  * it does.
  *
  * @param text - The whole file as text, not a parsed object: a JSON syntax error is one of the results, and it is reported as a single error diagnostic with no path
- * @returns `ok` false when any diagnostic is an error; `doc` is present whenever the parser accepted the text, holding the document with unknown properties and enum values removed and objects of unknown types kept as they are (each reported as a warning)
+ * @returns `ok` false when any diagnostic is an error; `doc` is present whenever the parser accepted the text, holding the document with unknown properties, enum values and links removed and objects of unknown types kept as they are (each reported as a warning)
  */
 export const validateDoc = (text: string): ValidateDocResult => {
 	const result = getStandardCanvasParser().parse(text);

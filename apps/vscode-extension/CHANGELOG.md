@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Part of a text can carry a link, a highlight or inline code.** Write
+  `link`, `highlight` or `code` on a run of a text in the file; the JSON schema
+  completes and checks them. A link that is not an absolute `http:`, `https:` or
+  `mailto:` URL is marked in the file and ignored, and the file still opens. The
+  editor draws them, keeps them while you edit the text, and exports them;
+  pressing a link there selects the shape it is in and opens nothing, and in
+  preview a click on it opens it. Add and remove them from the floating menu, the
+  properties sidebar or the keyboard, on the characters you select or on the whole
+  text of the selected shapes: Ctrl/Cmd+K for a link, Ctrl/Cmd+Shift+H for a
+  highlight, Ctrl/Cmd+E for inline code. With the caret in a link, Ctrl/Cmd+K
+  edits that link.
 - **A diagram in a git diff opens view-only.** The sides of a diff (and the
   other read-only views of source control and GitLens) are snapshots, not the
   file, yet opened in the full editor; they now open as a preview you can pan

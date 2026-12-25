@@ -22,7 +22,9 @@ import type { StyleIntentUpdater } from "../ObjectMenu/ObjectMenuTypes";
  *   `strokeOpacity` / `radius` — the shape style
  * - `arrowHeads` — the two ends of an arrow, and the size they share
  * - `fontFamily` / `fontSize` / `fontColor` / `textFormat` / `textAlign` /
- *   `verticalAlign` / `textLayout` — the text style of the selected slot
+ *   `verticalAlign` / `textLayout` — the text style of the selected slot;
+ *   `textFormat` draws a row each for the formats (bold to inline code), the
+ *   highlight and the link, the last two only while there is text to put them on
  * - `labelBackgroundColor` — the background a `text: "label"` caption is
  *   painted on (`labelFill`)
  */

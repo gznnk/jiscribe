@@ -1,5 +1,6 @@
 import type { ConnectorLabel } from "@jiscribe/doc";
 import {
+	CANVAS_FONT_FAMILIES,
 	DEFAULT_FONT_FAMILY,
 	createObjectTextStyleDefaultsRegistry,
 } from "@jiscribe/doc";
@@ -87,6 +88,33 @@ describe("collectDocFontRequests", () => {
 		]);
 		expect(charactersOf(requests[0])).toEqual([..."plain"].sort());
 		expect(charactersOf(requests[1])).toEqual([..."bold"].sort());
+	});
+
+	it("asks for the monospace face for inline code, unless the run names its own", () => {
+		const objects = {
+			a: shape("a", {
+				body: {
+					text: [
+						{ text: "run " },
+						{ text: "npm", code: true },
+						{ text: "it", code: true, fontFamily: "serif" },
+					],
+				},
+			}),
+		};
+
+		const requests = collectDocFontRequests(
+			objects,
+			textStyleDefaults,
+			readNoNestedCanvas,
+		);
+
+		expect(requests.map((request) => request.fontFamily)).toEqual([
+			DEFAULT_FONT_FAMILY,
+			CANVAS_FONT_FAMILIES.find(({ id }) => id === "mono")?.stack,
+			"serif",
+		]);
+		expect(charactersOf(requests[1])).toEqual([..."npm"].sort());
 	});
 
 	it("takes each row of a row-partitioned slot", () => {

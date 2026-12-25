@@ -22,6 +22,8 @@ import {
 	TEXT_BODY_KEYS,
 	LABEL_TEXT_KEYS,
 	TEXT_EMPHASIS_STYLE_KEYS,
+	TEXT_LINK_URL_MAX_LENGTH,
+	TEXT_LINK_URL_PATTERN,
 	TEXT_SLOT_STYLE_KEYS,
 	textStyleKeysOf,
 	readTransformFeatures,
@@ -139,6 +141,29 @@ function applySharedStyleFacts(defs: Record<string, JsonSchemaNode>): void {
 }
 
 applySharedStyleFacts(handwrittenDefs);
+
+/**
+ * Writes what a link's URL is held to into the run's def, in place: the length and the
+ * form are the doc package's constants (isTextLinkUrl), like the bounds above, and the
+ * template carries only the prose.
+ *
+ * @param defs - The parsed template; its `TextRun.link` must state neither fact itself
+ */
+function applyTextLinkFacts(defs: Record<string, JsonSchemaNode>): void {
+	const runProps = defs.TextRun.properties as Record<string, JsonSchemaNode>;
+	if ("pattern" in runProps.link || "maxLength" in runProps.link) {
+		throw new Error(
+			"TextRun.link states its pattern or maxLength in handwrittenDefs; both come from @jiscribe/doc",
+		);
+	}
+	runProps.link = {
+		...runProps.link,
+		pattern: TEXT_LINK_URL_PATTERN,
+		maxLength: TEXT_LINK_URL_MAX_LENGTH,
+	};
+}
+
+applyTextLinkFacts(handwrittenDefs);
 
 /**
  * Names a template description can ask for rather than spell out, so a list that also

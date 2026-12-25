@@ -50,6 +50,16 @@ export type UseGestureRecognizerReturn = {
 	 * code reads state those gestures change.
 	 */
 	processPendingGestures: () => void;
+	/**
+	 * Whether the latest press the recognizer took became a drag, as of the gestures
+	 * processed so far (see GestureRecognizer.isLatestPressDrag).
+	 */
+	isLatestPressDrag: () => boolean;
+	/**
+	 * Ends the press in progress as the cancellation of its pointer would (see
+	 * GestureRecognizer.cancelPress); a no-op when none is.
+	 */
+	cancelPress: () => void;
 };
 
 /**
@@ -153,6 +163,9 @@ export const useGestureRecognizer = ({
 			resetGestureState: () => recognizerRef.current?.cancelPendingGesture(),
 			processPendingGestures: () =>
 				recognizerRef.current?.processPendingBatch(),
+			isLatestPressDrag: () =>
+				recognizerRef.current?.isLatestPressDrag() ?? false,
+			cancelPress: () => recognizerRef.current?.cancelPress(),
 		}),
 		[],
 	);

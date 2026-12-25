@@ -18,6 +18,8 @@ import {
 	createDebouncedValidator,
 	type DebouncedValidator,
 } from "./debouncedValidator";
+import { listReportedDiagnostics } from "./listReportedDiagnostics";
+import { resolveReportedSeverity } from "./resolveReportedSeverity";
 
 // Plugin-aware parser: built-in types plus the shipped set, so canvas files using those
 // shapes validate instead of reporting them unknown.
@@ -34,18 +36,21 @@ const VALIDATION_DEBOUNCE_MS = 300;
 const FALLBACK_DIAGNOSTIC_RANGE = new vscode.Range(0, 0, 0, 10);
 
 /**
- * Surfaces canvas file semantic errors in VSCode's Problems panel.
+ * Surfaces what is wrong with a canvas file in VSCode's Problems panel.
  *
  * JSON syntax errors and schema-expressible structure errors (types, required
  * fields, enums, etc.) are already reported by the JSON schema registered via
  * package.json's `jsonValidation` (VSCode's built-in JSON language service), so
  * we skip them here to avoid duplicate diagnostics.
  *
- * This provider only handles errors the JSON schema cannot detect:
+ * This provider only handles what the JSON schema cannot detect
+ * (listReportedDiagnostics):
  *   - semantic errors (duplicate IDs, dangling references, etc.)
  *   - validator-only structure rules (both-ends-free, CSS-safe, etc., flagged
  *     with beyondSchema). Without these the file would be unopenable yet show
  *     no error.
+ *   - warnings with the same flag, about content the next save drops without
+ *     the schema having marked it
  *
  * Runs when a file is opened, when its text changes, when it is saved, and for
  * files already open at activation; a file's diagnostics are removed when it
@@ -142,49 +147,23 @@ export class DiagnosticProvider {
 		this.collection.delete(document.uri);
 
 		// parse() never throws; it returns a discriminated union.
-		// Syntax errors and schema-expressible structure errors are left to the
-		// JSON schema (see class doc); only validator-only rules are reported here.
 		const result = canvasParser.parse(text);
-		switch (result.kind) {
-			case "ok":
-				return;
-
-			case "syntax-error":
-				// Handled by VSCode's built-in JSON language service.
-				return;
-
-			case "structure-error": {
-				// Report only validator-only rules; the JSON schema covers the rest.
-				const beyondSchema = result.diagnostics.filter(
-					(diagnostic) => diagnostic.beyondSchema,
-				);
-				if (beyondSchema.length === 0) {
-					return;
-				}
-				this.collection.set(
-					document.uri,
-					this.renderDiagnostics(document, text, beyondSchema),
-				);
-				return;
-			}
-
-			case "semantic-error":
-				this.collection.set(
-					document.uri,
-					this.renderDiagnostics(document, text, result.diagnostics),
-				);
-				return;
-
-			case "internal-error": {
-				// Surface unexpected errors at the top of the file rather than swallow them.
-				const diagnostic = new vscode.Diagnostic(
-					FALLBACK_DIAGNOSTIC_RANGE,
-					`[Jiscribe] Unexpected error during validation: ${result.message}`,
-					vscode.DiagnosticSeverity.Error,
-				);
-				this.collection.set(document.uri, [diagnostic]);
-				return;
-			}
+		if (result.kind === "internal-error") {
+			// Surface unexpected errors at the top of the file rather than swallow them.
+			const diagnostic = new vscode.Diagnostic(
+				FALLBACK_DIAGNOSTIC_RANGE,
+				`[Jiscribe] Unexpected error during validation: ${result.message}`,
+				vscode.DiagnosticSeverity.Error,
+			);
+			this.collection.set(document.uri, [diagnostic]);
+			return;
+		}
+		const reportedDiagnostics = listReportedDiagnostics(result);
+		if (reportedDiagnostics.length > 0) {
+			this.collection.set(
+				document.uri,
+				this.renderDiagnostics(document, text, reportedDiagnostics),
+			);
 		}
 	}
 
@@ -209,7 +188,7 @@ export class DiagnosticProvider {
 			return new vscode.Diagnostic(
 				range,
 				`[Jiscribe] ${diagnostic.message} (${diagnostic.path})`,
-				vscode.DiagnosticSeverity.Error,
+				vscode.DiagnosticSeverity[resolveReportedSeverity(diagnostic)],
 			);
 		});
 	}

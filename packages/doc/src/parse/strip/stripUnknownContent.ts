@@ -45,7 +45,9 @@ const findRemovedOwnerId = (
  * stripped doc, the removed content disappears on save. Unknown means:
  *   - objects whose `type` is not registered in the registry and that carry no id
  *   - pure-enum fields holding a string outside the known set, at any nesting depth
- *     (flat, connector label, text slots, …; see `stripUnknownEnumValues`)
+ *     (flat, connector label, text slots, …; see `stripUnknownValues`)
+ *   - the `link` of a run whose URL is not one this build opens (`isTextLinkUrl`),
+ *     the run and its characters staying
  *   - connectors with an endpoint anchored to an unknown kind (see
  *     `findUnknownAnchorKind`); the anchor is not droppable on its own
  *   - a document's `view.open` / `view.scroll` naming a mode outside the known
@@ -56,7 +58,7 @@ const findRemovedOwnerId = (
  * objects inside it, and its connector cascade reaches its own connectors only.
  * One inside a nested document is left as it is.
  *
- * "Unknown" always means a member outside a closed set, never a value of the wrong
+ * "Unknown" always means a value a newer build may know, never a value of the wrong
  * type: one of those is left in place for its own validator to reject, so
  * corruption is not turned into a warning.
  *

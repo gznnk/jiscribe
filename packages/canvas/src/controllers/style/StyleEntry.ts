@@ -138,8 +138,8 @@ export type StyleEntryValueType<TEntry> =
 	TEntry extends StyleEntry<ObjectState, infer TValue> ? TValue : never;
 
 /**
- * The stretch of text an open editor has selected, as the entries are handed it:
- * which object and slot it lies in, and where it starts and ends.
+ * The stretch of an open editor's text an edit lands on, as the entries are handed
+ * it: which object and slot it lies in, and where it starts and ends.
  *
  * Offsets are UTF-16 code units of the slot's content as the editor draws it —
  * a row-partitioned slot read as its rows joined by "\n" (`readRichTextSlot`),
@@ -150,9 +150,9 @@ export type TextEditRange = {
 	objectId: string;
 	/** The slot being edited; a key of that object's `text`. */
 	textSlotId: string;
-	/** First selected offset. */
+	/** First offset of the stretch. */
 	start: number;
-	/** First offset past the selection; always greater than `start`. */
+	/** First offset past the stretch; always greater than `start`. */
 	end: number;
 };
 
@@ -179,11 +179,11 @@ export type StyleContext = {
 	 */
 	objectPartKind: ObjectPartKindRegistry;
 	/**
-	 * The stretch of text the open editor has selected, when a per-range write or
-	 * read is what the edit means; null otherwise — no open shape editor, a
-	 * collapsed selection, or a text held as a plain string alone (isPlainText:
-	 * a body written in a source language), whose characters carry no styling of
-	 * their own and so takes the whole-slot write instead.
+	 * The stretch of text a per-range write or read lands on: what the open editor
+	 * has selected, or for `link` the link its caret stands in. Null otherwise — no
+	 * open shape editor, a collapsed selection, or a text held as a plain string
+	 * alone (isPlainText: a body written in a source language), whose characters
+	 * carry no styling of their own and so takes the whole-slot write instead.
 	 *
 	 * The object it names is handed to the entry with the editor's draft already
 	 * grafted into that slot, so the offsets address the content the entry reads

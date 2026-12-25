@@ -1,5 +1,5 @@
 import { isString } from "@jiscribe/basic-validators";
-import type { InlineTextStyle, RichText } from "@jiscribe/doc";
+import type { RichText, TextRunStyle } from "@jiscribe/doc";
 import {
 	isTextRows,
 	isSameRichText,
@@ -55,7 +55,6 @@ export const textDecorationLineEntry = <TState extends ObjectState>(
 			: rich.map((run) => isLineOn(run.textDecoration ?? slotDecoration));
 
 	const wholeSlot = textSlotEntry<TState, boolean>(
-		"textDecoration",
 		(slot, on, resolvedStyle) => {
 			const slotDecoration = resolvedStyle.textDecoration;
 			const nextSlotDecoration =
@@ -68,7 +67,7 @@ export const textDecorationLineEntry = <TState extends ObjectState>(
 					rich,
 					0,
 					richTextLength(rich),
-					(runStyle): InlineTextStyle => {
+					(runStyle): TextRunStyle => {
 						const runDecoration = runStyle.textDecoration;
 						if (runDecoration === undefined || isLineOn(runDecoration) === on) {
 							return runStyle;

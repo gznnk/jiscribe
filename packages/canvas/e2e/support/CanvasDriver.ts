@@ -1262,6 +1262,8 @@ export class CanvasDriver {
 	 *   drawn with (browser-normalized: fontWeight as a number, colors as rgb(...));
 	 *   `textDecoration` is the part's own computed `text-decoration-line`, which is
 	 *   not inherited, so a line the whole slot carries reads "none" on its parts;
+	 *   `backgroundColor` is the ground of a highlight or inline code, and `link` the
+	 *   address of the `<a>` that holds the part's text, null for a part without one;
 	 *   empty when nothing draws the text
 	 */
 	async drawnTextRuns(objectId: string): Promise<
@@ -1273,6 +1275,8 @@ export class CanvasDriver {
 			fontWeight: string;
 			fontStyle: string;
 			textDecoration: string;
+			backgroundColor: string;
+			link: string | null;
 		}[]
 	> {
 		return this.page.evaluate(
@@ -1321,6 +1325,8 @@ export class CanvasDriver {
 						fontWeight: style.fontWeight,
 						fontStyle: style.fontStyle,
 						textDecoration: style.textDecorationLine,
+						backgroundColor: style.backgroundColor,
+						link: part.querySelector("a")?.getAttribute("href") ?? null,
 					};
 				});
 			},

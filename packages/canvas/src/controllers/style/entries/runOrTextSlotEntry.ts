@@ -1,8 +1,9 @@
 import { isString } from "@jiscribe/basic-validators";
-import type { InlineTextStyle, RichText } from "@jiscribe/doc";
+import type { InlineTextStyle, RichText, TextRun } from "@jiscribe/doc";
 import {
 	isTextRows,
 	clearInlineStyleFromRuns,
+	resolveRunFontFamily,
 	sliceRichText,
 	styleRichTextRange,
 } from "@jiscribe/doc";
@@ -14,7 +15,7 @@ import type {
 	StyleIntentValueType,
 	TextSlotStyleIntentKind,
 } from "../StyleIntent";
-import { textSlotEntry } from "./textSlotEntry";
+import { readResolvedSlotField, textSlotEntry } from "./textSlotEntry";
 import type { RangeEdit } from "./utils/readRangeEdit";
 import { readRangeEdit } from "./utils/readRangeEdit";
 
@@ -55,24 +56,27 @@ export const runOrTextSlotEntry = <
 	const hasRunOverride = (rich: RichText): boolean =>
 		!isString(rich) && rich.some((run) => run[field] !== undefined);
 
-	const wholeSlot = textSlotEntry<TState, V>(
-		field,
-		(slot, value, resolvedStyle) => {
-			const isOverridden = isTextRows(slot.text)
-				? slot.text.some(hasRunOverride)
-				: hasRunOverride(slot.text);
-			if (!isOverridden && Object.is(resolvedStyle[field], value)) {
-				return slot;
-			}
-			const inlineKeys = [field];
-			// A row-partitioned slot is stripped row by row, each row being a body of
-			// its own.
-			const content = isTextRows(slot.text)
-				? slot.text.map((row) => clearInlineStyleFromRuns(row, inlineKeys))
-				: clearInlineStyleFromRuns(slot.text, inlineKeys);
-			return { ...slot, text: content, [field]: value };
-		},
-	);
+	const wholeSlot = textSlotEntry<TState, V>((slot, value, resolvedStyle) => {
+		const isOverridden = isTextRows(slot.text)
+			? slot.text.some(hasRunOverride)
+			: hasRunOverride(slot.text);
+		if (!isOverridden && Object.is(resolvedStyle[field], value)) {
+			return slot;
+		}
+		const inlineKeys = [field];
+		// A row-partitioned slot is stripped row by row, each row being a body of
+		// its own.
+		const content = isTextRows(slot.text)
+			? slot.text.map((row) => clearInlineStyleFromRuns(row, inlineKeys))
+			: clearInlineStyleFromRuns(slot.text, inlineKeys);
+		return { ...slot, text: content, [field]: value };
+	}, readResolvedSlotField(field));
+
+	/** What one run is drawn with, inline code reading as the monospace family it takes without one of its own. */
+	const readRunValue = (run: TextRun, base: InlineTextStyle): V =>
+		(field === "fontFamily"
+			? resolveRunFontFamily(run, base.fontFamily)
+			: (run[field] ?? base[field])) as V;
 
 	/**
 	 * What the stretch is drawn with, one value per run it covers, so a stretch
@@ -93,7 +97,7 @@ export const runOrTextSlotEntry = <
 		const covered = sliceRichText(range.content, range.start, range.end);
 		return isString(covered)
 			? [base[field] as V]
-			: covered.map((run) => (run[field] ?? base[field]) as V);
+			: covered.map((run) => readRunValue(run, base));
 	};
 
 	return {

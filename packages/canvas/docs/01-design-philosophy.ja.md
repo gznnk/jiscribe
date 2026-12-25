@@ -81,14 +81,15 @@ execute: (state: CanvasControllerState, registries: ICanvasRegistries) =>
 > の入口で再検証しないのは重複検証を避けるための**意図的な設計判断**。`Canvas` は検証済み
 > doc を渡す契約に依存するため、host 側で parser を必ず通すこと。
 >
-> **CSS インジェクション**（stroke / fill / fontColor / fontFamily / fontWeight）も同じ
+> **CSS インジェクション**（stroke / fill / fontColor / fontFamily / fontWeight / run の highlight）も同じ
 > 方針で境界に寄せる。doc 経路は `validateStyleFields` / `validateTextFields` の `isCssSafeValue`、クリップボード経路は
 > state 検証（`validateStateUtils`）で弾く。presentation（emotion styled）側の
-> sink 防御は重複のため設けない。
+> sink 防御は重複のため設けない。run の `link` だけは例外で、`href` を書く場所がそれぞれ `isTextLinkUrl` を
+> もう一度確かめる。誤って通したアドレスは、クリックでスクリプトを走らせうるため。
 >
 > 2 つの境界は厳しさが揃っていない。これは意図的なもので、色にはもう 1 つ「色であるか」
 > という問いがあり、それに答える `isCssColor`（`CSS.supports`）がブラウザ専用だから。
 > クリップボード経路（`isValidColorValue`）からは使えるが、Node でも動く doc 経路からは
 > 使えない。したがって doc では通る色が貼り付けで断られることはあるが、逆は起きない
-> ——厳しい側が通したものは再パースでも生き残る。ブラウザ専用ということは node の
-> ユニットテストからも踏めないということで、色は貼り付けの e2e が担保する。
+> ——厳しい側が通したものは再パースでも生き残る。ブラウザ専用なので、node の
+> ユニットテストからは `CSS` の代役（`stubCssColorSupport`）越しにしか踏めない。本物の判定は貼り付けの e2e が担保する。

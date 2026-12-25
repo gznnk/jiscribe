@@ -70,6 +70,20 @@ export const matchesKeyBinding = (
 	);
 };
 
+/**
+ * Whether a keystroke is one a command is bound to on the current platform.
+ *
+ * @param bindings - The command's `shortcuts` (getPlatformShortcuts picks the platform's)
+ * @param event - The keydown, compared binding by binding (matchesKeyBinding)
+ */
+export const matchesPlatformKeyBindings = (
+	bindings: PlatformKeyBindings,
+	event: Parameters<typeof matchesKeyBinding>[1],
+): boolean =>
+	getPlatformShortcuts(bindings).some((binding) =>
+		matchesKeyBinding(binding, event),
+	);
+
 /** Mapping from event.code to display string */
 const CODE_DISPLAY_MAP: Record<string, string> = {
 	KeyA: "A",

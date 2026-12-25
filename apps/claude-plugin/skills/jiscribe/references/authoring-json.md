@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.13.0+bc6d982c -->
+<!-- jiscribe guide 0.13.0+5c81c4ba -->
 
 # The Jiscribe file format
 
@@ -200,7 +200,9 @@ Write a `text` as an array of runs when part of it is drawn differently (see
 	"height": 80,
 	"text": [
 		{ "text": "Payment " },
-		{ "text": "failed", "fontColor": "#d32f2f", "fontWeight": "bold" }
+		{ "text": "failed", "fontColor": "#d32f2f", "fontWeight": "bold" },
+		{ "text": ": see " },
+		{ "text": "the runbook", "link": "https://example.com/runbook" }
 	]
 }
 ```
@@ -555,5 +557,6 @@ frame shows of it, and the rules on ids, connectors and nesting, are in
 - ❌ Using `x`/`y`/`width`/`height` on an `ellipse` → ✅ use `cx`/`cy`/`rx`/`ry`.
 - ❌ Giving a `text` `width`/`height`, or drawing a caption as a `rect` with an invisible stroke and fill → ✅ use `text` with `x`/`y` only, and size it with `fontSize`.
 - ❌ Writing a uniformly styled text as an array of runs → ✅ a plain string; runs are only for a stretch that has to be drawn differently.
+- ❌ `link` / `highlight` / `code` on a shape or a text slot, or a `link` that is a relative path → ✅ they go on a run, and a link is an absolute `http:` / `https:` / `mailto:` URL.
 - ❌ Putting a run object straight into a `record` compartment's row list (`"text": [{ "text": "..." }]`) → ✅ wrap that row's runs in their own array: `"text": [[{ "text": "..." }]]`.
 - ❌ Duplicate `id`s → ✅ make them all unique.

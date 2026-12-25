@@ -19,6 +19,8 @@ import { createSvgTransform } from "../../../../rendering/objects/utils/createSv
 import { resolveAutoColor } from "../../../../rendering/objects/utils/resolveAutoColor";
 import { verticalAlignToAlignItems } from "../../../../rendering/objects/utils/verticalAlignToAlignItems";
 import { isCommitTextEditShortcut } from "../../../commands/text/CommitTextEditCommand";
+import { isEditLinkShortcut } from "../../../commands/text/EditLinkCommand";
+import { isToggleHighlightShortcut } from "../../../commands/text/ToggleHighlightCommand";
 import { findTextFormatByShortcut } from "../../../commands/text/ToggleTextFormatCommands";
 import type { TextFormat } from "../../../style/TextFormat";
 import { useCaretReporter } from "../hooks/useCaretReporter";
@@ -56,6 +58,19 @@ type TextSelection = { start: number; end: number };
  */
 const FOCUS_TAKING_CONTROL_SELECTOR = "input, textarea, select";
 
+/**
+ * Keeps a press on a link in the edited text from opening it. The browser opens
+ * none inside an editable element, but a host may on its own (a VSCode webview
+ * opens the link under any click its document hears), so the click does not leave
+ * the surface.
+ */
+const suppressLinkClick = (event: MouseEvent): void => {
+	if (event.target instanceof Element && event.target.closest("a") !== null) {
+		event.preventDefault();
+		event.stopPropagation();
+	}
+};
+
 type TextEditorProps = {
 	objectId: string;
 	/** The body being edited, draft included: drawn as its runs, and the styling the editor carries over as it is typed into */
@@ -92,8 +107,12 @@ type TextEditorProps = {
 	onChange: (text: RichText) => void;
 	/** What the editor has selected, reported on every edit and caret move. */
 	onSelectionChange?: (selection: TextSelection) => void;
-	/** A bold / italic / underline / strikethrough keystroke, the selection it acts on reported first; the browser's own formatting is already cancelled. */
+	/** A text format's keystroke (findTextFormatByShortcut), the selection it acts on reported first; the browser's own formatting is already cancelled. */
 	onToggleFormat?: (format: TextFormat) => void;
+	/** The highlight command's keystroke, on the same terms as `onToggleFormat`. */
+	onToggleHighlight?: () => void;
+	/** The link command's keystroke, outside an IME composition, the selection it acts on reported first; the browser's own handling is already cancelled. */
+	onEditLink?: () => void;
 	onEscape?: () => void;
 	/** Cmd+Enter on a Mac, Ctrl+Enter elsewhere (CommitTextEditCommand), and plain Enter when `lineBreaks` is "reject"; outside an IME composition, the browser's own handling already cancelled. Omitted = the keystroke is swallowed. */
 	onCommit?: () => void;
@@ -128,6 +147,8 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 	onChange,
 	onSelectionChange,
 	onToggleFormat,
+	onToggleHighlight,
+	onEditLink,
 	onEscape,
 	onCommit,
 	onTab,
@@ -378,10 +399,10 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 		// prediction, and every divergence is a commit that changes the text's look.
 		const edited = readEditableRichText(surface);
 		shownRichText.current = edited;
-		// Chrome answers some edits with markup of its own — a <b> reviving the
-		// typing style of a run that was deleted whole, a <div> per line of a
-		// multi-line insert. Those carry no run marker, so their characters read
-		// back unstyled, and the surface is redrawn to make it look that way too.
+		// Chrome answers some edits with markup that draws something other than what
+		// the surface reads back as, so it is redrawn from what was read (see
+		// hasUnexpectedMarkup). Mid composition the redraw waits for
+		// handleCompositionEnd.
 		if (!isComposing.current && hasUnexpectedMarkup(surface)) {
 			drawOnSurface(surface, edited, readEditableSelection(surface));
 		} else {
@@ -476,16 +497,22 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 	const handleCompositionEnd = useCallback(() => {
 		isComposing.current = false;
 		const surface = surfaceRef.current;
-		if (!surface || !isSyncDeferred.current) {
+		if (!surface) {
 			return;
 		}
-		isSyncDeferred.current = false;
 		const incoming = incomingRichText.current;
 		const shown = shownRichText.current;
-		if (shown !== null && isSameRichText(shown, incoming)) {
-			return;
+		if (
+			isSyncDeferred.current &&
+			(shown === null || !isSameRichText(shown, incoming))
+		) {
+			drawOnSurface(surface, incoming, reportedSelection.current);
+		} else if (shown !== null && hasUnexpectedMarkup(surface)) {
+			// The composition's last input comes before this event, so the markup
+			// handleInput left alone for its sake is still there.
+			drawOnSurface(surface, shown, readEditableSelection(surface));
 		}
-		drawOnSurface(surface, incoming, reportedSelection.current);
+		isSyncDeferred.current = false;
 	}, [drawOnSurface, surfaceRef]);
 
 	// Attached natively: React's onBeforeInput is a synthetic event that does not
@@ -501,12 +528,14 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 		surface.addEventListener("paste", handlePaste);
 		surface.addEventListener("compositionstart", handleCompositionStart);
 		surface.addEventListener("compositionend", handleCompositionEnd);
+		surface.addEventListener("click", suppressLinkClick);
 		return () => {
 			surface.removeEventListener("beforeinput", handleBeforeInput);
 			surface.removeEventListener("input", handleInput);
 			surface.removeEventListener("paste", handlePaste);
 			surface.removeEventListener("compositionstart", handleCompositionStart);
 			surface.removeEventListener("compositionend", handleCompositionEnd);
+			surface.removeEventListener("click", suppressLinkClick);
 		};
 	}, [
 		surfaceRef,
@@ -601,6 +630,26 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 			e.stopPropagation();
 			reportSelectionNow();
 			onToggleFormat(format);
+			return;
+		}
+		if (isToggleHighlightShortcut(e.nativeEvent) && onToggleHighlight) {
+			e.preventDefault();
+			e.stopPropagation();
+			reportSelectionNow();
+			onToggleHighlight();
+			return;
+		}
+		// Opening the field moves the focus, which would cut a composition short.
+		if (
+			isEditLinkShortcut(e.nativeEvent) &&
+			onEditLink &&
+			!isComposing.current &&
+			!e.nativeEvent.isComposing
+		) {
+			e.preventDefault();
+			e.stopPropagation();
+			reportSelectionNow();
+			onEditLink();
 		}
 	};
 

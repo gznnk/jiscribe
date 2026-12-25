@@ -258,7 +258,9 @@ export type CanvasProps = {
 	gestureHandling?: CanvasGestureHandling;
 	/**
 	 * Forces the view-only preview (default `false`): a drag pans, the wheel,
-	 * pinch and zoom commands zoom, and nothing is edited, selected or opened.
+	 * pinch and zoom commands zoom, a click on an `http:`, `https:` or
+	 * `mailto:` link opens it, and nothing is edited or selected, nor any
+	 * `canvas` object opened.
 	 * No chrome is drawn, not even the exit the preview entered from the
 	 * toolbar's toggle shows, and `togglePreview` is refused while it is set,
 	 * so only the host can end it. Live: turning it on mid-drag cancels the

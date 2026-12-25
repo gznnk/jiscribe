@@ -27,6 +27,7 @@ export const enterPreview = (
 	return {
 		...clearAllSelection(closeOpenEdits(state, registries)),
 		selectionPolyRotation: null,
+		linkFieldFocusRequest: null,
 		contextMenuPosition: null,
 		previewOwner: owner,
 	};

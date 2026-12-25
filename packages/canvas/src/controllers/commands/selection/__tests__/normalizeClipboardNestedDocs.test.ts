@@ -92,10 +92,53 @@ describe("normalizeClipboardNestedDocs", () => {
 		expect(srcDoc.view).toEqual({ open: "no-such-mode" });
 	});
 
+	it("keeps the marks of the runs in it, short of a link that may not be opened", () => {
+		const marks = { highlight: "#eab30880", code: true };
+		const data = clipboardOf([
+			nestedCanvasState("c1", {
+				version: 1,
+				root: [
+					{
+						...rectDoc("inner-1"),
+						text: [
+							{ text: "docs", link: "https://example.com/", ...marks },
+							{ text: "run", link: "javascript:alert(1)", ...marks },
+						],
+					},
+				],
+			}),
+		]);
+
+		const normalized = normalizeClipboardNestedDocs(
+			data,
+			readDocValidatorRegistry,
+		);
+
+		expect(normalized).not.toBeNull();
+		expect(nestedDocOf(normalized!, "c1").root[0]).toMatchObject({
+			text: [
+				{ text: "docs", link: "https://example.com/", ...marks },
+				{ text: "run", ...marks },
+			],
+		});
+		expect(JSON.stringify(normalized)).not.toContain("javascript:");
+	});
+
 	it.each([
 		[
 			"an object failing its type's check",
 			{ root: [{ id: "x", type: "rect" }] },
+		],
+		[
+			"a run whose highlight is no safe CSS color",
+			{
+				root: [
+					{
+						...rectDoc("x"),
+						text: [{ text: "hi", highlight: "red; } * { display: none" }],
+					},
+				],
+			},
 		],
 		[
 			"a background that is no safe CSS color",

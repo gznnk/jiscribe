@@ -1,12 +1,9 @@
+import type { ColorPreset } from "../../../style/ColorPreset";
+
 /**
  * Tailwind CSS-based preset colors.
  * The 4x7 = 28-color palette used by ObjectMenuColorPickerGrid.
  */
-export type ColorPreset = {
-	value: string;
-	name: string;
-};
-
 export const PRESET_COLORS: ColorPreset[] = [
 	// Row 1: Reds, Pinks & Purples
 	{ value: "#dc2626", name: "Red" },

@@ -11,7 +11,7 @@ import { selectionOf } from "../../../../selection/__tests__/support/selectionOf
 import type { createSelectionStyleReader } from "../../../../style/walk/readSelectionStyle";
 import { ObjectMenu } from "../ObjectMenu";
 
-/** Every style kind an item has asked the menu's reader for, in order: an item asks each time it renders. */
+/** Every style kind the menu's reader has been asked for, in order: an item asks each time it renders, and so does the menu itself (MENU_OWN_KINDS). */
 const askedStyleIntentKinds = vi.hoisted((): string[] => []);
 
 vi.mock("../../../../style/walk/readSelectionStyle", async (importOriginal) => {
@@ -50,7 +50,12 @@ const renderMenu = (canvasState: CanvasControllerState): HTMLDivElement => {
 	const mounted = root;
 	act(() => {
 		mounted?.render(
-			<ObjectMenu canvasState={canvasState} onStyleIntent={doNothing} />,
+			<ObjectMenu
+				canvasState={canvasState}
+				onStyleIntent={doNothing}
+				onSectionClose={doNothing}
+				onLinkFieldFocus={doNothing}
+			/>,
 		);
 	});
 	return container;
@@ -67,7 +72,15 @@ afterEach(() => {
 const styledDoc = {
 	version: 1,
 	root: [
-		{ id: "rect-1", type: "rect", x: 0, y: 0, width: 80, height: 40 },
+		{
+			id: "rect-1",
+			type: "rect",
+			x: 0,
+			y: 0,
+			width: 80,
+			height: 40,
+			text: "hello",
+		},
 		{
 			id: "polyline-1",
 			type: "polyline",
@@ -89,6 +102,7 @@ const RECT_SECTION_IDS = [
 	"font-family",
 	"font-size",
 	"font-color",
+	"highlight",
 	"alignment",
 ];
 const POLYLINE_SECTION_IDS = [
@@ -98,6 +112,9 @@ const POLYLINE_SECTION_IDS = [
 	"line-style",
 ];
 
+/** What the menu itself asks for, once each, on every render (useObjectMenuPosition). An item rendering again would add its own. */
+const MENU_OWN_KINDS = ["highlight", "link"];
+
 const togglesOf = (menu: HTMLElement): string[] =>
 	[...menu.querySelectorAll('[data-action^="toggle:"]')].map((button) =>
 		(button.getAttribute("data-action") ?? "").slice("toggle:".length),
@@ -105,25 +122,51 @@ const togglesOf = (menu: HTMLElement): string[] =>
 
 describe("ObjectMenu style items", () => {
 	it.each([
-		{ selectedId: "rect-1", sectionIds: RECT_SECTION_IDS },
-		{ selectedId: "polyline-1", sectionIds: POLYLINE_SECTION_IDS },
+		{
+			selectedId: "rect-1",
+			sectionIds: RECT_SECTION_IDS,
+			itemKinds: [
+				"fill",
+				"stroke",
+				"strokeWidth",
+				"strokeDashType",
+				"cornerRadius",
+				"fontFamily",
+				"fontSize",
+				"fontColor",
+				"fontWeight",
+				"textAlign",
+				"verticalAlign",
+			],
+		},
+		{
+			selectedId: "polyline-1",
+			sectionIds: POLYLINE_SECTION_IDS,
+			itemKinds: [
+				"startArrow",
+				"endArrow",
+				"stroke",
+				"strokeWidth",
+				"strokeDashType",
+			],
+		},
 	])(
 		"does not re-render as the view zooms under a selected $selectedId",
-		({ selectedId, sectionIds }) => {
+		({ selectedId, sectionIds, itemKinds }) => {
 			const state = selectedState(selectedId);
 			const menu = renderMenu(state);
 			expect(togglesOf(menu)).toEqual(sectionIds);
-			expect(askedStyleIntentKinds).not.toEqual([]);
+			expect(askedStyleIntentKinds).toEqual(expect.arrayContaining(itemKinds));
 
 			askedStyleIntentKinds.length = 0;
 			renderMenu({ ...state, viewport: { ...state.viewport, zoom: 2 } });
 
-			expect(askedStyleIntentKinds).toEqual([]);
+			expect(askedStyleIntentKinds).toEqual(MENU_OWN_KINDS);
 		},
 	);
 
 	it.each([
-		...RECT_SECTION_IDS.map((sectionId) => ({
+		...[...RECT_SECTION_IDS, "link"].map((sectionId) => ({
 			selectedId: "rect-1",
 			sectionId,
 		})),

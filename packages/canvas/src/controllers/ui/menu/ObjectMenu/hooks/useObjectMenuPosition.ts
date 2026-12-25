@@ -20,6 +20,7 @@ import type { CanvasSelection } from "../../../../selection/CanvasSelection";
 import { calcObjectsBoundingBox } from "../../../../utils/extent/calcObjectBoundingBox";
 import { readTextEditDraft } from "../../../../utils/uiState/readTextEditDraft";
 import { collectOutlinedPartRegions } from "../../../utils/collectOutlinedPartRegions";
+import type { SelectionStyleReader } from "../../SelectionStyleReaderContext";
 
 /** Distance between the ObjectMenu and the outer side of the object's border, or a picked part's box (px) */
 const DISTANCE_FROM_OBJECT = 40;
@@ -107,11 +108,13 @@ const calcBorderedBoundingBox = (
  * @param state - Canvas state; the selection, the viewport and everything that hides the menu are read from it
  * @param menuRef - ref of the menu container, measured for its real width and height (the fallback until it is mounted is 0×40)
  * @param isPointerOverMenu - Whether the pointer currently sits on the menu. Together with an open dropdown this is what holds the anchor still while the menu is being used (see the latch below)
+ * @param readStyle - Reader of `state`'s selection style, asked whether the menu draws the buttons that come and go with the text (TextFormatMenu)
  */
 export function useObjectMenuPosition(
 	state: CanvasControllerState,
 	menuRef: RefObject<HTMLDivElement | null>,
 	isPointerOverMenu: boolean,
+	readStyle: SelectionStyleReader,
 ): ObjectMenuPosition {
 	const {
 		selection,
@@ -144,7 +147,9 @@ export function useObjectMenuPosition(
 	// Slot selection changes the item set (see filterMenuSectionsForPickedPart), so the
 	// width must be re-measured then too or the centering uses the stale width;
 	// opening a text editor picks the slot and narrows it the same way, and the
-	// editor's own box moves the menu while it is open.
+	// editor's own box moves the menu while it is open. The first character typed
+	// and the last one deleted change it with the selection standing still
+	// (shownTextMarkButtonCount).
 	const { objectIds: selectedIds, part } = selection;
 	const selectedIdsString = useMemo(
 		() => selectedIds.slice().sort().join(","),
@@ -209,12 +214,25 @@ export function useObjectMenuPosition(
 		previewOwner,
 	]);
 
+	const shownTextMarkButtonCount = shouldRender
+		? (["highlight", "link"] as const).filter(
+				(kind) => readStyle(kind).kind !== "none",
+			).length
+		: 0;
+
 	useLayoutEffect(() => {
 		if (menuRef.current && shouldRender) {
 			const rect = menuRef.current.getBoundingClientRect();
 			setMenuDimensions({ width: rect.width, height: rect.height });
 		}
-	}, [menuRef, shouldRender, selectedIdsString, partKey, isTextEditing]);
+	}, [
+		menuRef,
+		shouldRender,
+		selectedIdsString,
+		partKey,
+		isTextEditing,
+		shownTextMarkButtonCount,
+	]);
 
 	// Not measured while the menu is hidden: a drag hides it and moves the
 	// selection on every frame, which would re-measure every selected object for a

@@ -2,6 +2,7 @@ import type { CanvasDoc, NestedCanvasDoc } from "@jiscribe/doc";
 
 import { test, expect } from "../../fixtures";
 import type { CanvasDriver } from "../../support/CanvasDriver";
+import { loadHarnessDoc } from "../../support/loadHarnessDoc";
 
 /**
  * A `canvas` object draws the document it holds inside its frame: fitted (scaled
@@ -245,6 +246,63 @@ test.describe("nested canvas", () => {
 		expect(exported.innerAStyle).toContain("fill: rgb(255, 0, 0)");
 		expect(exported.backgrounds).toBe(1);
 		expect(exported.outlines).toBe(0);
+	});
+
+	test("an SVG export carries the link and the grounds of a nested text", async ({
+		canvas,
+	}) => {
+		const link = "https://example.com/docs";
+		await loadHarnessDoc(
+			canvas.page,
+			JSON.stringify({
+				version: 1,
+				root: [
+					{
+						id: "frame",
+						type: "canvas",
+						...FRAME,
+						doc: {
+							version: 1,
+							root: [
+								{
+									id: "inner-marked",
+									type: "rect",
+									x: 0,
+									y: 0,
+									width: 360,
+									height: 200,
+									text: [
+										{ text: "docs", link, highlight: "#ffe08a" },
+										{ text: " npm", code: true },
+									],
+								},
+							],
+						},
+					},
+				],
+			}),
+		);
+		await expect(canvas.objectById("inner-marked")).toBeAttached();
+
+		const exported = await canvas.page.evaluate(
+			(svgText) => {
+				const svg = new DOMParser().parseFromString(svgText, "image/svg+xml");
+				const anchor = svg.querySelector('g[transform*="scale("] a');
+				// The group a text and the grounds under it are exported in.
+				const textGroup = anchor?.closest("text")?.parentElement;
+				return {
+					href: anchor?.getAttribute("href"),
+					linkedText: anchor?.textContent,
+					groundCount: textGroup?.querySelectorAll("rect").length,
+				};
+			},
+			await canvas.exportedSvgText(),
+		);
+		expect(exported).toEqual({
+			href: link,
+			linkedText: "docs",
+			groundCount: 2,
+		});
 	});
 
 	test("a PNG export shows the nested drawing within the frame and no outline", async ({

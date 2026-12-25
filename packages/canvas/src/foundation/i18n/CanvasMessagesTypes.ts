@@ -14,7 +14,7 @@ export type CanvasMessageStrings = {
 	toolbarPropertyPanel: string;
 	/** title / aria-label of the switch collapsing and expanding the chrome (both sidebars) */
 	toolbarSidebars: string;
-	/** title / aria-label of the toolbar toggle entering the preview (pan and zoom only) */
+	/** title / aria-label of the toolbar toggle entering the preview (view-only) */
 	toolbarPreview: string;
 	/** title / aria-label of the exit drawn in place of the chrome while the preview that toggle entered lasts */
 	previewExit: string;
@@ -147,7 +147,7 @@ export type CanvasMessageStrings = {
 	propertyPanelRowPosition: string;
 	/** Label of the layout row holding the rotation field */
 	propertyPanelRowRotation: string;
-	/** Label of the bold / italic / underline / strikethrough row */
+	/** Label of the row of text formats, bold to inline code */
 	propertyPanelRowStyle: string;
 	/** Label of the horizontal text-alignment row */
 	propertyPanelRowHorizontal: string;
@@ -221,6 +221,16 @@ export type CanvasMessageStrings = {
 	menuItalic: string;
 	menuUnderline: string;
 	menuStrikethrough: string;
+	menuCode: string;
+	menuHighlight: string;
+	/** title of the highlight swatch that takes the highlight off */
+	menuNoHighlight: string;
+	/** title of the link button, and aria-label of the field holding the URL */
+	menuLink: string;
+	menuOpenLink: string;
+	menuRemoveLink: string;
+	/** Shown under the link field when Enter is pressed on text that makes no URL */
+	menuLinkRefused: string;
 	menuFontSize: string;
 	menuFontFamily: string;
 	/** Label of the CANVAS_FONT_FAMILIES entry whose id is "sans" */

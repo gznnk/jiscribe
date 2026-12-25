@@ -104,6 +104,67 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `diagnoseDoc`, `diagnoseImageSources` and the write-back's coordinate bound
   check every document of the file, a finding inside a canvas carrying
   `canvasId` (`Diagnostic.canvasId`).
+- **Part of a text can carry a link, a highlight and inline code.** A run
+  (`TextRun`) takes three more fields: `link`, an absolute `http:` / `https:` /
+  `mailto:` URL; `highlight`, a CSS color painted behind the characters (not
+  `"auto"`); and `code: true`, drawn and measured in the monospace family unless
+  the run sets a `fontFamily`. They exist on a run alone, so a shape or a slot
+  has none, and styling the whole shape leaves them. The format stays at
+  `version: 1`, and an older build opens such a file and draws the text without
+  them. A `link` to any other URL (a relative path, `javascript:`) is dropped
+  with a warning and the file opens; any other malformed mark is an error.
+  Rewriting a text keeps a link on the characters that stay, and gives it to new
+  ones only inside the link or in place of part of it. The canvas draws them, on
+  shapes and connector labels alike: a link underlined in the text's own color,
+  a highlight behind the characters, inline code on a rounded tint. The text
+  editor shows the same and keeps them through an edit, and an exported SVG
+  carries each link as an `<a>`. While editing, pressing a link picks the shape
+  or the label it is in, or the `canvas` object drawing it, and opens nothing; a
+  link in a Markdown shape, which a very short click used to open, now does the
+  same. In preview (`viewOnly` included) a click or a tap on a link opens it in
+  a new tab, a drag from one still pans, and a right-click gives the browser's
+  own menu; in a Markdown shape that goes for `http:`, `https:` and `mailto:`
+  links, and any other (a relative path, `#heading`, `tel:`) takes no press. A
+  paste whose text holds a malformed mark is refused.
+
+  All three go on and come off by hand, over the characters selected in the
+  text editor or the whole text of the selected shapes and labels: inline code
+  with Ctrl/Cmd+E, a highlight with Ctrl/Cmd+Shift+H (in the color picked last)
+  and a link with Ctrl/Cmd+K, which opens the field its URL is typed into. The
+  floating menu carries a highlight button (six colors, and none) and a link
+  button beside Bold, the properties sidebar all three, wherever the `textFormat`
+  item is listed; text with no character is offered none of them. The field
+  completes `example.com` to `https://` and a mail address to `mailto:`, refuses
+  what makes neither, and has buttons that open the link in a new tab and take it
+  off. With the caret in a link and nothing selected, the field is about that
+  whole link. A Markdown body takes none of this.
+
+  For a host and a plugin (`@jiscribe/canvas`): `CoreStyleIntent` gains `link`
+  (`url`), `highlight` (`color`, `undefined` in either taking it off) and `code`
+  (`on`), and `TEXT_STYLE_INTENT_KINDS` lists them. A part kind that spells the
+  text kinds out by hand in `styleIntentKinds` loses every text item of the menu
+  and the sidebar until it adds the three; take them from the constant instead. A type
+  with a style kind of its own named `link`, `highlight` or `code` has to rename
+  it, as those names now belong to the core. `ICanvasRegistries` gains
+  `objectMenu` and `propertyPanel`; `CanvasControllerState` gains
+  `linkFieldFocusRequest` and `lastHighlightColor`, required fields; and
+  `CanvasMessages` gains `menuCode`, `menuHighlight`, `menuNoHighlight`,
+  `menuLink`, `menuOpenLink`, `menuRemoveLink` and `menuLinkRefused`. The keys
+  are three new commands, `toggleCode`, `toggleHighlight` and `editLink`: a host
+  whose `initialConfig.commands` lists the commands it enables has to add them,
+  or the keys, the inline code button and the floating menu's link button do
+  nothing.
+
+- **`docOps.setInlineTextStyle(s)` set the marks, and `null` takes one off**
+  (`jiscribe op … set_text_styles` and `table_set_text_style` too).
+- **`@jiscribe/doc` exports the run style**: `TextRunMarks`, `TextRunStyle`,
+  `TextRunStyleChange`, `TEXT_RUN_MARK_KEYS`, `TEXT_RUN_STYLE_KEYS`,
+  `hasValidTextRunStyle`, `isSameTextRunStyle`, `pickDefinedTextRunStyle`,
+  `resolveRunFontFamily` (the family a run is drawn in), `isTextLinkUrl` with
+  `TEXT_LINK_URL_PATTERN` / `TEXT_LINK_URL_MAX_LENGTH`, and
+  `findTextRunStyleProblem` (why a style may not be written on a run).
+  `@jiscribe/ai-tools-sdk` exports `textRunMarkSchema` for a plugin tool
+  decorating part of a text.
 - **`readCachedLabelTextBoxSize` from `@jiscribe/doc`.** What `calcLabelTextBoxSize`
   answers, measured once per body object.
 - **`ObjectFeatures.transform` takes an object form, one flag per part
@@ -201,15 +262,16 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `"draw"` `CanvasMode` an optional `path`. `interaction.getStatus()` reports
   an open path as `isDrawingPath` and counts it toward `isBusy`, beside a
   drag, a coasting pan and an open text editor.
-- **Canvas: a preview where only panning and zooming happen.** A toggle (the
+- **Canvas: a preview, to look at a diagram without editing it.** A toggle (the
   `previewToggle` toolbar item and the `togglePreview` command) at the end of
   `DEFAULT_TOOLBAR_VIEW_SECTION`, set off from zoom to fit by a divider, enters it:
   the chrome is hidden — the toolbar, the stencil bar, both sidebars, the
   ObjectMenu and the context menu — and the only control left is an exit at
   the top right, a faint icon that shows as a pressed toggle in a pill while
   hovered or keyboard-focused; Escape leaves too. A drag with any button pans, a mouse or pen drag coasting on after release, and the wheel,
-  pinch and zoom commands zoom; nothing is selected, edited, drawn or pasted,
-  and the shortcuts outside the view category do nothing. Leaving brings back
+  pinch and zoom commands zoom, and a click on a link opens it; nothing is
+  selected, edited, drawn or pasted, and the shortcuts outside the view category
+  do nothing. Leaving brings back
   the chrome in the form and with the panels it had. It is not persisted with
   the sidebars. A host showing the default view section gets the toggle with
   no change; one passing its own sections adds the item to offer it. A host
@@ -337,6 +399,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **`docOps.setInlineTextStyle(s)`, `set_text_styles` and `table_set_text_style`
+  refuse a value the document could not hold**, before anything is written. An
+  unsafe `fontColor` used to be written, and the file then failed to open.
+- **The desktop app (proof of concept) opens a `mailto:` link in the mail app.**
+  It used to open `http:` and `https:` links only, in the system browser; any
+  other scheme still opens nothing.
 - **`calcLabelTextBoxSize` (`@jiscribe/doc`) measures on every call.** It used to
   keep the size on the body it was given, which its name did not say. The size is
   the same. The cached form is the new `readCachedLabelTextBoxSize`, with the same
@@ -631,13 +699,17 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Removed
 
+- **Breaking: `validateInlineTextStyleFields` (`@jiscribe/doc`) is gone.** Use
+  `validateTextRunStyleFields`, which checks a run's marks along with its
+  typography.
 - **Breaking: `ObjectTransformHandles.rotate` (`@jiscribe/canvas`) is gone.**
   Whether the rotation knob is drawn follows the selection: it is drawn unless
   the selection holds, at any depth, an object of a frame type whose
   `features.transform` gives no `turnAndFlip`.
 - **Breaking: `@jiscribe/canvas/unstable`, `@jiscribe/doc/unstable` and every
   deeper `@jiscribe/doc` path are gone.** What they exported is on the package
-  roots: import from `@jiscribe/canvas` and `@jiscribe/doc` instead. That
+  roots, but for the `validateInlineTextStyleFields` removed above: import from
+  `@jiscribe/canvas` and `@jiscribe/doc` instead. That
   includes `@jiscribe/doc/parse`, `@jiscribe/doc/ops`, `@jiscribe/doc/png-source`,
   `@jiscribe/doc/svg-source` and the module paths the canvas reached into
   (`@jiscribe/doc/rules/…` and the like); only `./testing` stays. A plugin's `src/` and `e2e/` now take the canvas and
@@ -757,6 +829,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   be was answered `failed to read file: EISDIR: illegal operation on a
 directory, read`, naming nothing; the path is now in the message whenever
   Node's own message leaves it out.
+- **Canvas: text typed in place of a styled stretch is drawn as it is stored.**
+  After deleting the whole of a stretch with a size, weight or other style of its
+  own and typing there, the new characters took the style of the stretch before
+  it but, where that one set the same property, were drawn in the deleted one's
+  until the text was committed, and changed then. They are now drawn right from
+  the first character.
 - **An image whose file is not a picture draws its placeholder, and is
   reported.** An `image` whose `src` named a file that was there but could not
   be decoded (text saved as `.png`, an SVG named `.png`, an empty file) drew

@@ -51,9 +51,9 @@ export const canNavigateHistory = (state: CanvasControllerState): boolean =>
  *
  * What survives the swap is the point of sharing it: the objects come from the
  * snapshot, everything transient is dropped (resetUiState), and a short list of
- * fields is deliberately carried over — the zoom, what is on the clipboard, an
- * open modal, the two sidebars, and the selection as far as the restored objects
- * still hold it. The selection is not part of any entry:
+ * fields is deliberately carried over — the zoom, what is on the clipboard, the
+ * last highlight color, an open modal, the two sidebars, and the selection as far
+ * as the restored objects still hold it. The selection is not part of any entry:
  * the ids selected before the swap are simply re-selected if they exist after
  * it, so undoing a property change leaves the shape selected for the next try,
  * while undoing a creation (or redoing a deletion) loses the shape and its
@@ -114,6 +114,7 @@ export const restoreHistorySnapshot = (
 		},
 		historyCoalesce: { recorded: null, pending: null }, // History navigation is a coalescing boundary
 		internalClipboard: state.internalClipboard,
+		lastHighlightColor: state.lastHighlightColor,
 		activeModal: state.activeModal, // History navigation must not close an open modal
 		// The chrome is not part of the document being swapped: its form, both
 		// sidebars and preview stay as the user left them.

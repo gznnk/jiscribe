@@ -364,6 +364,24 @@ describe("Canvas with a canvas object opened", () => {
 		expect(canvas.screen("opened")).not.toBeNull();
 	});
 
+	it("shows the shortcut help on its own screen, whose Escape closes the help alone", () => {
+		const canvas = mountCanvas();
+		canvas.open();
+		canvas.press("Slash", { key: "?", shiftKey: true });
+		const help = () =>
+			canvas.container.querySelector('[data-testid="shortcut-help"]');
+		expect(canvas.screen("opened")!.contains(help())).toBe(true);
+		for (const commandId of ["editLink", "toggleHighlight", "toggleCode"]) {
+			expect(
+				help()!.querySelector(`[data-testid="shortcut-help:${commandId}"]`),
+			).not.toBeNull();
+		}
+
+		canvas.press("Escape", { key: "Escape" });
+		expect(help()).toBeNull();
+		expect(canvas.screen("opened")).not.toBeNull();
+	});
+
 	it("offers no way in, nor an empty menu, to a host that left the command out", () => {
 		const objectMenu = (canvas: ReturnType<typeof mountCanvas>) =>
 			canvas.container.querySelector('[data-id="object-menu"]');

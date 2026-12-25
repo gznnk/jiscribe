@@ -915,7 +915,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 
 		expect(result).toEqual({
 			ok: true,
-			text: "no text is open in the editor; no drag is in progress; the canvas is in preview: it pans and zooms only, and the selection stays empty.",
+			text: "no text is open in the editor; no drag is in progress; the canvas is in preview: nothing is edited there, only looked at, and the selection stays empty.",
 		});
 	});
 

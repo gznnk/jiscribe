@@ -322,7 +322,7 @@ export type AiUpdateConnectorEntry = UpdateConnectorEntry;
 
 /**
  * One element of set_text_styles: an id, the characters to match, which occurrence of
- * them, the slot they sit in, and the inline typography to lay over them
+ * them, the slot they sit in, and the inline typography and marks to lay over them
  */
 export type AiSetTextStyleEntry = SetInlineTextStyleEntry;
 

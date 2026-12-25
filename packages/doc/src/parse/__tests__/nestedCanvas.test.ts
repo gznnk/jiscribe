@@ -414,6 +414,49 @@ describe("parse: each stage inside a nested document", () => {
 		]);
 	});
 
+	it("strips a link inside it that may not be opened, once and under the inner object, the run's other marks kept", () => {
+		const result = okResult(
+			file([
+				nestedCanvas("c1", [
+					rect("a", { text: [{ text: "docs", link: "a/b", code: true }] }),
+				]),
+			]),
+		);
+
+		expect(nestedRootOf(result)).toEqual([
+			rect("a", { text: [{ text: "docs", code: true }] }),
+		]);
+		expect(result.warnings).toEqual([
+			expect.objectContaining({
+				path: "root[0].doc.root[0].text[0].link",
+				id: "a",
+			}),
+		]);
+	});
+
+	it("refuses a mark of a run inside it that is malformed, and reads the well-formed ones", () => {
+		const marked = (marks: Record<string, unknown>) =>
+			file([
+				nestedCanvas("c1", [rect("a", { text: [{ text: "docs", ...marks }] })]),
+			]);
+		const wellFormed = marked({
+			link: "https://example.com/docs",
+			highlight: "#ffe08a",
+			code: true,
+		});
+
+		expect(parse(wellFormed)).toEqual({
+			kind: "ok",
+			doc: wellFormed,
+			warnings: [],
+		});
+		const malformed = parse(marked({ highlight: "auto" }));
+		expect(malformed.kind).toBe("structure-error");
+		expect(diagnosticsOf(malformed).map(({ path }) => path)).toEqual([
+			"root[0].doc.root[0].text[0].highlight",
+		]);
+	});
+
 	it("keeps an unknown-type object inside it and drops one without an id, with the connector ending on it", () => {
 		const result = okResult(
 			file([
@@ -485,7 +528,12 @@ describe("parse: each stage inside a nested document", () => {
 						version: 1,
 						zzRoot: 1,
 						view: { zzView: 1, padding: { top: 4, zzPadding: 1 } },
-						root: [rect("a", { zzObject: 1 })],
+						root: [
+							rect("a", {
+								zzObject: 1,
+								text: [{ text: "docs", code: true, zzRun: 1 }],
+							}),
+						],
 					},
 				}),
 			]),
@@ -494,13 +542,14 @@ describe("parse: each stage inside a nested document", () => {
 		expect((result.doc.root[0] as NestedCanvasDoc).doc).toEqual({
 			version: 1,
 			view: { padding: { top: 4 } },
-			root: [rect("a")],
+			root: [rect("a", { text: [{ text: "docs", code: true }] })],
 		});
 		expect(result.warnings.map(({ path }) => path)).toEqual([
 			"root[0].doc.zzRoot",
 			"root[0].doc.view.zzView",
 			"root[0].doc.view.padding.zzPadding",
 			"root[0].doc.root[0].zzObject",
+			"root[0].doc.root[0].text[0].zzRun",
 		]);
 		expect(result.warnings[0].message).toBe(
 			'Unknown property "zzRoot" on the nested document: it was ignored and will be dropped on save.',

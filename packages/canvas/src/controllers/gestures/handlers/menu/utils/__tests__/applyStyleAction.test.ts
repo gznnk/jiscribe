@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { ConnectorState } from "../../../../../../states/objects/connector/ConnectorState";
+import type { TextSlots } from "../../../../../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { BUILTIN_OBJECT_DEFINITIONS } from "../../../../../registries/applyObjectDefinition";
 import { createTestRegistries } from "../../../../../registries/createCanvasRegistries";
@@ -141,6 +142,64 @@ describe("applyStyleAction", () => {
 			const next = apply(stateB, "click", setAction("fontColor", "#d33"));
 			expect(next).not.toBe(stateB);
 			expect(next?.commitVersion).toBe(6);
+		});
+	});
+
+	describe("set:highlight", () => {
+		const highlightState = (
+			lastHighlightColor: string | null,
+		): CanvasControllerState =>
+			({
+				...makeState(),
+				objects: {
+					a: textRectOf("a", {
+						body: { text: [{ text: "hi", highlight: "#eab30880" }] },
+					}),
+				},
+				rootIds: ["a"],
+				selection: selectionOf(["a"]),
+				lastHighlightColor,
+			}) as CanvasControllerState;
+
+		it("a color picked is remembered along with being written", () => {
+			const next = apply(
+				highlightState(null),
+				"click",
+				setAction("highlight", "#3b82f680"),
+			);
+			expect(next?.lastHighlightColor).toBe("#3b82f680");
+			expect(next?.commitVersion).toBe(6);
+		});
+
+		it("the color the text already carries is remembered, with nothing to commit", () => {
+			const next = apply(
+				highlightState("#3b82f680"),
+				"click",
+				setAction("highlight", "#eab30880"),
+			);
+			expect(next?.lastHighlightColor).toBe("#eab30880");
+			expect(next?.commitVersion).toBe(5);
+		});
+
+		it("taking the highlight off keeps the color remembered", () => {
+			const next = apply(
+				highlightState("#3b82f680"),
+				"click",
+				setAction("highlight", ""),
+			);
+			expect(
+				(next?.objects.a as unknown as { text: TextSlots }).text.body.text,
+			).toBe("hi");
+			expect(next?.lastHighlightColor).toBe("#3b82f680");
+		});
+
+		it("another property's value is not taken for one", () => {
+			const next = apply(
+				highlightState(null),
+				"click",
+				setAction("fontColor", "#3b82f680"),
+			);
+			expect(next?.lastHighlightColor).toBeNull();
 		});
 	});
 

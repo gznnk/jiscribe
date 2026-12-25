@@ -14,6 +14,7 @@ import {
 } from "./CanvasStyled";
 import type { CanvasControllerState } from "./CanvasTypes";
 import { isGestureOptedOut } from "./gestures/recognizer/targeting/isGestureOptedOut";
+import { isLinkTarget } from "./gestures/recognizer/targeting/isLinkTarget";
 import type { CanvasHandle } from "./handles/CanvasHandle";
 import { useCanvasHandle } from "./handles/useCanvasHandle";
 import { useBlockBrowserZoom } from "./hooks/useBlockBrowserZoom";
@@ -37,6 +38,7 @@ import { useGestureRecognizer } from "./hooks/useGestureRecognizer";
 import { useInitialViewOpen } from "./hooks/useInitialViewOpen";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useLabelBackdropStore } from "./hooks/useLabelBackdropStore";
+import { useLinkPressGuard } from "./hooks/useLinkPressGuard";
 import { usePanKeyHold } from "./hooks/usePanKeyHold";
 import { usePropertyPanelState } from "./hooks/usePropertyPanelState";
 import { usePropertyUpdaters } from "./hooks/usePropertyUpdaters";
@@ -240,6 +242,8 @@ const CanvasScreenComponent = ({
 		wheelHandler,
 		resetGestureState,
 		processPendingGestures,
+		isLatestPressDrag,
+		cancelPress,
 	} = useGestureRecognizer({
 		dispatch,
 		containerRef: rootRef,
@@ -276,6 +280,8 @@ const CanvasScreenComponent = ({
 	// Cooperative: a touch starting on a shape stays a shape drag instead of
 	// becoming a page scroll (browsers ignore touch-action on inner SVG elements).
 	useCooperativeTouchClaim(rootRef, gestureHandling);
+
+	useLinkPressGuard(rootRef, processPendingGestures, isLatestPressDrag);
 
 	const { librarySections, resolveLibraryPreset } = useResolvedStencilLibrary(
 		stencilLibrary?.sections,
@@ -375,6 +381,14 @@ const CanvasScreenComponent = ({
 		dispatch({ type: "CLOSE_MODAL" });
 	}, [dispatch]);
 
+	const closeObjectMenuSection = useCallback(() => {
+		dispatch({ type: "CLOSE_OBJECT_MENU_SECTION" });
+	}, [dispatch]);
+
+	const handleLinkFieldFocus = useCallback(() => {
+		dispatch({ type: "LINK_FIELD_FOCUSED" });
+	}, [dispatch]);
+
 	const handleContextMenu = useCallback(
 		(e: React.MouseEvent<HTMLDivElement>) => {
 			// data-gesture="none" elements (e.g. the text-editing surface) keep the
@@ -382,9 +396,18 @@ const CanvasScreenComponent = ({
 			if (isGestureOptedOut(e.target)) {
 				return;
 			}
+			// So does a link, for its "open in new tab" and "copy link", unless the
+			// event ends a drag: Windows sends it on the release of a right-button pan.
+			if (isLinkTarget(e.target)) {
+				processPendingGestures();
+				if (!isLatestPressDrag()) {
+					cancelPress();
+					return;
+				}
+			}
 			e.preventDefault();
 		},
-		[],
+		[processPendingGestures, isLatestPressDrag, cancelPress],
 	);
 
 	// Read by the text overlays, which stop drawing text too small to read; a
@@ -593,6 +616,7 @@ const CanvasScreenComponent = ({
 								textEditObjectId={textEditObjectId}
 								editingTextSlotId={editingTextSlotId}
 								isContentPointerInert={drawingPresetId !== null || isPreviewing}
+								isLinkPressable={isPreviewing}
 								renderedObjectIds={renderedObjectIds}
 								movePreview={movePreview}
 								showGrid={grid?.show}
@@ -629,6 +653,8 @@ const CanvasScreenComponent = ({
 								<ObjectMenu
 									canvasState={menuCanvasState}
 									onStyleIntent={handleStyleIntent}
+									onSectionClose={closeObjectMenuSection}
+									onLinkFieldFocus={handleLinkFieldFocus}
 									onOpenReference={handleOpenReference}
 								/>
 							</ScrollSyncedOverlay>
@@ -690,6 +716,7 @@ const CanvasScreenComponent = ({
 							onTransformUpdate={handleTransformUpdate}
 							onDocumentUpdate={handleDocumentUpdate}
 							onMetaUpdate={handleMetaUpdate}
+							onLinkFieldFocus={handleLinkFieldFocus}
 							onOpenReference={handleOpenReference}
 						/>
 					)}

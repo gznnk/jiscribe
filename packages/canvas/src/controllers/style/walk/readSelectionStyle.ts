@@ -73,7 +73,7 @@ export function readSelectionStyle(
 
 	return readStyleOverTargets(
 		collectStyleTargets(state),
-		readOpenTextEditForStyle(state),
+		readOpenTextEditForStyle(state, kind),
 		kind,
 		registries,
 	);
@@ -103,10 +103,7 @@ export const createSelectionStyleReader = (
 	source: SelectionStyleSource,
 	registries: StyleIntentRegistries,
 ): SelectionStyleRead => {
-	let walked: {
-		targets: StyleTarget[];
-		textEdit: StyleTextEdit | null;
-	} | null = null;
+	let targets: StyleTarget[] | null = null;
 	const valueByKind = new Map<string, SelectionValue<unknown>>();
 
 	function read<TKind extends string>(
@@ -117,13 +114,11 @@ export const createSelectionStyleReader = (
 		if (known !== undefined) {
 			return known;
 		}
-		walked ??= {
-			targets: collectStyleTargets(source),
-			textEdit: readOpenTextEditForStyle(source),
-		};
+		targets ??= collectStyleTargets(source);
 		const value = readStyleOverTargets(
-			walked.targets,
-			walked.textEdit,
+			targets,
+			// Asked per kind: the stretch the open edit means is the kind's to decide.
+			readOpenTextEditForStyle(source, kind),
 			kind,
 			registries,
 		);

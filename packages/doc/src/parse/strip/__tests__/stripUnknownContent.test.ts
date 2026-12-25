@@ -425,8 +425,173 @@ describe("stripUnknownContent", () => {
 		});
 	});
 
+	describe("the link of a run", () => {
+		it("drops a URL this build does not open, keeping the run and naming the object", () => {
+			const result = strip(
+				doc([
+					rect("r1", {
+						text: [
+							{ text: "see " },
+							{ text: "docs", link: "docs/setup.md", fontWeight: "bold" },
+						],
+					}),
+				]),
+			);
+			expect(result.data).toEqual(
+				doc([
+					rect("r1", {
+						text: [{ text: "see " }, { text: "docs", fontWeight: "bold" }],
+					}),
+				]),
+			);
+			expect(result.warnings).toEqual([
+				{
+					path: "root[0].text[1].link",
+					message: expect.stringContaining("will be dropped on save"),
+					severity: "warning",
+					id: "r1",
+				},
+			]);
+		});
+
+		it("reaches a run in a connector label, in a row of a slot, and in a type's own list", () => {
+			const linkedRun = { text: "docs", link: "javascript:alert(1)" };
+			const result = strip(
+				doc([
+					rect("r1", { text: { rows: { text: [[linkedRun]] } } }),
+					rect("r2", { cells: [[{ text: [linkedRun] }]] }),
+					{
+						...connector("c1", ownedRef("r1"), freeRef(5, 5)),
+						label: { text: [linkedRun] },
+					},
+				]),
+			);
+			expect(result.warnings.map(({ path }) => path)).toEqual([
+				"root[0].text.rows.text[0][0].link",
+				"root[1].cells[0][0].text[0].link",
+				"root[2].label.text[0].link",
+			]);
+			expect(JSON.stringify(result.data)).not.toContain("javascript:");
+		});
+
+		it("says when the JSON schema cannot tell the link is one it does not open", () => {
+			const result = strip(
+				doc([
+					rect("r1", {
+						text: [
+							{ text: "a", link: "https://<your-domain>/docs" },
+							{ text: "b", link: "docs/setup.md" },
+						],
+					}),
+				]),
+			);
+			expect(result.warnings.map(({ beyondSchema }) => beyondSchema)).toEqual([
+				true,
+				undefined,
+			]);
+		});
+
+		it("takes a table's cell for a run, being an array element holding text", () => {
+			const result = strip(
+				doc([rect("r1", { cells: [[{ text: "docs", link: "a/b" }]] })]),
+			);
+			expect(result.warnings.map(({ path }) => path)).toEqual([
+				"root[0].cells[0][0].link",
+			]);
+		});
+
+		it("judges a link no more often for being nested deeper", () => {
+			const countReadsAtDepth = (depth: number): number => {
+				let readCount = 0;
+				const run = {
+					text: "docs",
+					get link() {
+						readCount += 1;
+						return "https://example.com";
+					},
+				};
+				let nested: unknown = [run, { text: "more", link: "a/b" }];
+				for (let level = 0; level < depth; level += 1) {
+					nested = [nested];
+				}
+				strip(doc([rect("r1", { nested })]));
+				return readCount;
+			};
+			expect(countReadsAtDepth(50)).toBe(countReadsAtDepth(1));
+		});
+
+		it("returns the input unchanged when every link is one it opens", () => {
+			const input = doc([
+				rect("r1", { text: [{ text: "docs", link: "https://example.com" }] }),
+			]);
+			const result = strip(input);
+			expect(result.data).toBe(input);
+			expect(result.warnings).toEqual([]);
+		});
+
+		it.each([
+			["the node's own", { text: "docs", link: "docs/setup.md" }],
+			["a slot's own", { text: { body: { text: "docs", link: "a/b" } } }],
+			["one beside no text", { items: [{ link: "a/b" }] }],
+			["one that is no string", { text: [{ text: "docs", link: 1 }] }],
+			["one in meta", { meta: { refs: [{ text: "docs", link: "a/b" }] } }],
+		])("leaves %s link alone", (_label, over) => {
+			const input = doc([rect("r1", over)]);
+			const result = strip(input);
+			expect(result.data).toBe(input);
+			expect(result.warnings).toEqual([]);
+		});
+	});
+
 	describe("what the parser makes of a value left in place", () => {
 		const parser = createCanvasParser();
+
+		it("opens a document whose link it does not open, with that one warning", () => {
+			const result = parser.parse(
+				JSON.stringify(
+					doc([
+						rect("r1", { text: [{ text: "docs", link: "docs/setup.md" }] }),
+					]),
+				),
+			);
+			expect(result.kind).toBe("ok");
+			if (result.kind !== "ok") {
+				return;
+			}
+			expect(result.warnings.map(({ path }) => path)).toEqual([
+				"root[0].text[0].link",
+			]);
+		});
+
+		it("reports a non-string link as a structure error, not a warning", () => {
+			const result = parser.parse(
+				JSON.stringify(
+					doc([rect("r1", { text: [{ text: "docs", link: 1 }] })]),
+				),
+			);
+			expect(result.kind).toBe("structure-error");
+			if (result.kind !== "structure-error") {
+				return;
+			}
+			expect(result.diagnostics.map(({ path }) => path)).toEqual([
+				"root[0].text[0].link",
+			]);
+		});
+
+		it("still reports a mark on the shape itself as a field it does not hold", () => {
+			const result = parser.parse(
+				JSON.stringify(
+					doc([rect("r1", { text: "docs", highlight: "yellow" })]),
+				),
+			);
+			expect(result.kind).toBe("ok");
+			if (result.kind !== "ok") {
+				return;
+			}
+			expect(result.warnings.map(({ path }) => path)).toEqual([
+				"root[0].highlight",
+			]);
+		});
 
 		it("reports a non-string textAlign as a structure error, not a warning", () => {
 			const result = parser.parse(

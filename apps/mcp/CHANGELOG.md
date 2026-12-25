@@ -17,6 +17,17 @@ covers that.
 
 ### Added
 
+- **`set_text_styles` and `table_set_text_style` set a link, a highlight or
+  inline code on part of a text**: `link` (an absolute `http:` / `https:` /
+  `mailto:` URL), `highlight` (a CSS color) and `code: true`. `null` takes one
+  off, and the result says which were cleared. `set_style` leaves them on the
+  text. A value the document could not hold is refused before anything is
+  written, an unsafe color included. For text styled only as a whole (a slot of
+  rows, a markdown body), the refusal says where a link goes instead. The viewer
+  and the images drawn from it show all three, a person editing the text in the
+  viewer keeps them, and in the viewer's preview a click on a link opens it. A
+  person adds and removes them in the viewer too, from the floating menu, the
+  properties sidebar or the keyboard (Ctrl/Cmd+K, Ctrl/Cmd+Shift+H, Ctrl/Cmd+E).
 - **`diagnose_canvas` warns about a shape holding a coordinate or size past
   1,000,000 px either way** (a position, a size, a vertex or its handle, a
   connector's corner or free end, a label's offset), naming the tool that
@@ -72,7 +83,7 @@ covers that.
   are unreliable, and the reply says so. A viewer tab from an older build stays
   editable.
 - **`get_interaction_status` says when the canvas that answered is in
-  preview**, whoever put it there: it only pans and zooms, and its selection
+  preview**, whoever put it there: nothing is edited there, and its selection
   stays empty.
 - **`get_interaction_status` says when the user is placing a polyline's or
   polygon's vertices** one click at a time in the viewer, which the canvas now

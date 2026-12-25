@@ -44,6 +44,39 @@ in one hook, `useIsTextLegible` (`rendering/objects/useIsTextLegible.ts`), which
 - A text object is still picked while hidden: it is hit through computed bands, not through its overlay.
   A hidden connector label is not a target until zoomed back in; its connector's line still is.
 
+## The runs of a text, and their marks
+
+A body styled in part is drawn as one `<span>` per run (`RichTextContent`), whose inline CSS holds what the run
+overrides and what its marks look like. `resolveTextRunCss` (`rendering/objects/utils/`) is the one place that
+answers it; the text editor draws its surface with the same function (`editableTextDom`), so opening the editor
+changes nothing on screen.
+
+| Mark        | Drawn as                                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `link`      | An `<a>` inside the run's span: an underline beside whatever line the run draws, the color left as it is                 |
+| `highlight` | The span's `background-color`, never the `background` shorthand, which would load an image the parser lets by as a color |
+| `code`      | The monospace family (`resolveRunFontFamily`) on a rounded tint of the text's own color; a `highlight` replaces it       |
+
+- None of them adds padding: the box is measured without any (`layoutVisualLines`).
+- The `<a>` is nested in the span because Chrome puts what is typed at either end of an `<a href>` outside it. The
+  span is where those characters land, so they leave the link and keep the rest of the run's look. Where they land
+  between two runs of one link they read back as part of it, and the surface is redrawn.
+- An `href` is written only after `isTextLinkUrl` said yes, at each of the three places one is: the drawing, the
+  editing surface and the export.
+- A link takes no press while editing: `ContentGroup` gives every `a[href]` in the drawing, a Markdown body's
+  included, `pointer-events: none`, so the press lands on the shape or the label around it, and for one a nested
+  canvas draws, on the frame. On the editing surface, which is outside that group, a click on a link places the caret
+  and is kept from the page.
+- In preview (`isLinkPressable`) a press reaches the links of `PRESSABLE_LINK_SELECTOR`, those that begin with
+  `http://`, `https://` or `mailto:`, a nested canvas's among them, and a click opens one in a new tab. They are the
+  schemes `isTextLinkUrl` lets a run's link have, which a test holds the two to. The others a Markdown body may hold
+  (a relative path, `#heading`, `tel:`) stay without a press: a relative one would open an address of the page the
+  canvas is on. How such a press is told from a drag is in [Gesture system](./04-gesture-system.md).
+- The export (`foreignObjectToSvgText`) reads the marks back off the drawn spans. SVG text has no background, so a
+  ground becomes a `<rect>` per run and line under the `<text>`, as tall as the run's font and cut off at the box's
+  right edge; a link becomes an SVG `<a>`. Chrome computes the tint of inline code to `color(srgb …)`, which `toSvgFill`
+  writes as `rgb()` and an opacity, since not every SVG viewer can be counted on to read that form.
+
 ## A move drag shifts start states instead of re-rendering
 
 While objects are dragged, the reducer still writes their moved positions on every frame, so snapping,
@@ -259,7 +292,7 @@ Theming is host-injectable and neutral — the canvas knows nothing about VSCode
     the faces its document draws in before it shows anything. `collectDocFontRequests` walks the
     mounted state's text slots and connector labels, descending into the documents nested
     canvases hold — each slot resolved through the same type defaults the drawing side
-    resolves, each run that overrides a family, weight or style counted as
+    resolves, each run that overrides a family, weight or style, or is inline code, counted as
     its own face — and yields one request per distinct face with the characters that face has to
     draw. `useDocFontsPreload` hands each to `document.fonts.load`. The characters are the point:
     with unicode-range subsets nothing is pending until text has been laid out, so `fonts.ready`

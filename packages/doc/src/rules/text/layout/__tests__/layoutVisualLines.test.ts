@@ -89,6 +89,46 @@ describe("layoutVisualLines", () => {
 	});
 });
 
+describe("layoutVisualLines with a monospace family of its own width", () => {
+	const PROPORTIONAL_CHAR_WIDTH = 5;
+	const MONO_CHAR_WIDTH = 10;
+	measureUnder({
+		source: "estimate",
+		createMeasurer:
+			({ fontFamily }) =>
+			(text) =>
+				text.length *
+				(fontFamily.includes("Source Code Pro")
+					? MONO_CHAR_WIDTH
+					: PROPORTIONAL_CHAR_WIDTH),
+	});
+
+	it("wraps inline code by the monospace family it is drawn in", () => {
+		// "set the flag" is 60px in the slot's own family and 80px with "flag" as code.
+		const inlineCode = [
+			{ text: "set the " },
+			{ text: "flag", code: true as const },
+		];
+		expect(layoutVisualLines("set the flag", FALLBACK_FONT, 70)).toHaveLength(
+			1,
+		);
+		expect(
+			layoutVisualLines(inlineCode, FALLBACK_FONT, 70).map(
+				({ width }) => width,
+			),
+		).toEqual([8 * PROPORTIONAL_CHAR_WIDTH, 4 * MONO_CHAR_WIDTH]);
+	});
+
+	it("measures code that sets a family of its own in that family", () => {
+		expect(
+			layoutVisualLines(
+				[{ text: "flag", code: true, fontFamily: "serif" }],
+				FALLBACK_FONT,
+			)[0].width,
+		).toBe(4 * PROPORTIONAL_CHAR_WIDTH);
+	});
+});
+
 describe("layoutVisualLines with punctuation the font tucks", () => {
 	measureUnder({
 		source: "estimate",

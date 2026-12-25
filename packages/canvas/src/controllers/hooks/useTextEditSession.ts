@@ -8,6 +8,8 @@ import type { CanvasControllerState } from "../CanvasTypes";
 import { SelectNextTextSlotCommand } from "../commands/selection/SelectNextTextSlotCommand";
 import { SelectPreviousTextSlotCommand } from "../commands/selection/SelectPreviousTextSlotCommand";
 import { CommitTextEditCommand } from "../commands/text/CommitTextEditCommand";
+import { EDIT_LINK_COMMAND_ID } from "../commands/text/EditLinkCommand";
+import { ToggleHighlightCommand } from "../commands/text/ToggleHighlightCommand";
 import { toggleTextFormatCommandId } from "../commands/text/ToggleTextFormatCommands";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
@@ -23,6 +25,8 @@ type TextEditorHandlers = {
 	onCaretMove: (caretWorldBox: BoundingBox) => void;
 	onSelectionChange: (selection: { start: number; end: number }) => void;
 	onToggleFormat: (format: TextFormat) => void;
+	onToggleHighlight: () => void;
+	onEditLink: () => void;
 	onTab: (step: 1 | -1) => void;
 };
 
@@ -142,12 +146,11 @@ export const useTextEditSession = ({
 		[dispatch],
 	);
 	// The editor's keystrokes never reach useKeyboardShortcuts (it skips an
-	// editable target), so the editor raises the format's command itself — the
-	// same one the canvas shortcut and the format buttons run, swallowed as it
-	// would be on the canvas when the host left it out.
-	const handleToggleFormat = useCallback(
-		(format: TextFormat) => {
-			const commandId = toggleTextFormatCommandId(format);
+	// editable target), so the editor raises their commands itself — the same ones
+	// the canvas shortcuts and the menu buttons run, swallowed as they would be on
+	// the canvas when the host left them out.
+	const runCommand = useCallback(
+		(commandId: string) => {
 			dispatchIfCommandRegistered(registries, dispatch, commandId, {
 				type: "COMMAND",
 				commandId,
@@ -155,19 +158,22 @@ export const useTextEditSession = ({
 		},
 		[dispatch, registries],
 	);
-
-	// Cmd/Ctrl+Enter in the editor commits through its command.
-	const handleCommit = useCallback(() => {
-		dispatchIfCommandRegistered(
-			registries,
-			dispatch,
-			CommitTextEditCommand.id,
-			{
-				type: "COMMAND",
-				commandId: CommitTextEditCommand.id,
-			},
-		);
-	}, [dispatch, registries]);
+	const handleToggleFormat = useCallback(
+		(format: TextFormat) => runCommand(toggleTextFormatCommandId(format)),
+		[runCommand],
+	);
+	const handleToggleHighlight = useCallback(
+		() => runCommand(ToggleHighlightCommand.id),
+		[runCommand],
+	);
+	const handleEditLink = useCallback(
+		() => runCommand(EDIT_LINK_COMMAND_ID),
+		[runCommand],
+	);
+	const handleCommit = useCallback(
+		() => runCommand(CommitTextEditCommand.id),
+		[runCommand],
+	);
 
 	// Tab in the editor walks the slots as Tab on the canvas does, gated on that
 	// walk's command though it dispatches the step directly.
@@ -193,6 +199,8 @@ export const useTextEditSession = ({
 			onCaretMove: revealCaret,
 			onSelectionChange: handleSelectionChange,
 			onToggleFormat: handleToggleFormat,
+			onToggleHighlight: handleToggleHighlight,
+			onEditLink: handleEditLink,
 			onTab: handleTab,
 		}),
 		[
@@ -202,6 +210,8 @@ export const useTextEditSession = ({
 			revealCaret,
 			handleSelectionChange,
 			handleToggleFormat,
+			handleToggleHighlight,
+			handleEditLink,
 			handleTab,
 		],
 	);

@@ -19,8 +19,8 @@ The kinds of gesture are defined by `GestureType` (`controllers/gestures/recogni
 Besides press, drag start / move / end and click / doubleClick, there are wheel, pinch, longPress,
 pressCancel, inertial scrolling, hover, and more. A press the recognizer took (`pressed`) is ended by
 exactly one of `click` / `doubleClick` / `dragEnd` / `longPress` / `pressCancel`; `pressCancel` ends,
-without a release, one that had not confirmed a drag (its pointer was cancelled, or a second touch turned
-it into a pinch). The one exception is a press `cancelPendingGesture` drops, which fires nothing.
+without a release, one that had not confirmed a drag (its pointer was cancelled, a second touch turned
+it into a pinch, or a link's native menu opened over it). The one exception is a press `cancelPendingGesture` drops, which fires nothing.
 
 A `Gesture` carries both SVG and client coordinates (`start` / `last` / `delta`), modifier keys
 (`mods`), the hovered elements (`getHovered()`, a lazy + memoized hit test), `targetId` / `targetKind`,
@@ -94,6 +94,19 @@ Key points:
   instead of firing on `pressed`, and the per-target handlers defer the text-edit commit for a touch press
   the same way (`commitTextEditUnlessTouchPress`), so pans and pinches preserve the selection, open menus,
   and an active edit — even when a pinch finger lands on an object or control.
+- **A press on a link (`isLinkTarget`)**: Every other press but a `native-pointer` one is captured as its
+  `pointerdown` is processed. A capture retargets the click to `CanvasRoot`, so a press inside an `a[href]` goes without
+  one while it may still be a click, and the browser opens the link. It is captured once it is confirmed as a
+  drag, once a second touch makes it a pinch, and once its pointer leaves the root still pressed
+  (`onPointerLeave`, handled at once rather than on the next frame), so a release outside the canvas ends it
+  too. The gestures it emits are those of any press. What the browser does with a link of its own accord is
+  held to that by `useLinkPressGuard`: the click a drag ends in is cancelled (`isLatestPressDrag`; the capture does
+  not keep it away from a touch drag short enough for the browser to take it for a tap), so is the native drag of a
+  link, and the focus goes back to the canvas. A
+  right-click on a link leaves the browser's menu alone and ends the press (`cancelPress`), since the menu
+  takes the release where it opens on the press; the one Windows sends as a right-button pan is released is
+  cancelled as elsewhere. Only preview lets a press reach a link of the drawing, and which links is
+  `PRESSABLE_LINK_SELECTOR`'s to say (see [Rendering and theme](./08-rendering-and-theme.md)).
 
 ## Handler composition: canvas / controls / menu / objects
 
@@ -106,14 +119,16 @@ determine whether it should process the event. The registry holds exactly one ha
 `targetKind` (`controllers/registries/initializeGestureHandlerRegistry.ts`); where a kind needs finer splitting (by `targetId`, `data-action` / `data-part`, or event type), that
 handler is a router delegating to sub-handlers inside its own folder.
 
-In preview (`previewOwner !== null`: view-only, where only panning and zooming happen), `handleGesture`
+In preview (`previewOwner !== null`: view-only, where nothing is edited or selected), `handleGesture`
 rewrites every event whose `targetKind` is not `"menu"` into one on the background (`targetKind: "canvas"`,
 no `targetPart` / `targetAction`) before routing it. A press on a shape or a control arrives as a press on the
 background, so the per-target handlers never need to know about preview. Menus still reach their own handler
 (those on screen in preview are the exit, `preview-exit`, and on an opened `canvas` object of a canvas without a
 toolbar the way back, `close-canvas`). `CanvasEventHandler` branches into preview right
-after its `hover` / `zoom` / `scroll` handling (`handlePanOnlyGesture`): a drag with any button pans, and nothing else
+after its `hover` / `zoom` / `scroll` handling (`handlePanOnlyGesture`): a drag with any button pans
+(but for a right-button one from a link, where the menu opens on the press), and nothing else
 (press, click, doubleClick, longPress) does anything — no selection, no context menu, no text-edit commit.
+A click on a link opens it all the same: that is the browser's doing, not a handler's.
 Which drags count as a pan that a second touch may turn into a pinch (`isViewportPanDrag`), and which view
 scrolls the wall limits (`limitViewScroll`), follow the same rule: in preview every drag not on a menu is a pan.
 
@@ -415,6 +430,8 @@ The line it draws is **scroll versus zoom**, not wheel versus everything else. U
   non-passive `touchstart` guard in `useCooperativeTouchClaim`, because Chromium and WebKit ignore
   `touch-action` on inner SVG elements. Moving the view itself takes two fingers, which neither
   `touch-action` value hands to the browser, so the pinch keeps panning and zooming the canvas.
+  A touch on a link in preview is a background one: neither the guard nor the CSS claims it, so a tap
+  opens the link and a drag scrolls the page.
 
 Covered by `e2e/specs/scenario/embedded-page-scroll.spec.ts`, against the `?pageScroll` harness page.
 
