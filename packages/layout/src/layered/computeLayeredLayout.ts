@@ -34,6 +34,7 @@ import {
 } from "./types";
 import { hasVisualMargin, readVisualMargin } from "./visualMargin";
 import { calcAnchorPoint } from "../shared/calcAnchorPoint";
+import { isSameCoordinate } from "../shared/coordinate";
 import {
 	type SeatedEnd,
 	listTiedSpots,
@@ -152,6 +153,29 @@ const listGapLaneEnds = (
 			? [{ ...end, isAhead: side === aheadSide }]
 			: [],
 	);
+
+/**
+ * A route between the ranks as the routing around the boxes takes one, right-angled. One
+ * crossing between two ranks that touch at a container's border has no point left there to
+ * bend at (see dropBorderPoints) and runs askew; it is taken to bend halfway.
+ */
+const toRightAngledPath = (path: readonly Point[], axis: LayoutAxis): Point[] =>
+	path.flatMap((point, index) => {
+		const previous = path[index - 1];
+		if (
+			previous === undefined ||
+			isSameCoordinate(previous.x, point.x) ||
+			isSameCoordinate(previous.y, point.y)
+		) {
+			return [point];
+		}
+		const halfway = (axis.along(previous) + axis.along(point)) / 2;
+		return [
+			axis.make(axis.across(previous), halfway),
+			axis.make(axis.across(point), halfway),
+			point,
+		];
+	});
 
 /**
  * All the stages of computeLayeredLayout, run once.
@@ -376,7 +400,7 @@ const layOutOnce = (
 		searchedStateCount,
 	} = routeTiedEdges(otherEdges, placedResult, nodeById, containers, {
 		paths: routes.map(({ edge }, index) => ({
-			points: paths[index],
+			points: toRightAngledPath(paths[index], axis),
 			sourceArrowhead: edge.sourceArrowhead,
 			targetArrowhead: edge.targetArrowhead,
 		})),

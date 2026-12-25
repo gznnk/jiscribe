@@ -457,6 +457,33 @@ describe("computeLayeredLayout with tied ends", () => {
 				},
 			);
 
+			it("goes on beside one left askew between ranks that touch at a container's border", () => {
+				const { nodes, edges } = schemaOf("a3 b4 c5", "a>b a2>c3");
+				const { paths } = layOut(
+					{
+						nodes: nodes.map((node) =>
+							node.id === "c" ? { ...node, parentId: "frame" } : node,
+						),
+						edges,
+					},
+					{ rankSpacing: 0 },
+					[{ id: "frame" }],
+				);
+
+				expect(paths).toEqual({
+					"a>b": [
+						[267.5, 103],
+						[400, 115.5],
+					],
+					"a2>c3": [
+						[187.5, 90.5],
+						[-50, 90.5],
+						[-50, 218.5],
+						[55, 218.5],
+					],
+				});
+			});
+
 			it("keeps off the label of one", () => {
 				const schema = schemaOf("a5 b3 c2 d2", "c>b c1>d1");
 				const turnOf = ({ nodes, edges }: Schema): number =>
