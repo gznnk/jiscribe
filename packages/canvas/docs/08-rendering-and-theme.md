@@ -86,6 +86,24 @@ inside a `<g transform="translate(dx dy)">`. The start state keeps its identity 
   drop clears the preview in the same state that holds the final positions, so the frame that commits
   draws from the state alone.
 
+## An object whose drawing throws is marked, not fatal
+
+A renderer throws when an invariant is broken in its object's data (a cell with no region). Each object is
+drawn inside its own `ObjectRenderBoundary` (`rendering/layers/content/`), which then draws an
+`UndrawnObjectMark` in its place, warns on the console, and reports the throw (`onDrawFailure`). A connector
+has no boundary: its throw still takes the canvas down.
+
+- The mark carries the object's `data-kind` / `data-id`, so the object can be selected, moved and deleted.
+  It is part of the drawing, so an exported image has it too. A state that holds no readable box gets none.
+- `useDrawFailureNotice` (`controllers/hooks/`) keeps a notice up with the count and the reasons for as long
+  as any object is still drawn from the state that threw. Any new state is drawn afresh, so an edit or an
+  undo that mends the object takes both away.
+- The notice speaks of the screen in sight: the file's own document, or the canvas object opened over it. An
+  object drawn inside a frame gets the mark there, and the notice once that canvas is opened.
+- What else calls the type's code on the same state must not throw either. `ObjectPartKindRegistry.resolvePlacement`
+  answers null for a part whose `place` / `region` throws (the text editor then does not open), and each
+  selection control sits in a `SelectionControlBoundary`.
+
 ## Choose between "presentation attribute" and "CSS" for color
 
 The deciding factor is not emotion vs. inline style, but rather **whether a presentation attribute suffices, or whether CSS-function resolution is required**.

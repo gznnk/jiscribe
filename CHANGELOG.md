@@ -95,6 +95,32 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `diagnoseDoc`, `diagnoseImageSources` and the write-back's coordinate bound
   check every document of the file, a finding inside a canvas carrying
   `canvasId` (`Diagnostic.canvasId`).
+- **Canvas: a host can tell the user something over the drawing
+  (`CanvasHandle.notices`).** `ref.current.notices.show(notice)` puts a short
+  text at the bottom centre of the canvas area, and `clear(id)` takes it down;
+  `show` with an id already up replaces that notice instead of stacking another.
+  A notice's `lifetime` says how it goes away: `"untilCleared"` stays until the
+  host clears it, and the user can only minimize it to a ⚠ mark that brings it
+  back; `"untilDismissed"` stays until the user closes it; `"timed"` goes away on
+  its own, after 2 seconds as an `"info"` and 6 as a `"warning"`. The first two
+  take `details`, lines a "Show details" button opens and that can be selected
+  and copied, 100 at most (`MAX_NOTICE_DETAIL_LINES`). What the user closed or minimized stays so through further `show`s
+  of the id, until it is cleared. The pointer passes through a notice to the
+  drawing, except over its buttons and its opened details. Notices are drawn in
+  preview and under `viewOnly` too, and are not in exported images. The types are
+  `CanvasNotice` and `CanvasNoticesHandle`, and `messages` takes six new strings,
+  `noticeShowDetails`, `noticeHideDetails`, `noticeDismiss`, `noticeMinimize`,
+  `noticeRestoreMinimized` and `noticeMoreDetails`, the last two with a `{count}`
+  that is replaced with a number.
+- **`collectLossyContent` (`@jiscribe/doc`).** What saving a just-parsed document
+  would drop or rewrite, from its `ok.warnings`: `{ count, details }`
+  (`LossyContent`), with one line per piece of content, cut to the number of lines
+  given and to 300 characters each. A warning about content that is written back as
+  it was, an object of an unknown type that has an id, is not counted; it now
+  carries `keptOnSave: true`.
+- **`formatDetailLine` (`@jiscribe/doc`).** Makes any text one line of a list shown
+  to a person: 300 characters at most, a longer one ending in "…", with its line
+  breaks turned into spaces. The lines of `collectLossyContent` go through it.
 - **`readCachedLabelTextBoxSize` from `@jiscribe/doc`.** What `calcLabelTextBoxSize`
   answers, measured once per body object.
 - **`ObjectFeatures.transform` takes an object form, one flag per part
@@ -328,6 +354,17 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **Canvas: a failed copy or image export is reported at the bottom centre, for
+  6 seconds.** It used to be a red box at the bottom right that went away after 4.
+  It is now one of the canvas's notices, stacked with those the host shows
+  through `CanvasHandle.notices`.
+- **Canvas: a shape whose drawing throws is marked, and a notice says so.** It
+  used to vanish with nothing but a console warning, while its data stayed in the
+  document. A dashed frame with a ⚠ now stands in its place, exported images
+  included, and can be selected, moved and deleted as the shape itself. A notice
+  gives the number of such shapes and, under "Show details", the type, id and
+  reason of each; both go once the shape draws again. `messages` takes the new
+  string `noticeUndrawnObjects`, with a `{count}`.
 - **`calcLabelTextBoxSize` (`@jiscribe/doc`) measures on every call.** It used to
   keep the size on the body it was given, which its name did not say. The size is
   the same. The cached form is the new `readCachedLabelTextBoxSize`, with the same
@@ -639,6 +676,20 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **Canvas: selecting or editing a shape that cannot be drawn no longer takes the
+  canvas down.** Its selection controls and the place of its text are worked out by
+  the same code the drawing threw in, and nothing caught it there. A control that
+  throws is now left out, and a text with no place opens no editor, each with a
+  console warning.
+- **Canvas: Enter presses the focused button of the chrome around a selected
+  shape.** With a shape holding text selected, Enter on a button reached by Tab
+  opened the shape's text for editing instead of pressing the button. A plain
+  Enter is now left to every button that takes its own events
+  (`data-gesture="none"`), among them a host's in a toolbar slot, the dropdowns of
+  the properties sidebar, the shape library's "Show all" and back buttons with the
+  group headers behind them, the "open reference" buttons, and the buttons of the
+  export and shortcut dialogs. Enter with a modifier held, and Enter on a button
+  the gestures drive, are the canvas's as before.
 - **Canvas: a resize no longer leaves a shape 0 wide or 0 tall.** Dragging a
   handle onto the opposite edge stops the shape at 1px, the floor a group
   already had; the size the property panel states is floored at the same

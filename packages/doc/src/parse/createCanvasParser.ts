@@ -33,7 +33,7 @@ import { createDocValidatorRegistry } from "../registries/ObjectDocValidatorRegi
  * wholly in the current form with nothing unknown in it. `ok.doc` is the migrated,
  * stripped doc with those fields removed and its groups settled, so serializing it is
  * what makes a rewrite or a removal stick on save, and what writes a kept object back
- * unchanged.
+ * unchanged; {@link collectLossyContent} lists the former for a host to show.
  *
  * `structure-error` also covers a document nested too deep to be walked
  * ({@link checkNestingDepth}); nothing else about such a document is reported.
