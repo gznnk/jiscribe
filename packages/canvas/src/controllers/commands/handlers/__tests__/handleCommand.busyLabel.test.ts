@@ -8,7 +8,6 @@ import { ContextMenuHandler } from "../../../gestures/handlers/menu/ContextMenuH
 import { ObjectMenuHandler } from "../../../gestures/handlers/menu/ObjectMenuHandler";
 import { PropertyPanelHandler } from "../../../gestures/handlers/menu/PropertyPanelHandler";
 import { ToolbarHandler } from "../../../gestures/handlers/menu/ToolbarHandler";
-import { commandAction } from "../../../gestures/handlers/menu/utils/menuActions";
 import type {
 	CanvasEvent,
 	GestureHandler,
@@ -18,6 +17,7 @@ import { createCanvasReducer } from "../../../reducer/canvasReducer";
 import { createInitialControllerState } from "../../../reducer/createInitialControllerState";
 import { createCanvasRegistries } from "../../../registries/createCanvasRegistries";
 import { initializeCommands } from "../../../registries/initializeCommands";
+import { commandAction } from "../../../utils/menuActions";
 import {
 	buildChainDoc,
 	buildCrossingDoc,

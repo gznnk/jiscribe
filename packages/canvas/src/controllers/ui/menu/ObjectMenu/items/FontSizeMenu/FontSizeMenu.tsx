@@ -3,11 +3,11 @@ import { memo, useRef } from "react";
 
 import { FontSizeMenuWrapper } from "./FontSizeMenuStyled";
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
-import { toggleAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
 import {
 	isMixedSelectionValue,
 	selectionValueOrFirst,
 } from "../../../../../style/SelectionValue";
+import { toggleAction } from "../../../../../utils/menuActions";
 import { FontSizeIcon } from "../../../../icons/FontSizeIcon";
 import { useSelectionStyle } from "../../../SelectionStyleReaderContext";
 import { ObjectMenuDropdownPanel } from "../../common/ObjectMenuDropdownPanel";

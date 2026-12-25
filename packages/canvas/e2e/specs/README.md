@@ -18,6 +18,7 @@ next to them (e.g. `scenario/buildDiagram.ts`).
 | `keyboard/` | keyboard operations: selection, nudge, clipboard                                  | `selection.spec.ts`, `nudge.spec.ts`, `clipboard.spec.ts`               |
 | `ui/`       | UI operations such as the toolbar, ObjectMenu, property panel and shape library   | `object-menu.spec.ts`, `property-panel.spec.ts`, `toolbar-zoom.spec.ts` |
 | `api/`      | the imperative handle a host drives a mounted canvas through                      | `canvas-handle.spec.ts`                                                 |
+| `page/`     | the screen of a page document, and `<Canvas>` changing between it and a drawing   | `page-kinds.spec.ts`, `page-switch.spec.ts`                             |
 | `driver/`   | self-tests of CanvasDriver's primitives (the driver API, not product behavior)    | `driver-input.spec.ts`                                                  |
 | `scenario/` | user flows spanning several features, and invariants under a panned / zoomed view | `wireframe.spec.ts`, `screen-flow.spec.ts`, `pan.spec.ts`               |
 

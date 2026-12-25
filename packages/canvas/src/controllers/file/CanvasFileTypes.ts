@@ -30,7 +30,7 @@ export type OpenedCanvas = {
 	committed: DocSnapshot;
 };
 
-/** Everything one `<Canvas>` holds: the file's own document, and the one opened over it. */
+/** Everything one `CanvasFile` holds: the file's own document, and the one opened over it. */
 export type CanvasFileState = {
 	/**
 	 * The file's own document. Its `history` is the only one, edits made in an opened

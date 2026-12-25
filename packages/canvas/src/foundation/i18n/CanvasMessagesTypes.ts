@@ -176,6 +176,10 @@ export type CanvasMessageStrings = {
 	/** aria-label of the field stating the frame's rotation, in degrees */
 	propertyPanelFieldRotation: string;
 
+	// Page document
+	/** aria-label of the region a page of text is read and scrolled in */
+	pageDocumentLabel: string;
+
 	// Export dialog
 	exportDialogTitle: string;
 	exportDialogScope: string;

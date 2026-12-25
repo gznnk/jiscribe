@@ -609,7 +609,7 @@ export {
 	setAction,
 	sliderAction,
 	toggleAction,
-} from "./controllers/gestures/handlers/menu/utils/menuActions";
+} from "./controllers/utils/menuActions";
 
 export { useCanvasMessages } from "./foundation/i18n/CanvasMessagesContext";
 export { useCanvasLocale } from "./foundation/i18n/CanvasLocaleContext";

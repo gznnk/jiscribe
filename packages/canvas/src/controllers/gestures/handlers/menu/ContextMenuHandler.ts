@@ -1,5 +1,5 @@
-import { parseMenuAction } from "./utils/menuActions";
 import { handleCommand } from "../../../commands/handlers/handleCommand";
+import { parseMenuAction } from "../../../utils/menuActions";
 import type {
 	CanvasEvent,
 	GestureHandler,

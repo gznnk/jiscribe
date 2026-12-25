@@ -16,7 +16,7 @@ import {
 	TEXT_RUN_MARK_KEYS,
 } from "@jiscribe/doc";
 
-import type { TextRunCss } from "../../../../rendering/objects/utils/resolveTextRunCss";
+import { applyTextRunCss } from "../../../../rendering/objects/utils/applyTextRunCss";
 import {
 	resolveTextRunCss,
 	TEXT_LINK_CSS,
@@ -76,19 +76,6 @@ type EditableTextUnit = {
 	length: number;
 };
 
-/** Writes the inline CSS of one of a run's elements, as React writes it on the display side. */
-const applyCss = (
-	element: HTMLElement,
-	css: Partial<Pick<CSSStyleDeclaration, keyof TextRunCss | "font">>,
-): void => {
-	for (const property of Object.keys(css) as (keyof typeof css)[]) {
-		const value = css[property];
-		if (value !== undefined) {
-			element.style[property] = value;
-		}
-	}
-};
-
 /** An element's inline style as the browser writes it out, empty when it has none. */
 const readInlineStyle = (element: Element): string =>
 	element.getAttribute("style") ?? "";
@@ -101,14 +88,14 @@ const createRunElement = <TagName extends "span" | "a">(
 	ownerDocument: Document,
 	tagName: TagName,
 	runStyle: TextRunStyle,
-	css: Parameters<typeof applyCss>[1],
+	css: Parameters<typeof applyTextRunCss>[1],
 ): HTMLElementTagNameMap[TagName] => {
 	const element = ownerDocument.createElement(tagName);
 	element.setAttribute(
 		RUN_ATTRIBUTE_NAME,
 		JSON.stringify(pickDefinedTextRunStyle(runStyle)),
 	);
-	applyCss(element, css);
+	applyTextRunCss(element, css);
 	element.setAttribute(DRAWN_STYLE_ATTRIBUTE_NAME, readInlineStyle(element));
 	return element;
 };

@@ -27,14 +27,28 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   a paragraph outside a page and a shape directly in one are errors, the first
   naming the objects to remove; an object of a type this build does not know is
   kept in a page as anywhere else. An unknown `kind` is dropped with a warning.
-  The JSON schema and the AI guide describe both forms of `root`. The canvas
-  draws nothing for a page yet: such a file opens as an empty canvas and is
-  written back whole. `@jiscribe/doc` exports `isPageDocument`, `readPage`, the
-  `PageDoc` and `ParagraphDoc` models (`ParagraphKinds`, `isParagraphKind`,
-  `MAX_LIST_LEVEL`, `PARAGRAPH_TEXT_RUN_KEYS`), `PARAGRAPH_LOOKS`,
-  `calcParagraphSpaceBefore`, `calcParagraphMarkers` and `PageOnlyObjectTypes`,
-  and `TextType` gains `"paragraph"`. A plugin's type may neither declare that
-  text type nor be named `page` or `paragraph`.
+  The JSON schema and the AI guide describe both forms of `root`.
+  `@jiscribe/doc` exports `isPageDocument`, `readPage`, the `PageDoc` and
+  `ParagraphDoc` models (`ParagraphKinds`, `DEFAULT_PARAGRAPH_KIND`,
+  `isParagraphKind`, `MAX_LIST_LEVEL`, `PARAGRAPH_TEXT_RUN_KEYS`),
+  `PARAGRAPH_LOOKS`, `calcParagraphSpaceBefore`, `calcParagraphMarkers` and
+  `PageOnlyObjectTypes`, and `TextType` gains `"paragraph"`. A plugin's type may
+  neither declare that text type nor be named `page` or `paragraph`.
+- **`<Canvas>` shows a document of text as a page to read
+  (`@jiscribe/canvas`).** Headings, lists with their marks and numbers, quotes,
+  code and the runs' styles are drawn in one column on a sheet in the
+  document's `background`; the text can be selected and copied, a link opens on
+  a click, and the sheet scrolls by wheel, keys or the handle's `viewport`.
+  Nothing on it can be edited yet. An object of an unknown type is a box with
+  the type's name. `onViewportChange` tells the scroll position as `minY`, and
+  `initialConfig.viewport.minY` is where it starts. The handle has nothing to
+  select, measure, undo or export there; its `notices` are shown as over a
+  canvas. The screen changes with the document when a mounted canvas is given
+  the other kind, and the notices stay up. No toolbar is drawn, nor the `slot`
+  items a host puts in one. A host whose
+  `initialConfig.objectTypes` leaves out `page` shows an empty, view-only
+  canvas for such a file and hears no `onCommit` of it. `CanvasMessages` gains `pageDocumentLabel`. The CLI's
+  `preview` shows such a file too.
 - **The document ops, the AI tools and the CLI answer for a document of text
   (`@jiscribe/doc`, `@jiscribe/ai-tools`, `@jiscribe/doc-tools`,
   `@jiscribe/cli`).** Reading, `setTexts`, `setInlineTextStyles`,
@@ -471,8 +485,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **`BUILTIN_OBJECT_DEFINITIONS` (`@jiscribe/canvas`) is typed by the names it
   holds.** Its keys were typed `ObjectType`, which takes any string, so reading
   a name it does not hold compiled and gave `undefined`; that is now a type
-  error. What it holds is unchanged: the types of a page document, which the
-  canvas does not draw, are not among them.
+  error. What it holds is unchanged: the types of a page document, which are
+  no objects of a canvas, are not among them.
 - **`docOps.setInlineTextStyle(s)`, `set_text_styles` and `table_set_text_style`
   refuse a value the document could not hold**, before anything is written. An
   unsafe `fontColor` used to be written, and the file then failed to open.

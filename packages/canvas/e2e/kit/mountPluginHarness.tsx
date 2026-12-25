@@ -37,6 +37,11 @@ import {
 	extractCanvasSourceFromPng,
 	lightCanvasTheme,
 } from "../../src";
+import type {
+	HarnessReports,
+	HarnessStart,
+	HarnessStartWindow,
+} from "../support/openHarness";
 import "./harness.css";
 
 /** What a harness page has to say about itself; everything else is fixed by the kit. */
@@ -84,6 +89,37 @@ export type PluginHarnessParams = {
 
 const emptyDoc: CanvasDoc = { version: 1, root: [] };
 
+/** Parses the text of a document a spec hands over; one the parser refuses throws. */
+const parseHarnessDoc = (parser: CanvasParser, docText: string): CanvasDoc => {
+	const result = parser.parse(docText);
+	if (result.kind !== "ok") {
+		throw new Error(`invalid harness doc: ${result.kind}`);
+	}
+	return result.doc;
+};
+
+type ReportingCallbacks = Pick<
+	React.ComponentProps<typeof Canvas>,
+	"onCommit" | "onSelectionChange" | "onSidebarsChange" | "onViewportChange"
+>;
+
+/** The callbacks of a host that keeps all it is handed, for readHarnessReports to read. */
+const createReportingCallbacks = (): ReportingCallbacks => {
+	const reports: HarnessReports = {
+		commits: [],
+		selections: [],
+		viewports: [],
+		sidebars: [],
+	};
+	(window as HarnessStartWindow).__harnessReports = reports;
+	return {
+		onCommit: (doc) => reports.commits.push(doc),
+		onSelectionChange: (selectedIds) => reports.selections.push(selectedIds),
+		onViewportChange: (camera) => reports.viewports.push(camera),
+		onSidebarsChange: (sidebars) => reports.sidebars.push(sidebars),
+	};
+};
+
 type HarnessAppProps = {
 	theme: CanvasTheme;
 	initialConfig: CanvasConfig;
@@ -92,6 +128,9 @@ type HarnessAppProps = {
 	stencilLibrarySections: StencilCategory[] | undefined;
 	resolveImage: ResolveImage | undefined;
 	parser: CanvasParser;
+	/** Empty but on a page a spec opened with a start of its own (openHarness). */
+	start: HarnessStart;
+	reportingCallbacks: ReportingCallbacks;
 };
 
 /**
@@ -104,7 +143,8 @@ type HarnessAppProps = {
  * ?defaultToolbar keeps it but gives the canvas its default top bar instead of
  * the page's, ?lightTheme keeps it but draws it in the light preset, and
  * ?viewOnly mounts it, or the canvas of ?pageScroll, with the `viewOnly` prop
- * set. The query switches combine.
+ * set. The query switches combine. A spec needing the canvas mounted on a document, or
+ * the callbacks of a host, opens the default page through support/openHarness instead.
  * Restoring a dropped jiscribe export PNG (with .jis in its iTXt) is a
  * contract scenario/image-export-roundtrip depends on, so the harness provides it too.
  */
@@ -116,26 +156,31 @@ function HarnessApp({
 	stencilLibrarySections,
 	resolveImage,
 	parser,
+	start,
+	reportingCallbacks,
 }: HarnessAppProps) {
-	const [loadedDoc, setLoadedDoc] = useState<CanvasDoc>(emptyDoc);
+	const [loadedDoc, setLoadedDoc] = useState<CanvasDoc>(() =>
+		start.docText === undefined
+			? emptyDoc
+			: parseHarnessDoc(parser, start.docText),
+	);
+	const [docLoadId, setDocLoadId] = useState<string>();
 	const [isViewOnly, setIsViewOnly] = useState(() =>
 		new URLSearchParams(window.location.search).has("viewOnly"),
 	);
 	const canvasHandleRef = useRef<CanvasHandle>(null);
 
-	// Hook for a spec to trigger external sync (a doc swap from the parent, SYNC_EXTERNAL).
+	// Hook for a spec to trigger external sync (a doc swap from the parent, SYNC_EXTERNAL),
+	// or the load of another document where it gives a docLoadId.
 	// scenario/external-sync-cancels-drag.spec depends on it.
 	useEffect(() => {
 		(
 			window as unknown as {
-				__setHarnessDoc?: (docText: string) => void;
+				__setHarnessDoc?: (docText: string, docLoadId?: string) => void;
 			}
-		).__setHarnessDoc = (docText: string) => {
-			const result = parser.parse(docText);
-			if (result.kind !== "ok") {
-				throw new Error(`invalid harness doc: ${result.kind}`);
-			}
-			setLoadedDoc(result.doc);
+		).__setHarnessDoc = (docText, nextDocLoadId) => {
+			setLoadedDoc(parseHarnessDoc(parser, docText));
+			setDocLoadId(nextDocLoadId);
 		};
 	}, [parser]);
 
@@ -251,6 +296,9 @@ function HarnessApp({
 			<Canvas
 				ref={canvasHandleRef}
 				doc={loadedDoc}
+				docLoadId={docLoadId}
+				{...reportingCallbacks}
+				autoFocus={start.autoFocus}
 				theme={theme}
 				initialConfig={initialConfig}
 				resolveImage={resolveImage}
@@ -279,14 +327,16 @@ function HarnessApp({
  */
 export function mountPluginHarness(params: PluginHarnessParams): void {
 	const query = new URLSearchParams(window.location.search);
+	const start = (window as HarnessStartWindow).__harnessStart;
 	// ?libraryOpen mounts expanded with the shape library alone open, as a host
 	// restoring that layout does, for specs on what the first paint shows.
-	const initialConfig: CanvasConfig = query.has("libraryOpen")
-		? {
-				plugins: params.plugins,
-				sidebars: { isExpanded: true, left: { isOpen: true } },
-			}
-		: { plugins: params.plugins };
+	const initialConfig: CanvasConfig = {
+		plugins: params.plugins,
+		...(query.has("libraryOpen")
+			? { sidebars: { isExpanded: true, left: { isOpen: true } } }
+			: {}),
+		...start?.initialConfig,
+	};
 	const stencilBar: StencilBarOptions = params.stencilBarPresetIds
 		? { presetIds: params.stencilBarPresetIds }
 		: { show: false };
@@ -308,6 +358,8 @@ export function mountPluginHarness(params: PluginHarnessParams): void {
 				stencilLibrarySections={params.stencilLibrarySections}
 				resolveImage={params.resolveImage}
 				parser={parser}
+				start={start ?? {}}
+				reportingCallbacks={start ? createReportingCallbacks() : {}}
 			/>
 		</React.StrictMode>,
 	);

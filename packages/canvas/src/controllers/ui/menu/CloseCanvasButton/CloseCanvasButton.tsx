@@ -5,8 +5,8 @@ import { useCanvasLocale } from "../../../../foundation/i18n/CanvasLocaleContext
 import { useCanvasMessages } from "../../../../foundation/i18n/CanvasMessagesContext";
 import { resolveCommandLabel } from "../../../commands/CommandUtils";
 import { CloseCanvasCommand } from "../../../commands/view/CloseCanvasCommand";
-import { commandAction } from "../../../gestures/handlers/menu/utils/menuActions";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
+import { commandAction } from "../../../utils/menuActions";
 import { CloseCanvasIcon } from "../../icons/CloseCanvasIcon";
 
 /**

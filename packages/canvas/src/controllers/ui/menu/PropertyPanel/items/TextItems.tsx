@@ -4,10 +4,6 @@ import { memo } from "react";
 import type { BuiltinItemProps } from "./BuiltinItemProps";
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";
 import { isSelectionTextBlock } from "../../../../commands/shape/ToggleTextLayoutCommand";
-import {
-	commandAction,
-	setAction,
-} from "../../../../gestures/handlers/menu/utils/menuActions";
 import type { CanvasSelection } from "../../../../selection/CanvasSelection";
 import {
 	isMixedSelectionValue,
@@ -15,6 +11,7 @@ import {
 	selectionValueOr,
 	selectionValueOrFirst,
 } from "../../../../style/SelectionValue";
+import { commandAction, setAction } from "../../../../utils/menuActions";
 import { AlignBottomIcon } from "../../../icons/AlignBottomIcon";
 import { AlignCenterIcon } from "../../../icons/AlignCenterIcon";
 import { AlignLeftIcon } from "../../../icons/AlignLeftIcon";

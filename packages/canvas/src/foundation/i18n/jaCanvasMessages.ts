@@ -90,6 +90,8 @@ export const jaCanvasMessages: CanvasMessages = {
 	propertyPanelFieldHeight: "高さ",
 	propertyPanelFieldRotation: "回転",
 
+	pageDocumentLabel: "文書",
+
 	exportDialogTitle: "画像をエクスポート",
 	exportDialogScope: "範囲",
 	exportDialogScopeAll: "図面全体",

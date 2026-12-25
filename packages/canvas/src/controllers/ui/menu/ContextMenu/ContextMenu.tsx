@@ -16,8 +16,8 @@ import {
 	getPlatformShortcuts,
 	resolveCommandLabel,
 } from "../../../commands/CommandUtils";
-import { commandAction } from "../../../gestures/handlers/menu/utils/menuActions";
 import { useCommandState } from "../../../hooks/useCommandState";
+import { commandAction } from "../../../utils/menuActions";
 
 /**
  * Both kinds resolve label / shortcut / enabled from the command registry;

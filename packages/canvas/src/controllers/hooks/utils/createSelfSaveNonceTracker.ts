@@ -13,12 +13,12 @@
  * a set and consuming on match makes the classification robust to out-of-order
  * fold-backs (issue #29).
  *
- * Consumption is expected on every fold-back (see useSyncExternalDoc, which
- * consumes even when it then skips the dispatch for a content-identical doc), so
- * in normal operation the set drains to empty. The cap is a defensive backstop
- * for a host that never echoes a delivered save: without it a dropped echo would
- * leak one entry forever. Evicting the oldest is safe because an unacknowledged
- * save that old can no longer be racing an in-flight fold-back.
+ * Consumption is expected on every fold-back (see classifyHostDoc, which
+ * consumes whether or not the doc's contents changed), so in normal operation the
+ * set drains to empty. The cap is a defensive backstop for a host that never
+ * echoes a delivered save: without it a dropped echo would leak one entry forever.
+ * Evicting the oldest is safe because an unacknowledged save that old can no
+ * longer be racing an in-flight fold-back.
  *
  * Extracted (like createNonceDeliveryGuard) so the rule is testable in isolation.
  */

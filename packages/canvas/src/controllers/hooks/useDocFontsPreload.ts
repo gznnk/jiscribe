@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { useLatestRef } from "../../foundation/hooks/useLatestRef";
-import type { DocFontRequest } from "../utils/collectDocFontRequests";
+import type { DocFontRequest } from "../utils/createDocFontRequestCollector";
 
 /**
  * How long the content stays hidden waiting for the faces. A cold cache on a

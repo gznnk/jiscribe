@@ -29,7 +29,8 @@ packages/canvas/src/
 │   ├── i18n/               # CanvasMessages, the per-locale messages and the locale / messages contexts
 │   └── hooks/              # hooks that know nothing of the canvas (useConstant / useLatestRef / useDevicePixelRatio)
 ├── controllers/            # state management + business logic
-│   ├── Canvas.tsx          # the public component: the state, saving and syncing, the loaded fonts and images, and the screens over them (props in CanvasProps.ts)
+│   ├── Canvas.tsx          # the public component, which mounts CanvasFile, or PageScreen for a page document (props in CanvasProps.ts)
+│   ├── CanvasFile.tsx      # one file as a canvas: the state, saving and syncing, the loaded fonts and images, and the screens over them
 │   ├── CanvasScreen.tsx    # one document's screen: the drawing region, the chrome around it, pointer and keyboard
 │   ├── gestures/           # gesture recognition + handlers + their registries (GestureHandlerRegistry / ObjectBehaviorRegistry)
 │   ├── behaviors/          # ObjectBehavior implementations (per-type move / transform / rotate)
@@ -46,6 +47,7 @@ packages/canvas/src/
 │   ├── style/              # style intents and where they land: the intent model + intent/ / walk/ / tables/ / entries/
 │   ├── textEdit/           # the open text edit session: reading it, committing it, grafting its draft for drawing (see its MODULE.md)
 │   ├── ui/                 # UI control (transform controls, menus, icons) incl. StencilRegistry / ObjectMenuRegistry, among others
+│   ├── page/               # the screen of a page document: its text, scrolling and handle (see Page Documents)
 │   └── utils/
 ├── rendering/              # pure rendering components + the Viewport type + the PNG / SVG output of what they draw
 │   ├── objects/registry/   # the rendering layer's registries (ObjectComponentRegistry, …)
@@ -234,7 +236,7 @@ Direct references to `@jiscribe/doc` types/constants (`EndpointRef`, `AUTO_COLOR
 
 It is deliberately **not** a concrete import cycle: every import `plugin` makes into the other layers of this package is type-only, and none of the modules it reaches imports `plugin` back. The files that use `plugin` as values (`registries/applyObjectDefinition`, `ui`'s `derivePropertyPanel`, …) are different files, which no module `plugin` takes types from imports. So madge `dep:check` stays green even though the folders reference each other. Keeping `applyObjectDefinition` (the runtime wiring) in `registries` rather than `plugin` is what preserves this.
 
-The dependency direction is also checked by tooling: ESLint (`eslint.config.js`) rejects value imports from `rendering` into `controllers` and, inside controllers, from a lower layer into a higher one (the order is `CONTROLLER_LAYERS`), while madge `dep:check` rejects cycles → [Testing](./09-testing.md).
+The dependency direction is also checked by tooling: ESLint (`eslint.config.js`) rejects value imports from `rendering` into `controllers` and, inside controllers, from a lower layer into a higher one (the order is `CONTROLLER_LAYERS`), and holds `controllers/page` to boundaries of its own ([Page Documents](./14-page-documents.md)), while madge `dep:check` rejects cycles → [Testing](./09-testing.md).
 
 ## Steps to Add a New Shape
 

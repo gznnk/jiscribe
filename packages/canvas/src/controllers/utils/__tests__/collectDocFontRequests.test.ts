@@ -10,8 +10,8 @@ import type { NestedCanvasContentReader } from "../../../rendering/objects/Neste
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { TextSlots } from "../../../states/objects/types/TextSlots";
-import type { DocFontRequest } from "../collectDocFontRequests";
 import { collectDocFontRequests } from "../collectDocFontRequests";
+import type { DocFontRequest } from "../createDocFontRequestCollector";
 
 const textStyleDefaults = createObjectTextStyleDefaultsRegistry();
 

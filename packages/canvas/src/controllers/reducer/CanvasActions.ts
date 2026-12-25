@@ -118,7 +118,7 @@ export type SetSelectionAction = {
 
 /**
  * Set host view-only action - follows the host's `viewOnly` prop, dispatched by
- * Canvas whenever the prop and `previewOwner === "host"` disagree, after the
+ * CanvasFile whenever the prop and `previewOwner === "host"` disagree, after the
  * gesture recognizer has been reset. true enters the host's preview, taking
  * over one the toggle entered; false leaves only the host's preview, so a
  * toggled one is never left by it, nor remembered under the host's.

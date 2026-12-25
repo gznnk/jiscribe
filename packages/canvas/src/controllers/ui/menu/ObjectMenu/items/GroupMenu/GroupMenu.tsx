@@ -4,8 +4,8 @@ import { useCanvasLocale } from "../../../../../../foundation/i18n/CanvasLocaleC
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { resolveCommandLabel } from "../../../../../commands/CommandUtils";
-import { commandAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
 import { useCommandState } from "../../../../../hooks/useCommandState";
+import { commandAction } from "../../../../../utils/menuActions";
 import { GroupIcon } from "../../../../icons/GroupIcon";
 import { resolveGroupingCommandId } from "../../../utils/resolveGroupingCommandId";
 import {

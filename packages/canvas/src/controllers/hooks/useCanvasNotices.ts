@@ -25,9 +25,11 @@ type UseCanvasNoticesResult = {
  * canvas's own alike. Kept out of the canvas reducer: a notice is neither document
  * nor interaction state, so undo, external sync and saving never see it.
  *
- * Held by the Canvas component itself rather than in a store beside it, because a
- * notice taken down may have held the focus, and useCanvasFocusScope takes it back
- * only on a render of that component.
+ * Held by the Canvas component, above the screen it mounts, so that a notice outlives a
+ * change of the document from a drawing to a page of text or back. The entries reach that
+ * screen as a prop rather than from a store beside it: a notice taken down may have held
+ * the focus, and useCanvasFocusScope takes it back only on a render of the component
+ * calling it (CanvasFile, PageScreen).
  */
 export const useCanvasNotices = (): UseCanvasNoticesResult => {
 	const [noticesState, setNoticesState] = useState(EMPTY_NOTICES_STATE);

@@ -54,7 +54,8 @@ export type CanvasProps = {
 	 * when nothing is selected). Shapes and the connector are mutually exclusive
 	 * and reported through the same list. It is the selection on screen: with a
 	 * `canvas` object opened, the ids are of objects in it
-	 * (`ref.current.interaction.getStatus().openCanvasId` names it).
+	 * (`ref.current.interaction.getStatus().openCanvasId` names it). Always empty
+	 * on a page document.
 	 */
 	onSelectionChange?: (selectedIds: string[]) => void;
 	/**
@@ -65,7 +66,8 @@ export type CanvasProps = {
 	 * persist or mirror it, but do not feed it back into `initialConfig.viewport`
 	 * or drive the view from it; the canvas owns the live camera and programmatic
 	 * moves go through `ref.current.viewport`. The camera of the file's own
-	 * document only; an opened `canvas` object's is not reported.
+	 * document only; an opened `canvas` object's is not reported. On a page document it
+	 * tells how far the page is scrolled: `minY` in px, `minX` 0 and `zoom` 1 throughout.
 	 */
 	onViewportChange?: (viewport: Camera) => void;
 	/**
@@ -162,6 +164,9 @@ export type CanvasProps = {
 	/**
 	 * Toolbar visibility and composition. An inline object literal defeats
 	 * `<Canvas>`'s memo; `useMemo` it.
+	 *
+	 * A page document draws no toolbar for now, and so none of the host's `slot`
+	 * items: a host keeping something there shows it beside `<Canvas>` meanwhile.
 	 */
 	toolbar?: {
 		/**
@@ -241,7 +246,8 @@ export type CanvasProps = {
 	// ── Interaction with the host page ──
 	/**
 	 * Focus the canvas on mount so keyboard shortcuts work immediately (default
-	 * `true`). Shortcuts are scoped to the focused canvas; set `false` when
+	 * `true`), and a page document scrolls by its keys. Shortcuts are scoped to the
+	 * focused canvas; set `false` when
 	 * embedding several canvases, or when the host manages focus, so mounting
 	 * does not steal it.
 	 */
@@ -267,7 +273,7 @@ export type CanvasProps = {
 	 * drag, commits an open text edit and leaves an opened `canvas` object;
 	 * turning it off returns to editing,
 	 * without restoring a preview the user had toggled before. Not persisted (`onSidebarsChange`
-	 * does not report it).
+	 * does not report it). A page document is read-only either way.
 	 */
 	viewOnly?: boolean;
 
@@ -287,7 +293,12 @@ export type CanvasProps = {
 	 *
 	 * When `objectTypes` is restricted, an object of a type left out is held as
 	 * an opaque object: kept in place and written back on save, but not drawn
-	 * (see `canvasToState`).
+	 * (see `canvasToState`). A list without `page` makes a page document an empty canvas
+	 * no one can edit.
+	 *
+	 * It stands when `doc` changes from a drawing to a page document or back, but for
+	 * `viewport`, which was for the document it came with, and `sidebars`, which stay as
+	 * the user left them.
 	 */
 	initialConfig?: CanvasConfig;
 	/**

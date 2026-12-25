@@ -14,6 +14,11 @@ The parent (host) passes the latest `CanvasDoc` in via Props. `useSyncExternalDo
 State with `canvasToStateReusing`, and dispatches `SYNC_EXTERNAL` with that state and
 the doc itself.
 
+What has arrived is told first, by `classifyHostDoc`
+(`controllers/hooks/utils/classifyHostDoc.ts`), in this order: the doc of the mount,
+another document (`docLoadId`), our own save folding back (`syncNonce`), and otherwise an
+edit from outside. Only the last is compared and synced as described here.
+
 Skip conditions:
 
 - **Initial mount**: The reducer's initialization already used the same doc, so this is skipped
@@ -69,7 +74,7 @@ string it likes (a path, or a counter bumped per load), changed only when anothe
 document is put on the canvas; it stays as it is for an external edit to the same
 document, and for the host re-sending the same doc after its own undo/redo.
 
-`useSyncExternalDoc` checks `docLoadId` first. When it has changed, `LOAD_DOCUMENT`
+`docLoadId` is checked ahead of the `syncNonce`. When it has changed, `LOAD_DOCUMENT`
 is dispatched and the reducer adopts the doc with `past` and `future` dropped.
 Neither the self-save fold-back check nor the identical-content skip runs on that
 path: once the host has declared a load, the history has to go even if the contents
@@ -122,7 +127,7 @@ as `syncNonce`. Matching is done against a **set of delivered nonces whose fold-
 held by `useSelfSaveNonceTracker` (`controllers/hooks/utils/createSelfSaveNonceTracker.ts`):
 
 - `useNotifySaveRequest` `register`s each nonce it delivers.
-- `useSyncExternalDoc` checks a fold-back's `syncNonce` with `consumeIfSelfSave`; on a match
+- `classifyHostDoc` checks a fold-back's `syncNonce` with `consumeIfSelfSave`; on a match
   (a fold-back of our own save) it is **dropped without dispatching**. The echo carries no new
   information — the canvas is the source of truth — so nothing is updated (and no in-progress
   gesture is interrupted).

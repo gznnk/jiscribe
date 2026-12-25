@@ -9,7 +9,7 @@ import {
 import type { NestedCanvasContentReader } from "../../../rendering/objects/NestedCanvasContentReaderContext";
 import type { CanvasState } from "../../../states/canvas/CanvasState";
 
-/** The reader of one `<Canvas>`, and the way to spare it a document already mapped. */
+/** The reader of one `CanvasFile`, and the way to spare it a document already mapped. */
 export type NestedCanvasContentCache = {
 	readContent: NestedCanvasContentReader;
 	/**
@@ -28,7 +28,7 @@ export type NestedCanvasContentCache = {
 };
 
 /**
- * Builds the NestedCanvasContentReader one `<Canvas>` hands its rendering layer
+ * Builds the NestedCanvasContentReader one `CanvasFile` hands its rendering layer
  * (and its font and image enumerators), and what goes with it: the functions of
  * readCachedNestedCanvasContent.ts with that canvas's registries, and answers of
  * its own.

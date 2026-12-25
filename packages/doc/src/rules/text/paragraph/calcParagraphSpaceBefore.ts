@@ -27,8 +27,8 @@ const UNDER_CODE_MIN_GAP = 16;
  * @param previousKind - Kind of the block right above, or null where nothing the
  *   exceptions know is there: at the top of the page, and under a block of an
  *   unknown type
- * @param kind - Kind of the paragraph the space is above; an omitted one is "body",
- *   for the caller to fill in
+ * @param kind - Kind of the paragraph the space is above; an omitted one is
+ *   `DEFAULT_PARAGRAPH_KIND`, for the caller to fill in
  */
 export const calcParagraphSpaceBefore = (
 	previousKind: ParagraphKind | null,

@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useDocFontsPreload } from "./useDocFontsPreload";
 import { useFontsLoadedNonce } from "./useFontsLoadedNonce";
 import { useLatestRef } from "../../foundation/hooks/useLatestRef";
-import type { DocFontRequest } from "../utils/collectDocFontRequests";
+import type { DocFontRequest } from "../utils/createDocFontRequestCollector";
 
 type UseDocFontsOptions = {
 	/** Produces the faces to fetch; called once in the mount effect (see {@link useDocFontsPreload}). */
@@ -30,7 +30,8 @@ type DocFontsState = {
 };
 
 /**
- * The font side of a canvas, as one signal and one gate.
+ * The font side of a file on screen, as one signal and one gate. A page document uses
+ * the gate alone: the browser lays its text out.
  *
  * A box derived from its content is measured in JS the moment a doc is mapped,
  * which on a first paint is before any web font has arrived — so it is measured
@@ -48,8 +49,8 @@ type DocFontsState = {
  * again", and a re-measure that moves no box is free.
  *
  * `onFacesChanged` is the same statement pushed at a caller that has state to
- * re-measure (Canvas dispatches `REMEASURE_TEXT`); `fontsNonce` is it pulled by
- * the sites that measure while they render and so change no state at all.
+ * re-measure (CanvasFile dispatches `REMEASURE_TEXT`); `fontsNonce` is it pulled
+ * by the sites that measure while they render and so change no state at all.
  *
  * @param options - `collectRequests` produces the faces to fetch and `onFacesChanged` is notified when they change; both are read through a ref, so inline arrows cost nothing
  * @returns `fontsNonce`, an invalidation counter for memo keys and contexts, and `isContentHidden`, true only while the mount preload is still fetching

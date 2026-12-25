@@ -131,7 +131,7 @@ with no config gives the default configuration: every built-in type and nothing 
   last-wins — an accidental collision between two plugins fails loudly instead of
   silently changing which shape renders or which command a menu entry runs.
   Deliberate replacement is expressed as removal plus addition. `page` and
-  `paragraph` count as taken, though the canvas draws neither: they are the file
+  `paragraph` count as taken, though they are no objects of a canvas: they are the file
   format's own types, for a document of text.
 - **A plugin's type declaring `features.children` or `geometry: "none"` throws at
   construction**, in the parser and in `<Canvas>` alike. `children` says the type

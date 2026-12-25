@@ -1,10 +1,10 @@
 import { toggleTextFormatCommandId } from "../../../commands/text/ToggleTextFormatCommands";
-import { commandAction } from "../../../gestures/handlers/menu/utils/menuActions";
 import type { TextFormat } from "../../../style/TextFormat";
 import {
 	isTextFormatOn,
 	textFormatStyleIntentKind,
 } from "../../../style/TextFormat";
+import { commandAction } from "../../../utils/menuActions";
 import { useSelectionStyle } from "../SelectionStyleReaderContext";
 
 /** One format's button, as a surface draws it. */

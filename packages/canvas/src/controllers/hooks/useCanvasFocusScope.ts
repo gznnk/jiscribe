@@ -7,6 +7,10 @@ import { type RefObject, useEffect, useRef } from "react";
  * Shortcuts are scoped to the focused Canvas — this hook is what guarantees
  * "the Canvas the user is working in" actually has focus.
  *
+ * The focus is with the screen as long as it is anywhere inside it (readShownScreen),
+ * so a control there keeps the focus it took. When this hook moves the focus, it goes
+ * to one element of the screen (readFocusTarget).
+ *
  * Responsibilities:
  * - Initial focus on mount (opt-out via autoFocus, e.g. multi-Canvas embedding
  *   where the host manages focus).
@@ -24,15 +28,22 @@ import { type RefObject, useEffect, useRef } from "react";
  *   does not steal focus back when the user clicks host chrome outside the
  *   frame: focus leaves this document there, but stays within it on unmount.
  *
- * @param containerRef - The element around every screen (CanvasStack); not
- *   focusable itself
- * @param readShownScreen - Gives the root element of the screen in sight; null while
- *   none is mounted. Read at call time, after each commit
- * @param autoFocus - Focus the screen on mount (Canvas prop, default true)
+ * @param containerRef - The element around every screen (CanvasStack, or a page
+ *   document's PageFrame); not focusable itself
+ * @param readShownScreen - Gives the root element of the screen in sight, asked only
+ *   whether the focus is inside it; null while none is mounted. Read at call time,
+ *   after each commit
+ * @param readFocusTarget - Gives the element the focus is put on, whether on mount,
+ *   back from body or out of another screen: the screen in sight itself or a
+ *   focusable element inside it; null leaves the focus where it is. Read at call
+ *   time. Keep the function the same between renders: under `autoFocus`, a new one
+ *   takes the focus again
+ * @param autoFocus - Take the focus on mount (Canvas prop, default true)
  */
 export const useCanvasFocusScope = (
 	containerRef: RefObject<HTMLElement | null>,
 	readShownScreen: () => HTMLElement | null,
+	readFocusTarget: () => HTMLElement | null,
 	autoFocus: boolean,
 ): void => {
 	// Focus-ownership flag. Declared BEFORE the autoFocus effect: mount effects
@@ -80,9 +91,9 @@ export const useCanvasFocusScope = (
 	// focus, and autoFocus must not yank it into the freshly mounted Canvas.
 	useEffect(() => {
 		if (autoFocus && document.hasFocus()) {
-			readShownScreen()?.focus();
+			readFocusTarget()?.focus();
 		}
-	}, [autoFocus, readShownScreen]);
+	}, [autoFocus, readFocusTarget]);
 
 	// Reclaim focus lost to the silent unmount path. Deliberately NO dependency
 	// array: an unmount always happens in a React commit, so checking after every
@@ -100,13 +111,12 @@ export const useCanvasFocusScope = (
 		if (!hasFocusWithinRef.current || !document.hasFocus()) {
 			return;
 		}
-		const shownScreen = readShownScreen();
 		const { activeElement } = document;
 		const isLeftInAnotherScreen =
 			containerRef.current?.contains(activeElement) === true &&
-			shownScreen?.contains(activeElement) === false;
+			readShownScreen()?.contains(activeElement) === false;
 		if (activeElement === document.body || isLeftInAnotherScreen) {
-			shownScreen?.focus();
+			readFocusTarget()?.focus();
 		}
 	});
 };

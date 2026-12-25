@@ -18,7 +18,8 @@ export const ParagraphFeatures = {
  * - `title`: the title of the whole document, never numbered.
  * - `heading1` / `heading2` / `heading3`: the headings, outermost first, numbered
  *   when the page says so (`headingNumbers`).
- * - `body`: running text. **Default** (used when `kind` is omitted).
+ * - `body`: running text, and what a paragraph without a `kind` is
+ *   ({@link DEFAULT_PARAGRAPH_KIND}).
  * - `bullet` / `numbered`: one item of a list, as deep as its `listLevel`. No
  *   object stands for the list: the items following one another are it.
  * - `quote`: a quotation.
@@ -39,10 +40,13 @@ export const ParagraphKinds = [
 /** What a paragraph is (see {@link ParagraphKinds}). */
 export type ParagraphKind = (typeof ParagraphKinds)[number];
 
+/** What a paragraph is when it carries no `kind`. */
+export const DEFAULT_PARAGRAPH_KIND: ParagraphKind = "body";
+
 /**
  * Type guard for {@link ParagraphKind}.
  *
- * @param value - The value to check; anything but one of the kind names is false, `undefined` included (an absent kind is the caller's to read as "body")
+ * @param value - The value to check; anything but one of the kind names is false, `undefined` included (an absent kind is the caller's to read as {@link DEFAULT_PARAGRAPH_KIND})
  * @returns True if the value is a valid ParagraphKind
  */
 export const isParagraphKind = (value: unknown): value is ParagraphKind =>
@@ -62,7 +66,7 @@ export const MAX_LIST_LEVEL = 8;
 
 /** Fields specific to a paragraph. */
 export type ParagraphExtraDoc = {
-	/** What the paragraph is; omitted = "body". */
+	/** What the paragraph is; omitted = {@link DEFAULT_PARAGRAPH_KIND}. */
 	kind?: ParagraphKind;
 	/**
 	 * How deep a list item sits, an integer from 0 (the outermost, and what an

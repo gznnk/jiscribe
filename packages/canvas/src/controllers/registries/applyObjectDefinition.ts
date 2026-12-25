@@ -183,8 +183,8 @@ const POLY_TRANSFORM_HANDLES: ObjectTransformHandles = {
 };
 
 /**
- * A built-in type the canvas draws: every one but those of a page document, which it
- * has no state, mapper or component for.
+ * A built-in type the canvas draws: every one but those of a page document, which is
+ * shown as text (PageScreen), with no state, mapper or component for them.
  */
 export type CanvasObjectType = Exclude<
 	(typeof ObjectTypes)[number],

@@ -66,7 +66,8 @@ export type CanvasInteractionStatus = {
 	 * Whether the canvas is in preview, whether the host's `viewOnly` or the
 	 * user's toolbar toggle entered it. Entering drops the selection, and a
 	 * selection set while previewing is refused, the handle's included, so the
-	 * selection stays empty until preview ends.
+	 * selection stays empty until preview ends. On a page document it is `viewOnly` as
+	 * the host passes it.
 	 *
 	 * Also left out of {@link isBusy}: preview ends on nobody's schedule, and
 	 * adopting a new document keeps it (the swapped-in document is previewed
@@ -88,6 +89,9 @@ export type CanvasInteractionStatus = {
 	 * on nobody's schedule (see {@link drawingShapeType}) or because a write
 	 * cannot harm it (see {@link modal} and `isPreviewing`) — so waiting
 	 * on this always terminates.
+	 *
+	 * Always false on a page document, nothing an external write could destroy being
+	 * under way there.
 	 */
 	isBusy: boolean;
 };

@@ -6,7 +6,7 @@ import {
 } from "./PreviewExitButtonStyled";
 import { useCanvasMessages } from "../../../../foundation/i18n/CanvasMessagesContext";
 import { TogglePreviewCommand } from "../../../commands/view/TogglePreviewCommand";
-import { commandAction } from "../../../gestures/handlers/menu/utils/menuActions";
+import { commandAction } from "../../../utils/menuActions";
 import { PreviewIcon } from "../../icons/PreviewIcon";
 
 /**

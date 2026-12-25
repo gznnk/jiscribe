@@ -288,12 +288,12 @@ Theming is host-injectable and neutral — the canvas knows nothing about VSCode
     Web fonts arrive after the first paint, so a box derived from its content is measured against
     the stack's generic keyword and drawn moments later in a face with other metrics.
     `useFontsLoadedNonce` watches `document.fonts` (`ready` for the first layout, `loadingdone` for
-    the later unicode-range fetches a JP character triggers) and returns a counter. Canvas turns a
-    change in it into a `REMEASURE_TEXT` dispatch, which re-runs `reconcileObjectContentSizes` with
+    the later unicode-range fetches a JP character triggers) and returns a counter. `CanvasFile` turns
+    a change in it into a `REMEASURE_TEXT` dispatch, which re-runs `reconcileObjectContentSizes` with
     its `forceRemeasure` flag — the one pass the slots cannot ask for. That covers the arrivals
     nobody waited for; the mounted document's own faces are covered by the preload gate below, which
     dispatches its own re-measure as it settles. Neither hook is reached directly: `useDocFonts`
-    (`controllers/hooks/useDocFonts.ts`) is the entry point Canvas takes, with the two behind
+    (`controllers/hooks/useDocFonts.ts`) is the entry point `CanvasFile` takes, with the two behind
     it — it folds them into one counter and one `onFacesChanged` callback and reports whether
     the content is still held back. Each change advances the text measurement generation first
     (`useFontsLoadedNonce` before the counter moves, the preload's settle before the callback),

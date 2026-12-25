@@ -78,11 +78,11 @@ Non-regression tests using a real browser and real UI operations. The package th
 shape owns the specs for it, so there is **one suite per package** (canvas, each plugin under
 `plugins/*`, and canvas-examples).
 
-| Suite              | Location                    | Scope                                                                                                   |
-| ------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------- |
-| canvas             | `packages/canvas/e2e/`      | Core behavior: gestures, selection, transform, text editing, connectors, arrangement, toolbar and menus |
-| each shape plugin  | `plugins/<name>/e2e/`       | That package's shapes only                                                                              |
-| plugin coexistence | `apps/canvas-examples/e2e/` | What only happens with every shipped plugin on a single canvas, and checks that need the shipped fonts  |
+| Suite              | Location                    | Scope                                                                                                                                  |
+| ------------------ | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| canvas             | `packages/canvas/e2e/`      | Core behavior: gestures, selection, transform, text editing, connectors, arrangement, toolbar and menus; the screen of a page document |
+| each shape plugin  | `plugins/<name>/e2e/`       | That package's shapes only                                                                                                             |
+| plugin coexistence | `apps/canvas-examples/e2e/` | What only happens with every shipped plugin on a single canvas, and checks that need the shipped fonts                                 |
 
 Every suite is laid out the same way and runs on the shared kit described below.
 

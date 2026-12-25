@@ -1,10 +1,7 @@
 import { memo, useRef } from "react";
 
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
-import {
-	setAction,
-	toggleAction,
-} from "../../../../../gestures/handlers/menu/utils/menuActions";
+import { setAction, toggleAction } from "../../../../../utils/menuActions";
 import { DashedCircleIcon } from "../../../../icons/DashedCircleIcon";
 import { DashedLineIcon } from "../../../../icons/DashedLineIcon";
 import { DottedLineIcon } from "../../../../icons/DottedLineIcon";

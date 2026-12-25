@@ -1,6 +1,6 @@
 import { applyStyleAction } from "./utils/applyStyleAction";
-import { parseMenuAction } from "./utils/menuActions";
 import { handleCommand } from "../../../commands/handlers/handleCommand";
+import { parseMenuAction } from "../../../utils/menuActions";
 import type {
 	CanvasEvent,
 	GestureHandler,
@@ -20,7 +20,7 @@ import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
  * - dragEnd: commit the slider's final value + record history
  *
  * targetAction formats (absent = the menu chrome itself, e.g. bar / panel background;
- * built and parsed by utils/menuActions.ts):
+ * built and parsed by controllers/utils/menuActions.ts):
  * - `toggle:{sectionId}` → toggle a section open/closed
  * - `set:{property}:{value}` / `slider:{property}` → write a style property of
  *   the selection (applyStyleAction, shared with PropertyPanelHandler)

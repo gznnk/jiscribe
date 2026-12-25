@@ -76,12 +76,9 @@ import { resolvePropertyPanelSectionLabel } from "./utils/resolvePropertyPanelSe
 import { useCanvasLocale } from "../../../../foundation/i18n/CanvasLocaleContext";
 import { useCanvasMessages } from "../../../../foundation/i18n/CanvasMessagesContext";
 import type { CanvasControllerState } from "../../../CanvasTypes";
-import {
-	commandAction,
-	toggleAction,
-} from "../../../gestures/handlers/menu/utils/menuActions";
 import { useSelectionStyleReader } from "../../../hooks/useSelectionStyleReader";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
+import { commandAction, toggleAction } from "../../../utils/menuActions";
 import { TEXT_EDITOR_FOCUS_SCOPE_PROPS } from "../../editors/TextEditor/TextEditorFocusScope";
 import { ChevronRightIcon } from "../../icons/ChevronRightIcon";
 import { CloseIcon } from "../../icons/CloseIcon";

@@ -2,11 +2,11 @@ import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc";
 import { memo, useRef } from "react";
 
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
-import { toggleAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
 import {
 	isMixedSelectionValue,
 	selectionValueOr,
 } from "../../../../../style/SelectionValue";
+import { toggleAction } from "../../../../../utils/menuActions";
 import { FontFamilyIcon } from "../../../../icons/FontFamilyIcon";
 import { useSelectionStyle } from "../../../SelectionStyleReaderContext";
 import { ObjectMenuDropdownPanel } from "../../common/ObjectMenuDropdownPanel";

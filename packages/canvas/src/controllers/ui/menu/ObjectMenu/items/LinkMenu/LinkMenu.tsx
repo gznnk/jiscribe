@@ -7,13 +7,10 @@ import {
 	LINK_SECTION_ID,
 } from "../../../../../commands/text/EditLinkCommand";
 import {
-	commandAction,
-	toggleAction,
-} from "../../../../../gestures/handlers/menu/utils/menuActions";
-import {
 	isMixedSelectionValue,
 	selectionValueOr,
 } from "../../../../../style/SelectionValue";
+import { commandAction, toggleAction } from "../../../../../utils/menuActions";
 import { LinkIcon } from "../../../../icons/LinkIcon";
 import { LinkField } from "../../../common/LinkField";
 import { useSelectionStyle } from "../../../SelectionStyleReaderContext";

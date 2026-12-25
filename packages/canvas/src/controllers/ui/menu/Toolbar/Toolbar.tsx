@@ -25,8 +25,8 @@ import { useCanvasMessages } from "../../../../foundation/i18n/CanvasMessagesCon
 import { CloseCanvasCommand } from "../../../commands/view/CloseCanvasCommand";
 import { TogglePreviewCommand } from "../../../commands/view/TogglePreviewCommand";
 import { ToggleSidebarsCommand } from "../../../commands/view/ToggleSidebarsCommand";
-import { commandAction } from "../../../gestures/handlers/menu/utils/menuActions";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
+import { commandAction } from "../../../utils/menuActions";
 import { CloseCanvasIcon } from "../../icons/CloseCanvasIcon";
 import { PreviewIcon } from "../../icons/PreviewIcon";
 import { SidebarIcon } from "../../icons/SidebarIcon";

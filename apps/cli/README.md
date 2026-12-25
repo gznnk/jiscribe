@@ -185,7 +185,8 @@ One HTML file holding the document, the canvas, every shipped shape plugin
 and the toolbar — so the drawing can be panned, zoomed and edited by whoever
 opens it, with no server, no install and no checkout. Nothing is saved: the file
 is a copy of the document at the moment it was written, and closing the tab
-discards whatever was done to it.
+discards whatever was done to it. A page document is shown as its text, to be read
+only, as nothing written there could be kept.
 
 Where `render` sends the canvas a document and takes a picture back, `preview`
 writes the canvas into a file and lets a browser elsewhere run it. It needs no

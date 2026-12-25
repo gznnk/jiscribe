@@ -9,7 +9,7 @@ import { clearAllSelection } from "../../../selection/writers/clearAllSelection"
  * picker. The chrome's form and panels and `activeModal` are left as they are.
  *
  * @param state - The state to enter from. Only the host's `viewOnly` can arrive
- *   mid-drag (the toggle waits for the drag to end), and Canvas resets the
+ *   mid-drag (the toggle waits for the drag to end), and CanvasFile resets the
  *   recognizer before it dispatches SET_HOST_VIEW_ONLY. The multi-select group is
  *   not restored with a cancelled drag, as the selection it wraps is dropped
  * @param registries - What committing an open text edit reads
@@ -39,7 +39,7 @@ export const enterPreview = (
  * touched it.
  *
  * @param state - The state in preview. A pan under way is dropped with it: no
- *   dragEnd will close it (Canvas resets the recognizer before the host's
+ *   dragEnd will close it (CanvasFile resets the recognizer before the host's
  *   SET_HOST_VIEW_ONLY, the one way out a drag cannot block), and an open
  *   drag would go on refusing every command but the view ones. A held press
  *   (`isPressHeld`) is dropped on the same terms

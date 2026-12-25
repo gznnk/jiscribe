@@ -1,8 +1,8 @@
-import type { MenuAction } from "./menuActions";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../registries/ICanvasRegistries";
 import { toStyleIntent } from "../../../../style/intent/toStyleIntent";
 import { applyStyleIntent } from "../../../../style/walk/applyStyleIntent";
+import type { MenuAction } from "../../../../utils/menuActions";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
 
 /**

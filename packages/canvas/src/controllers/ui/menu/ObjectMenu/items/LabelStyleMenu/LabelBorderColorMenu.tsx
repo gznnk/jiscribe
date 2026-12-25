@@ -3,7 +3,7 @@ import { memo, useRef } from "react";
 
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
 import { resolveAutoColor } from "../../../../../../rendering/objects/utils/resolveAutoColor";
-import { toggleAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
+import { toggleAction } from "../../../../../utils/menuActions";
 import { BorderColorIcon } from "../../../../icons/BorderColorIcon";
 import { useConnectorLabelStyle } from "../../../hooks/useConnectorLabelStyle";
 import { ObjectMenuColorPickerGrid } from "../../common/ObjectMenuColorPickerGrid/ObjectMenuColorPickerGrid";

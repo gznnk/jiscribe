@@ -1,20 +1,25 @@
 import type { CanvasHandle } from "./CanvasHandle";
 
 /**
- * The handle `<Canvas>` gives its host, over the ones its screens have: that of the
- * file's own document, which lives as long as the canvas, and that of a canvas object
- * opened over it. The namespaces answer for the screen in sight, but for three: `export`,
- * whose `document` option picks one, the file's own by default; `history`, which is
- * the file's one stack and only asks the screen in sight whether it may move; and
- * `notices`, which belong to no screen.
+ * A handle over others that come and go: every call is passed on to the one there is
+ * when it is made, so whoever holds this one never holds one that is gone.
  *
- * @param outerHandle - The handle of the file's own document
- * @param readShownHandle - Gives the handle of the screen in sight, `outerHandle` while
- *   nothing is opened; asked at every call
- * @returns A handle that stays the same object, its namespaces too, across openings
+ * `CanvasFile` makes one over the handles of its screens: that of the file's own
+ * document and that of a canvas object opened over it. The namespaces answer for the
+ * screen in sight, but for three: `export`, whose `document` option picks one, the file's
+ * own by default; `history`, which is the file's one stack and only asks the screen in
+ * sight whether it may move; and `notices`, which belong to no screen. `Canvas` makes the
+ * one the host is given, over the handle of the screen it has mounted, which is then both.
+ *
+ * @param readFileHandle - Gives the handle of the file's own document; asked at every
+ *   call
+ * @param readShownHandle - Gives the handle of the screen in sight, the same as
+ *   `readFileHandle` gives while nothing is opened; asked at every call
+ * @returns A handle that stays the same object, its namespaces too, whatever the two
+ *   give
  */
 export const createCanvasFileHandle = (
-	outerHandle: CanvasHandle,
+	readFileHandle: () => CanvasHandle,
 	readShownHandle: () => CanvasHandle,
 ): CanvasHandle => ({
 	viewport: {
@@ -41,12 +46,12 @@ export const createCanvasFileHandle = (
 		toSvgString: (options) =>
 			(options?.document === "open"
 				? readShownHandle()
-				: outerHandle
+				: readFileHandle()
 			).export.toSvgString(options),
 		capturePng: (options) =>
 			(options?.document === "open"
 				? readShownHandle()
-				: outerHandle
+				: readFileHandle()
 			).export.capturePng(options),
 	},
 	measure: {
@@ -58,25 +63,32 @@ export const createCanvasFileHandle = (
 			readShownHandle().measure.hitTest(target, options),
 	},
 	// Whether the history may move is up to the screen in sight, which may have a text
-	// open; moved it is on the outer one, which is there for the next call even when
+	// open; moved it is on the file's own one, which is there for the next call even when
 	// this one closes the opened canvas.
 	history: {
 		canUndo: () => readShownHandle().history.canUndo(),
 		canRedo: () => readShownHandle().history.canRedo(),
 		undo: () =>
-			readShownHandle().history.canUndo() && outerHandle.history.undo(),
+			readShownHandle().history.canUndo() && readFileHandle().history.undo(),
 		redo: () =>
-			readShownHandle().history.canRedo() && outerHandle.history.redo(),
-		mark: () => outerHandle.history.mark(),
+			readShownHandle().history.canRedo() && readFileHandle().history.redo(),
+		mark: () => readFileHandle().history.mark(),
 		revertTo: (mark) => {
 			const shownHistory = readShownHandle().history;
 			return shownHistory.canUndo()
-				? outerHandle.history.revertTo(mark)
+				? readFileHandle().history.revertTo(mark)
 				: shownHistory.revertTo(mark);
 		},
 	},
 	interaction: {
 		getStatus: () => readShownHandle().interaction.getStatus(),
 	},
-	notices: outerHandle.notices,
+	notices: {
+		show: (notice) => {
+			readFileHandle().notices.show(notice);
+		},
+		clear: (id) => {
+			readFileHandle().notices.clear(id);
+		},
+	},
 });

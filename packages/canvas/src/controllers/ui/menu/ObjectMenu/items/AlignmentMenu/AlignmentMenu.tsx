@@ -3,10 +3,7 @@
 import { AlignmentMenuContent, AlignmentRow } from "./AlignmentMenuStyled";
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
 import type { CanvasMessageStrings } from "../../../../../../foundation/i18n/CanvasMessagesTypes";
-import {
-	setAction,
-	toggleAction,
-} from "../../../../../gestures/handlers/menu/utils/menuActions";
+import { setAction, toggleAction } from "../../../../../utils/menuActions";
 import { AlignBottomIcon } from "../../../../icons/AlignBottomIcon";
 import { AlignCenterIcon } from "../../../../icons/AlignCenterIcon";
 import { AlignLeftIcon } from "../../../../icons/AlignLeftIcon";

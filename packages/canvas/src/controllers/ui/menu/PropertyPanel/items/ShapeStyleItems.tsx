@@ -3,13 +3,13 @@ import { memo } from "react";
 
 import type { BuiltinItemProps } from "./BuiltinItemProps";
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";
-import { setAction } from "../../../../gestures/handlers/menu/utils/menuActions";
 import {
 	isMixedSelectionValue,
 	selectionMixedValues,
 	selectionValueOr,
 	selectionValueOrFirst,
 } from "../../../../style/SelectionValue";
+import { setAction } from "../../../../utils/menuActions";
 import { DashedLineIcon } from "../../../icons/DashedLineIcon";
 import { DottedLineIcon } from "../../../icons/DottedLineIcon";
 import { SolidLineIcon } from "../../../icons/SolidLineIcon";

@@ -16,7 +16,12 @@ import {
 	HOST_ACTION_API_PATHNAME,
 	type HostActionName,
 } from "../../src/shared/hostActionsRoute";
-import { SINGLE_RECT, singleRectDoc } from "../support/canvasDocs";
+import {
+	PAGE_TEXT,
+	pageDoc,
+	SINGLE_RECT,
+	singleRectDoc,
+} from "../support/canvasDocs";
 import {
 	expect,
 	expectFileOnDisplay,
@@ -202,6 +207,40 @@ test("moves the menu into the view-only bar, where its dropdown opens over the c
 	await page.getByTestId("host-menu-item:quit").click();
 	await expect.poll(() => actionRequests.length).toBe(1);
 	expect(actionRequests[0].body).toBe(JSON.stringify({ action: "quit" }));
+	await expectNoViewerError(page);
+});
+
+test("keeps the menu and the file name in the bar over a page of text, which is not called view-only", async ({
+	page,
+	mcp,
+	workspace,
+	openInViewer,
+}) => {
+	const pagePath = await workspace.writeDoc("notes.jis.json", pageDoc());
+	const drawingPath = await workspace.writeDoc(
+		"drawing.jis.json",
+		singleRectDoc(),
+	);
+	await announceHostActions(page, ["openFile", "quit"]);
+	const actionRequests = await recordActionRequests(page);
+	await openInViewer(pagePath);
+
+	const bar = page.locator(".viewer-view-only-bar");
+	await expect(page.getByText(PAGE_TEXT)).toBeVisible();
+	await expect(bar.locator(".viewer-file-name")).toHaveText("notes.jis.json");
+	await expect(bar).not.toContainText("閲覧専用");
+	await expect(menuButton(page)).toHaveCount(1);
+	await menuButton(page).click();
+	await page.getByTestId("host-menu-item:quit").click();
+	await expect.poll(() => actionRequests.length).toBe(1);
+
+	await mcp.callTool("open_canvas", { path: pagePath, viewOnly: true });
+	await expect(bar).toContainText("閲覧専用");
+
+	await mcp.callTool("open_canvas", { path: drawingPath });
+	await expectFileOnDisplay(page, "drawing.jis.json");
+	await expect(bar).toHaveCount(0);
+	await expect(menuButton(page)).toHaveCount(1);
 	await expectNoViewerError(page);
 });
 

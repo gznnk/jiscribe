@@ -2,7 +2,10 @@ import type {
 	ParagraphDoc,
 	ParagraphKind,
 } from "../../../model/objects/primitives/ParagraphDoc";
-import { isListParagraphKind } from "../../../model/objects/primitives/ParagraphDoc";
+import {
+	DEFAULT_PARAGRAPH_KIND,
+	isListParagraphKind,
+} from "../../../model/objects/primitives/ParagraphDoc";
 
 /** The kinds a heading's number is counted on, outermost first; the title is none of them. */
 const NUMBERED_HEADING_KINDS: readonly ParagraphKind[] = [
@@ -88,7 +91,7 @@ export const calcParagraphMarkers = (
 	const headingNumbers = NUMBERED_HEADING_KINDS.map(() => 0);
 
 	return blocks.map((block) => {
-		const kind = block?.kind ?? "body";
+		const kind = block?.kind ?? DEFAULT_PARAGRAPH_KIND;
 		if (isListParagraphKind(kind)) {
 			const level = block?.listLevel ?? 0;
 			listNumbers.length = Math.min(listNumbers.length, level + 1);

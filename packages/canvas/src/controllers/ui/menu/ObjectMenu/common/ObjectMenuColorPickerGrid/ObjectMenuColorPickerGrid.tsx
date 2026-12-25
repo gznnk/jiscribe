@@ -10,8 +10,8 @@ import {
 	ColorTextInput,
 } from "./ObjectMenuColorPickerGridStyled";
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
-import { setAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
 import { toStyleIntent } from "../../../../../style/intent/toStyleIntent";
+import { setAction } from "../../../../../utils/menuActions";
 import { PRESET_COLORS } from "../../ObjectMenuConstants";
 import type { StyleIntentUpdater } from "../../ObjectMenuTypes";
 

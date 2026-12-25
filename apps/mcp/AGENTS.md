@@ -268,7 +268,8 @@ they hold.
   on, the canvas draws no toolbar, and `CanvasSurface` puts the host menu and
   the file name in `.viewer-view-only-bar` above the canvas instead (never in
   both), which neither clips nor stacks, so the menu's dropdown floats over
-  the canvas.
+  the canvas. The bar is there for a page document too, whose screen draws no
+  toolbar either way; the 閲覧専用 badge stays the mark of view-only alone.
 - **Questions go to every open window; the first answer wins**
   (`viewerRequestBroker`). Viewers reconnect on their own, so forgotten tabs
   from earlier sessions join a new host; asking only one would time out

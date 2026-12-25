@@ -29,7 +29,8 @@ packages/canvas/src/
 │   ├── i18n/               # CanvasMessages・ロケール別の文言・ロケールと文言の Context
 │   └── hooks/              # canvas を知らない hook（useConstant / useLatestRef / useDevicePixelRatio）
 ├── controllers/            # 状態管理 + ビジネスロジック
-│   ├── Canvas.tsx          # 公開コンポーネント: 状態・保存と同期・読み込んだフォントと画像と、それを映す画面（props は CanvasProps.ts）
+│   ├── Canvas.tsx          # 公開コンポーネント。CanvasFile を、文章の文書なら PageScreen を載せる（props は CanvasProps.ts）
+│   ├── CanvasFile.tsx      # キャンバスとして開いた 1 つのファイル: 状態・保存と同期・読み込んだフォントと画像と、それを映す画面
 │   ├── CanvasScreen.tsx    # 1 つの文書の画面: 描画領域・その周りの UI・ポインタとキーボード
 │   ├── gestures/           # ジェスチャー認識 + ハンドラ + そのレジストリ（GestureHandlerRegistry / ObjectBehaviorRegistry）
 │   ├── behaviors/          # ObjectBehavior 実装（型ごとの移動・変形・回転）
@@ -46,6 +47,7 @@ packages/canvas/src/
 │   ├── style/              # スタイルの intent とその行き先。intent のモデル + intent/ / walk/ / tables/ / entries/
 │   ├── textEdit/           # 開いているテキスト編集のセッション: 読み取り・確定・描画用の下書きの仮載せ（MODULE.md 参照）
 │   ├── ui/                 # 変形コントロール・メニュー・アイコンなど UI 制御（StencilRegistry / ObjectMenuRegistry などを含む）
+│   ├── page/               # 文章の文書の画面: 文章・スクロール・ハンドル（「文章の文書」参照）
 │   └── utils/
 ├── rendering/              # 純粋な描画コンポーネント + Viewport 型 + 描いたものの PNG / SVG 出力
 │   ├── objects/registry/   # 描画層のレジストリ（ObjectComponentRegistry など）
@@ -231,7 +233,7 @@ graph TD
 
 これは意図的に、具象的な import 循環には**なっていない**: `plugin` から canvas の他レイヤーへの import はすべて型のみで、その先のモジュールが `plugin` を import し返すことはない。`plugin` を値で使うのは `registries/applyObjectDefinition` や `ui` の `derivePropertyPanel` など別のファイルで、`plugin` が型を取りに行くモジュールからは import されない。そのため madge `dep:check` はフォルダ同士が相互参照していても green のまま。`applyObjectDefinition`（実行時の配線）を `plugin` ではなく `registries` に置いていることがこれを保っている。
 
-依存の向きは lint でも検査している。ESLint（`eslint.config.js`）が `rendering` から `controllers` への値 import と、controllers 内で下の層から上の層への値 import（層の順は `CONTROLLER_LAYERS`）を弾き、madge `dep:check` が循環を弾く → [テスト](./09-testing.ja.md)。
+依存の向きは lint でも検査している。ESLint（`eslint.config.js`）が `rendering` から `controllers` への値 import と、controllers 内で下の層から上の層への値 import（層の順は `CONTROLLER_LAYERS`）を弾き、`controllers/page` にはさらに専用の境界を課す（[文章の文書](./14-page-documents.ja.md)）。madge `dep:check` が循環を弾く → [テスト](./09-testing.ja.md)。
 
 ## 新しい形状の追加手順
 

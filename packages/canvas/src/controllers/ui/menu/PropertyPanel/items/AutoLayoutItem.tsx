@@ -9,8 +9,8 @@ import {
 	LayoutTopToBottomCommand,
 } from "../../../../commands/arrange/layout/LayoutCommands";
 import { resolveCommandLabel } from "../../../../commands/CommandUtils";
-import { commandAction } from "../../../../gestures/handlers/menu/utils/menuActions";
 import { useCommandState } from "../../../../hooks/useCommandState";
+import { commandAction } from "../../../../utils/menuActions";
 import { ArrowDownIcon } from "../../../icons/ArrowDownIcon";
 import { ArrowRightIcon } from "../../../icons/ArrowRightIcon";
 import {

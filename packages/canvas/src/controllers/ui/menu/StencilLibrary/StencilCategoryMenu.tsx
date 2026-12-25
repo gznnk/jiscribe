@@ -10,7 +10,7 @@ import { resolveStencilCategoryLabel } from "./utils/resolveStencilLabel";
 import { useCanvasLocale } from "../../../../foundation/i18n/CanvasLocaleContext";
 import { useCanvasMessages } from "../../../../foundation/i18n/CanvasMessagesContext";
 import type { LocaleMessages } from "../../../../foundation/i18n/resolveLocaleMessages";
-import { toggleAction } from "../../../gestures/handlers/menu/utils/menuActions";
+import { toggleAction } from "../../../utils/menuActions";
 import { ChevronDownIcon } from "../../icons/ChevronDownIcon";
 import type { StencilIconProps, Stencil } from "../../objects/Stencil";
 

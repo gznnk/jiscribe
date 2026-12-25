@@ -16,7 +16,7 @@ import type { CanvasAction } from "../reducer/CanvasActions";
 import { createInitialControllerState } from "../reducer/createInitialControllerState";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 
-/** The state of one `<Canvas>` and the ways to act on it. */
+/** The state of one `CanvasFile` and the ways to act on it. */
 export type CanvasFileStore = {
 	file: CanvasFileState;
 	dispatchFile: Dispatch<CanvasFileAction>;
@@ -52,8 +52,8 @@ export type CanvasFileStore = {
  *   time — the panels belong to the user from then on, and their changes come
  *   back out through `onSidebarsChange`.
  * @param isViewOnly - Starts the canvas in the host's preview, so the first
- *   paint already has no chrome. Only read at mount time; Canvas follows later
- *   changes of the `viewOnly` prop with SET_HOST_VIEW_ONLY.
+ *   paint already has no chrome. Only read at mount time; CanvasFile follows
+ *   later changes of the `viewOnly` prop with SET_HOST_VIEW_ONLY.
  */
 export const useCanvasFileReducer = (
 	canvasDoc: CanvasDoc,

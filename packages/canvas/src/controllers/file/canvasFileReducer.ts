@@ -34,7 +34,7 @@ const hasPersonActed = (
 	state.commitVersion !== previousState.commitVersion;
 
 /**
- * Builds the root reducer of one `<Canvas>`, holding the file's own document and
+ * Builds the root reducer of one `CanvasFile`, holding the file's own document and
  * the `canvas` object opened over it. Each goes through canvasReducer as if it were
  * alone; what one document cannot do by itself happens here, within the same
  * action: an edit made in the opened canvas becomes an edit of the file, undo and
