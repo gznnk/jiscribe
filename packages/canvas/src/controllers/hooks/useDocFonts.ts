@@ -30,7 +30,8 @@ type DocFontsState = {
 };
 
 /**
- * The font side of a canvas, as one signal and one gate.
+ * The font side of a file on screen, as one signal and one gate. A page document uses
+ * the gate alone: the browser lays its text out.
  *
  * A box derived from its content is measured in JS the moment a doc is mapped,
  * which on a first paint is before any web font has arrived — so it is measured

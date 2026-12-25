@@ -85,8 +85,9 @@ export type CanvasRegistries = Omit<
  */
 export type CanvasCapabilities = {
 	/**
-	 * Enabled object types. Default: all registered types. Naming those of a page
-	 * document (`page`, `paragraph`) has no effect, the canvas drawing neither.
+	 * Enabled object types. Default: all registered types. `page` is what lets a page
+	 * document be shown as text; without it such a file is an empty canvas no one can
+	 * edit. `paragraph` need not be named.
 	 */
 	objectTypes?: ObjectType[];
 	/**
@@ -121,6 +122,8 @@ export type CanvasConfig = CanvasCapabilities & {
 	 * Setting it also suppresses the document's own `view.open` framing, which is
 	 * why a host with nothing better than a default should leave it out rather than
 	 * pass one: omitted, the document decides; set, it does not get to.
+	 *
+	 * A page document takes `minY` alone, as how far it is scrolled, in px.
 	 */
 	viewport?: Camera;
 	/**

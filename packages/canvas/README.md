@@ -1,6 +1,6 @@
 # @jiscribe/canvas
 
-jiscribe の SVG キャンバス実装です。
+jiscribe の SVG キャンバス実装です。`<Canvas>` は、図面ではなく文章のファイル（`root` が `page` 1 つ）を渡すと、読むためのページとして表示します。
 
 ## 使い方
 
@@ -27,7 +27,7 @@ pnpm --filter @jiscribe/canvas lint
 
 ## ドキュメント
 
-設計ドキュメントは [docs/](./docs/README.md) に 11 本の柱で整理しています。
+設計ドキュメントは [docs/](./docs/README.md) に整理しています。
 
 - [設計ドキュメント目次](./docs/README.md)
 - [設計思想](./docs/01-design-philosophy.md) / [アーキテクチャ](./docs/02-architecture.md)
@@ -38,6 +38,7 @@ pnpm --filter @jiscribe/canvas lint
 - [表示・テーマ](./docs/08-presentation-and-theme.md) / [テスト](./docs/09-testing.md)
 - [スタイルプロパティシステム](./docs/10-style-properties.md)
 - [図形の設計判断](./docs/11-shape-design.md)
+- [文章の文書](./docs/14-page-documents.md)
 
 AI 向けリファレンス:
 

@@ -26,6 +26,7 @@ It is in jiscribe format, so you can view it as a diagram by opening it in the V
 | 11  | [Shape Design Decisions](./11-shape-design.md)                   | The criteria for adding or extending a shape (e.g., splitting geometry into user-specified vs. engine-derived)         |
 | 12  | [Plugin Architecture](./12-plugin-architecture.md)               | `CanvasPlugin` contributions, the UI / headless split, the public surface, and state ownership                         |
 | 13  | [Authoring Plugins](./13-authoring-plugins.md)                   | Shape package layout, the `@jiscribe/canvas-sdk` kit, the enforced boundaries, and the wiring checklist                |
+| 14  | [Page Documents](./14-page-documents.md)                         | A file of text instead of a drawing: the screen that shows it, how `<Canvas>` picks it, and what it promises           |
 
 ## AI Reference
 

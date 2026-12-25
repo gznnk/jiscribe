@@ -224,6 +224,10 @@ test.describe("page: the colors", () => {
 				{ docText: buildPageText([{ text: "text" }]) },
 				search,
 			);
+			// A host's own, for the theme's to be told from what the page would inherit.
+			await page.evaluate(() => {
+				document.body.style.color = "rgb(255, 0, 0)";
+			});
 			expect(await readColors(page)).toEqual(colors);
 		});
 	}

@@ -26,6 +26,7 @@ jiscribe 形式なので、VSCode 拡張か、canvas-examples（`apps/canvas-exa
 | 11  | [図形の設計判断](./11-shape-design.ja.md)                     | 図形を新設・拡張するときの判断基準（ジオメトリの「ユーザー指定 / エンジン導出」切り分けなど） |
 | 12  | [プラグインアーキテクチャ](./12-plugin-architecture.ja.md)    | `CanvasPlugin` のコントリビューション、UI / headless の 2 面、公開面、状態の所有権            |
 | 13  | [プラグインの作り方](./13-authoring-plugins.ja.md)            | 図形パッケージの構成、`@jiscribe/canvas-sdk`、リンタが強制する境界、配線チェックリスト        |
+| 14  | [文章の文書](./14-page-documents.ja.md)                       | 図面ではなく文章のファイル。それを表示する画面と、`<Canvas>` の選び方、画面が守ること         |
 
 ## AI 向けリファレンス
 

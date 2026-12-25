@@ -28,8 +28,8 @@ import { type RefObject, useEffect, useRef } from "react";
  *   does not steal focus back when the user clicks host chrome outside the
  *   frame: focus leaves this document there, but stays within it on unmount.
  *
- * @param containerRef - The element around every screen (CanvasStack); not
- *   focusable itself
+ * @param containerRef - The element around every screen (CanvasStack, or a page
+ *   document's PageFrame); not focusable itself
  * @param readShownScreen - Gives the root element of the screen in sight, asked only
  *   whether the focus is inside it; null while none is mounted. Read at call time,
  *   after each commit

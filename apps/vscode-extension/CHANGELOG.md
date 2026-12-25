@@ -12,8 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A file holding a document of text is checked as you write it.** Its `root`
   is one `page` of paragraphs instead of a drawing: the JSON schema completes
   and checks what each may hold, and a page that is not alone in the file is
-  marked, naming the objects to remove by id. The editor does not draw such a
-  file yet and shows an empty canvas for it.
+  marked, naming the objects to remove by id. The editor shows
+  such a file as a page of text to read and copy from; write it as JSON
+  for now.
 - **Part of a text can carry a link, a highlight or inline code.** Write
   `link`, `highlight` or `code` on a run of a text in the file; the JSON schema
   completes and checks them. A link that is not an absolute `http:`, `https:` or

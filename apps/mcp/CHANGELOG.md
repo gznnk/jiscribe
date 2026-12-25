@@ -23,8 +23,10 @@ covers that.
   and order work on them by id. An edit that would put a shape beside the page
   is refused, leaving the file as it was. `list_types` names both types as not
   creatable, and `read_drawing_guide` describes the format under
-  `json-format`. The viewer does not draw such a file yet and shows an empty
-  canvas for it.
+  `json-format`. The viewer shows such a file as a page of text to read; nothing
+  can be written there yet, and `capture_canvas` and `export_image` make no
+  picture of it, so the tools cannot change one kept in a `.jis.png` or
+  `.jis.svg` either.
 - **`set_text_styles` and `table_set_text_style` set a link, a highlight or
   inline code on part of a text**: `link` (an absolute `http:` / `https:` /
   `mailto:` URL), `highlight` (a CSS color) and `code: true`. `null` takes one

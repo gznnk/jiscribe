@@ -78,7 +78,8 @@ import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextReg
  * One {@link ObjectDocDefinition} per built-in object type — the single source of
  * truth for the headless (doc) layer of the built-ins. The UI table
  * (`BUILTIN_OBJECT_DEFINITIONS`) spreads each entry and adds its render/interaction
- * fields, but for `page` and `paragraph`, which the canvas does not draw, and
+ * fields, but for `page` and `paragraph`, which `<Canvas>` shows as text and not as
+ * objects of a canvas, and
  * `resolveDocDefinitions` uses them verbatim as the default preset
  * that `createCanvasParser` / `createDocOps` fall back to.
  *

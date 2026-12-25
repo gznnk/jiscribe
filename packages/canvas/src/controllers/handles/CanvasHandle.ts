@@ -25,6 +25,10 @@ import type { CanvasViewportHandle } from "./useViewportHandle";
  * document's own. `interaction.getStatus().openCanvasId` says which it is. `export` stays
  * with the whole file unless its `document` option says otherwise, and `history` is the
  * file's one stack throughout.
+ *
+ * A page document is not a canvas, and its handle answers for what it has: `viewport`
+ * scrolls it (px from the page's top left corner, zoom 1, no `fitTo*`), nothing is ever
+ * selected or measured, `export` gives null, and `history` has nothing to undo.
  */
 export type CanvasHandle = {
 	/** Pan/zoom control and world/screen conversion (see {@link CanvasViewportHandle}). */

@@ -7,7 +7,9 @@ const sumNodeSizes = (nodes: readonly Node[]): number =>
 /**
  * Takes in another version of the page on screen. The run of blocks the two differ in is
  * replaced in one change and nothing around it, so what is selected there stays selected
- * and the elements stay where they are.
+ * and the elements stay where they are. Only a change of
+ * `headingNumbers`, an attribute of the page itself, has ProseMirror make every element
+ * anew.
  *
  * @param state - The state holding the page on screen
  * @param nextPageNode - The version to take in (createPageNode)
