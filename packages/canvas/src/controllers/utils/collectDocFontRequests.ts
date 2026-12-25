@@ -1,47 +1,23 @@
 import type {
 	ObjectType,
-	RichText,
 	TextSlot,
 	ObjectTextStyleDefaultsRegistry,
 } from "@jiscribe/doc";
 import {
 	DEFAULT_FONT_FAMILY,
 	isTextRows,
-	resolveRunFontFamily,
 	TEXT_STYLE_FALLBACK,
 } from "@jiscribe/doc";
 
+import type {
+	DocFontFace,
+	DocFontRequest,
+} from "./createDocFontRequestCollector";
+import { createDocFontRequestCollector } from "./createDocFontRequestCollector";
 import type { NestedCanvasContentReader } from "../../rendering/objects/NestedCanvasContentReaderContext";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isTextStyleState } from "../../states/objects/base/TextStyleState";
 import { isNestedCanvasState } from "../../states/objects/primitives/canvas/NestedCanvasState";
-
-/** One face a document draws in, in the three fields the CSS font shorthand names it by. */
-type DocFontFace = {
-	/** CSS font-style the face is asked for ("normal" / "italic"). */
-	fontStyle: string;
-	/** CSS font-weight the face is asked for ("normal" / "bold" / "600" / …). */
-	fontWeight: string;
-	/** CSS font-family list, the whole stack as the document stores it. */
-	fontFamily: string;
-};
-
-/**
- * One face plus the characters the document draws with it — the pair
- * `document.fonts.load` takes, which with unicode-range subsets is the only way
- * to say which subsets are actually needed.
- */
-export type DocFontRequest = DocFontFace & {
-	/**
-	 * The characters that face has to draw, de-duplicated and in no particular
-	 * order. Never empty and never whitespace alone.
-	 */
-	text: string;
-};
-
-/** Identity of a face, for merging the characters of every slot that resolves to it. */
-const buildFaceKey = (face: DocFontFace): string =>
-	`${face.fontStyle}\n${face.fontWeight}\n${face.fontFamily}`;
 
 /**
  * The faces a document needs, with the characters each one draws.
@@ -66,45 +42,7 @@ export const collectDocFontRequests = (
 	>,
 	readNestedCanvasContent: NestedCanvasContentReader,
 ): DocFontRequest[] => {
-	const entryByFaceKey = new Map<
-		string,
-		{ face: DocFontFace; characters: Set<string> }
-	>();
-
-	const addText = (face: DocFontFace, text: string): void => {
-		if (text.trim() === "") {
-			return;
-		}
-		const key = buildFaceKey(face);
-		let entry = entryByFaceKey.get(key);
-		if (entry === undefined) {
-			entry = { face, characters: new Set<string>() };
-			entryByFaceKey.set(key, entry);
-		}
-		for (const character of text) {
-			// Row separators are authored, not drawn, so no face has to cover them.
-			if (character !== "\n" && character !== "\r") {
-				entry.characters.add(character);
-			}
-		}
-	};
-
-	const addRichText = (face: DocFontFace, body: RichText): void => {
-		if (typeof body === "string") {
-			addText(face, body);
-			return;
-		}
-		for (const run of body) {
-			addText(
-				{
-					fontStyle: run.fontStyle ?? face.fontStyle,
-					fontWeight: run.fontWeight ?? face.fontWeight,
-					fontFamily: resolveRunFontFamily(run, face.fontFamily),
-				},
-				run.text,
-			);
-		}
-	};
+	const collector = createDocFontRequestCollector();
 
 	const addSlot = (type: ObjectType, slotId: string, slot: TextSlot): void => {
 		const style = textStyleDefaults.resolveTextSlotStyle(type, slotId, slot);
@@ -115,11 +53,11 @@ export const collectDocFontRequests = (
 		};
 		if (isTextRows(slot.text)) {
 			for (const row of slot.text) {
-				addRichText(face, row);
+				collector.addRichText(face, row);
 			}
 			return;
 		}
-		addRichText(face, slot.text);
+		collector.addRichText(face, slot.text);
 	};
 
 	const addObjects = (drawnObjects: Record<string, ObjectState>): void => {
@@ -138,8 +76,5 @@ export const collectDocFontRequests = (
 	};
 	addObjects(objects);
 
-	return [...entryByFaceKey.values()].map(({ face, characters }) => ({
-		...face,
-		text: [...characters].join(""),
-	}));
+	return collector.readRequests();
 };

@@ -83,6 +83,7 @@ export type {
 	ParagraphKind,
 } from "./model/objects/primitives/ParagraphDoc";
 export {
+	DEFAULT_PARAGRAPH_KIND,
 	isParagraphKind,
 	MAX_LIST_LEVEL,
 	ParagraphFeatures,

@@ -26,6 +26,17 @@ const docCuratedEntriesOnly = {
 		"@jiscribe/doc has no deep import surface. Take it from @jiscribe/doc, or the testing kit from @jiscribe/doc/testing.",
 };
 
+// The no-restricted-imports patterns of every file. The last block setting the rule
+// wins whole, so a block adding to them for some of the files has to spread them.
+const packageEntriesOnly = [
+	{
+		group: ["@jiscribe/*/src/*"],
+		message:
+			"Import through the package root (for example @jiscribe/geometry). Reaching into src/ is not allowed.",
+	},
+	docCuratedEntriesOnly,
+];
+
 /**
  * The stack inside packages/canvas/src/controllers, low to high. A layer may not
  * import a *value* from a layer above it; types are allowed. That is the invariant
@@ -63,6 +74,9 @@ const CONTROLLER_LAYERS = [
 	"hooks",
 	"handles",
 	"ui",
+	// The screen of a page document; what it may take from the layers under it is
+	// narrower than from them all (pageScreenFences).
+	"page",
 ];
 
 // What "**/<layer>/**" cannot match: a sibling under controllers/parts is imported
@@ -99,6 +113,61 @@ const controllerLayerFences = CONTROLLER_LAYERS.slice(0, -1).map(
 		},
 	}),
 );
+
+/**
+ * What fences controllers/page off, beside the layers under it not importing from it.
+ * A page document has a state of its own, so its screen takes no value from what
+ * works on a canvas's. And ProseMirror, which holds that state, is known to
+ * page/editor/ alone, types included: everything else asks what that folder gives out.
+ */
+const pageScreenFences = [
+	{
+		files: ["packages/canvas/src/controllers/page/**"],
+		ignores: ["**/__tests__/**", "**/__benchmarks__/**"],
+		rules: {
+			"@typescript-eslint/no-restricted-imports": [
+				"error",
+				{
+					patterns: [
+						{
+							group: [
+								"**/reducer/**",
+								"**/gestures/**",
+								"**/file/**",
+								"**/registries",
+								"**/registries/**",
+								"**/states/**",
+								"!@jiscribe/**",
+							],
+							allowTypeImports: true,
+							message:
+								"These work on the state of a canvas, which a page document has none of. controllers/page cannot take a value from them (types are allowed).",
+						},
+					],
+				},
+			],
+		},
+	},
+	{
+		files: ["packages/canvas/src/**"],
+		ignores: ["packages/canvas/src/controllers/page/editor/**"],
+		rules: {
+			"no-restricted-imports": [
+				"error",
+				{
+					patterns: [
+						...packageEntriesOnly,
+						{
+							group: ["prosemirror-*"],
+							message:
+								"ProseMirror stays inside controllers/page/editor. Take what you need from there, in terms of the document.",
+						},
+					],
+				},
+			],
+		},
+	},
+];
 
 /**
  * The stack inside packages/doc/src, low to high (the "Directory structure" table of
@@ -324,19 +393,7 @@ export default tseslint.config(
 			],
 			"import/newline-after-import": "error",
 			"import/no-duplicates": "error",
-			"no-restricted-imports": [
-				"error",
-				{
-					patterns: [
-						{
-							group: ["@jiscribe/*/src/*"],
-							message:
-								"Import through the package root (for example @jiscribe/geometry). Reaching into src/ is not allowed.",
-						},
-						docCuratedEntriesOnly,
-					],
-				},
-			],
+			"no-restricted-imports": ["error", { patterns: packageEntriesOnly }],
 
 			// TypeScript rules
 			"@typescript-eslint/no-unused-vars": [
@@ -417,6 +474,7 @@ export default tseslint.config(
 		},
 	},
 	...controllerLayerFences,
+	...pageScreenFences,
 	...docLayerFences,
 	...layoutFolderFences,
 	{

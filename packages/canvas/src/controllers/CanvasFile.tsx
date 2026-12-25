@@ -1,5 +1,6 @@
 ﻿import { readTextMeasurementGeneration } from "@jiscribe/doc";
 import {
+	type Ref,
 	type RefObject,
 	useCallback,
 	useImperativeHandle,
@@ -12,6 +13,7 @@ import {
 import type { CanvasProps } from "./CanvasProps";
 import { CanvasScreen, type CanvasScreenHandle } from "./CanvasScreen";
 import { CanvasStack } from "./CanvasStyled";
+import type { FileScreenHandle } from "./FileScreenHandle";
 import { createCanvasFileHandle } from "./handles/createCanvasFileHandle";
 import { useCanvasFileReducer } from "./hooks/useCanvasFileReducer";
 import { useCanvasFocusScope } from "./hooks/useCanvasFocusScope";
@@ -47,6 +49,10 @@ const readScreenHandle = (
 	return screenRef.current;
 };
 
+type CanvasFileProps = Omit<CanvasProps, "ref"> & {
+	ref?: Ref<FileScreenHandle>;
+};
+
 /**
  * One file as a canvas: its state, and what outlives a screen (saving, syncing, the
  * loaded fonts and images), with the {@link CanvasScreen} of the file's own document
@@ -77,7 +83,7 @@ export const CanvasFile = ({
 	viewOnly = false,
 	initialConfig,
 	ref,
-}: CanvasProps) => {
+}: CanvasFileProps) => {
 	const mergedMessages = useMemo(
 		() => resolveCanvasMessages(locale, messages),
 		[locale, messages],
@@ -279,15 +285,15 @@ export const CanvasFile = ({
 		onRedo?.();
 	};
 
-	// The outer screen's handle is in place by now: a child's refs attach ahead of its
-	// parent's. It stays the same object for the canvas's lifetime.
 	useImperativeHandle(
 		ref,
-		() =>
-			createCanvasFileHandle(
-				readScreenHandle(outerScreenRef).canvasHandle,
+		() => ({
+			canvasHandle: createCanvasFileHandle(
+				() => readScreenHandle(outerScreenRef).canvasHandle,
 				() => readShownScreen().canvasHandle,
 			),
+			readRootElement: () => stackRef.current,
+		}),
 		[readShownScreen],
 	);
 

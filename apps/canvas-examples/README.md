@@ -41,6 +41,7 @@ pnpm build:examples   # ビルド（CI で examples の腐敗防止を兼ねる�
 | `external-sync` | 外部（エディタ・AI）が doc の正本を持ち、doc 差し替えで push する                           |
 | `multi-canvas`  | 複数 Canvas の埋め込み（キーボードはフォーカスされた Canvas にスコープ）                    |
 | `plugins`       | 出荷図形プラグインの登録（plugins 配列を Canvas と createCanvasParser の両方へ渡す）        |
+| `page-document` | 図の代わりに文章の 1 ページを持つファイル（同じ Canvas がどちらも表示する）                 |
 
 ## example を追加するとき
 

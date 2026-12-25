@@ -4,6 +4,7 @@ import { ExternalSyncExample } from "./examples/external-sync";
 import { FileIoExample } from "./examples/file-io";
 import { MinimalExample } from "./examples/minimal";
 import { MultiCanvasExample } from "./examples/multi-canvas";
+import { PageDocumentExample } from "./examples/page-document";
 import { PluginsExample } from "./examples/plugins";
 import { ThemingExample } from "./examples/theming";
 import { ViewportExample } from "./examples/viewport";
@@ -79,6 +80,14 @@ const EXAMPLE_ENTRIES: ReadonlyArray<ShellEntry> = [
 			"Registering the shipped shape plugins: the plugin array goes to both Canvas and createCanvasParser, and the host lays out their toolbar entries",
 		source: "src/examples/plugins.tsx",
 		Component: PluginsExample,
+	},
+	{
+		id: "page-document",
+		title: "Page Document",
+		description:
+			"A file holding a page of text instead of a drawing: the same Canvas shows both",
+		source: "src/examples/page-document.tsx",
+		Component: PageDocumentExample,
 	},
 ];
 

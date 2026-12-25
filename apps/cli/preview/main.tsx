@@ -8,6 +8,7 @@
 
 import { Canvas, darkCanvasTheme } from "@jiscribe/canvas";
 import type { StencilBarOptions, CanvasConfig } from "@jiscribe/canvas";
+import { isPageDocument } from "@jiscribe/doc";
 import {
 	standardStencilBarPresetIds,
 	standardPlugins,
@@ -97,6 +98,9 @@ const mount = async (): Promise<void> => {
 	createRoot(container).render(
 		<Canvas
 			doc={payload.doc}
+			// This page saves nothing, so whatever is written in a page document would be
+			// lost with the tab.
+			viewOnly={isPageDocument(payload.doc)}
 			initialConfig={initialConfig}
 			resolveImage={(src: string) => resolvePreviewImage(payload.images, src)}
 			toolbar={{ sections: standardToolbarSections }}

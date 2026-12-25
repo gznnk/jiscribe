@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useDocFontsPreload } from "./useDocFontsPreload";
 import { useFontsLoadedNonce } from "./useFontsLoadedNonce";
 import { useLatestRef } from "../../foundation/hooks/useLatestRef";
-import type { DocFontRequest } from "../utils/collectDocFontRequests";
+import type { DocFontRequest } from "../utils/createDocFontRequestCollector";
 
 type UseDocFontsOptions = {
 	/** Produces the faces to fetch; called once in the mount effect (see {@link useDocFontsPreload}). */

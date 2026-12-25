@@ -94,6 +94,8 @@ export const defaultCanvasMessages: CanvasMessages = {
 	propertyPanelFieldHeight: "Height",
 	propertyPanelFieldRotation: "Rotation",
 
+	pageDocumentLabel: "Document",
+
 	exportDialogTitle: "Export Image",
 	exportDialogScope: "Scope",
 	exportDialogScopeAll: "Whole drawing",
