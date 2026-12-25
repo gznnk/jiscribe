@@ -25,7 +25,8 @@ import type { CanvasViewportHandle } from "./useViewportHandle";
  * `interaction` are about its document: ids, coordinates and the camera are that
  * document's own. `interaction.getStatus().openCanvasId` says which it is. `export` stays
  * with the whole file unless its `document` option says otherwise, and `history` is the
- * file's one stack throughout.
+ * file's one stack throughout. `notices` are the whole canvas's and stay up as a canvas is
+ * opened and closed.
  */
 export type CanvasHandle = {
 	/** Pan/zoom control and world/screen conversion (see {@link CanvasViewportHandle}). */
