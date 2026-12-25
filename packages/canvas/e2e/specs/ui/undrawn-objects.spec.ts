@@ -46,6 +46,9 @@ const undrawnNotice = selectors.notice({
 const BLOWN_WIDTH = 320;
 const BLOWN_CENTER = { x: 310, y: 200 };
 
+// `foregroundMuted` of the dark theme, which the harness draws in.
+const MUTED_COLOR = "rgb(139, 139, 139)";
+
 test("marks and names an object that stops drawing, until it draws again", async ({
 	canvas,
 }) => {
@@ -136,17 +139,28 @@ test("keeps the canvas up when text editing is asked for on the mark", async ({
 	await expect(canvas.objectById(OTHER.id)).toBeVisible();
 });
 
-test("draws the mark in an exported image too", async ({ canvas }) => {
+test("draws the mark in an exported image too, muted and not filled", async ({
+	canvas,
+}) => {
 	await loadFuse(canvas, BLOWN_WIDTH);
 	const svgText = await canvas.exportedSvgText();
 
 	const drawn = await canvas.page.evaluate((text) => {
 		const svg = new DOMParser().parseFromString(text, "image/svg+xml");
 		const mark = svg.querySelector("[data-undrawn-object]");
+		const frameRect = mark?.querySelector("rect");
+		const glyphPaths = Array.from(mark?.querySelectorAll("path") ?? []);
 		return {
-			faceWidth: mark?.querySelector("rect")?.getAttribute("width"),
-			glyphPathCount: mark?.querySelectorAll("path").length,
+			frameWidth: frameRect?.getAttribute("width"),
+			frameFill: frameRect?.style.fill,
+			frameStroke: frameRect?.style.stroke,
+			glyphStrokes: glyphPaths.map((path) => path.style.stroke),
 		};
 	}, svgText);
-	expect(drawn).toEqual({ faceWidth: String(BLOWN_WIDTH), glyphPathCount: 2 });
+	expect(drawn).toEqual({
+		frameWidth: String(BLOWN_WIDTH),
+		frameFill: "none",
+		frameStroke: MUTED_COLOR,
+		glyphStrokes: [MUTED_COLOR, MUTED_COLOR],
+	});
 });

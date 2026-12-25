@@ -5,13 +5,19 @@ import type { TransformedFrame } from "@jiscribe/geometry";
 import { memo } from "react";
 
 import {
-	UndrawnObjectFace,
+	UndrawnObjectFrame,
 	UndrawnObjectGlyph,
 } from "./UndrawnObjectMarkStyled";
 import { WARNING_GLYPH_SIZE, WarningGlyph } from "./WarningGlyph";
 import { readTransformedFrame } from "../../../states/objects/utils/readTransformedFrame";
 import { readCachedPolyBoundsPoints } from "../../../states/utils/readCachedPolyBoundsPoints";
 import { createSvgTransform } from "../../objects/utils/createSvgTransform";
+
+/** Shortest a side of the mark is drawn, so that a flat line is still seen and pressed. */
+const MIN_MARK_SIDE = 24;
+
+/** Width and height of the warning triangle in the middle of the mark. */
+const MARK_GLYPH_SIZE = 16;
 
 /** The box the mark covers. No flips: it looks the same flipped. */
 type MarkBox = Pick<
@@ -58,15 +64,14 @@ type UndrawnObjectMarkProps = {
 
 /**
  * Stands in the drawing for an object that could not be drawn: a dashed frame over
- * its box with a warning triangle in it, as an image whose file cannot be had keeps
- * its place (`Image`). Drawn in an exported image too, where nothing else says that
- * the object is missing. What went wrong is in the canvas's own notice
- * (useDrawFailureNotice).
+ * its box with a small warning triangle in it, both muted and with nothing filled
+ * in, so that the drawing around and under it stays readable. Drawn in an exported
+ * image too, where nothing else says that the object is missing. What went wrong is
+ * in the canvas's own notice (useDrawFailureNotice).
  *
- * A side shorter than the triangle is drawn as long as it, about the same center,
- * so a flat line is still seen and pressed. Draws nothing for a state that holds no
- * readable box, and must itself never throw: nothing above ObjectRenderBoundary
- * keeps an exception from the canvas.
+ * A side shorter than MIN_MARK_SIDE is drawn that long, about the same center. Draws
+ * nothing for a state that holds no readable box, and must itself never throw:
+ * nothing above ObjectRenderBoundary keeps an exception from the canvas.
  */
 const UndrawnObjectMarkComponent: React.FC<UndrawnObjectMarkProps> = ({
 	objectId,
@@ -76,15 +81,15 @@ const UndrawnObjectMarkComponent: React.FC<UndrawnObjectMarkProps> = ({
 	if (box === null) {
 		return null;
 	}
-	const width = Math.max(box.width, WARNING_GLYPH_SIZE);
-	const height = Math.max(box.height, WARNING_GLYPH_SIZE);
-	const halfGlyph = WARNING_GLYPH_SIZE / 2;
+	const width = Math.max(box.width, MIN_MARK_SIDE);
+	const height = Math.max(box.height, MIN_MARK_SIDE);
+	const halfGlyph = MARK_GLYPH_SIZE / 2;
 	return (
 		<g
 			data-undrawn-object=""
 			transform={createSvgTransform(1, 1, box.rotation, box.cx, box.cy)}
 		>
-			<UndrawnObjectFace
+			<UndrawnObjectFrame
 				data-kind="object"
 				data-id={objectId}
 				x={-width / 2}
@@ -92,7 +97,9 @@ const UndrawnObjectMarkComponent: React.FC<UndrawnObjectMarkProps> = ({
 				width={width}
 				height={height}
 			/>
-			<UndrawnObjectGlyph transform={`translate(${-halfGlyph} ${-halfGlyph})`}>
+			<UndrawnObjectGlyph
+				transform={`translate(${-halfGlyph} ${-halfGlyph}) scale(${MARK_GLYPH_SIZE / WARNING_GLYPH_SIZE})`}
+			>
 				<WarningGlyph />
 			</UndrawnObjectGlyph>
 		</g>

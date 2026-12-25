@@ -31,8 +31,8 @@ const drawMark = (objectState: object) => {
 		),
 	);
 	const mark = container.querySelector("[data-undrawn-object]");
-	const face = mark?.querySelector('[data-kind="object"][data-id="a"]');
-	if (!mark || !face) {
+	const frameRect = mark?.querySelector('[data-kind="object"][data-id="a"]');
+	if (!mark || !frameRect) {
 		return null;
 	}
 	const [a, b, , , cx, cy] = (mark.getAttribute("transform") ?? "")
@@ -43,10 +43,10 @@ const drawMark = (objectState: object) => {
 		cx,
 		cy,
 		rotation: Math.round((Math.atan2(b, a) * 180) / Math.PI),
-		x: Number(face.getAttribute("x")),
-		y: Number(face.getAttribute("y")),
-		width: Number(face.getAttribute("width")),
-		height: Number(face.getAttribute("height")),
+		x: Number(frameRect.getAttribute("x")),
+		y: Number(frameRect.getAttribute("y")),
+		width: Number(frameRect.getAttribute("width")),
+		height: Number(frameRect.getAttribute("height")),
 	};
 };
 
@@ -78,7 +78,7 @@ describe("UndrawnObjectMark", () => {
 		});
 	});
 
-	it("draws a side shorter than the triangle as long as it, about the same center", () => {
+	it("draws a side shorter than 24 that long, about the same center", () => {
 		expect(drawMark({ ...FRAME, width: 10 })).toMatchObject({
 			cx: 100,
 			x: -12,
@@ -93,6 +93,14 @@ describe("UndrawnObjectMark", () => {
 				],
 			}),
 		).toMatchObject({ cy: 50, y: -12, width: 100, height: 24 });
+	});
+
+	it("draws the triangle 16 wide, in the middle", () => {
+		drawMark(FRAME);
+		const glyph = container.querySelector("[data-undrawn-object] > g");
+		expect(glyph?.getAttribute("transform")).toBe(
+			`translate(-8 -8) scale(${16 / 24})`,
+		);
 	});
 
 	it("draws nothing, and does not throw, where the state holds no readable box", () => {
