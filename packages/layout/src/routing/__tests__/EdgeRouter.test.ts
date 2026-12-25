@@ -46,7 +46,8 @@ const prepareScene = (
 	drawnPaths: readonly DrawnPath[] = [],
 ): {
 	prepared: Map<string, PreparedEdge>;
-	createRouter: () => EdgeRouter;
+	/** @param known - The edges it is told of; all of them by default */
+	createRouter: (known?: readonly PreparedEdge[]) => EdgeRouter;
 } => {
 	const nodeById = new Map(nodes.map((node) => [node.id, node]));
 	const obstacles: Obstacle[] = nodes.map((node, index) => ({
@@ -107,7 +108,7 @@ const prepareScene = (
 	);
 	return {
 		prepared,
-		createRouter: () =>
+		createRouter: (known = [...prepared.values()]) =>
 			new EdgeRouter(
 				createRouteLines(
 					toGridLines(xs),
@@ -117,7 +118,7 @@ const prepareScene = (
 				),
 				obstacles,
 				origins,
-				[...prepared.values()],
+				known,
 			),
 	};
 };
@@ -174,6 +175,33 @@ describe("EdgeRouter", () => {
 			{ x: -30, y: 50 },
 			{ x: -30, y: 250 },
 		]);
+	});
+
+	it("finds the same route, for as much work counted, on the lines its first search reaches over as on all of them", () => {
+		// The arrowheads put the stubs' tips past the window of the first search.
+		const arrowhead = { length: 190, halfWidth: 9 };
+		const tie = { left: 0.5, right: 0.5, top: 0.5, bottom: 0.5 };
+		const { prepared, createRouter } = prepareScene(
+			[
+				box("a", 0, 0, 100, 100),
+				box("b", 60, 240, 100, 100),
+				box("far", -340, 220, 20, 20),
+			],
+			[
+				edge("e", "a", "b", {
+					sourceTie: tie,
+					targetTie: tie,
+					sourceArrowhead: arrowhead,
+					targetArrowhead: arrowhead,
+				}),
+			],
+		);
+		const toRoute = prepared.get("e") as PreparedEdge;
+		const onItsLines = createRouter();
+		const onAllLines = createRouter([]);
+
+		expect(onItsLines.route(toRoute)).toEqual(onAllLines.route(toRoute));
+		expect(onItsLines.workCount).toBe(onAllLines.workCount);
 	});
 
 	describe("reroute", () => {

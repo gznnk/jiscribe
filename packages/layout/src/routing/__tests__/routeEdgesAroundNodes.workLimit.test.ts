@@ -14,7 +14,7 @@ const edge = (
 	targetId: string,
 ): RoutableEdge => ({ id, sourceId, targetId });
 
-describe("the work limit of routeEdgesCountingWork", () => {
+describe("the search limit of routeEdgesCountingWork", () => {
 	// m stands between a and b, u straight above it: "around" goes over m, across the way
 	// of "down", until it is routed again.
 	const nodes = [
@@ -38,14 +38,27 @@ describe("the work limit of routeEdgesCountingWork", () => {
 	});
 
 	it("routes no edge again past it", () => {
-		const sideOfAround = (workLimit: number) => {
-			const result = routeEdgesCountingWork(nodes, edges, {}, workLimit);
-			expect(result.unroutedEdgeIds).toEqual([]);
-			return result.edges[0].source.side;
-		};
-		const ofFirstEdge = routeEdgesCountingWork(nodes, edges, {}, 1);
+		const routeWithin = (searchLimit: number) =>
+			routeEdgesCountingWork(nodes, edges, {}, searchLimit);
+		// Reached while the last edge is routed the first time.
+		let searchLimit = 1;
+		while (routeWithin(searchLimit).unroutedEdgeIds.length > 0) {
+			searchLimit += 1;
+		}
 
-		expect(sideOfAround(ofFirstEdge.searchedStateCount + 1)).not.toBe("bottom");
-		expect(sideOfAround(Infinity)).toBe("bottom");
+		expect(routeWithin(searchLimit).edges[0].source.side).not.toBe("bottom");
+		expect(routeWithin(Infinity).edges[0].source.side).toBe("bottom");
+	});
+
+	it("leaves the graph the edges are searched on out of the count", () => {
+		const { unroutedEdgeIds, workCount } = routeEdgesCountingWork(
+			nodes,
+			edges,
+			{},
+			500,
+		);
+
+		expect(workCount).toBeGreaterThan(1_000);
+		expect(unroutedEdgeIds).toEqual([]);
 	});
 });

@@ -37,8 +37,9 @@ const toStretch = (segment: SegmentOnPath, isVertical: boolean): Stretch => ({
 /** One route's segments running along one axis, and the box they all lie in, as `Stretch` has it. */
 type RouteStretches = {
 	stretches: readonly Stretch[];
-	/** The least and the greatest `position` among them: Infinity and -Infinity for none. */
+	/** The least `position` among them; Infinity for none. */
 	lowest: number;
+	/** The greatest `position`; -Infinity for none. */
 	highest: number;
 	/** The least `from` among them; Infinity for none. */
 	from: number;

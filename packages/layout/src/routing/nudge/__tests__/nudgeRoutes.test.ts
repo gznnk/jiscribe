@@ -1398,6 +1398,52 @@ describe("nudgeRoutes", () => {
 			]);
 		});
 
+		it("measures the spacing to where a jog taken out before has moved a route", () => {
+			// Taken out in this order: `away`'s jog of 5, for which the other two are looked at
+			// where they start, `first`'s of 10, whose upper run goes onto x 60, and `second`'s
+			// of 13. Its lower run on x 75 would be 25 from where `first` ran, but 15 from where
+			// it runs now.
+			const away = route([
+				[1000, 0],
+				[1050, 0],
+				[1050, 80],
+				[1055, 80],
+				[1055, 200],
+				[1100, 200],
+			]);
+			const first = route([
+				[0, 0],
+				[50, 0],
+				[50, 80],
+				[60, 80],
+				[60, 200],
+				[110, 200],
+			]);
+			const second = route([
+				[140, -100],
+				[75, -100],
+				[75, -10],
+				[88, -10],
+				[88, 40],
+				[140, 40],
+			]);
+
+			nudgeRoutes([away, first, second], []);
+
+			expect(toPairs(first.path)).toEqual([
+				[0, 0],
+				[60, 0],
+				[60, 200],
+				[110, 200],
+			]);
+			expect(toPairs(second.path)).toEqual([
+				[140, -100],
+				[88, -100],
+				[88, 40],
+				[140, 40],
+			]);
+		});
+
 		it("lets a segment come nearer one it already runs nearer than the lane spacing, no nearer than it stands", () => {
 			// The run up x 10 stands 10px off the U's other arm, and moves 3px away.
 			const [straightened] = nudgeBothWays((isReversed) => [

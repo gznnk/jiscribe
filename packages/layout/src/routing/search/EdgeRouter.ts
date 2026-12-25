@@ -215,7 +215,7 @@ const isPartingFrom = (
 type FixedRun = {
 	/** The line it lies on, as a toLineKey number. */
 	lineKey: number;
-	/** Where on that line it starts, as the index of the line crossing there; less than `to`. */
+	/** Where on that line it starts, as the index of the line crossing there; `to` at the most. */
 	from: number;
 	/** Where on that line it ends. */
 	to: number;
@@ -296,11 +296,16 @@ export class EdgeRouter {
 	/** The fixed runs on each line, by toLineKey number. */
 	private readonly fixedRunsByLine = new Map<number, Set<FixedRun>>();
 	/**
-	 * How many states every search so far took off its queue in all, plus the states
-	 * of every graph built: a measure of the work done that does not depend on the
-	 * machine.
+	 * How many states every search so far took off its queue in all: a measure of the
+	 * work done that does not depend on the machine.
 	 */
 	searchedStateCount = 0;
+	/**
+	 * How many states the graphs built so far have in all, each graph counted once and at
+	 * the size it has over every line: how far one is built then makes no difference to
+	 * `workCount`, nor to which edges are routed again.
+	 */
+	private builtStateCount = 0;
 	/** What reroute took back of the edge it is routing again; undefined otherwise. */
 	private routeTakenBack: DrawnRoute | undefined;
 	/** The edges a route drawn after theirs runs along or crosses; see isOvertaken. */
@@ -362,6 +367,14 @@ export class EdgeRouter {
 	}
 
 	/**
+	 * The work done so far in states, those searched and those of the graphs built for it: a
+	 * state built counts as one searched.
+	 */
+	get workCount(): number {
+		return this.searchedStateCount + this.builtStateCount;
+	}
+
+	/**
 	 * The lines the first search for an edge reaches over: those within its window, and
 	 * those of its end candidates' tips, which may lie past it.
 	 */
@@ -412,8 +425,7 @@ export class EdgeRouter {
 		}
 		if (kept === undefined) {
 			const stateCount = graph.fullNodeCount * 4;
-			// Building a graph is work as searching one is: a state built counts as one searched.
-			this.searchedStateCount += stateCount;
+			this.builtStateCount += stateCount;
 			for (const [keptKey, keptGraph] of this.graphs) {
 				if (this.keptStateCount + stateCount <= MAX_KEPT_GRAPH_STATES) {
 					break;

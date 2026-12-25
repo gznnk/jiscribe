@@ -379,9 +379,10 @@ type SegmentGroup = {
 	segments: readonly RouteSegment[];
 	/**
 	 * The movable segments that may move here, by index; every other one the pairs name
-	 * stands at its entry in `positions`.
+	 * stands where it is.
 	 */
 	members: ReadonlySet<number>;
+	/** Where each of `segments` stands, by index; read for those not in `members` alone. */
 	positions: readonly number[];
 };
 

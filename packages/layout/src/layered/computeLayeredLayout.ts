@@ -84,8 +84,8 @@ const WIDENING_PASSES = 2;
 
 /**
  * The most work the routing of a pass may have taken for everything to be laid out once
- * more, in states searched (see EdgeRouter.searchedStateCount): some seventy boxes with
- * four edges to every three take that much, and each pass of theirs about a second.
+ * more (see EdgeRouter.workCount): some eighty boxes with four edges to every three take
+ * that much, and each pass of theirs about half a second.
  */
 const WIDENING_WORK_LIMIT = 1_000_000;
 
@@ -94,10 +94,10 @@ type LayoutPass = {
 	result: LayeredLayoutResult;
 	ranks: DagreResult["ranks"];
 	/**
-	 * What routing edges around the boxes instead of between the ranks took, in states
-	 * searched; undefined when no edge was.
+	 * The work that routing edges around the boxes instead of between the ranks took (see
+	 * EdgeRouter.workCount); undefined when no edge was.
 	 */
-	searchedStateCount: number | undefined;
+	routingWorkCount: number | undefined;
 };
 
 const isSelfLoop = ({ sourceId, targetId }: LayoutGraphEdge): boolean =>
@@ -390,14 +390,14 @@ const layOutOnce = (
 				unroutedEdgeIds: otherEdges.map(({ id }) => id),
 			},
 			ranks: placed.ranks,
-			searchedStateCount: undefined,
+			routingWorkCount: undefined,
 		};
 	}
 
 	const {
 		edges: edgesAroundBoxes,
 		unroutedEdgeIds,
-		searchedStateCount,
+		workCount,
 	} = routeTiedEdges(otherEdges, placedResult, nodeById, containers, {
 		paths: routes.map(({ edge }, index) => ({
 			points: toRightAngledPath(paths[index], axis),
@@ -431,7 +431,7 @@ const layOutOnce = (
 			unroutedEdgeIds,
 		},
 		ranks: placed.ranks,
-		searchedStateCount,
+		routingWorkCount: workCount,
 	};
 };
 
@@ -504,8 +504,8 @@ export const computeLayeredLayout = (
 	for (
 		let count = 0;
 		count < WIDENING_PASSES &&
-		pass.searchedStateCount !== undefined &&
-		pass.searchedStateCount <= WIDENING_WORK_LIMIT;
+		pass.routingWorkCount !== undefined &&
+		pass.routingWorkCount <= WIDENING_WORK_LIMIT;
 		count += 1
 	) {
 		const lackingRooms = calcLackingRooms(

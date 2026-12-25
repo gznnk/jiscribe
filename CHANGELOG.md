@@ -372,7 +372,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   search worked out a state's estimate of the cost left again each time it
   queued the state at a lower cost; it now works it out once per search. A
   hundred connectors among a hundred shapes route in roughly 15 to 20% less
-  time. The routes are unchanged.
+  time. The graph the search runs on now covers only the part of the diagram
+  the connectors look at first, and the whole of it only when one has to look
+  further: a hundred connectors between nearby icons in nine overlapping zones
+  route in less than a quarter of the time. The routes are unchanged.
 - **Routing a connector as it is drawn is faster (`@jiscribe/canvas`).** An
   orthogonal connector without vertices is routed again in every frame that
   moves one of its ends, by comparing about a dozen candidate lines. Two of them

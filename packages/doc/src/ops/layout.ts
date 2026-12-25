@@ -492,15 +492,15 @@ const redrawContainerConnectors = (
  *   arrowheads of the other connectors with such an end where there is room. Where the
  *   type names no such place (`layoutConnectPlaces`; a brace's tip), or the owner is
  *   rotated or flipped, the end stays, and that connector's route is left to the engine,
- *   as is a self loop's, and that of a connector no way is found for between the boxes,
- *   whose ends both stay. No straight line is sought along a connector with an end on a
- *   declared point
+ *   as is a self loop's, and that of a connector given no route
+ *   ({@link LayoutObjectsResult.unroutedConnectorIds}), whose ends both stay. No straight
+ *   line is sought along a connector with an end on a declared point
  * @param params - Direction and gaps; see {@link LayoutObjectsParams}
  * @param definitions - Type table `features.geometry`, `layoutContainer` (and the title band
  *   it answers for each object), the offered connect points, the places they belong to and
  *   the `outline` / `anchorRegion` an end is kept on are read from
  * @returns Which objects moved, which containers were sized around them, which
- *   connectors were re-anchored or rerouted, which no way was found for, and which were
+ *   connectors were re-anchored or rerouted, which were given no route, and which were
  *   moved in the stacking order
  * @throws {@link DocOperationError} for a spacing that is not a finite number of 0 or
  *   more, a direction outside `LayoutDirections`, fewer than 2 placeable objects, an id

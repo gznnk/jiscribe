@@ -15,11 +15,13 @@ import {
 import type { DrawnPath, RoutableNode } from "../routing/types";
 
 /**
- * The most work the routing may take, in states searched (see
- * EdgeRouter.searchedStateCount), for a drawing too large to wait for: 300 boxes with four
- * edges to every three reach it after some ten seconds, the last few edges still to come.
+ * How many states the routing may search (see EdgeRouter.searchedStateCount), for a
+ * drawing too large to wait for: 300 boxes with four edges to every three can take almost
+ * that many, in some thirteen seconds; past it the last edges are left without a route.
+ * The states of the graph searched are not counted: that of 1,300 boxes has as many, but is
+ * built within a few seconds, however few edges are routed on it.
  */
-const ROUTING_WORK_LIMIT = 20_000_000;
+const ROUTING_SEARCH_LIMIT = 20_000_000;
 
 /** The caption hung below a box, as its visual margin tells it; undefined for none. */
 const calcCaptionBounds = (
@@ -62,7 +64,7 @@ const listTitleBands = (
  *
  * @param edges - The edges to route; a self loop among them comes back unrouted, the
  *   arrowheads of its tied ends kept clear, and so do those the routing comes to only once it
- *   has taken ROUTING_WORK_LIMIT
+ *   has searched ROUTING_SEARCH_LIMIT states
  * @param laidOut - The boxes and the containers where they stand in the end
  * @param nodeById - The nodes as given, for their captions and anchor ranges
  * @param containers - The containers as given, for the heights of their titles and
@@ -107,6 +109,6 @@ export const routeTiedEdges = (
 				.map(({ bounds }) => bounds),
 			drawnPaths: drawn.paths,
 		},
-		ROUTING_WORK_LIMIT,
+		ROUTING_SEARCH_LIMIT,
 	);
 };
