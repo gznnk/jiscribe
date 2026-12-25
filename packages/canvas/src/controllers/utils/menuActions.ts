@@ -1,4 +1,4 @@
-import type { DocumentProperty } from "../../../../reducer/CanvasActions";
+import type { DocumentProperty } from "../reducer/CanvasActions";
 
 /**
  * The `data-action` grammar of the menu targets (`targetKind: "menu"`): what the

@@ -109,8 +109,8 @@ const readCachedMappedEntry = (
  * objects {@link readCachedNestedCanvasContent} draws, from the same entry and
  * standing for as long.
  *
- * @param owner - The reader asking, one per `<Canvas>`; two owners never answer for
- *   each other, so an owner always asks with the same `registries`
+ * @param owner - The reader asking, one per `CanvasFile`; two owners never answer
+ *   for each other, so an owner always asks with the same `registries`
  * @param doc - The document, as its frame holds it
  * @param registries - The canvas's own bundle
  */
@@ -130,8 +130,8 @@ export const readCachedNestedCanvasState = (
  * fonts landing re-measure its auto-height boxes. A write in place to the document
  * goes unnoticed.
  *
- * @param owner - The reader asking, one per `<Canvas>`; two owners never answer for
- *   each other, so an owner always asks with the same `registries`
+ * @param owner - The reader asking, one per `CanvasFile`; two owners never answer
+ *   for each other, so an owner always asks with the same `registries`
  * @param doc - The document, as its frame holds it
  * @param registries - The canvas's own bundle; the
  *   mapper and content resizer map the document (canvasToState), the visual-extent
@@ -148,8 +148,8 @@ export const readCachedNestedCanvasContent = (
  * nothing and gives back the same objects. Ignored when an entry still stands for
  * the document.
  *
- * @param owner - The reader asking, one per `<Canvas>`; two owners never answer for
- *   each other, so an owner always asks with the same `registries`
+ * @param owner - The reader asking, one per `CanvasFile`; two owners never answer
+ *   for each other, so an owner always asks with the same `registries`
  * @param doc - The document, as its frame holds it
  * @param registries - The canvas's own bundle
  * @param state - The document's state, measured under the current text measurement

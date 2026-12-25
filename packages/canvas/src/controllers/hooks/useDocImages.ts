@@ -65,7 +65,7 @@ type DocImages = {
  *
  * @param objects - The state's object map, re-read on every change so an image added or removed after mount is picked up
  * @param resolveImage - The host's resolver, or undefined to resolve nothing at all — every image then stays `loading`, i.e. draws its placeholder
- * @param readNestedCanvasContent - The canvas's reader of nested documents, through which the images a nested canvas draws are listed too; a new one lists the sources again, so pass one whose identity holds (`<Canvas>` keeps its own for its lifetime)
+ * @param readNestedCanvasContent - The canvas's reader of nested documents, through which the images a nested canvas draws are listed too; a new one lists the sources again, so pass one whose identity holds (`CanvasFile` keeps its own for its lifetime)
  * @returns `lookupResolvedImage`, the lookup to publish through `ResolvedImagesContext`, and `resolveImageBlob`, the same lookup reduced to the bytes an export carries; both change identity on every resolution, and only then
  */
 export const useDocImages = (

@@ -5,9 +5,9 @@ import { deepFreezeState } from "../../../__tests__/support/deepFreezeState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createInitialControllerState } from "../../../reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
+import { commandAction } from "../../../utils/menuActions";
 import type { Gesture } from "../../recognizer/GestureRecognizerTypes";
 import { handleGesture } from "../handleGesture";
-import { commandAction } from "../menu/utils/menuActions";
 
 const registries = createTestRegistries();
 

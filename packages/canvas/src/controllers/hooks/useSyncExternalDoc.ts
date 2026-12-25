@@ -12,6 +12,7 @@ import type { CanvasControllerState } from "../CanvasTypes";
 import { readCachedSnapshotDoc } from "../history/readCachedSnapshotDoc";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
+import { classifyHostDoc } from "./utils/classifyHostDoc";
 import type { createSelfSaveNonceTracker } from "./utils/createSelfSaveNonceTracker";
 
 export type UseSyncExternalDocParams = {
@@ -42,7 +43,7 @@ export type UseSyncExternalDocParams = {
 	 */
 	selfSaveNonceTracker: ReturnType<typeof createSelfSaveNonceTracker>;
 	/**
-	 * Passed in explicitly (not read via context) because Canvas sits above the
+	 * Passed in explicitly (not read via context) because CanvasFile sits above the
 	 * provider of the registries context and so cannot consume it via a hook.
 	 */
 	registries: CanvasRegistries;
@@ -69,10 +70,9 @@ export const useSyncExternalDoc = ({
 	selfSaveNonceTracker,
 	registries,
 }: UseSyncExternalDocParams): void => {
-	const hasMountedRef = useRef(false);
-	// Seeded with the value of the first render, so the doc the reducer already
-	// initialized from is never mistaken for a second load.
-	const lastDocLoadIdRef = useRef(docLoadId);
+	const previousLoadRef = useRef<{ docLoadId: string | undefined } | null>(
+		null,
+	);
 	const { objectMapper, objectContentResizer } = registries;
 
 	// Always-fresh mirror of state so the sync effect below does not need to
@@ -80,29 +80,25 @@ export const useSyncExternalDoc = ({
 	const stateRef = useLatestRef(canvasState);
 
 	useEffect(() => {
-		if (!hasMountedRef.current) {
-			hasMountedRef.current = true;
+		const hostDocKind = classifyHostDoc({
+			previousLoad: previousLoadRef.current,
+			docLoadId,
+			syncNonce,
+			selfSaveNonceTracker,
+		});
+		previousLoadRef.current = { docLoadId };
+		// Neither brings anything new. Ignored entirely, which also skips the
+		// gesture/UI reset below.
+		if (hostDocKind === "mount" || hostDocKind === "selfSave") {
 			return;
 		}
-		// A load the host declared. Checked ahead of everything below because a
-		// declared load has to drop the history even when the fold-back or the
-		// content comparison would have called the doc unchanged.
-		if (lastDocLoadIdRef.current !== docLoadId) {
-			lastDocLoadIdRef.current = docLoadId;
+		if (hostDocKind === "load") {
 			resetGestureState(null);
 			dispatch({
 				type: "LOAD_DOCUMENT",
 				payload: canvasToState(canvasDoc, objectMapper, objectContentResizer),
 				doc: canvasDoc,
 			});
-			return;
-		}
-		// Our own save echoed back: the canvas already holds the authoritative
-		// state, so a fold-back carries no new information — and may even arrive
-		// after a newer commit (issue #29), in which case adopting it would revert
-		// the canvas. Ignore it entirely (this also skips the gesture/UI reset
-		// below). Consuming the nonce here drains the pending set on every fold-back.
-		if (selfSaveNonceTracker.consumeIfSelfSave(syncNonce)) {
 			return;
 		}
 		// One pass both compares the doc with the one on screen and builds its

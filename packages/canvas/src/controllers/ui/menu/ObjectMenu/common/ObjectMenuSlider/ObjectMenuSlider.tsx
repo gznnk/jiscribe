@@ -9,8 +9,8 @@ import {
 	ObjectMenuSliderNumberInput,
 } from "./ObjectMenuSliderStyled";
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
-import { sliderAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
 import { toStyleIntent } from "../../../../../style/intent/toStyleIntent";
+import { sliderAction } from "../../../../../utils/menuActions";
 import type { StyleIntentUpdater } from "../../ObjectMenuTypes";
 
 type ObjectMenuSliderProps = {

@@ -2,8 +2,8 @@ import { memo } from "react";
 
 import { HighlightSwatchesRoot } from "./HighlightSwatchesStyled";
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";
-import { setAction } from "../../../../gestures/handlers/menu/utils/menuActions";
 import { HIGHLIGHT_PRESET_COLORS } from "../../../../style/highlightPresetColors";
+import { setAction } from "../../../../utils/menuActions";
 import { ColorSwatch } from "../../ObjectMenu/common/ObjectMenuColorPickerGrid/ObjectMenuColorPickerGridStyled";
 import { useSelectionStyle } from "../../SelectionStyleReaderContext";
 

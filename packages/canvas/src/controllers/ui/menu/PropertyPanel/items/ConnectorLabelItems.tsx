@@ -20,7 +20,7 @@ import { AUTO_COLOR, SHAPE_STYLE_FALLBACK } from "@jiscribe/doc";
 import { memo } from "react";
 
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";
-import { setAction } from "../../../../gestures/handlers/menu/utils/menuActions";
+import { setAction } from "../../../../utils/menuActions";
 import { DashedLineIcon } from "../../../icons/DashedLineIcon";
 import { DottedLineIcon } from "../../../icons/DottedLineIcon";
 import { SolidLineIcon } from "../../../icons/SolidLineIcon";

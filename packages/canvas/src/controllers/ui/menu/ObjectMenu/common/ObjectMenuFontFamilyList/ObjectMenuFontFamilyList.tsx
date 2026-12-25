@@ -9,7 +9,7 @@ import {
 } from "./ObjectMenuFontFamilyListStyled";
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
 import type { CanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesTypes";
-import { setAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
+import { setAction } from "../../../../../utils/menuActions";
 
 /** Readers rather than key names: not every CanvasMessages entry is a string. */
 const LABEL_READERS: Record<

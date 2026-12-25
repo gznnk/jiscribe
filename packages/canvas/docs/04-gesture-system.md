@@ -357,7 +357,7 @@ Rules:
 - `data-kind` is present only on elements that have a gesture handler. "Interactive but not a gesture
   target" is expressed with `data-gesture="none"`, not with a handler-less kind.
 - The `menu` kind's action grammar (the prefixes such as `command:` and what each means) has one home,
-  `controllers/gestures/handlers/menu/utils/menuActions.ts`: writers build the strings with its builder
+  `controllers/utils/menuActions.ts`: writers build the strings with its builder
   functions (`commandAction` and the like, also exported through `@jiscribe/canvas` for plugins)
   and the menu handlers take them apart with `parseMenuAction`, so no prefix is spelled twice.
 

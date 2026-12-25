@@ -6,14 +6,14 @@ import { ArrowSelectorGrid, ArrowTypeButton } from "./ArrowHeadMenuStyled";
 import { MixedArrowHeadIcon } from "./MixedArrowHeadIcon";
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
 import {
-	commandAction,
-	setAction,
-	toggleAction,
-} from "../../../../../gestures/handlers/menu/utils/menuActions";
-import {
 	isMixedSelectionValue,
 	selectionValueOr,
 } from "../../../../../style/SelectionValue";
+import {
+	commandAction,
+	setAction,
+	toggleAction,
+} from "../../../../../utils/menuActions";
 import { ArrowSwapIcon } from "../../../../icons/ArrowSwapIcon";
 import { useSelectionStyle } from "../../../SelectionStyleReaderContext";
 import { ObjectMenuDropdownPanel } from "../../common/ObjectMenuDropdownPanel";

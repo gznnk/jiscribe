@@ -2,11 +2,11 @@ import { memo, useRef } from "react";
 
 import { HighlightMenuWrapper } from "./HighlightMenuStyled";
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
-import { toggleAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
 import {
 	selectionMixedValues,
 	selectionValueOr,
 } from "../../../../../style/SelectionValue";
+import { toggleAction } from "../../../../../utils/menuActions";
 import { HighlightIcon } from "../../../../icons/HighlightIcon";
 import { HighlightSwatches } from "../../../common/HighlightSwatches";
 import { useSelectionStyle } from "../../../SelectionStyleReaderContext";

@@ -5,8 +5,8 @@ import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessa
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { resolveCommandLabel } from "../../../../../commands/CommandUtils";
 import { OpenCanvasCommand } from "../../../../../commands/view/OpenCanvasCommand";
-import { commandAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
 import { useCommandState } from "../../../../../hooks/useCommandState";
+import { commandAction } from "../../../../../utils/menuActions";
 import { OpenCanvasIcon } from "../../../../icons/OpenCanvasIcon";
 import {
 	ObjectMenuButton,

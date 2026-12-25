@@ -1,7 +1,6 @@
 import { isViewOpenMode, isViewScrollMode } from "@jiscribe/doc";
 
 import { applyStyleAction } from "./utils/applyStyleAction";
-import { parseMenuAction } from "./utils/menuActions";
 import { handleCommand } from "../../../commands/handlers/handleCommand";
 import type { DocumentPropertyUpdate } from "../../../reducer/CanvasActions";
 import {
@@ -10,6 +9,7 @@ import {
 	isDocumentMetaProperty,
 	isViewPaddingProperty,
 } from "../../../utils/applyDocumentProperty";
+import { parseMenuAction } from "../../../utils/menuActions";
 import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
 import type {
 	CanvasEvent,
@@ -51,7 +51,7 @@ const toDocumentPropertyUpdate = (
  * and the controls of every section, the dropdowns portalled into it included —
  * carries only a data-action.
  *
- * targetAction format (built and parsed by utils/menuActions.ts):
+ * targetAction format (built and parsed by controllers/utils/menuActions.ts):
  * - `command:{commandId}` → execute the command (the close button is
  *   `command:togglePropertyPanel`, the same route as the toolbar's toggle; the
  *   Arrange buttons run the stacking-order commands).

@@ -8,9 +8,9 @@ import {
 
 import { RedoCommand } from "../commands/history/RedoCommand";
 import { UndoCommand } from "../commands/history/UndoCommand";
-import { parseMenuAction } from "../gestures/handlers/menu/utils/menuActions";
 import type { ClickSnapshot } from "../gestures/recognizer/GestureRecognizerTypes";
 import { isDoubleClick } from "../gestures/recognizer/utils/isDoubleClick";
+import { parseMenuAction } from "../utils/menuActions";
 
 /** Presses following each other as closely as the two of a double-click do. */
 type PressRun = {

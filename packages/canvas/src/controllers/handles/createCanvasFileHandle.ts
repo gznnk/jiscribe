@@ -1,7 +1,7 @@
 import type { CanvasHandle } from "./CanvasHandle";
 
 /**
- * The handle `<Canvas>` gives its host, over the ones its screens have: that of the
+ * The handle `CanvasFile` gives the host, over the ones its screens have: that of the
  * file's own document, which lives as long as the canvas, and that of a canvas object
  * opened over it. The namespaces answer for the screen in sight, but for two: `export`,
  * whose `document` option picks one, the file's own by default, and `history`, which is

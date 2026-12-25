@@ -16,9 +16,9 @@ import {
 	textRectOf,
 } from "../../../../../style/__tests__/support/styleFixtures";
 import { coreStyleTable } from "../../../../../style/tables/coreStyleTable";
+import { parseMenuAction, setAction } from "../../../../../utils/menuActions";
 import type { CanvasEvent } from "../../../../registry/GestureHandlerTypes";
 import { applyStyleAction } from "../applyStyleAction";
-import { parseMenuAction, setAction } from "../menuActions";
 
 const registries = createTestRegistries();
 

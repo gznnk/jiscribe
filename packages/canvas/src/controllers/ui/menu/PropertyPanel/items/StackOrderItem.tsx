@@ -4,8 +4,8 @@ import type { BuiltinItemProps } from "./BuiltinItemProps";
 import { useCanvasLocale } from "../../../../../foundation/i18n/CanvasLocaleContext";
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";
 import { resolveCommandLabel } from "../../../../commands/CommandUtils";
-import { commandAction } from "../../../../gestures/handlers/menu/utils/menuActions";
 import { useCommandState } from "../../../../hooks/useCommandState";
+import { commandAction } from "../../../../utils/menuActions";
 import {
 	PropertyCommandButton,
 	PropertyCommandGrid,

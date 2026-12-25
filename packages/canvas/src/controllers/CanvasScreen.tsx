@@ -112,7 +112,7 @@ type CanvasScreenHostProps = Pick<
 	Required<Pick<CanvasProps, "theme" | "locale" | "gestureHandling">>;
 
 type CanvasScreenProps = CanvasScreenHostProps & {
-	/** The state of the document on this screen, owned by `<Canvas>`. */
+	/** The state of the document on this screen, owned by `CanvasFile`. */
 	state: CanvasControllerState;
 	/** Stable for the screen's lifetime; its actions reach `state` alone. */
 	dispatch: Dispatch<CanvasAction>;
@@ -153,7 +153,7 @@ type CanvasScreenProps = CanvasScreenHostProps & {
 	ref?: Ref<CanvasScreenHandle>;
 };
 
-/** What `<Canvas>` reaches in a screen it mounted. */
+/** What `CanvasFile` reaches in a screen it mounted. */
 export type CanvasScreenHandle = {
 	/** The imperative handle on this screen's document; stable for the screen's lifetime. */
 	canvasHandle: CanvasHandle;
@@ -743,6 +743,6 @@ const CanvasScreenComponent = ({
  * One document's screen: the drawing region with the toolbar, sidebars, menus
  * and modals around it, and everything that takes the pointer and the keyboard
  * on them. It holds no document of its own; the state, and what outlives a
- * screen (saving, syncing, the loaded fonts and images), belong to `<Canvas>`.
+ * screen (saving, syncing, the loaded fonts and images), belong to `CanvasFile`.
  */
 export const CanvasScreen = memo(CanvasScreenComponent);

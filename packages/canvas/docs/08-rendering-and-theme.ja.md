@@ -254,11 +254,11 @@ style」という 2 方式混在を解消）。
     決まらない。web フォントは初回描画の後に届くので、内容から導出する箱はスタックの総称
     キーワードで計測され、その直後に別のメトリクスの字面で描かれる。`useFontsLoadedNonce` が
     `document.fonts` を監視し（初回レイアウト分は `ready`、日本語入力が引き起こす後続の
-    unicode-range 取得は `loadingdone`）、カウンタを返す。Canvas は値が動いたら `REMEASURE_TEXT` の
+    unicode-range 取得は `loadingdone`）、カウンタを返す。`CanvasFile` は値が動いたら `REMEASURE_TEXT` の
     dispatch に変え、`reconcileObjectContentSizes` を `forceRemeasure` 付きで再実行する。
     スロットからは要求できない唯一のパス。これが受け持つのは誰も待っていなかった到着で、マウント時の
     doc 自身の字面は後述の事前読み込みゲートが受け持ち、そちらは決着時に自前で再計測を dispatch
-    する。どちらのフックも直接は使わない。Canvas の入口は
+    する。どちらのフックも直接は使わない。`CanvasFile` の入口は
     `useDocFonts`（`controllers/hooks/useDocFonts.ts`）で、この 2 つはその後ろにいる —
     2 つの信号を 1 つのカウンタと 1 つの `onFacesChanged` コールバックに畳み、内容をまだ
     隠しているかどうかも返す。どちらの変化でも先にテキスト計測の世代を進める

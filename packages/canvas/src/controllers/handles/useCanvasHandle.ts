@@ -46,7 +46,7 @@ export type UseCanvasHandleParams = {
  * Kept beside the namespaces rather than in a component so that adding one — the
  * way `measure`, `history` and `interaction` were added — touches this directory
  * alone: the type, the builder, and this assembly. CanvasScreen only hands the
- * result up (CanvasScreenHandle), and Canvas gives the host the one
+ * result up (CanvasScreenHandle), and CanvasFile gives the host the one
  * createCanvasFileHandle makes over its screens'.
  *
  * @param params - See {@link UseCanvasHandleParams}

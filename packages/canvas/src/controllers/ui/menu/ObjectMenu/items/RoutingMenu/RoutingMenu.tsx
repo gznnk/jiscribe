@@ -3,11 +3,8 @@ import { memo, useRef } from "react";
 import { RoutingMenuRow } from "./RoutingMenuStyled";
 import { listRoutingOptions, ROUTING_OPTION_DETAILS } from "./routingOptions";
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
-import {
-	commandAction,
-	toggleAction,
-} from "../../../../../gestures/handlers/menu/utils/menuActions";
 import { getSelectedDrawnRouting } from "../../../../../selection/readers/getSelectedDrawnRouting";
+import { commandAction, toggleAction } from "../../../../../utils/menuActions";
 import { ObjectMenuDropdownPanel } from "../../common/ObjectMenuDropdownPanel";
 import { useSubmenuPosition } from "../../hooks/useSubmenuPosition";
 import {

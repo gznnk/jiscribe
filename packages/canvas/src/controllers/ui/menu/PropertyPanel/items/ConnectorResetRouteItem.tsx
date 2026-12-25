@@ -4,8 +4,8 @@ import { useCanvasLocale } from "../../../../../foundation/i18n/CanvasLocaleCont
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";
 import { resolveCommandLabel } from "../../../../commands/CommandUtils";
 import { ResetConnectorRouteCommand } from "../../../../commands/connector/ResetConnectorRouteCommand";
-import { commandAction } from "../../../../gestures/handlers/menu/utils/menuActions";
 import { hasSelectedConnectorShapedRoute } from "../../../../selection/readers/hasSelectedConnectorShapedRoute";
+import { commandAction } from "../../../../utils/menuActions";
 import { PropertyCommandButton } from "../common/PropertyControlsStyled";
 import { PropertyRow } from "../common/PropertyRow";
 import type { PropertyPanelItemProps } from "../PropertyPanelTypes";

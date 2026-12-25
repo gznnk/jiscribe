@@ -48,8 +48,8 @@ type DocFontsState = {
  * again", and a re-measure that moves no box is free.
  *
  * `onFacesChanged` is the same statement pushed at a caller that has state to
- * re-measure (Canvas dispatches `REMEASURE_TEXT`); `fontsNonce` is it pulled by
- * the sites that measure while they render and so change no state at all.
+ * re-measure (CanvasFile dispatches `REMEASURE_TEXT`); `fontsNonce` is it pulled
+ * by the sites that measure while they render and so change no state at all.
  *
  * @param options - `collectRequests` produces the faces to fetch and `onFacesChanged` is notified when they change; both are read through a ref, so inline arrows cost nothing
  * @returns `fontsNonce`, an invalidation counter for memo keys and contexts, and `isContentHidden`, true only while the mount preload is still fetching

@@ -7,8 +7,8 @@ import type { CanvasMessages } from "../../../../../foundation/i18n/CanvasMessag
 import { ALIGN_COMMAND_IDS } from "../../../../commands/arrange/align/AlignCommands";
 import { DISTRIBUTE_COMMAND_IDS } from "../../../../commands/arrange/align/DistributeCommands";
 import { resolveCommandLabel } from "../../../../commands/CommandUtils";
-import { commandAction } from "../../../../gestures/handlers/menu/utils/menuActions";
 import { useCommandState } from "../../../../hooks/useCommandState";
+import { commandAction } from "../../../../utils/menuActions";
 import { AlignObjectsBottomIcon } from "../../../icons/AlignObjectsBottomIcon";
 import { AlignObjectsHorizontalCenterIcon } from "../../../icons/AlignObjectsHorizontalCenterIcon";
 import { AlignObjectsLeftIcon } from "../../../icons/AlignObjectsLeftIcon";

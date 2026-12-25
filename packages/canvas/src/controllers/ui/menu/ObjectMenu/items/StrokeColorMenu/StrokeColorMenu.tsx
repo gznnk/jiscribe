@@ -3,12 +3,12 @@ import { memo, useRef } from "react";
 
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
 import { resolveAutoColor } from "../../../../../../rendering/objects/utils/resolveAutoColor";
-import { toggleAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
 import {
 	isMixedSelectionValue,
 	selectionMixedValues,
 	selectionValueOr,
 } from "../../../../../style/SelectionValue";
+import { toggleAction } from "../../../../../utils/menuActions";
 import { BorderColorIcon } from "../../../../icons/BorderColorIcon";
 import { useSelectionStyle } from "../../../SelectionStyleReaderContext";
 import { ObjectMenuColorPickerGrid } from "../../common/ObjectMenuColorPickerGrid/ObjectMenuColorPickerGrid";

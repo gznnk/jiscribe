@@ -4,8 +4,8 @@ import { memo } from "react";
 import type { BuiltinItemProps } from "./BuiltinItemProps";
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";
 import { ROUTE_CONNECTORS_COMMAND_ID } from "../../../../commands/arrange/layout/RouteConnectorsCommand";
-import { commandAction } from "../../../../gestures/handlers/menu/utils/menuActions";
 import { useCommandState } from "../../../../hooks/useCommandState";
+import { commandAction } from "../../../../utils/menuActions";
 import { PropertyCommandButton } from "../common/PropertyControlsStyled";
 import { PropertyRow } from "../common/PropertyRow";
 

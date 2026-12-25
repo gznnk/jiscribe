@@ -19,7 +19,7 @@ export const FontsLoadedNonceContext = createContext<number>(0);
  * Subscribes to the surrounding `<Canvas>` fonts-loaded counter, so a
  * memoized component re-renders when a face arrives.
  *
- * Distinct from `useDocFonts`, which is the `document.fonts` side `Canvas`
+ * Distinct from `useDocFonts`, which is the `document.fonts` side `CanvasFile`
  * mounts once and feeds into this context.
  *
  * @returns The counter, to be used as a memo key or simply subscribed to; the value itself carries no meaning

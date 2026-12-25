@@ -12,6 +12,10 @@ canvas は VSCode 拡張の Webview として動くとき、ホスト（拡張�
 （`controllers/hooks/useSyncExternalDoc.ts`）がその変更を検知し、`canvasToStateReusing` で
 State に変換して、その State と doc 自身を載せた `SYNC_EXTERNAL` を dispatch する。
 
+何が届いたかは、先に `classifyHostDoc`（`controllers/hooks/utils/classifyHostDoc.ts`）が
+次の順で見分ける: マウント時の doc、別のドキュメント（`docLoadId`）、自分の保存の折り返し
+（`syncNonce`）、どれでもなければ外からの編集。以下の比較と取り込みをするのは最後のものだけである。
+
 スキップ条件:
 
 - **初回マウント**: reducer の初期化で同じ doc を使用済みなので skip
@@ -61,7 +65,7 @@ JSON としてキー順を無視して比べる（`isSameJsonValue`）。上の�
 載せたときだけ変える。同一ドキュメントへの外部編集や、ホスト側 undo/redo による
 同じ doc の再送では変えない。
 
-`useSyncExternalDoc` は docLoadId の変化を最初に見る。変化していれば
+docLoadId の変化は `syncNonce` より先に見る。変化していれば
 `LOAD_DOCUMENT` を dispatch し、reducer は past / future を捨てて取り込む。
 自分の保存の折り返し判定も内容一致による skip も通さない（内容が同一でも、
 ホストが読み込みだと言った以上は履歴を捨てなければならない）。
@@ -111,7 +115,7 @@ undo のスタックを持つホスト（`onUndo` / `onRedo` を渡す VSCode）
 **未消化 nonce のセット**で行う（`controllers/hooks/utils/createSelfSaveNonceTracker.ts`）。
 
 - `useNotifySaveRequest` が配信した nonce を `register` する。
-- `useSyncExternalDoc` は折り返しの `syncNonce` を `consumeIfSelfSave` で照合し、
+- 折り返しの `syncNonce` は `classifyHostDoc` が `consumeIfSelfSave` で照合し、
   一致（自分の保存の折り返し）なら **dispatch せず破棄**する。エコーは新情報を
   持たず、キャンバス側が正本なので何も更新しない（進行中ジェスチャーも中断しない）。
 - 未登録の nonce（外部からの本物の変更）は `SYNC_EXTERNAL` を dispatch し、

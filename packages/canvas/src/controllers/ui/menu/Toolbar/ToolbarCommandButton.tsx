@@ -9,7 +9,7 @@ import {
 	type LocaleMessages,
 } from "../../../../foundation/i18n/resolveLocaleMessages";
 import { resolveCommandLabel } from "../../../commands/CommandUtils";
-import { commandAction } from "../../../gestures/handlers/menu/utils/menuActions";
+import { commandAction } from "../../../utils/menuActions";
 import type { StencilIconProps } from "../../objects/Stencil";
 
 type ToolbarCommandButtonProps = {

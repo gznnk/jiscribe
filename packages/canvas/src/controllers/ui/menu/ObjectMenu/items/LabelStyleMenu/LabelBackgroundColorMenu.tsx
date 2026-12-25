@@ -5,7 +5,6 @@ import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessa
 import { useDocumentSurface } from "../../../../../../rendering/objects/DocumentSurfaceContext";
 import { resolveLabelFill } from "../../../../../../rendering/objects/utils/resolveLabelFill";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
-import { toggleAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
 import { useMemoAcrossMoveDrag } from "../../../../../hooks/useMemoAcrossMoveDrag";
 import { hasSelectedConnectorLabelToStyle } from "../../../../../selection/readers/hasSelectedConnectorLabelToStyle";
 import type { SelectionValue } from "../../../../../style/SelectionValue";
@@ -15,6 +14,7 @@ import {
 	selectionValueOr,
 } from "../../../../../style/SelectionValue";
 import { CONNECTOR_STYLE_TABLE } from "../../../../../style/tables/connectorStyleTable";
+import { toggleAction } from "../../../../../utils/menuActions";
 import { ColorPreviewIcon } from "../../../../icons/ColorPreviewIcon";
 import { useSelectionStyle } from "../../../SelectionStyleReaderContext";
 import { hasSelectedLabelText } from "../../../utils/hasSelectedLabelText";

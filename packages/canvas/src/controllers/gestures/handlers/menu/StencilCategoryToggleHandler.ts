@@ -1,4 +1,4 @@
-import { parseMenuAction } from "./utils/menuActions";
+import { parseMenuAction } from "../../../utils/menuActions";
 import type {
 	CanvasEvent,
 	GestureHandler,

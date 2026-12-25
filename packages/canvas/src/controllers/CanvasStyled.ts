@@ -29,7 +29,7 @@ type ViewportProps = {
 };
 
 /**
- * The element `<Canvas>` renders: the full available space, holding the screen of
+ * The element `CanvasFile` renders: the full available space, holding the screen of
  * the file's own document and, while a `canvas` object is opened, that one's over it.
  */
 export const CanvasStack = styled.div`
