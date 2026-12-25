@@ -273,13 +273,16 @@ settle ステップは、ドラッグの objects が開いた時点のものに�
 | `none`                | ジェスチャーの起点にしない。pointerdown を無視し、contextmenu もネイティブに任せる                                                | テキスト編集の入力面のラッパー、メニュー内の数値・カラー入力、コンテキストメニューの callback 項目 |
 | `native-pointer`      | ジェスチャーには参加するが**ポインタキャプチャを行わない**。`inputValue` 収穫の対象にもなる                                       | スライダー（range input）                                                                          |
 | `native-wheel`        | 要素がスクロール可能（`scrollHeight > clientHeight`）なら wheel をネイティブスクロールに任せる（Ctrl 押下時はズームのため対象外） | テキスト編集の入力面                                                                               |
-| `native-wheel-always` | 要素の中の wheel は、スクロール可能かどうか・Ctrl 押下かどうかを問わずすべてブラウザに任せる（ビューポートの外のクロームと同じ）  | ステンシルバーの「その他の図形」ポップオーバー                                                     |
+| `native-wheel-always` | 要素の中の wheel は、スクロール可能かどうか・Ctrl 押下かどうかを問わずすべてブラウザに任せる（ビューポートの外のクロームと同じ）  | ステンシルバーの「その他の図形」ポップオーバー、通知の開いた詳細                                   |
 
 併用例: `data-gesture="none native-wheel"`（ジェスチャー対象外かつネイティブスクロール）。
 
+`none` はキーボードも読む。その中の要素にフォーカスがある間は Space でパンせず、その中のボタンに
+フォーカスがある間は修飾キー無しの Enter をキャンバスのコマンドに回さない。
+
 読み取り箇所:
 
-- `none` → `isGestureOptedOut`（`GestureRecognizer.getHandlers()` の onPointerDown、`CanvasScreen.tsx` の handleContextMenu）
+- `none` → `isGestureOptedOut`（`GestureRecognizer.getHandlers()` の onPointerDown、`CanvasScreen.tsx` の handleContextMenu、Space は `usePanKeyHold`、Enter は `isButtonEnterPress`）
 - `native-pointer` → `isNativePointerTarget`（キャプチャ抑止と `inputValue` 収穫の対象判定。pointerdown 時に一度だけ判定し `Pressed` に保持）
 - `native-wheel` / `native-wheel-always` → `shouldUseNativeWheel`（`useCanvasWheel`）
 

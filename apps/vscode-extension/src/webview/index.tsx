@@ -34,6 +34,7 @@ import {
 	initialDocViewState,
 } from "./docViewState";
 import { exportImageAsBase64 } from "./exportViaCanvasHandle";
+import { showLossyContent } from "./lossyContent";
 import { createPersistedState, type VscodeStateApi } from "./persistedState";
 import { createWebviewImageResolver } from "./resolveImage";
 import { useVscodeColorScheme } from "./useVscodeColorScheme";
@@ -85,7 +86,8 @@ const {
  * Root component of the Canvas editor.
  *
  * State:
- *   - docView: last document that parsed clean plus the current text's error
+ *   - docView: last document that parsed clean plus the current text's error and
+ *     what an edit would lose of it
  *     (see {@link DocViewState}; the canvas stays mounted while an error stands)
  *   - missingEmbeddedSource: image (.jis.svg / .jis.png) has no embedded source
  *   - isReadOnlyDocument: the document is a read-only stand-in (a git diff side),
@@ -251,7 +253,9 @@ function App() {
 					if (result.kind === "ok") {
 						lastReceivedDocumentVersionRef.current = message.version;
 					}
-					setDocView((prev) => applyParseResult(prev, result));
+					setDocView((prev) =>
+						applyParseResult(prev, result, message.isReadOnlyDocument),
+					);
 					break;
 				}
 
@@ -302,6 +306,12 @@ function App() {
 			vscode.postMessage({ type: "rendered" });
 		}
 	}, [docView.doc]);
+
+	useEffect(() => {
+		if (canvasRef.current) {
+			showLossyContent(canvasRef.current.notices, docView.lossyContent);
+		}
+	}, [docView.lossyContent]);
 
 	// Display priority:
 	// missing source > Canvas (with the error as an overlay) > error notice > loading

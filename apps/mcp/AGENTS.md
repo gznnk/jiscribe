@@ -191,6 +191,36 @@ they hold.
   drops its own echo by text match and keeps the revision. There is no `saved`
   frame. Without this a headless window kept drawing the pre-edit doc and
   `capture_canvas` returned a stale picture.
+- **The viewer writes nothing while no edit is owed** (`useDocSync`'s
+  `unsavedEditsRef`, asked before the texts are compared). The doc drawn is
+  without what the parser could not take, so its text differs from such a file's
+  with nobody having edited it; written on that difference, Ctrl+S, a file switch
+  or a closing window lost the content. What an edit would lose is
+  `collectLossyContent` of the parse, said in a notice (`lossyContent.ts`). It
+  counts as lost only once the file is known to hold a text this page wrote: on
+  the write's answer, if no newer file came ahead of it, or on a frame holding
+  that text. A write that fails after a frame has settled the edits is only
+  an answer lost on the way, and is neither said to have failed nor sent again.
+  An edit taken back is nothing owed either, told by the docs
+  (`isSameJsonValue`), not the texts, for the same reason.
+- **A write that got no answer may be in the file** (`unansweredWrites` in
+  `unsavedEdits.ts`; a refusal the host did answer wrote nothing and is not
+  one). Until a frame or an answer says what the file holds, an edit taken back
+  is still owed: what is sent then is the text from before the write, under its
+  own revision. The host writes nothing for a text the revision names
+  (`writeOpenFile`), or it would put back a file deleted meanwhile and draw an
+  image over; it answers whether the file has moved on to another text, which one
+  that is gone has not. A frame holding one of those writes makes it the synced
+  text, and the undo is written on top; one holding the text from before them
+  leaves them open, since the host may still be at one. Any other newer file is
+  merged from the write it shows the changes of (`findLandedWrite`), or from the
+  text before them when it shows none: from the wrong one an undo is dropped, or
+  an object deleted elsewhere is put back. Content of the parser's dropping that
+  such a file comes without is put down to the unanswered writes.
+- **An edit refused because the host is on another file stays owed**
+  (`isLossSaid`): the person has been told it is lost, but it is on screen until
+  the next document is drawn, so the same file coming back saves it, and Ctrl+S
+  must not answer that all is saved.
 - **An image on display is mirrored as the document it carries**
   (`fileMirror.ts`): its "text", what is sent, compared and hashed into the
   revision, is `readCanvasImageDocText` (the embedded text trimmed, one line

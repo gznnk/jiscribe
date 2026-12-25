@@ -2,7 +2,16 @@ import type { CanvasDoc } from "@jiscribe/canvas";
 import type { CanvasParseResult } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
-import { applyParseResult, initialDocViewState } from "../docViewState";
+import {
+	applyParseResult as foldParseResult,
+	initialDocViewState,
+	type DocViewState,
+} from "../docViewState";
+import { noLossyContent } from "../lossyContent";
+
+/** The fold for a document that can be edited. */
+const applyParseResult = (prev: DocViewState, result: CanvasParseResult) =>
+	foldParseResult(prev, result, false);
 
 const doc = (id: string): CanvasDoc =>
 	({ version: "1.0", objects: [{ id, type: "rect" }] }) as unknown as CanvasDoc;
@@ -18,6 +27,7 @@ describe("applyParseResult", () => {
 		expect(loaded).toEqual({
 			doc: doc("a"),
 			error: null,
+			lossyContent: noLossyContent,
 		});
 	});
 
@@ -34,6 +44,7 @@ describe("applyParseResult", () => {
 		expect(recovered).toEqual({
 			doc: doc("b"),
 			error: null,
+			lossyContent: noLossyContent,
 		});
 	});
 
@@ -86,5 +97,57 @@ describe("applyParseResult", () => {
 		expect(
 			applyParseResult(broken, { kind: "structure-error", diagnostics: [] }),
 		).not.toBe(broken);
+	});
+
+	describe("lossyContent", () => {
+		const withUnknownKeys = (...keys: string[]): CanvasParseResult => ({
+			kind: "ok",
+			doc: doc("a"),
+			warnings: keys.map((key) => ({
+				path: key,
+				message: "dropped",
+				severity: "warning",
+			})),
+		});
+		const lossy = applyParseResult(loaded, withUnknownKeys("zz"));
+
+		it("lists what an edit would lose", () => {
+			expect(lossy.lossyContent).toEqual({
+				count: 1,
+				details: ["zz: dropped"],
+			});
+		});
+
+		// The notice is shown anew whenever the object changes, a closed one included.
+		it("keeps the object while the content is the same", () => {
+			const same = applyParseResult(lossy, withUnknownKeys("zz"));
+			expect(same.lossyContent).toBe(lossy.lossyContent);
+			const other = applyParseResult(lossy, withUnknownKeys("yy"));
+			expect(other.lossyContent.details).toEqual(["yy: dropped"]);
+		});
+
+		it("keeps the object over broken text, so a closed notice stays closed", () => {
+			const broken = applyParseResult(lossy, {
+				kind: "syntax-error",
+				message: "bad",
+			});
+			expect(broken.lossyContent).toBe(lossy.lossyContent);
+			expect(applyParseResult(broken, withUnknownKeys("zz")).lossyContent).toBe(
+				lossy.lossyContent,
+			);
+		});
+
+		it("is none once the text no longer holds any", () => {
+			expect(
+				applyParseResult(lossy, withUnknownKeys()).lossyContent.count,
+			).toBe(0);
+		});
+
+		it("is none for a read-only document", () => {
+			expect(
+				foldParseResult(initialDocViewState, withUnknownKeys("zz"), true)
+					.lossyContent.count,
+			).toBe(0);
+		});
 	});
 });

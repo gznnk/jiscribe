@@ -250,6 +250,8 @@ export class ObjectPartKindRegistry {
 		ObjectType,
 		Map<string, ObjectPartKindDefinition>
 	>();
+	/** States a part of which could not be placed and has been warned of. */
+	private readonly warnedOwners = new WeakSet<ObjectState>();
 
 	/**
 	 * Replaces everything registered for `type`.
@@ -298,7 +300,7 @@ export class ObjectPartKindRegistry {
 	 * @param ownerTransform - `owner` already read by readTransformedFrame, for a caller placing several
 	 *   parts of one owner or keeping the transform's identity across renders; omitted or null = read
 	 *   here, a fresh copy per call for a type without `turnAndFlip`. Not consulted by `place`
-	 * @returns The kind's `place` answer as it stands; otherwise, for a kind declaring `region`, that box with `ownerTransform` as the transform when given, else the owner's frame (readTransformedFrame: unturned for a type without `turnAndFlip`) (null where `region` answers null); null for a kind declaring neither, and for a type or a kind nobody registered
+	 * @returns The kind's `place` answer as it stands; otherwise, for a kind declaring `region`, that box with `ownerTransform` as the transform when given, else the owner's frame (readTransformedFrame: unturned for a type without `turnAndFlip`) (null where `region` answers null); null for a kind declaring neither, and for a type or a kind nobody registered. Null too when the kind's own `place` or `region` throws, there being no boundary around the editor and the outlines that ask here. The throw is warned of on the console, once per state of the owner. Of a `region` that is not all the user sees, the drawing side asking it too and throwing with it (ObjectRenderBoundary marks and reports the owner); of a `place`, which only this method asks, it is
 	 * @throws When the kind declares `region` alone and the owner has no box to carry it by: such a kind has to declare `place`
 	 */
 	resolvePlacement(
@@ -313,7 +315,12 @@ export class ObjectPartKindRegistry {
 			return null;
 		}
 		if (partKind.place !== undefined) {
-			return partKind.place(owner, partId, { objects });
+			try {
+				return partKind.place(owner, partId, { objects });
+			} catch (error) {
+				this.warnOfUnplacedPart(owner, kind, partId, error);
+				return null;
+			}
 		}
 		if (partKind.region === undefined) {
 			return null;
@@ -325,8 +332,28 @@ export class ObjectPartKindRegistry {
 				`The "${kind}" part kind of type "${owner.type}" declares region alone, which answers a box inside the owner's own, and "${owner.type}" has no box; declare place to put its parts on the canvas`,
 			);
 		}
-		const region = partKind.region(owner, partId);
-		return region === null ? null : { region, transform };
+		try {
+			const region = partKind.region(owner, partId);
+			return region === null ? null : { region, transform };
+		} catch (error) {
+			this.warnOfUnplacedPart(owner, kind, partId, error);
+			return null;
+		}
+	}
+
+	private warnOfUnplacedPart(
+		owner: ObjectState,
+		kind: string,
+		partId: string,
+		error: unknown,
+	): void {
+		if (this.warnedOwners.has(owner)) {
+			return;
+		}
+		this.warnedOwners.add(owner);
+		console.warn(
+			`[Canvas] the "${kind}" part "${partId}" of ${owner.type} ${owner.id} could not be placed: ${error instanceof Error ? error.message : String(error)}`,
+		);
 	}
 
 	clear(): void {

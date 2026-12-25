@@ -49,8 +49,8 @@ covers that.
   viewer are saved into it.** The viewer shows the document the image carries;
   a save draws the image again in the same window-less Chromium (put up as the
   image is opened) and replaces it with the drawing and the document together,
-  or, when it cannot be drawn, writes nothing and says why in the viewer's
-  error bar without sending it again. A missing image is created carrying an
+  or, when it cannot be drawn, writes nothing and says why in a notice in the
+  viewer without sending it again. A missing image is created carrying an
   empty canvas, drawn in that Chromium; where it cannot be drawn nothing is
   created and the call fails. One carrying no valid document is refused as a
   broken `.jis` is.
@@ -80,6 +80,14 @@ covers that.
   finished, so the viewer holds a file arriving meanwhile, as it does during a
   drag, and takes it in once the shape is placed, which joins it as a new
   object. The AI may go on editing in the meantime.
+- **The viewer says what an edit would lose from the file.** A file holding
+  something the viewer cannot take in (a key or a value it does not know, an old
+  way of writing one) is drawn without it, and the first edit saved, by a person
+  or a tool, drops it from the file or rewrites it. The viewer said nothing of
+  it. A notice now says how many such pieces the file has, listed under its "Show
+  details" button, and stays until it is closed; a save that loses them is told
+  of too, naming the file, and so is a newer file that comes without them. The
+  notice is not shown while the viewer is view-only.
 
 ### Changed
 
@@ -140,9 +148,42 @@ covers that.
   object whose type has `turnAndFlip` false, and refuses a group holding one,
   unless it is a polygon or a polyline, which turns by its points, or a
   connector, which follows what it joins.
+- **The viewer says a broken or missing file and a failed save over the canvas,
+  not in a bar above it.** Each is now a notice at the bottom centre of the
+  canvas, and the canvas no longer shifts down to make room for it. It still
+  stays until it is resolved, and can meanwhile be minimized to a ⚠ mark that
+  brings it back; one of another kind shows in full even then. What the parser
+  found in a broken file, which used to fill the bar, is under the notice's
+  "Show details" button. The notices that go on their own are drawn there too,
+  for as long as before and at most five at once.
 
 ### Fixed
 
+- **The viewer no longer writes to a file nobody edited.** Ctrl+S, opening
+  another file and closing the window wrote the drawing out whenever its text
+  differed from the file's. A file holding something the viewer cannot take in
+  lost it that way, one laid out differently was reformatted, and one deleted in
+  the meantime could be created again. Nor does it write once every edit has been
+  undone, which did the same to such files.
+- **A save whose answer alone was lost is not reported as failed once the viewer
+  has seen the file hold it.** It said the save had failed and sent it again.
+- **An edit undone after a save whose answer was lost is undone in the file too.**
+  The save may have landed, and the file then kept the edit, which came back on
+  screen without a word. A further edit of the same shape, which the file's
+  version won over, is now saved on top. Where another writer has changed the
+  shape since, the file's version still wins.
+- **An edit refused because another file was open is saved once its own file is
+  back on display.** It stayed on screen and out of the file until the next edit
+  or Ctrl+S.
+- **A failed save is no longer reported once the edit is undone.** With the
+  drawing back to what the file holds there is nothing left to save, but the
+  notice stayed up. After a save that got no answer it goes once the server has
+  been reached again, since until then the file may hold the edit.
+- **The viewer goes on saying what is wrong with the file once the canvas has
+  failed to draw.** The bar shown in its place named that failure alone, so a
+  broken file or a failed save went unsaid from then on. The bar now lists them
+  too, and with them the edits that were not saved, which stay there rather than
+  go on their own.
 - **A resize in the viewer no longer leaves a shape 0 wide or 0 tall.** A
   handle dragged onto the opposite edge stops the shape at 1px.
 - **`set_height_mode` keeps a rotated shape where it is drawn.** A rect turned

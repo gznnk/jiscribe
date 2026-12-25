@@ -2,8 +2,9 @@
  * Shapes that exist only so the core e2e specs have something to drive: a
  * drag-drawn `tile` listed in a category flyout, a click-placed `pin` pinned on
  * the bar, a `card` that roots its render in a `<g>` and carries a text slot, a
- * `panel` that declares creation defaults of its own, and a `memo` whose body is
- * written in a source language (`features.text: "source"`).
+ * `panel` that declares creation defaults of its own, a `memo` whose body is
+ * written in a source language (`features.text: "source"`), and a `fuse` that
+ * cannot be drawn once it is wide.
  * `tile` also leads its sidebar with a dropdown that opens beside the sidebar
  * (TileWideFillProperty).
  * Core supplies none of those traits itself any more — every categorized shape
@@ -37,6 +38,7 @@ import type {
 	CreateObjectType,
 	ObjectFeatures,
 	ObjectTypeDefinition,
+	SelectionControlProps,
 	StencilCategory,
 	StencilIconProps,
 	FrameShapeProps,
@@ -54,6 +56,7 @@ import {
 	createDefaultPropertyPanel,
 	createFrameStateValidator,
 	createSvgTransform,
+	createTextSlotPartKindDefinition,
 	readTextSlot,
 	resolveAutoColor,
 	setAction,
@@ -511,6 +514,95 @@ const memoDefinition: ObjectTypeDefinition<MemoDoc, MemoState> = {
 	],
 };
 
+const FuseFeatures = {
+	type: "fuse",
+	geometry: "rect",
+	transform: true,
+	stroke: true,
+	fill: true,
+	text: "body",
+} as const satisfies ObjectFeatures;
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+declare const FuseDocBrand: unique symbol;
+type FuseDoc = CreateObjectType<typeof FuseFeatures, typeof FuseDocBrand>;
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+declare const FuseStateBrand: unique symbol;
+type FuseState = CreateObjectState<typeof FuseFeatures, typeof FuseStateBrand>;
+
+const FUSE_DOC_DEFAULTS: Omit<FuseDoc, "id"> = {
+	type: "fuse",
+	x: 0,
+	y: 0,
+	width: 200,
+	height: 100,
+	fill: "#cbd5e1",
+	stroke: AUTO_COLOR,
+	strokeWidth: 2,
+	text: "",
+	textAlign: "center",
+	verticalAlign: "middle",
+	fontColor: "#000000",
+	fontSize: 14,
+	fontFamily: DEFAULT_FONT_FAMILY,
+	fontWeight: "normal",
+} as const as FuseDoc;
+
+/** Width (px) from which laying a fuse out throws. */
+const FUSE_BLOWN_WIDTH = 300;
+
+const calcFuseTextRegion = (fuse: FuseState) => {
+	if (fuse.width >= FUSE_BLOWN_WIDTH) {
+		throw new Error(`a fuse ${FUSE_BLOWN_WIDTH} wide or more has no layout`);
+	}
+	return calcFullBoxTextRegion(fuse);
+};
+
+/** A grip on the fuse's top edge, placed by the layout the fuse itself is drawn from. */
+const FuseGrip: React.FC<SelectionControlProps<FuseState>> = ({
+	object,
+	action,
+}) => {
+	const region = calcFuseTextRegion(object);
+	return (
+		<rect
+			data-kind="control"
+			data-id={object.id}
+			data-action={action}
+			x={object.cx - 5}
+			y={object.cy + region.y - 5}
+			width={10}
+			height={10}
+			pointerEvents="auto"
+		/>
+	);
+};
+
+/**
+ * Shape with an invariant to break by hand: its layout throws once it is wide, and
+ * a table's does so in the same three places — while it is drawn, where its text is
+ * placed for the editor, and in a control of its selection. For the specs of what
+ * the canvas does with an object that cannot be drawn (undrawn-objects.spec.ts).
+ * Off the toolbar and out of every category, so it exists only for documents to name.
+ */
+const fuseDefinition: ObjectTypeDefinition<FuseDoc, FuseState> = {
+	features: FuseFeatures,
+	validateDoc: createFrameDocValidator(FuseFeatures),
+	textRegion: calcFullBoxTextRegion,
+	factory: createFrameObjectFactory(FUSE_DOC_DEFAULTS),
+	mapper: createFrameMapper<FuseDoc, FuseState>(FuseFeatures),
+	stateValidator: createFrameStateValidator(FuseFeatures),
+	behavior: createFrameBehavior<FuseState>(),
+	component: createFrameObject<FuseState>(drawSpecShapeBox),
+	partKinds: [
+		createTextSlotPartKindDefinition<FuseState>({ region: calcFuseTextRegion }),
+	],
+	selectionControls: [
+		{ name: "grip", Component: FuseGrip, handle: () => null },
+	],
+};
+
 /**
  * The test-only plugin the core e2e harness registers. Registration only makes
  * the stencils exist; `specShapesStencilCategory` and pinned `pin` / `card` entries
@@ -524,6 +616,7 @@ export const specShapesPlugin: CanvasPlugin = {
 		card: cardDefinition,
 		panel: panelDefinition,
 		memo: memoDefinition,
+		fuse: fuseDefinition,
 	},
 };
 

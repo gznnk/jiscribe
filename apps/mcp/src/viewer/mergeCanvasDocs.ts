@@ -217,8 +217,9 @@ const findParentId = (id: string, sides: readonly FlatDoc[]): ContainerId => {
  * Merges a person's edits (mine) and a write made elsewhere (theirs), both made on
  * the same document (base). See the top of this module for the rules.
  *
- * @param docs.base The document both sides started from: the text the host held
- *   when the person's first unsaved edit was made
+ * @param docs.base The document both sides started from: what the host held when the
+ *   person's first unsaved edit was made, or a write of the page's own that landed
+ *   with its answer lost
  * @param docs.mine The document with the person's edits, as the canvas hands it
  *   over. Returned as theirs outright when it holds nothing base does not
  * @param docs.theirs The document that arrived, which wins every conflict. Returned
