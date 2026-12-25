@@ -51,7 +51,8 @@ Windows-side processes, which reach WSL's loopback ports through
 `localhost`.
 
 The windows load only the pages the app puts in them: a link in a canvas opens
-in the system browser, and pages are granted no permission but the clipboard.
+in the system browser, a `mailto:` one in the mail app, and pages are granted no
+permission but the clipboard.
 
 ## Windows and quitting
 

@@ -19,7 +19,7 @@
 押下・ドラッグの開始／途中／終了・click / doubleClick のほか、wheel・pinch・longPress・pressCancel・慣性スクロール・hover などがある。
 recognizer が取った押下（`pressed`）は、`click` / `doubleClick` / `dragEnd` / `longPress` / `pressCancel` の
 ちょうど 1 つで終わる。`pressCancel` は、ドラッグを確定していない押下が離されずに終わったとき（ポインターが
-キャンセルされた、または 2 本目のタッチでピンチになった）に出る。例外は `cancelPendingGesture` が捨てた押下で、何も出ない。
+キャンセルされた、2 本目のタッチでピンチになった、またはリンクのネイティブメニューが上に開いた）に出る。例外は `cancelPendingGesture` が捨てた押下で、何も出ない。
 
 `Gesture` は SVG 座標とクライアント座標の両方（`start` / `last` / `delta`）、修飾キー
 （`mods`）、ホバー要素（`getHovered()`：遅延評価＋メモ化のヒットテスト）、`targetId` / `targetKind`、
@@ -86,6 +86,17 @@ recognizer が取った押下（`pressed`）は、`click` / `doubleClick` / `dra
   コミットを同様に遅延する（`commitTextEditUnlessTouchPress`）。このためパンやピンチでは
   選択・開いたメニュー・編集中テキストが保持される（ピンチの指がオブジェクトや
   コントロールに乗っても同じ）。
+- **リンクの上の押下（`isLinkTarget`）**: `native-pointer` を除く他の押下は、`pointerdown` を処理した時点でキャプチャする。
+  キャプチャすると click の対象が `CanvasRoot` に移るので、`a[href]` の中の押下は click になりうる間は
+  キャプチャせず、リンクはブラウザが開く。キャプチャするのは、ドラッグと確定したとき・2 本目のタッチで
+  ピンチになったとき・押したままルートの外へ出たとき（`onPointerLeave`。次のフレームを待たずその場で処理する）で、
+  キャンバスの外で離しても押下は終わる。出るジェスチャーは他の押下と同じ。リンクに対してブラウザが自分で
+  することは `useLinkPressGuard` が抑える。ドラッグの終わりに出る click は打ち消し（`isLatestPressDrag`。ブラウザがタップと
+  みなすほど短いタッチのドラッグでは、キャプチャしていてもリンクに click が届く）、リンクのネイティブドラッグも打ち消し、フォーカスはキャンバスへ戻す。
+  リンクの右クリックはブラウザのメニューに任せ、押下はそこで終える（`cancelPress`。押した時点でメニューが開く
+  環境では、離したことがメニューに取られるため）。Windows が右ボタンのパンを離したときに送るメニューは、他の場所と
+  同じく打ち消す。描かれたリンクに押下が届くのはプレビュー中だけで、どのリンクかは `PRESSABLE_LINK_SELECTOR` が
+  決める（[描画とテーマ](./08-rendering-and-theme.ja.md)）。
 
 ## ハンドラ構成：canvas / controls / menu / objects
 
@@ -98,13 +109,14 @@ recognizer が取った押下（`pressed`）は、`click` / `doubleClick` / `dra
 登録する（`controllers/registries/initializeGestureHandlerRegistry.ts`）。さらに細かい分岐（`targetId` / `data-action` / `data-part` / イベント種）が要る kind では、
 そのハンドラがルーターになり、同じフォルダ内のサブハンドラへ委譲する。
 
-プレビュー中（`previewOwner !== null`。閲覧専用でパンとズームしかしない）は、`handleGesture` が
+プレビュー中（`previewOwner !== null`。閲覧専用で、編集も選択もしない）は、`handleGesture` が
 `targetKind` が `"menu"` 以外のイベントを背景（`targetKind: "canvas"`、`targetPart` / `targetAction` なし）への
 ものに書き換えてから振り分ける。図形やコントロールの上の押下も背景のものとして届くので、図形ごとのハンドラは
 プレビューを知らない。メニューだけは元のハンドラへ通す（プレビュー中に出ているのは出口 `preview-exit` だけ）。
 `CanvasEventHandler` は冒頭の `hover` / `zoom` / `scroll` の処理の直後でプレビューを分け（`handlePanOnlyGesture`）、
-どのボタンのドラッグもパンにし、それ以外（押下・click・doubleClick・longPress）では何もしない
-（選択・コンテキストメニュー・テキスト編集の確定も起きない）。タッチの 2 本目でピンチへ移るパンの判定
+どのボタンのドラッグもパンにし（押した時点でメニューが開く環境での、リンクから始めた右ボタンのドラッグは除く）、それ以外（押下・click・doubleClick・longPress）では何もしない
+（選択・コンテキストメニュー・テキスト編集の確定も起きない）。リンクの click ではリンクが開くが、これは
+ハンドラではなくブラウザがすること。タッチの 2 本目でピンチへ移るパンの判定
 （`isViewportPanDrag`）と、スクロールの壁（`limitViewScroll`）もこれに揃え、プレビュー中はメニュー以外の
 上のドラッグを全てパンとして扱う。
 
@@ -390,7 +402,9 @@ data-part="textSlot:label"`。ほかの部品と同じ住所で、コネクタ�
   キャンバスを動かしてしまう）。図形の上で始まったタッチは図形ドラッグのまま通る。実効的な
   主張は `useCooperativeTouchClaim` の非 passive な `touchstart` ガードで、Chromium と WebKit
   が SVG 内部要素の `touch-action` を無視するため。ビュー自体の移動は 2 本指で、これは
-  どちらの `touch-action` 値でもブラウザに渡らないので、ピンチはキャンバスのパン・ズームのまま
+  どちらの `touch-action` 値でもブラウザに渡らないので、ピンチはキャンバスのパン・ズームのまま。
+  プレビュー中のリンクの上のタッチは背景と同じ扱いで、ガードも CSS も主張しない。タップならリンクが開き、
+  ドラッグならページがスクロールする
 
 `e2e/specs/scenario/embedded-page-scroll.spec.ts` が `?pageScroll` のハーネスページに対して担保する。
 

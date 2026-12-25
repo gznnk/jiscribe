@@ -3,8 +3,8 @@ import { enterPreview, leavePreview } from "./utils/previewTransitions";
 
 /**
  * Enters or leaves the preview the toolbar's toggle offers (`previewOwner:
- * "toggle"`), where a press only pans. A view command, so it stays runnable
- * in preview, where every other category is refused (handleCommand).
+ * "toggle"`), where nothing is edited (isPreviewing). A view command, so it stays
+ * runnable in preview, where every other category is refused (handleCommand).
  *
  * Unavailable while the host holds the canvas in preview through `viewOnly`,
  * which only the host can end, and while a drag is under way, so a key or a

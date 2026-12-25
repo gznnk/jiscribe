@@ -1,9 +1,9 @@
 import type { TextRun } from "@jiscribe/doc";
 import type { Page } from "@playwright/test";
 
-import { loadHarnessDoc } from "./loadHarnessDoc";
 import { expect, test } from "../../fixtures";
 import type { CanvasDriver } from "../../support/CanvasDriver";
+import { loadHarnessDoc } from "../../support/loadHarnessDoc";
 import { selectors } from "../../support/selectors";
 
 /**
@@ -346,8 +346,8 @@ test.describe("pressing a link", () => {
 		return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 	};
 
-	// A press of no length reaches the page before the pointer capture that keeps a
-	// longer one from clicking, so each length can fail where the other does not.
+	// A press of no length ends before the recognizer has processed its pointerdown, a
+	// longer one after, so the shape is picked along two paths.
 	for (const delay of [0, 120]) {
 		test(`in a shape picks the shape and opens nothing (${delay} ms)`, async ({
 			canvas,

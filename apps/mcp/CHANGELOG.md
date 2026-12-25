@@ -24,8 +24,8 @@ covers that.
   text. A value the document could not hold is refused before anything is
   written, an unsafe color included. For text styled only as a whole (a slot of
   rows, a markdown body), the refusal says where a link goes instead. The viewer
-  and the images drawn from it show all three, and a person editing the text in
-  the viewer keeps them.
+  and the images drawn from it show all three, a person editing the text in the
+  viewer keeps them, and in the viewer's preview a click on a link opens it.
 - **`diagnose_canvas` warns about a shape holding a coordinate or size past
   1,000,000 px either way** (a position, a size, a vertex or its handle, a
   connector's corner or free end, a label's offset), naming the tool that
@@ -81,7 +81,7 @@ covers that.
   are unreliable, and the reply says so. A viewer tab from an older build stays
   editable.
 - **`get_interaction_status` says when the canvas that answered is in
-  preview**, whoever put it there: it only pans and zooms, and its selection
+  preview**, whoever put it there: nothing is edited there, and its selection
   stays empty.
 - **`get_interaction_status` says when the user is placing a polyline's or
   polygon's vertices** one click at a time in the viewer, which the canvas now
