@@ -17,7 +17,7 @@ import type { CanvasMessages } from "../../../../foundation/i18n/CanvasMessagesT
 import { arrangeNoticeStack } from "../../../notices/arrangeNoticeStack";
 import { MAX_NOTICE_DETAIL_LINES } from "../../../notices/CanvasNotice";
 import type { SourcedNotice } from "../../../notices/CanvasNotice";
-import { fillNoticeCount } from "../../../notices/fillNoticeCount";
+import { fillNoticeMessageCount } from "../../../notices/fillNoticeMessageCount";
 import { NOTICE_DETAILS_PROPS } from "../../../notices/noticeDetailsElement";
 import type {
 	NoticeEntry,
@@ -48,7 +48,7 @@ const resolveNoticeMessage = (
 	const message = messages[notice.messageKey];
 	return notice.count === undefined
 		? message
-		: fillNoticeCount(message, notice.count);
+		: fillNoticeMessageCount(message, notice.count);
 };
 
 type NoticeProps = {
@@ -166,7 +166,10 @@ const NoticeComponent: React.FC<NoticeProps> = ({ entry, dispatchNotices }) => {
 					))}
 					{hiddenLineCount > 0 && (
 						<NoticeMoreDetails>
-							{fillNoticeCount(messages.noticeMoreDetails, hiddenLineCount)}
+							{fillNoticeMessageCount(
+								messages.noticeMoreDetails,
+								hiddenLineCount,
+							)}
 						</NoticeMoreDetails>
 					)}
 				</NoticeDetails>
@@ -201,7 +204,7 @@ const NoticeStackComponent: React.FC<NoticeStackProps> = ({
 	if (shownFromTop.length === 0 && minimizedCount === 0) {
 		return null;
 	}
-	const restoreLabel = fillNoticeCount(
+	const restoreLabel = fillNoticeMessageCount(
 		messages.noticeRestoreMinimized,
 		minimizedCount,
 	);

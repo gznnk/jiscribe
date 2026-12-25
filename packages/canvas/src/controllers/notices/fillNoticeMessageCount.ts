@@ -3,5 +3,7 @@
  * digits. A text naming no `{count}`, as a host's override may, is returned as
  * it is.
  */
-export const fillNoticeCount = (message: string, count: number): string =>
-	message.replaceAll("{count}", String(count));
+export const fillNoticeMessageCount = (
+	message: string,
+	count: number,
+): string => message.replaceAll("{count}", String(count));
