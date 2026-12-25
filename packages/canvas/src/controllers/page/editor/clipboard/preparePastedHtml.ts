@@ -5,6 +5,32 @@ import { removeHidingNames } from "./removeHidingNames";
 /** What each step below is about, as it has to stand in the HTML. */
 const PREPARED_PART = /<form|<style|mso-list/i;
 
+/** What a part of a table has to stand in for the parser to keep its tag, by that tag. */
+const TABLE_PART_PARENTS: ReadonlyMap<string, readonly string[]> = new Map([
+	["thead", ["table"]],
+	["tbody", ["table"]],
+	["tfoot", ["table"]],
+	["caption", ["table"]],
+	["colgroup", ["table"]],
+	["col", ["table", "colgroup"]],
+	["tr", ["table", "tbody"]],
+	["td", ["table", "tbody", "tr"]],
+	["th", ["table", "tbody", "tr"]],
+]);
+
+/**
+ * Puts HTML that begins with a part of a table into the table it is missing, as
+ * ProseMirror does with what it reads: its cells would run together otherwise.
+ */
+const wrapTableParts = (html: string): string => {
+	const content = html.replace(/^(\s*<meta [^>]*>)*/i, "");
+	const firstTagName = /<([a-z]+)/i.exec(content)?.[1].toLowerCase() ?? "";
+	const parentNames = TABLE_PART_PARENTS.get(firstTagName);
+	return parentNames === undefined
+		? html
+		: `${parentNames.map((name) => `<${name}>`).join("")}${content}`;
+};
+
 /** The parser drops a line break right behind `<pre>`, and what writes the HTML does not put it back. */
 const keepFirstLineBreaks = (body: HTMLElement): void => {
 	for (const pre of Array.from(body.querySelectorAll("pre"))) {
@@ -28,7 +54,7 @@ export const preparePastedHtml = (html: string): string => {
 		return html;
 	}
 	const { body } = document.implementation.createHTMLDocument();
-	body.innerHTML = html;
+	body.innerHTML = wrapTableParts(html);
 	removeHidingNames(body);
 	// Before the style sheets: to write one property of a `style`, a browser writes it
 	// anew without those it does not know, Word's among them.

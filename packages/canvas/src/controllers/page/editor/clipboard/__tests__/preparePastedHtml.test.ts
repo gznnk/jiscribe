@@ -30,6 +30,38 @@ describe("preparePastedHtml", () => {
 	});
 });
 
+describe("preparePastedHtml: parts of a table without their table", () => {
+	const readCells = (html: string): (string | null)[] =>
+		Array.from(prepare(html).querySelectorAll("td, th, caption, col")).map(
+			({ localName, textContent }) => `${localName} ${textContent}`,
+		);
+
+	it.each([
+		["<tr><td>a</td><td>b</td></tr>", ["td a", "td b"]],
+		["<td>a</td><td>b</td>", ["td a", "td b"]],
+		["<TH class=x>a</TH><td>b</td>", ["th a", "td b"]],
+		["<tbody><tr><td>a</td></tr></tbody>", ["td a"]],
+		["<caption>a</caption><tr><td>b</td></tr>", ["caption a", "td b"]],
+		["<col><tr><td>a</td></tr>", ["col ", "td a"]],
+	])("keeps the cells of %s apart", (html, cells) => {
+		for (const prepared of ["<style></style>", "<form></form>"]) {
+			expect(readCells(`${html}${prepared}`)).toEqual(cells);
+			expect(
+				readCells(`<meta charset="utf-8"><!--x-->${html}${prepared}`),
+			).toEqual(cells);
+		}
+	});
+
+	it("puts nothing else into a table", () => {
+		expect(prepare("<p>a</p><style></style>").innerHTML).toBe("<p>a</p>");
+		expect(
+			prepare(
+				"<table><tr><td>a</td></tr></table><style></style>",
+			).querySelectorAll("table"),
+		).toHaveLength(1);
+	});
+});
+
 describe("preparePastedHtml: lists of Word", () => {
 	const readList = (style: string): string | null =>
 		prepare(`<p style="${style}">a</p>`).children[0].getAttribute(

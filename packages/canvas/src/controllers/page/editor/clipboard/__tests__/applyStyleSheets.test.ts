@@ -44,7 +44,27 @@ describe("applyStyleSheets", () => {
 		).toEqual(["font-style: italic;", "font-style: italic;"]);
 	});
 
+	it("passes over a selector with a part so long that it takes the tab down", () => {
+		const html = (selector: string) =>
+			`<style>${selector} { font-weight: bold } b { font-style: italic }</style><b class="a">1</b>`;
+		expect(readStyles(html(".a".repeat(100)))).toEqual([
+			"font-weight: bold; font-style: italic;",
+		]);
+		for (const selector of [
+			".a".repeat(101),
+			`i, ${".a".repeat(20_000)}`,
+			`b${".a\\ ".repeat(20_000)}, b`,
+		]) {
+			expect(readStyles(html(selector))).toEqual(["font-style: italic;"]);
+		}
+	});
+
 	it.each([
+		[
+			"classes in the parts of selectors",
+			`${`${".a".repeat(100)} { font-weight: bold } `.repeat(2001)}`,
+			2001,
+		],
 		["rules", `${"p { top: 0 } ".repeat(10_000)}p { font-weight: bold }`, 1],
 		[
 			"parts of selectors",

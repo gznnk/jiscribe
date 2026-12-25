@@ -12,9 +12,19 @@ const READ_PROPERTY_NAMES = [
 
 /**
  * What a selector is not looked for with: attributes, siblings and pseudo-classes, of
- * which one alone (`:has`) may take a time quadratic in the elements.
+ * which one alone (`:has`) may take a time quadratic in the elements; and an escape, which
+ * can hide how long a part of the selector is.
  */
-const COSTLY_SELECTOR = /[:[+~]/;
+const COSTLY_SELECTOR = /[:[+~\\]/;
+
+/**
+ * The longest part of a selector (`p.a` in `p.a, li`) that is looked for, in characters. A
+ * browser runs out of stack over some ten thousand classes in one, and the tab is gone.
+ */
+const MAX_SELECTOR_PART_LENGTH = 200;
+
+/** The characters of a selector's part that count as one check: its classes are each looked at. */
+const CHECKED_PART_LENGTH = 20;
 
 /** The most style rules that are looked at. */
 const MAX_RULE_COUNT = 10_000;
@@ -55,7 +65,16 @@ const matchRules = (
 		if (declarations.length === 0 || COSTLY_SELECTOR.test(selectorText)) {
 			continue;
 		}
-		selectorCheckCount += selectorText.split(/[\s,>]+/).length * elementCount;
+		const partLengths = selectorText
+			.split(/[\s,>]+/)
+			.map(({ length }) => length);
+		if (partLengths.some((length) => length > MAX_SELECTOR_PART_LENGTH)) {
+			continue;
+		}
+		for (const length of partLengths) {
+			selectorCheckCount +=
+				Math.ceil(length / CHECKED_PART_LENGTH) * elementCount;
+		}
 		if (selectorCheckCount > MAX_SELECTOR_CHECK_COUNT) {
 			return null;
 		}
@@ -86,7 +105,8 @@ const matchRules = (
  * Style sheets that take more work than the limits above are left out whole: all text and
  * what the elements say by themselves stay, and only formats told by a style sheet alone
  * are lost. So are, in any style sheet, those of rules in a group (`@media`), which
- * ProseMirror passes over as well, and of a selector that is COSTLY_SELECTOR.
+ * ProseMirror passes over as well, and of a selector that is COSTLY_SELECTOR or has a part
+ * longer than MAX_SELECTOR_PART_LENGTH.
  */
 export const applyStyleSheets = (body: HTMLElement): void => {
 	const styleElements = Array.from(body.querySelectorAll("style"));
