@@ -6,9 +6,10 @@ import type { CanvasMessages } from "./CanvasMessagesTypes";
 /**
  * Context that distributes the merged UI messages to descendant components.
  *
- * Canvas.tsx provides `resolveCanvasMessages(props.locale, props.messages)`. The
- * default value is the English defaults, so components render correctly outside
- * a Provider (e.g. in unit tests).
+ * CanvasScreen.tsx provides the dictionary Canvas.tsx resolved with
+ * `resolveCanvasMessages(props.locale, props.messages)`. The default value is
+ * the English defaults, so components render correctly outside a Provider (e.g.
+ * in unit tests).
  */
 export const CanvasMessagesContext = createContext<CanvasMessages>(
 	defaultCanvasMessages,

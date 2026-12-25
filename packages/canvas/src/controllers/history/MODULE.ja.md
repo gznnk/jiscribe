@@ -18,6 +18,8 @@ undo の履歴は、キャンバスが行き来できる、コミット済みの
 - `createDocSnapshotFromState.ts` — コミット済みの状態から作るエントリ
 - `readCachedSnapshotDoc.ts` — Doc として読んだエントリ（`readCachedSnapshotDoc`）と、
   present を離れた後に持たれる形のエントリ（`dropDocCache`）
+- `recordHistoryIfNeeded.ts` — コミットした遷移のエントリを記録する。直前のエントリに
+  まとめることもある
 - `restoreHistorySnapshot.ts` — undo・redo・revert が共通で行う 1 つの遷移と、その
   2 つのガード（`canOfferHistoryNavigation`・`canNavigateHistory`）
 - `calcViewportToRevealHistoryChange.ts` — その遷移で変わったものを見せるために
@@ -32,9 +34,9 @@ undo の履歴は、キャンバスが行き来できる、コミット済みの
 
 ## 使う側に残すもの
 
-履歴をいつ動かすかを決めるコードは、決める側に残し、ここには置かない。コミットの後に
-エントリを記録する処理（`recordHistoryIfNeeded`）と、文書を取り込む case・マークまで
-戻す case は `reducer/canvasReducer.ts` にある。コマンドは `commands/history/`、
+履歴をいつ動かすかを決めるコードは、決める側に残し、ここには置かない。`recordHistoryIfNeeded` を
+呼ぶところと、文書を取り込む case・マークまで戻す case は `reducer/canvasReducer.ts` に
+ある。コマンドは `commands/history/`、
 ホスト向けのハンドル（`ref.current.history`）は `handles/useHistoryHandle.ts` である。
 `hooks/useNotifySaveRequest.ts` と `hooks/useSyncExternalDoc.ts` は、保存と、ホストの
 文書との比較のために present のエントリを Doc として読む。これらもその例で、一覧ではない。

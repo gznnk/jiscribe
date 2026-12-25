@@ -76,8 +76,8 @@ export const enqueueClipboardPaste = (
  *
  * @param internalClipboard - Fallback used when the OS clipboard cannot be read
  * @param dispatch - Canvas reducer dispatch
- * @param registries - Passed in explicitly (not read via context) because Canvas
- *   is the provider of the registries context and so cannot consume it via a hook
+ * @param registries - Passed in explicitly (not read via context) because CanvasScreen
+ *   renders the provider of the registries context and so cannot consume it via a hook
  * @param capabilities - The capability set `registries` was built from, read once:
  *   the types a pasted nested canvas's document is checked against
  *   (createCanvasDocValidatorRegistry); undefined for the full built-in set

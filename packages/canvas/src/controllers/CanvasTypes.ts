@@ -29,7 +29,7 @@ import type { ResizedAxes } from "../states/registry/ObjectContentResizerRegistr
  * nonce identifying that particular request.
  */
 export type SaveRequest = {
-	/** Incremented when a file save is required; watched by the single useEffect in Canvas.tsx */
+	/** Incremented when a file save is required; watched by useNotifySaveRequest alone */
 	version: number;
 	/**
 	 * Regenerated on every `version` increment. Passed to onCommit and echoed back by the

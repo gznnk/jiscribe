@@ -30,6 +30,10 @@ import { handleGesture } from "../gestures/handlers/handleGesture";
 import { createDocSnapshotFromState } from "../history/createDocSnapshotFromState";
 import { dropDocCache } from "../history/readCachedSnapshotDoc";
 import {
+	MAX_PAST_ENTRIES,
+	recordHistoryIfNeeded,
+} from "../history/recordHistoryIfNeeded";
+import {
 	canNavigateHistory,
 	restoreHistorySnapshot,
 } from "../history/restoreHistorySnapshot";
@@ -703,7 +707,7 @@ export const createCanvasReducer =
  * @param doc - The document as the host passed it, held as the new entry's
  *   `openedDoc`: saving or comparing the entry answers the host's own doc, not
  *   a rebuild of it
- * @param past - The undo stack to keep, capped here at the newest 50 entries.
+ * @param past - The undo stack to keep, capped here at the newest {@link MAX_PAST_ENTRIES}.
  *   The one thing the two actions disagree on: an external edit to the same
  *   document keeps the stack, another document drops it (pass `[]`)
  */
@@ -723,7 +727,7 @@ const adoptDocumentState = (
 	// (do not carry over the recorded value from a preceding nudge).
 	historyCoalesce: { recorded: null, pending: null },
 	history: {
-		past: past.slice(-50),
+		past: past.slice(-MAX_PAST_ENTRIES),
 		present: createDocSnapshotFromState(payload, doc),
 		// Cleared either way: a redo would reapply an edit that the incoming
 		// document knows nothing about.
@@ -808,68 +812,4 @@ const revealActivePart = (
 		return settledState;
 	}
 	return { ...settledState, viewport: revealedViewport };
-};
-
-/**
- * Time window (milliseconds) for coalescing consecutive operations into a single undo entry.
- * As long as operations with the same coalesceKey continue within this interval, only present is
- * updated without growing past.
- */
-const HISTORY_COALESCE_WINDOW_MS = 1000;
-
-/**
- * Records history if commitVersion has changed, and also raises a save request.
- * Only canvasReducer may call this.
- *
- * On commit, if an event handler has set a coalesce key in state.historyCoalesce.pending, then as
- * long as the previous commit (recorded) has the same key and is within the time window, present is
- * swapped without growing past, coalescing consecutive operations into a single entry (e.g. repeated
- * arrow-key nudges). pending is consumed by the history layer here and always reset to null.
- */
-const recordHistoryIfNeeded = (
-	state: CanvasControllerState,
-	previousState: CanvasControllerState,
-): CanvasControllerState => {
-	if (!(
-		state.commitVersion > 0 &&
-		state.commitVersion !== previousState.commitVersion
-	)) {
-		return state;
-	}
-
-	const now = Date.now();
-
-	// Match the coalesce key set by the handler (intent) against the previous commit's coalesce id (recorded)
-	const pending = state.historyCoalesce.pending;
-	const previousRecorded = previousState.historyCoalesce.recorded;
-	const canMerge =
-		pending !== null &&
-		previousRecorded !== null &&
-		previousRecorded.key === pending &&
-		now - previousRecorded.time <= HISTORY_COALESCE_WINDOW_MS;
-
-	const past = canMerge
-		? state.history.past
-		: [...state.history.past, dropDocCache(state.history.present)].slice(-50);
-
-	return {
-		...state,
-		saveRequest: {
-			version: state.saveRequest.version + 1,
-			nonce: crypto.randomUUID(),
-		},
-		// Consume pending and update recorded (a non-coalescing commit becomes null = coalesce boundary). pending is always reset to null.
-		historyCoalesce: {
-			recorded: pending === null ? null : { key: pending, time: now },
-			pending: null,
-		},
-		history: {
-			past,
-			// Lazy snapshot: the Doc tree is not rebuilt here. During a coalesce
-			// merge past is untouched too, so a key-repeat commit does zero
-			// O(N) conversion work.
-			present: createDocSnapshotFromState(state),
-			future: [],
-		},
-	};
 };

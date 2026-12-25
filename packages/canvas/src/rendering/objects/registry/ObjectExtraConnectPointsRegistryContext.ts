@@ -12,7 +12,7 @@ import {
  * bundle for the same reason as ObjectComponentRegistryContext).
  *
  * The default is a fresh empty registry, so rendering without a Provider offers
- * only the four edge midpoints. `Canvas` always provides the canvas's own
+ * only the four edge midpoints. `CanvasScreen` always provides the canvas's own
  * registry.
  */
 export const ObjectExtraConnectPointsRegistryContext =

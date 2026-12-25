@@ -15,7 +15,7 @@ import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries";
 import type { SnapshotRenderScope } from "../utils/SnapshotRenderScope";
 
-/** Everything the handle namespaces are built from, gathered from the Canvas body. */
+/** Everything the handle namespaces are built from, gathered from the CanvasScreen body. */
 export type UseCanvasHandleParams = {
 	/** The canvas reducer's dispatch; the namespaces writing to the controller state go through it */
 	dispatch: Dispatch<CanvasAction>;
@@ -45,11 +45,11 @@ export type UseCanvasHandleParams = {
  * Assembles the imperative Canvas handle from its namespaces
  * (see {@link CanvasHandle}).
  *
- * Kept beside the namespaces rather than in the Canvas component so that adding
- * one — the way `measure`, `history` and `interaction` were added — touches this
- * directory alone: the type, the builder, and this assembly. The component only
- * hands the result to `useImperativeHandle`, since the `ref` prop is its own
- * contract rather than the handle's.
+ * Kept beside the namespaces rather than in a component so that adding one — the
+ * way `measure`, `history` and `interaction` were added — touches this directory
+ * alone: the type, the builder, and this assembly. CanvasScreen only hands the
+ * result up (CanvasScreenHandle), and Canvas gives it to the host through its
+ * `ref` prop.
  *
  * @param params - See {@link UseCanvasHandleParams}
  * @returns The handle, stable for the canvas's lifetime — every namespace is

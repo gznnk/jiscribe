@@ -8,7 +8,7 @@
 ## GestureRecognizer：pointer から gesture を認識
 
 生の pointer イベントはキャンバスのルート要素（`CanvasRoot`）で、wheel イベントはその配下の
-ビューポート要素（`Viewport`）で受け取り（`controllers/Canvas.tsx`）、
+ビューポート要素（`Viewport`）で受け取り（`controllers/CanvasScreen.tsx`）、
 `GestureRecognizer`（`controllers/gestures/recognizer/`）が `Gesture` に変換する。
 
 ビューポートの外の wheel はジェスチャーにならないが、Ctrl 押下のものだけはルートで
@@ -282,7 +282,7 @@ settle ステップは、ドラッグの objects が開いた時点のものに�
 
 読み取り箇所:
 
-- `none` → `isGestureOptedOut`（`GestureRecognizer.getHandlers()` の onPointerDown、`Canvas.tsx` の handleContextMenu、Space は `usePanKeyHold`、Enter は `isButtonEnterPress`）
+- `none` → `isGestureOptedOut`（`GestureRecognizer.getHandlers()` の onPointerDown、`CanvasScreen.tsx` の handleContextMenu、Space は `usePanKeyHold`、Enter は `isButtonEnterPress`）
 - `native-pointer` → `isNativePointerTarget`（キャプチャ抑止と `inputValue` 収穫の対象判定。pointerdown 時に一度だけ判定し `Pressed` に保持）
 - `native-wheel` / `native-wheel-always` → `shouldUseNativeWheel`（`useCanvasWheel`）
 

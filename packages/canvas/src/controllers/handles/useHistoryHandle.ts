@@ -10,8 +10,8 @@ import type { CanvasRegistries } from "../registries/CanvasRegistries";
  * A point in the undo history, taken by {@link CanvasHistoryHandle.mark} and
  * handed back to `revertTo`. Opaque: it pins the entry by identity and carries
  * nothing a caller can read. Marks stay valid only while the entry is still on
- * the stack — history keeps the last 50 entries, and taking a new branch
- * (editing after an undo) drops what was redoable.
+ * the stack — history keeps only the newest entries (`MAX_PAST_ENTRIES`), and
+ * taking a new branch (editing after an undo) drops what was redoable.
  */
 export type CanvasHistoryMark = {
 	/** The pinned history entry, compared by identity and never read. */

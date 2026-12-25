@@ -31,7 +31,7 @@ type ViewportProps = {
  * By containing both the toolbar (data-kind="menu") and the canvas region,
  * toolbar interactions also flow through the same gesture path.
  *
- * Also the keyboard scope: Canvas.tsx renders this with tabIndex so it can hold
+ * Also the keyboard scope: CanvasScreen.tsx renders this with tabIndex so it can hold
  * focus, and keydown listeners (shortcuts / paste) are attached here instead of
  * `document` — only the focused Canvas handles shortcuts when multiple Canvases
  * share a page. The focus ring is suppressed since focus is a routing concern

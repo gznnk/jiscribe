@@ -45,7 +45,7 @@ type CanvasProvidersProps = {
  * Aggregates the context providers a live `<Canvas>` needs (theme, locale,
  * messages, the registry bundle, its rendering registries, the
  * fonts-loaded counter, the zoom store, the label backdrop store, the resolved images, the document surface, the nested canvas content reader, and the viewport element ref) into one node, so
- * Canvas.tsx renders its tree without the deep provider nesting.
+ * CanvasScreen.tsx renders its tree without the deep provider nesting.
  */
 export function CanvasProviders({
 	theme,

@@ -37,8 +37,8 @@ export type UseSyncExternalDocParams = {
 	 */
 	selfSaveNonceTracker: ReturnType<typeof createSelfSaveNonceTracker>;
 	/**
-	 * Passed in explicitly (not read via context) because Canvas is the provider
-	 * of the registries context and so cannot consume it via a hook.
+	 * Passed in explicitly (not read via context) because Canvas sits above the
+	 * provider of the registries context and so cannot consume it via a hook.
 	 */
 	registries: CanvasRegistries;
 };

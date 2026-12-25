@@ -29,7 +29,8 @@ packages/canvas/src/
 │   ├── i18n/               # CanvasMessages・ロケール別の文言・ロケールと文言の Context
 │   └── hooks/              # canvas を知らない hook（useConstant / useLatestRef / useDevicePixelRatio）
 ├── controllers/            # 状態管理 + ビジネスロジック
-│   ├── Canvas.tsx
+│   ├── Canvas.tsx          # 公開コンポーネント: 状態・保存と同期・読み込んだフォントと画像（props は CanvasProps.ts）
+│   ├── CanvasScreen.tsx    # 1 つの文書の画面: 描画領域・その周りの UI・ポインタとキーボード
 │   ├── gestures/           # ジェスチャー認識 + ハンドラ + そのレジストリ（GestureHandlerRegistry / ObjectBehaviorRegistry）
 │   ├── behaviors/          # ObjectBehavior 実装（型ごとの移動・変形・回転）
 │   ├── commands/           # Command パターン（操作の種類ごとのサブフォルダ）+ CommandRegistry

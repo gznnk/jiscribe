@@ -12,8 +12,8 @@ import {
  * ObjectTextRegionRegistryContext).
  *
  * The default is a fresh empty registry, so rendering without a Provider offers
- * every anchor at the theme's distance. `Canvas` always provides the canvas's
- * own registry.
+ * every anchor at the theme's distance. `CanvasScreen` always provides the
+ * canvas's own registry.
  */
 export const ObjectConnectionAnchorsRegistryContext =
 	createContext<ObjectConnectionAnchorsRegistry>(
