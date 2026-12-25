@@ -154,7 +154,7 @@ export type CanvasProps = {
 	locale?: string;
 	/**
 	 * Partial overrides on top of the locale-resolved dictionary (tooltips,
-	 * menus, toasts). Tweaks individual strings; `locale` picks the language.
+	 * menus, notices). Tweaks individual strings; `locale` picks the language.
 	 * They outrank a contributed command's own label as well as the built-ins,
 	 * named by command id under `commandLabels`.
 	 */
@@ -164,6 +164,9 @@ export type CanvasProps = {
 	/**
 	 * Toolbar visibility and composition. An inline object literal defeats
 	 * `<Canvas>`'s memo; `useMemo` it.
+	 *
+	 * A page document draws no toolbar for now, and so none of the host's `slot`
+	 * items: a host keeping something there shows it beside `<Canvas>` meanwhile.
 	 */
 	toolbar?: {
 		/**
@@ -301,8 +304,9 @@ export type CanvasProps = {
 	/**
 	 * Receives the imperative handle ({@link CanvasHandle}), grouped by
 	 * subsystem: `viewport` to move pan/zoom, `selection` to select objects,
-	 * `export` to get the exported image, and `measure` / `history` /
-	 * `interaction` to read back how the canvas drew what it was given.
+	 * `export` to get the exported image, `notices` to tell the user something
+	 * over the drawing, and `measure` / `history` / `interaction` to read back how
+	 * the canvas drew what it was given.
 	 */
 	ref?: React.Ref<CanvasHandle>;
 };

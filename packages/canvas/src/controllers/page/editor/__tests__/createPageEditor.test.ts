@@ -95,11 +95,13 @@ describe("createPageEditor: the elements", () => {
 		).toEqual(["body"]);
 	});
 
-	it("shows a page with text where the browser makes no ids, as over plain http", () => {
+	it("shows a page where the browser makes no ids, as over plain http", () => {
 		vi.spyOn(crypto, "randomUUID").mockImplementation(() => {
 			throw new Error("crypto.randomUUID is not a function");
 		});
-		showPage(createPageDoc([createParagraph("p1", { text: "one" })]));
+		const page = showPage(createPageDoc([]));
+		expect(blockElements()).toHaveLength(1);
+		page.update(createPageDoc([createParagraph("p1", { text: "one" })]));
 		expect(blockElements()[0].textContent).toBe("one");
 	});
 

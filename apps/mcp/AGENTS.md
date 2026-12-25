@@ -100,13 +100,18 @@ they hold.
   created as a missing `.jis` is, carrying an empty canvas drawn by
   `drawCanvasImage` and written as a new file (`isNewFile`), or not at all when
   it cannot be drawn; one put there meanwhile is opened instead. One carrying no
-  valid document is refused as a broken `.jis` is, before any host is started.
+  valid document is refused as a broken `.jis` is, before any host is started,
+  and so is one carrying a page document (`PAGE_IMAGE_DISPLAY_REFUSAL`), whose
+  edits could not be saved.
 - **An image is written only as a fresh drawing of what it carries.**
   `saveCanvasFile` hands an image to `saveCanvasImageFile` with
   `runtime.drawCanvasImage` as its `drawImage`, so the drawing and the document
   land in one atomic write; with no drawing the call fails and the image is
   untouched. A person's save of an image on display follows the same rule
-  (below). The drawing comes from the drawer (below), never from a viewer.
+  (below). The drawing comes from the drawer (below), never from a viewer. A
+  page document (its `root` one `page` of paragraphs) has no drawing yet: both
+  ways refuse it (`PAGE_PICTURE_REFUSAL`) before the drawer is put up, which
+  would draw it empty.
 - **Calls on one file are serialised** (`pathLock.ts`, entered through
   `canvasFileLock.ts`, which also admits calls in arrival order while their
   paths resolve). Every tool is load → modify → write back, and the AI sends
@@ -143,6 +148,14 @@ they hold.
   merges the frame as one value and the document it holds object by object,
   and names what it dropped there by the inner object's own id, or for the
   document's stacking order and fields by the canvas object's.
+- **In a page document the merge keeps the paragraphs a lost edit may have
+  emptied.** Joining a paragraph onto the one before it, or typing over
+  several, leaves what is kept of their text in the first and removes the
+  others. So where the file wins over a paragraph the person changed, or has
+  deleted it, `mergeCanvasDocs` keeps the paragraphs the person removed right
+  after it (`findIdsRemovedWith`) as the file has them, each named as
+  `deleted-here`. A page the merge leaves without paragraphs stays; only a
+  group is dropped when left empty.
 - **The change log (`canvasChangeLog.ts`) behind `get_changes` is observed
   under the file's lock only**: after a tool's load (anything changed since is
   an `outside` write), after its save (the written text parsed again, not the
@@ -191,20 +204,52 @@ they hold.
   drops its own echo by text match and keeps the revision. There is no `saved`
   frame. Without this a headless window kept drawing the pre-edit doc and
   `capture_canvas` returned a stale picture.
+- **The viewer writes nothing while no edit is owed** (`useDocSync`'s
+  `unsavedEditsRef`, asked before the texts are compared). The doc drawn is
+  without what the parser could not take, so its text differs from such a file's
+  with nobody having edited it; written on that difference, Ctrl+S, a file switch
+  or a closing window lost the content. What an edit would lose is
+  `collectLossyContent` of the parse, said in a notice (`lossyContent.ts`). It
+  counts as lost only once the file is known to hold a text this page wrote: on
+  the write's answer, if no newer file came ahead of it, or on a frame holding
+  that text. A write that fails after a frame has settled the edits is only
+  an answer lost on the way, and is neither said to have failed nor sent again.
+  An edit taken back is nothing owed either, told by the docs
+  (`isSameJsonValue`), not the texts, for the same reason.
+- **A write that got no answer may be in the file** (`unansweredWrites` in
+  `unsavedEdits.ts`; a refusal the host did answer wrote nothing and is not
+  one). Until a frame or an answer says what the file holds, an edit taken back
+  is still owed: what is sent then is the text from before the write, under its
+  own revision. The host writes nothing for a text the revision names
+  (`writeOpenFile`), or it would put back a file deleted meanwhile and draw an
+  image over; it answers whether the file has moved on to another text, which one
+  that is gone has not. A frame holding one of those writes makes it the synced
+  text, and the undo is written on top; one holding the text from before them
+  leaves them open, since the host may still be at one. Any other newer file is
+  merged from the write it shows the changes of (`findLandedWrite`), or from the
+  text before them when it shows none: from the wrong one an undo is dropped, or
+  an object deleted elsewhere is put back. Content of the parser's dropping that
+  such a file comes without is put down to the unanswered writes.
+- **An edit refused because the host is on another file stays owed**
+  (`isLossSaid`): the person has been told it is lost, but it is on screen until
+  the next document is drawn, so the same file coming back saves it, and Ctrl+S
+  must not answer that all is saved.
 - **An image on display is mirrored as the document it carries**
   (`fileMirror.ts`): its "text", what is sent, compared and hashed into the
   revision, is `readCanvasImageDocText` (the embedded text trimmed, one line
   break after it), the one form a PNG's and an SVG's embedding read back the
   same. An image giving no document is looked at again until the settle
   deadline (half written, perhaps), and only then is `docError` sent, once;
-  `openFile` does the same. A person's save of one is parsed, drawn
-  (`drawImage`, below), checked to be still the file on display, and written
-  through the same If-Match loop as a `.jis`, the drawing made once and
-  reused by every look; the text sent is embedded trimmed, so the text read
-  back is the one the window holds and the echo, `recordKnownText` and the
-  watch's silence work as for a `.jis`. What is recorded and broadcast, with
-  its revision, is that read-back text. A save that cannot be drawn, or that
-  finds an image carrying no document for the whole settle wait, writes
+  `openFile` does the same. One that comes to carry a page document is told of
+  as `docError` at once (`PAGE_IMAGE_DISPLAY_REFUSAL`) and never sent. A
+  person's save of an image is parsed, drawn (`drawImage`, below), checked to be
+  still the file on display, and written through the same If-Match loop as a
+  `.jis`, the drawing made once and reused by every look; the text sent is
+  embedded trimmed, so the text read back is the one the window holds and the
+  echo, `recordKnownText` and the watch's silence work as for a `.jis`. What is
+  recorded and broadcast, with its revision, is that read-back text. A save
+  that cannot be drawn, or that finds an image carrying no document for the
+  whole settle wait, or a page document where the revision it names was, writes
   nothing and is answered `IMAGE_NOT_WRITTEN_STATUS` (424), which the viewer
   does not send again; a missing image is written.
 - **View-only is a state of the file on display, said again by every open**
@@ -223,7 +268,8 @@ they hold.
   on, the canvas draws no toolbar, and `CanvasSurface` puts the host menu and
   the file name in `.viewer-view-only-bar` above the canvas instead (never in
   both), which neither clips nor stacks, so the menu's dropdown floats over
-  the canvas.
+  the canvas. The bar is there for a page document too, whose screen draws no
+  toolbar either way; the 閲覧専用 badge stays the mark of view-only alone.
 - **Questions go to every open window; the first answer wins**
   (`viewerRequestBroker`). Viewers reconnect on their own, so forgotten tabs
   from earlier sessions join a new host; asking only one would time out

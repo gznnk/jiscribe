@@ -26,6 +26,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	BLANK_PNG,
 	EMBEDDED_DOC_TEXT,
+	PAGE_DOC_TEXT,
 	svgTextWithDoc,
 	writePngWithDoc,
 } from "./docImageFixtures";
@@ -245,6 +246,46 @@ describe("op on an image", () => {
 		);
 		expect(readFileSync(pngPath).equals(before)).toBe(true);
 	});
+
+	it.each([
+		["fig.jis.png", (docText: string) => writePngWithDoc(pngPath, docText)],
+		[
+			"fig.jis.svg",
+			(docText: string) =>
+				writeFileSync(join(workDir, "fig.jis.svg"), svgTextWithDoc(docText)),
+		],
+	])(
+		"reads the page document in %s and refuses to write it back, without a browser",
+		async (imageName, writeImage) => {
+			const imagePath = join(workDir, imageName);
+			writeImage(PAGE_DOC_TEXT);
+			const drawCalls = stubDrawing();
+			const before = readFileSync(imagePath);
+
+			const read = await runOpReport([
+				imagePath,
+				"get_text",
+				"--args",
+				'{"id":"p2"}',
+			]);
+			expect(read.code).toBe(0);
+			expect(read.report.results[0].text).toBe('the text of "p2" is "本文"');
+
+			const { code, report } = await runOpReport([
+				imagePath,
+				"set_texts",
+				"--args",
+				JSON.stringify({ entries: [{ id: "p2", text: "edited" }] }),
+			]);
+			expect(code).toBe(1);
+			expect(report).toMatchObject({ ok: false, written: false });
+			expect(report.error?.message).toBe(
+				"failed to draw the image: a page document cannot be drawn as a picture yet",
+			);
+			expect(drawCalls).toHaveLength(0);
+			expect(readFileSync(imagePath).equals(before)).toBe(true);
+		},
+	);
 
 	it("names the reason on stderr for an image file the drawing could not get", async () => {
 		stubs.renderDoc = (doc, _docDirPath, options, reportImageUnavailable) => {

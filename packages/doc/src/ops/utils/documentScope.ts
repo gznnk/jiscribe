@@ -1,11 +1,12 @@
 import { visitObjects } from "./objectAccess";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
+import { isPageDocument } from "../../rules/page/isPageDocument";
 import {
 	type FileDocument,
 	readFileDocuments,
 } from "../../rules/tree/readFileDocuments";
-import { DocOperationError } from "../errors";
+import { CanvasOnlyOperationError, DocOperationError } from "../errors";
 
 /** Where an error names a document: the file's own, or the canvas holding one. */
 const describeHolder = (holderId: string | null): string =>
@@ -134,4 +135,34 @@ export const resolveOpDocument = (
 		documents.find((document) => document.holderId === (holderId ?? null)) ??
 		documents[0]
 	);
+};
+
+/**
+ * The document an op working by the coordinates of objects works on: the one
+ * {@link resolveOpDocument} finds, refused when it is a page document, which has
+ * none.
+ *
+ * @param operationName - The op, as `DocOps` spells it, for the refusal to name
+ * @param fileDoc - The file's own document, the only one of a file a page may be in
+ * @param ids - Every id the op names, as {@link resolveOpDocument} takes them
+ * @param canvasId - A canvas the caller names as the op's document; undefined
+ *   lets `ids` decide
+ * @param definitions - The type table the file is read against
+ * @returns The document, not a copy, with the canvas holding it
+ * @throws {@link CanvasOnlyOperationError} for a page document, and
+ *   {@link DocOperationError} for what {@link resolveOpDocument} refuses, which comes
+ *   first
+ */
+export const resolveCanvasOpDocument = (
+	operationName: string,
+	fileDoc: CanvasDoc,
+	ids: Iterable<string>,
+	canvasId: string | undefined,
+	definitions: DocDefinitions,
+): FileDocument => {
+	const opDocument = resolveOpDocument(fileDoc, ids, canvasId, definitions);
+	if (isPageDocument(opDocument.doc)) {
+		throw new CanvasOnlyOperationError(operationName);
+	}
+	return opDocument;
 };

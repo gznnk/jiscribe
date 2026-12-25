@@ -15,6 +15,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { readDocText } from "../readDocText";
 import { runRenderCommand } from "../renderCommand";
+import { PAGE_DOC_TEXT } from "./docImageFixtures";
 
 const fixture = (name: string): string =>
 	fileURLToPath(
@@ -115,6 +116,29 @@ describe("render argument handling", () => {
 		expect(stdout).toMatch(/^error .* duplicated /m);
 		expect(stderr).toMatch(/does not validate, so there is nothing to render/);
 	});
+
+	it.each(["page.png", "page.svg", "page.jis.png", "page.jis.svg"])(
+		"refuses to draw a page document to %s, before it looks for a browser",
+		async (outputName) => {
+			const docPath = join(workDir, "page.jis.json");
+			writeFileSync(docPath, PAGE_DOC_TEXT);
+			const output = join(workDir, outputName);
+			const { code, stdout, stderr } = await capture(() =>
+				runRenderCommand([
+					docPath,
+					"-o",
+					output,
+					// Launching it would fail with another sentence
+					"--browser",
+					join(workDir, "no-such-browser"),
+				]),
+			);
+			expect(code).toBe(1);
+			expect(stderr).toBe("a page document cannot be drawn as a picture yet\n");
+			expect(stdout).toBe("");
+			expect(existsSync(output)).toBe(false);
+		},
+	);
 
 	it("never launches a browser for any of the above", () => {
 		// The render path imports playwright on demand, so a run that failed before

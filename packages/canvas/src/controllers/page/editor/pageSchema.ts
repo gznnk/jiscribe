@@ -69,8 +69,8 @@ const nodes = {
 		group: "block",
 		content: "inline*",
 		attrs: {
-			// Null on none of the page's own: ProseMirror wants a block it could make
-			// itself, all of whose attributes have a default.
+			// Null on no paragraph the document has: ProseMirror wants a block it could
+			// make itself, all of whose attributes have a default.
 			id: { default: null },
 			kind: { default: DEFAULT_PARAGRAPH_KIND },
 			listLevel: { default: 0 },

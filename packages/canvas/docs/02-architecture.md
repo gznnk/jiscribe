@@ -42,6 +42,7 @@ packages/canvas/src/
 │   ├── parts/              # what an object type declares about its parts: kinds/ (core's part kinds) + utils/ (range, deletion) (see its MODULE.md)
 │   ├── history/            # the undo history's entries: making one, reading it as a Doc, moving the canvas onto another (see its MODULE.md)
 │   ├── selection/          # what is selected: the CanvasSelection model + readers/ / writers/
+│   ├── notices/            # the notices shown over the canvas: the model, its reducer (apart from the canvas's), how they stack and how long they last
 │   ├── settle/             # the settling every reducer transition goes through: settleTransition, the kinds, SettleStepRegistry, core's steps
 │   ├── style/              # style intents and where they land: the intent model + intent/ / walk/ / tables/ / entries/
 │   ├── textEdit/           # the open text edit session: reading it, committing it, grafting its draft for drawing (see its MODULE.md)

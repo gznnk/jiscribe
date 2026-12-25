@@ -5,19 +5,23 @@ import { useExportHandle } from "./useExportHandle";
 import { useHistoryHandle } from "./useHistoryHandle";
 import { useInteractionHandle } from "./useInteractionHandle";
 import { useMeasureHandle } from "./useMeasureHandle";
+import { useNoticesHandle } from "./useNoticesHandle";
 import { useSelectionHandle } from "./useSelectionHandle";
 import { useViewportHandle } from "./useViewportHandle";
 import type { ResolveImageBlob } from "../../rendering/export";
 import type { CanvasControllerState } from "../CanvasTypes";
+import type { NoticesAction } from "../notices/noticesReducer";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries";
 import type { SnapshotRenderScope } from "../utils/SnapshotRenderScope";
 
 /** Everything the handle namespaces are built from, gathered from the CanvasScreen body. */
 export type UseCanvasHandleParams = {
-	/** The canvas reducer's dispatch; the writing namespaces go through it */
+	/** The canvas reducer's dispatch; the namespaces writing to the controller state go through it */
 	dispatch: Dispatch<CanvasAction>;
-	/** Current controller state; every namespace reads it at call time, not at render time */
+	/** Dispatch of the notices, which the canvas holds outside its reducer; only the notices namespace takes it */
+	dispatchNotices: Dispatch<NoticesAction>;
+	/** Current controller state; the namespaces read it at call time, not at render time */
 	canvasState: CanvasControllerState;
 	/** The canvas object whose document that is; null for the file's own document */
 	openCanvasId: string | null;
@@ -57,6 +61,7 @@ export type UseCanvasHandleParams = {
  */
 export const useCanvasHandle = ({
 	dispatch,
+	dispatchNotices,
 	canvasState,
 	openCanvasId,
 	registries,
@@ -82,6 +87,7 @@ export const useCanvasHandle = ({
 	const measure = useMeasureHandle(canvasState, registries);
 	const history = useHistoryHandle(dispatch, canvasState, registries);
 	const interaction = useInteractionHandle(canvasState, openCanvasId);
+	const notices = useNoticesHandle(dispatchNotices);
 
 	return useMemo(
 		() => ({
@@ -91,7 +97,8 @@ export const useCanvasHandle = ({
 			measure,
 			history,
 			interaction,
+			notices,
 		}),
-		[viewport, selection, exportHandle, measure, history, interaction],
+		[viewport, selection, exportHandle, measure, history, interaction, notices],
 	);
 };

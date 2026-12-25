@@ -135,7 +135,7 @@ const describeMissingBounds = (
  * @param object - Object to measure
  * @param definitions - Type table `features.geometry` is read from
  * @returns The bounding box
- * @throws {@link DocOperationError} for a connector, an empty group, or an unknown type
+ * @throws {@link DocOperationError} for an object {@link getObjectBounds} has no box for
  */
 export const requireObjectBounds = (
 	object: ObjectRecord,
@@ -156,7 +156,7 @@ export const requireObjectBounds = (
  * @param object - Object to measure
  * @param definitions - Type table `features.geometry` and `features.transform` are read from
  * @returns The box it occupies, turned and flipped as drawn
- * @throws {@link DocOperationError} for a connector, an empty group, or an unknown type
+ * @throws {@link DocOperationError} for an object {@link getObjectBounds} has no box for
  */
 export const requireObjectOccupiedBounds = (
 	object: ObjectRecord,

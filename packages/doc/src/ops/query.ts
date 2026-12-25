@@ -240,8 +240,8 @@ const matchesFilter = (
  *
  * Every condition given must hold, so naming two of them narrows rather than widens, and a
  * filter setting none is {@link listObjects} itself. An object that cannot answer a
- * condition fails it: one with no text never matches `text`, and one with no bounding box
- * (a connector, an empty group) never matches `within`.
+ * condition fails it: one with no text never matches `text`, and one whose summary reports
+ * no box never matches `within`.
  *
  * @param doc - Searched but not modified
  * @param filter - The conditions to meet. `within` keeps only what sits **entirely** inside

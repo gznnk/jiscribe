@@ -5,6 +5,7 @@ import {
 	applyTextVerticalBasis,
 	BODY_TEXT_SLOT_ID,
 	calcTextContentBox,
+	PageOnlyObjectTypes,
 } from "@jiscribe/doc";
 import type { Dimensions, Rect } from "@jiscribe/geometry";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
@@ -21,10 +22,10 @@ export type ContentBoxShape = Dimensions & {
 } & Readonly<Record<string, unknown>>;
 
 /**
- * The three answers {@link resolveContentBox} tells apart. A consumer wanting a
- * rectangle handles `region`; the other two are different enough to report
- * differently — `outside` is a fact about the shape, `unknown` is a mistake in
- * the type name.
+ * The four answers {@link resolveContentBox} tells apart. A consumer wanting a
+ * rectangle handles `region`; the other three are different enough to report
+ * differently — `outside` is a fact about the shape, `boxless` one about the kind
+ * of document it sits in, `unknown` is a mistake in the type name.
  */
 export type ContentBoxResolution =
 	| {
@@ -56,10 +57,17 @@ export type ContentBoxResolution =
 			/**
 			 * The type's box does not hold one body of text: its caption is sized
 			 * from its own text (`features.text: "label"` / `"innerLabel"`), its text is keyed slots,
-			 * it has no box to begin with (a page's paragraph), or it carries no text at
-			 * all. No width and height can make such a text overflow.
+			 * or it carries no text at all. No width and height can make such a text
+			 * overflow.
 			 */
 			kind: "outside";
+	  }
+	| {
+			/**
+			 * A type of a page document (`page`, `paragraph`), where nothing has a box:
+			 * its text wraps to the page. No width and height mean anything for it.
+			 */
+			kind: "boxless";
 	  }
 	| {
 			/** No type of that name in the shipped set, so nothing declares anything. */
@@ -80,7 +88,7 @@ export type ContentBoxResolution =
  * region is the whole box resolves to `{ x: -width / 2 + 6, y: -height / 2 + 2, … }`.
  *
  * @param shape - The object to measure: its `type`, its `width` / `height`, its `textVerticalBasis` if it sets one, and any field its type's region reads (see {@link ContentBoxShape})
- * @returns `{ kind: "region", rect, declaredRegion, isSourceText }` for a `"body"` / `"source"` type, whose box holds its one body; `{ kind: "outside" }` for a `"label"` / `"innerLabel"` type (its caption sized from its own text), a `"slots"` type whose text is not one body, a `"paragraph"` one, which has no box, and one with no text at all; and `{ kind: "unknown" }` for a type name outside the shipped set
+ * @returns `{ kind: "region", rect, declaredRegion, isSourceText }` for a `"body"` / `"source"` type, whose box holds its one body; `{ kind: "outside" }` for a `"label"` / `"innerLabel"` type (its caption sized from its own text), a `"slots"` type whose text is not one body, and one with no text at all; `{ kind: "boxless" }` for the types of a page document; and `{ kind: "unknown" }` for a type name outside the shipped set
  */
 export const resolveContentBox = <TShape extends ContentBoxShape>(
 	shape: TShape,
@@ -88,6 +96,9 @@ export const resolveContentBox = <TShape extends ContentBoxShape>(
 	const definition = standardObjectDocDefinitions.get(shape.type);
 	if (definition === undefined) {
 		return { kind: "unknown" };
+	}
+	if ((PageOnlyObjectTypes as readonly string[]).includes(shape.type)) {
+		return { kind: "boxless" };
 	}
 	// The box asked about is the one body's: a caption is sized from its own text
 	// wherever the type places it, and a type whose text is keyed slots has no
@@ -98,8 +109,8 @@ export const resolveContentBox = <TShape extends ContentBoxShape>(
 	) {
 		return { kind: "outside" };
 	}
-	// A paragraph, whose text is in no box: a "body" / "source" type always declares
-	// a region (resolveDocDefinitions refuses it otherwise).
+	// Narrows the type only: a "body" / "source" type always declares one
+	// (resolveDocDefinitions refuses it otherwise), so this is never taken.
 	if (definition.textRegion === undefined) {
 		return { kind: "outside" };
 	}
@@ -117,6 +128,16 @@ export const resolveContentBox = <TShape extends ContentBoxShape>(
 		isSourceText: definition.features.text === "source",
 	};
 };
+
+/**
+ * What `jiscribe measure` and the MCP `measure_text` tool answer for a type that is
+ * `boxless`, worded once for both, in place of a measurement.
+ *
+ * @param shape - Object type name as the caller spelled it, one of a page document's
+ * @returns One sentence with no `error:` prefix and no trailing newline
+ */
+export const formatBoxlessMeasureRefusal = (shape: string): string =>
+	`a ${shape} has no box to measure against: there is nothing to measure in a page document, whose text wraps to the page and makes it longer`;
 
 /**
  * What a measurement of plain text into a `region` marked `isSourceText` is

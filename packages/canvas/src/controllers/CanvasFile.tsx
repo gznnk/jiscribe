@@ -17,10 +17,10 @@ import type { FileScreenHandle } from "./FileScreenHandle";
 import { createCanvasFileHandle } from "./handles/createCanvasFileHandle";
 import { useCanvasFileReducer } from "./hooks/useCanvasFileReducer";
 import { useCanvasFocusScope } from "./hooks/useCanvasFocusScope";
+import type { useCanvasNotices } from "./hooks/useCanvasNotices";
 import { useClipboardWrite } from "./hooks/useClipboardWrite";
 import { useDocFonts } from "./hooks/useDocFonts";
 import { useDocImages } from "./hooks/useDocImages";
-import { useErrorNotification } from "./hooks/useErrorNotification";
 import { useNotifySaveRequest } from "./hooks/useNotifySaveRequest";
 import { useNotifySelectionChange } from "./hooks/useNotifySelectionChange";
 import { useNotifySidebarsChange } from "./hooks/useNotifySidebarsChange";
@@ -49,9 +49,10 @@ const readScreenHandle = (
 	return screenRef.current;
 };
 
-type CanvasFileProps = Omit<CanvasProps, "ref"> & {
-	ref?: Ref<FileScreenHandle>;
-};
+type CanvasFileProps = Omit<CanvasProps, "ref"> &
+	ReturnType<typeof useCanvasNotices> & {
+		ref?: Ref<FileScreenHandle>;
+	};
 
 /**
  * One file as a canvas: its state, and what outlives a screen (saving, syncing, the
@@ -82,6 +83,9 @@ export const CanvasFile = ({
 	gestureHandling = "greedy",
 	viewOnly = false,
 	initialConfig,
+	noticeEntries,
+	dispatchNotices,
+	notifyError,
 	ref,
 }: CanvasFileProps) => {
 	const mergedMessages = useMemo(
@@ -167,9 +171,6 @@ export const CanvasFile = ({
 		resolveImage,
 		nestedCanvasContentReader,
 	);
-
-	// Single toast slot shared by every error source (clipboard, export).
-	const { errorNotification, notifyError } = useErrorNotification();
 
 	useClipboardWrite(outer.internalClipboard, notifyError);
 
@@ -304,7 +305,8 @@ export const CanvasFile = ({
 		isContentHidden,
 		lookupResolvedImage,
 		resolveImageBlob,
-		errorNotification,
+		noticeEntries,
+		dispatchNotices,
 		notifyError,
 		onExportImage,
 		onOpenReference,

@@ -102,10 +102,24 @@ const listRules = listKinds
 
 /** Outermost element of a page's screen: the paper, taking up all the space there is. */
 export const PageFrame = styled.div`
+	position: relative;
 	width: 100%;
 	height: 100%;
 	overflow: hidden;
 	color: ${theme.objectInk};
+`;
+
+/**
+ * What stays in place over the page while it scrolls: the notices, laid out against the
+ * frame. The two rules are the ones they are drawn under on a canvas (CanvasRoot).
+ */
+export const PageOverlay = styled.div`
+	user-select: none;
+	-webkit-user-select: none;
+
+	& button {
+		font-family: inherit;
+	}
 `;
 
 /**

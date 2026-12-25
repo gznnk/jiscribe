@@ -10,6 +10,7 @@ import {
 	readdir,
 	readFile,
 	rm,
+	stat,
 	writeFile,
 } from "node:fs/promises";
 import type * as fsPromises from "node:fs/promises";
@@ -840,6 +841,38 @@ describe("a person's save", () => {
 		);
 	});
 
+	it("is refused when it puts a shape beside the page of a page document, and changes nothing", async () => {
+		const page = {
+			id: "body",
+			type: "page",
+			children: [{ id: "p1", type: "paragraph", text: "はじめに" }],
+		};
+		const shape = { id: "r1", type: "rect", x: 0, y: 0, width: 80, height: 40 };
+		const pageDocText = `${JSON.stringify({ version: 1, root: [page] })}\n`;
+		await writeOpenFile(pageDocText);
+		const host = await startTestHost();
+		const viewer = await connectFakeViewer(host);
+		await host.openFile(OPEN_REL_PATH);
+		await waitFor(() =>
+			viewer.receivedFrames.some((frame) => frame.type === "openCanvas"),
+		);
+
+		const outcome = await putOpenFile(
+			host,
+			OPEN_REL_PATH,
+			`${JSON.stringify({ version: 1, root: [page, shape] })}\n`,
+			readLatestRevision(viewer),
+		);
+
+		expect(outcome.status).toBe(422);
+		expect(outcome.body.error).toContain(
+			"a page must be the only entry of the file's own 'root'",
+		);
+		expect(await readFile(join(workspaceRoot, OPEN_REL_PATH), "utf8")).toBe(
+			pageDocText,
+		);
+	});
+
 	it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
 		"fails rather than replacing a file it cannot read",
 		async () => {
@@ -958,6 +991,81 @@ describe("a person's save", () => {
 		expect(await readFile(join(workspaceRoot, OPEN_REL_PATH), "utf8")).toBe(
 			toolText,
 		);
+	});
+
+	// What the viewer sends for an edit taken back when a write of it got no answer
+	// (useDocSync): the text from before that write, under its own revision
+	it("writes nothing for the very text the revision names, and says the file holds it still", async () => {
+		await writeOpenFile(savedDocText);
+		const onViewerWrite = vi.fn();
+		const host = await startTestHost({ onViewerWrite });
+		const viewer = await connectFakeViewer(host);
+		await host.openFile(OPEN_REL_PATH);
+		await waitFor(() =>
+			viewer.receivedFrames.some((frame) => frame.type === "openCanvas"),
+		);
+		const revision = readLatestRevision(viewer);
+		const filePath = join(workspaceRoot, OPEN_REL_PATH);
+		const before = await stat(filePath);
+
+		const outcome = await putOpenFile(
+			host,
+			OPEN_REL_PATH,
+			savedDocText,
+			revision,
+		);
+
+		expect(outcome).toEqual({ status: 200, body: { ok: true, revision } });
+		const after = await stat(filePath);
+		expect([after.ino, after.mtimeMs]).toEqual([before.ino, before.mtimeMs]);
+		expect(onViewerWrite).not.toHaveBeenCalled();
+		expect(calcChangedTexts(viewer)).toEqual([]);
+	});
+
+	it("puts back no file that is gone for the very text the revision names", async () => {
+		await writeOpenFile(savedDocText);
+		const host = await startTestHost();
+		const viewer = await connectFakeViewer(host);
+		await host.openFile(OPEN_REL_PATH);
+		await waitFor(() =>
+			viewer.receivedFrames.some((frame) => frame.type === "openCanvas"),
+		);
+		await rm(join(workspaceRoot, OPEN_REL_PATH));
+
+		const outcome = await putOpenFile(
+			host,
+			OPEN_REL_PATH,
+			savedDocText,
+			readLatestRevision(viewer),
+		);
+
+		expect(outcome.status).toBe(200);
+		await expect(stat(join(workspaceRoot, OPEN_REL_PATH))).rejects.toThrow(
+			"ENOENT",
+		);
+	});
+
+	it("refuses the very text the revision names once the file has moved on, and sends the newer one", async () => {
+		await writeOpenFile(emptyDocText);
+		const host = await startTestHost();
+		const viewer = await connectFakeViewer(host);
+		await host.openFile(OPEN_REL_PATH);
+		await waitFor(() =>
+			viewer.receivedFrames.some((frame) => frame.type === "openCanvas"),
+		);
+		const revision = readLatestRevision(viewer);
+		await writeOpenFile(savedDocText);
+
+		const outcome = await putOpenFile(
+			host,
+			OPEN_REL_PATH,
+			emptyDocText,
+			revision,
+		);
+
+		expect(outcome.status).toBe(412);
+		await waitFor(() => calcChangedTexts(viewer).length > 0);
+		expect(calcChangedTexts(viewer)).toEqual([savedDocText]);
 	});
 
 	it("creates the file, directories and all, when there was none to read", async () => {

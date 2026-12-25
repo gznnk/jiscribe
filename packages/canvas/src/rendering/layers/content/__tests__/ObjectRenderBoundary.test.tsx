@@ -6,12 +6,16 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ObjectRenderBoundary } from "../ObjectRenderBoundary";
+import type { DrawFailure } from "../ObjectRenderBoundary";
 
 // Without this React treats every `act` below as unsupported and warns, the
 // flushes being correct all the same.
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-type ProbeState = { id: string; type: string; text: string };
+type ProbeState = { id: string; type: string; text: string } & Record<
+	string,
+	unknown
+>;
 
 /** How many times Probe has drawn, per object id. */
 const probeRenders = new Map<string, number>();
@@ -45,9 +49,15 @@ type SceneProps = {
 	states: ProbeState[];
 	editingId?: string;
 	editingTextSlotId?: string;
+	onDrawFailure?: (failure: DrawFailure) => void;
 };
 
-const Scene = ({ states, editingId, editingTextSlotId }: SceneProps) => (
+const Scene = ({
+	states,
+	editingId,
+	editingTextSlotId,
+	onDrawFailure,
+}: SceneProps) => (
 	<svg>
 		{states.map((state) => (
 			<ObjectRenderBoundary
@@ -60,10 +70,20 @@ const Scene = ({ states, editingId, editingTextSlotId }: SceneProps) => (
 				editingTextSlotId={
 					state.id === editingId ? editingTextSlotId : undefined
 				}
+				onDrawFailure={onDrawFailure}
 			/>
 		))}
 	</svg>
 );
+
+/** A box of its own, which a broken state may or may not still hold. */
+const BOX = { cx: 100, cy: 50, width: 80, height: 40 };
+
+/** Ids of the objects a mark stands for. */
+const markedIds = (container: HTMLElement): string[] =>
+	[...container.querySelectorAll("[data-undrawn-object] [data-id]")].map(
+		(element) => element.getAttribute("data-id") ?? "",
+	);
 
 const drawnIds = (container: HTMLElement): string[] =>
 	[...container.querySelectorAll("[data-drawn]")].map(
@@ -98,14 +118,28 @@ const render = (
 };
 
 describe("ObjectRenderBoundary", () => {
-	it("draws nothing for the object that threw and leaves the others drawn", () => {
+	it("draws a mark in place of the object that threw and leaves the others drawn", () => {
 		render([
 			{ id: "a", type: "rect", text: "fine" },
-			{ id: "t-1", type: "table", text: "boom" },
+			{ id: "t-1", type: "table", text: "boom", ...BOX },
 			{ id: "b", type: "rect", text: "fine" },
 		]);
 
 		expect(drawnIds(container)).toEqual(["a", "b"]);
+		expect(markedIds(container)).toEqual(["t-1"]);
+	});
+
+	it("tells of the throw once, with the state that threw", () => {
+		const onDrawFailure = vi.fn();
+		const broken = { id: "t-1", type: "table", text: "boom", ...BOX };
+		render([broken], { onDrawFailure });
+		render([broken], { onDrawFailure });
+
+		expect(onDrawFailure).toHaveBeenCalledTimes(1);
+		const failure = onDrawFailure.mock.calls[0][0] as DrawFailure;
+		expect(failure).toMatchObject({ objectId: "t-1", objectType: "table" });
+		expect(failure.objectState).toBe(broken);
+		expect(failure.reason).toMatch(/^The "textSlot" part kind/);
 	});
 
 	it("names the object and the reason in one warning", () => {
@@ -118,15 +152,17 @@ describe("ObjectRenderBoundary", () => {
 	});
 
 	it("draws the object again once its state is replaced", () => {
-		render([{ id: "t-1", type: "table", text: "boom" }]);
+		render([{ id: "t-1", type: "table", text: "boom", ...BOX }]);
 		expect(drawnIds(container)).toEqual([]);
+		expect(markedIds(container)).toEqual(["t-1"]);
 
-		render([{ id: "t-1", type: "table", text: "fixed" }]);
+		render([{ id: "t-1", type: "table", text: "fixed", ...BOX }]);
 
 		expect(drawnIds(container)).toEqual(["t-1"]);
+		expect(markedIds(container)).toEqual([]);
 	});
 
-	it("stays empty while the same state is rendered again", () => {
+	it("stays undrawn while the same state is rendered again", () => {
 		const broken = { id: "t-1", type: "table", text: "boom" };
 		render([broken]);
 		render([broken]);

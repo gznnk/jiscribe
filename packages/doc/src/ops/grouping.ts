@@ -345,8 +345,8 @@ export const removeObjectsFromGroup = (
  * @param doc - Searched but not modified, group children included
  * @param id - Id of the object to look up; must exist in the root tree
  * @param definitions - Type table deciding which objects' children the lookup descends into
- * @returns The id of the group directly holding it, or null when it sits at the root.
- *   One level only: pass the result back in to climb a nesting
+ * @returns The id of the group directly holding it, or null when no group does: it sits at
+ *   the root, or in a page. One level only: pass the result back in to climb a nesting
  * @throws {@link DocOperationError} when no object carries the id
  */
 export const getParentGroup = (

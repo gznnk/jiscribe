@@ -175,7 +175,8 @@ export type CanvasHostServerMessage =
 			 */
 			viewOnly?: boolean;
 	  }
-	// The file cannot be read, or is broken. The viewer only shows the message
+	// The file cannot be read, is broken, or is an image carrying a page document.
+	// The viewer only shows the message
 	| {
 			type: "docError";
 			relPath: string;

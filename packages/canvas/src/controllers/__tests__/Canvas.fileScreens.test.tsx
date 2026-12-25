@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Canvas } from "../Canvas";
 import type { CanvasProps } from "../CanvasProps";
 import type { CanvasHandle } from "../handles/CanvasHandle";
+import type { CanvasNotice } from "../notices/CanvasNotice";
 import {
 	createPageDoc,
 	createPageFile,
@@ -75,9 +76,11 @@ const mountCanvas = (props: Partial<CanvasProps> = {}) => {
 	const root = createRoot(container);
 	roots.push(root);
 	const ref = createRef<CanvasHandle>();
-	const show = (doc: CanvasDoc) => {
+	const show = (doc: CanvasDoc, docLoadId?: string) => {
 		act(() => {
-			root.render(<Canvas doc={doc} ref={ref} {...props} />);
+			root.render(
+				<Canvas doc={doc} docLoadId={docLoadId} ref={ref} {...props} />,
+			);
 		});
 	};
 	const screen = (kind: "file" | "page") =>
@@ -87,6 +90,10 @@ const mountCanvas = (props: Partial<CanvasProps> = {}) => {
 		show,
 		screen,
 		readHandle: () => ref.current!,
+		readNotices: () =>
+			[
+				...container.querySelectorAll('[data-testid="canvas-notice-message"]'),
+			].map((message) => message.textContent),
 		press: (code: string, init: KeyboardEventInit = {}) => {
 			act(() => {
 				screen("file")!.dispatchEvent(
@@ -229,6 +236,42 @@ describe("Canvas: a file changing its kind", () => {
 		expect(onCommit).not.toHaveBeenCalled();
 	});
 
+	it.each([
+		["another version of the file", "same", "same"],
+		["another file", "first", "second"],
+	])(
+		"saves nothing when a page comes to a canvas as %s, a text being edited",
+		(_case, drawingLoadId, pageLoadId) => {
+			const onCommit = vi.fn<NonNullable<CanvasProps["onCommit"]>>();
+			const canvas = mountCanvas({
+				onCommit,
+				initialConfig: { objectTypes: ["rect"] },
+			});
+			canvas.show(drawing, drawingLoadId);
+			act(() => {
+				canvas.readHandle().selection.select(["box"]);
+			});
+			canvas.press("Enter");
+			const surface = canvas.container.querySelector(
+				'[data-testid="text-editor"] [contenteditable]',
+			)!;
+			act(() => {
+				surface.textContent = "typed";
+				surface.dispatchEvent(new InputEvent("input", { bubbles: true }));
+			});
+			expect(
+				canvas.readHandle().interaction.getStatus().editingTextId,
+			).not.toBeNull();
+
+			canvas.show(page, pageLoadId);
+			expect(
+				canvas.readHandle().interaction.getStatus().editingTextId,
+			).toBeNull();
+			unmountAll();
+			expect(onCommit).not.toHaveBeenCalled();
+		},
+	);
+
 	it("saves what a drawing holds back when the canvas is unmounted with it", () => {
 		const onCommit = vi.fn<NonNullable<CanvasProps["onCommit"]>>();
 		const canvas = mountCanvas({ onCommit });
@@ -240,5 +283,72 @@ describe("Canvas: a file changing its kind", () => {
 		unmountAll();
 		expect(onCommit).toHaveBeenCalledOnce();
 		expect(onCommit.mock.calls[0]![0].root[0]).toMatchObject({ id: "box" });
+	});
+});
+
+describe("Canvas: the notices", () => {
+	const notice = {
+		id: "save-failed",
+		message: "Changes are not being saved.",
+		lifetime: "untilCleared",
+	} satisfies CanvasNotice;
+
+	it("shows the host's on a page as on a drawing, and keeps them from one to the other", () => {
+		const canvas = mountCanvas();
+		canvas.show(page);
+		const { notices } = canvas.readHandle();
+		act(() => {
+			notices.show(notice);
+		});
+		expect(canvas.readNotices()).toEqual([notice.message]);
+
+		canvas.show(drawing);
+		expect(canvas.readNotices()).toEqual([notice.message]);
+		act(() => {
+			notices.show({ ...notice, message: "Reworded." });
+		});
+
+		canvas.show(page);
+		expect(canvas.readNotices()).toEqual(["Reworded."]);
+		act(() => {
+			notices.clear(notice.id);
+		});
+		expect(canvas.readNotices()).toEqual([]);
+	});
+
+	it("labels their buttons in the language the host picked", () => {
+		const canvas = mountCanvas({ locale: "ja" });
+		canvas.show(page);
+		act(() => {
+			canvas.readHandle().notices.show(notice);
+		});
+		expect(
+			canvas.container
+				.querySelector('[data-testid="canvas-notice-close"]')!
+				.getAttribute("aria-label"),
+		).toBe("たたむ");
+	});
+});
+
+describe("Canvas: a handle kept once the canvas is gone", () => {
+	it.each([
+		["a drawing", drawing],
+		["a page", page],
+	])("says so, which showed %s", (_case, doc) => {
+		const canvas = mountCanvas();
+		canvas.show(doc);
+		const handle = canvas.readHandle();
+		unmountAll();
+		const callsAfterUnmount: (() => unknown)[] = [
+			() => handle.viewport.getViewport(),
+			() => handle.export.toSvgString(),
+			() => handle.history.mark(),
+			() => {
+				handle.notices.clear("save-failed");
+			},
+		];
+		callsAfterUnmount.forEach((call) => {
+			expect(call).toThrow("the canvas is not mounted");
+		});
 	});
 });

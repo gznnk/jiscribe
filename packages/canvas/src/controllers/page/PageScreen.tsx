@@ -12,16 +12,25 @@ import { usePageEditor } from "./hooks/usePageEditor";
 import { useShownPageScroll } from "./hooks/useShownPageScroll";
 import { collectPageFontRequests } from "./hooks/utils/collectPageFontRequests";
 import { createPageScroll } from "./hooks/utils/createPageScroll";
-import { PageColumn, PageFrame, PageScroller } from "./PageScreenStyled";
+import {
+	PageColumn,
+	PageFrame,
+	PageOverlay,
+	PageScroller,
+} from "./PageScreenStyled";
 import { useConstant } from "../../foundation/hooks/useConstant";
 import { resolveCanvasMessages } from "../../foundation/i18n/CanvasMessages";
+import { CanvasMessagesContext } from "../../foundation/i18n/CanvasMessagesContext";
 import { buildThemeCssVars } from "../../foundation/theme/themeCssVars";
 import { darkCanvasTheme } from "../../foundation/theme/themePresets";
 import { resolveDocumentSurface } from "../../rendering/objects/utils/resolveDocumentSurface";
 import type { CanvasProps } from "../CanvasProps";
 import type { FileScreenHandle } from "../FileScreenHandle";
+import { useNoticesHandle } from "../handles/useNoticesHandle";
 import { useCanvasFocusScope } from "../hooks/useCanvasFocusScope";
+import type { useCanvasNotices } from "../hooks/useCanvasNotices";
 import { useDocFonts } from "../hooks/useDocFonts";
+import { NoticeStack } from "../ui/feedback/NoticeStack";
 
 type PageScreenProps = Pick<
 	CanvasProps,
@@ -35,9 +44,13 @@ type PageScreenProps = Pick<
 	| "autoFocus"
 	| "viewOnly"
 	| "initialConfig"
-> & {
-	ref?: Ref<FileScreenHandle>;
-};
+> &
+	Pick<
+		ReturnType<typeof useCanvasNotices>,
+		"noticeEntries" | "dispatchNotices"
+	> & {
+		ref?: Ref<FileScreenHandle>;
+	};
 
 /**
  * One page document as a sheet of text, scrolling in the frame it is given. The text can
@@ -55,6 +68,8 @@ export const PageScreen = ({
 	autoFocus = true,
 	viewOnly = false,
 	initialConfig,
+	noticeEntries,
+	dispatchNotices,
 	ref,
 }: PageScreenProps) => {
 	const page = readPage(doc);
@@ -99,6 +114,7 @@ export const PageScreen = ({
 	// browser's own keys to work on.
 	useCanvasFocusScope(frameRef, readFrame, readScroller, autoFocus);
 
+	const noticesHandle = useNoticesHandle(dispatchNotices);
 	useImperativeHandle(
 		ref,
 		() => ({
@@ -111,10 +127,11 @@ export const PageScreen = ({
 					return editorRef.current.readVersion();
 				},
 				isViewOnly: viewOnly,
+				notices: noticesHandle,
 			}),
 			readRootElement: readFrame,
 		}),
-		[pageScroll, editorRef, viewOnly, readFrame],
+		[pageScroll, editorRef, viewOnly, noticesHandle, readFrame],
 	);
 
 	return (
@@ -138,6 +155,14 @@ export const PageScreen = ({
 					style={isContentHidden ? { opacity: 0 } : undefined}
 				/>
 			</PageScroller>
+			<CanvasMessagesContext.Provider value={mergedMessages}>
+				<PageOverlay>
+					<NoticeStack
+						entries={noticeEntries}
+						dispatchNotices={dispatchNotices}
+					/>
+				</PageOverlay>
+			</CanvasMessagesContext.Provider>
 		</PageFrame>
 	);
 };

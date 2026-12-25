@@ -7,8 +7,6 @@ import {
 } from "../../__tests__/support/createPageDoc";
 import { createPageNode } from "../createPageNode";
 
-const readEmptyPageParagraph = () => createParagraph("shown");
-
 describe("createPageNode", () => {
 	it("stacks the blocks of the page in their order", () => {
 		const { children } = createPageNode(
@@ -17,7 +15,6 @@ describe("createPageNode", () => {
 				createUnknownBlock("x1", "futureChart"),
 				createParagraph("c1", { kind: "code" }),
 			]),
-			readEmptyPageParagraph,
 		);
 		expect(children.map(({ type }) => type.name)).toEqual([
 			"paragraph",
@@ -28,10 +25,9 @@ describe("createPageNode", () => {
 
 	it("keeps the node of a paragraph the next version of the page shares", () => {
 		const kept = createParagraph("p1", { text: "kept" });
-		const page = createPageNode(createPageDoc([kept]), readEmptyPageParagraph);
+		const page = createPageNode(createPageDoc([kept]));
 		const nextPage = createPageNode(
 			createPageDoc([createParagraph("p0"), kept]),
-			readEmptyPageParagraph,
 		);
 		expect(nextPage.child(1)).toBe(page.child(0));
 	});
@@ -41,17 +37,18 @@ describe("createPageNode", () => {
 		const numberedPage = createPageDoc([createParagraph("p1")], {
 			headingNumbers: true,
 		});
-		expect(createPageNode(page, readEmptyPageParagraph).attrs).toEqual({
+		expect(createPageNode(page).attrs).toEqual({
 			headingNumbers: false,
 		});
-		expect(createPageNode(numberedPage, readEmptyPageParagraph).attrs).toEqual({
+		expect(createPageNode(numberedPage).attrs).toEqual({
 			headingNumbers: true,
 		});
 	});
 
-	it("shows the given paragraph where the page has no block", () => {
-		const page = createPageNode(createPageDoc([]), readEmptyPageParagraph);
+	it("shows one empty paragraph without an id where the page has no block", () => {
+		const page = createPageNode(createPageDoc([]));
 		expect(page.childCount).toBe(1);
-		expect(page.child(0).attrs.id).toBe("shown");
+		expect(page.child(0).content.size).toBe(0);
+		expect(page.child(0).attrs.id).toBeNull();
 	});
 });

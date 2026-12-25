@@ -6,10 +6,10 @@ import type { CanvasHandle } from "./CanvasHandle";
  *
  * `CanvasFile` makes one over the handles of its screens: that of the file's own
  * document and that of a canvas object opened over it. The namespaces answer for the
- * screen in sight, but for two: `export`, whose `document` option picks one, the file's
- * own by default, and `history`, which is the file's one stack and only asks the screen
- * in sight whether it may move. `Canvas` makes the one the host is given, over the
- * handle of the screen it has mounted, which is then both.
+ * screen in sight, but for three: `export`, whose `document` option picks one, the file's
+ * own by default; `history`, which is the file's one stack and only asks the screen in
+ * sight whether it may move; and `notices`, which belong to no screen. `Canvas` makes the
+ * one the host is given, over the handle of the screen it has mounted, which is then both.
  *
  * @param readFileHandle - Gives the handle of the file's own document; asked at every
  *   call
@@ -82,5 +82,13 @@ export const createCanvasFileHandle = (
 	},
 	interaction: {
 		getStatus: () => readShownHandle().interaction.getStatus(),
+	},
+	notices: {
+		show: (notice) => {
+			readFileHandle().notices.show(notice);
+		},
+		clear: (id) => {
+			readFileHandle().notices.clear(id);
+		},
 	},
 });

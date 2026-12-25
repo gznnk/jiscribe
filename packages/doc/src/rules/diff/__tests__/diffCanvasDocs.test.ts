@@ -20,8 +20,19 @@ const group = (id: string, children: unknown[], extra: Json = {}): Json => ({
 	...extra,
 });
 
+const paragraph = (id: string, text: string, extra: Json = {}): Json => ({
+	type: "paragraph",
+	id,
+	text,
+	...extra,
+});
+
 const doc = (root: unknown, fields: Json = {}): CanvasDoc =>
 	({ version: 1, ...fields, root }) as unknown as CanvasDoc;
+
+/** A page document holding these blocks. */
+const pageDoc = (blocks: unknown[], extra: Json = {}): CanvasDoc =>
+	doc([{ type: "page", id: "page", ...extra, children: blocks }]);
 
 const EMPTY_DIFF = {
 	added: [],
@@ -312,5 +323,59 @@ describe("diffCanvasDocs", () => {
 
 		expect(diff.changed.map(({ id }) => id)).toEqual(["a"]);
 		expect(diff.moved.map(({ id }) => id)).toEqual(["a"]);
+	});
+});
+
+describe("diffCanvasDocs on a page document", () => {
+	it("tells what became of each paragraph, the page staying out of it", () => {
+		const deleted = paragraph("p2", "gone");
+		const written = paragraph("p5", "new");
+		const diff = diffCanvasDocs(
+			pageDoc([
+				paragraph("p1", "first"),
+				deleted,
+				paragraph("p3", "third"),
+				paragraph("p4", "fourth"),
+			]),
+			pageDoc([
+				paragraph("p4", "fourth", { kind: "bullet" }),
+				paragraph("p1", "first, rewritten"),
+				written,
+				paragraph("p3", "third"),
+			]),
+		);
+
+		expect(diff.changed.map(({ id, keys }) => [id, keys])).toEqual([
+			["p4", ["kind"]],
+			["p1", ["text"]],
+		]);
+		expect(diff.added).toEqual([
+			{ id: "p5", object: written, parentId: "page", index: 2 },
+		]);
+		expect(diff.removed).toEqual([
+			{ id: "p2", object: deleted, parentId: "page", index: 1 },
+		]);
+		expect(diff.reordered).toEqual([
+			{
+				containerId: "page",
+				beforeIds: ["p1", "p2", "p3", "p4"],
+				afterIds: ["p4", "p1", "p5", "p3"],
+			},
+		]);
+		expect(diff.moved).toEqual([]);
+		expect(diff.fields).toEqual([]);
+	});
+
+	it("lists the page itself for a field of its own alone", () => {
+		const blocks = [paragraph("p1", "first")];
+
+		const diff = diffCanvasDocs(
+			pageDoc(blocks),
+			pageDoc(blocks, { headingNumbers: true }),
+		);
+
+		expect(diff.changed.map(({ id, keys }) => [id, keys])).toEqual([
+			["page", ["headingNumbers"]],
+		]);
 	});
 });

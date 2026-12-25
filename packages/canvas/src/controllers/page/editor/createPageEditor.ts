@@ -1,11 +1,10 @@
-import type { PageDoc, ParagraphDoc } from "@jiscribe/doc";
-import { ParagraphFeatures } from "@jiscribe/doc";
+import type { PageDoc } from "@jiscribe/doc";
 import { EditorState } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 
 import { applyPageDoc } from "./applyPageDoc";
 import { createPageNode } from "./createPageNode";
-import { paragraphMarkerPlugin } from "./plugins/paragraphMarkerPlugin";
+import { createParagraphMarkerPlugin } from "./plugins/createParagraphMarkerPlugin";
 
 /** A page of text on screen, spoken to in terms of the document. */
 export type PageEditor = {
@@ -42,21 +41,11 @@ export const createPageEditor = (
 	container: HTMLElement,
 	page: PageDoc,
 ): PageEditor => {
-	// One for as long as the screen is there: made anew for each version of an empty page,
-	// it would read as a change of the page. Not made before a page is empty, as over plain
-	// http the browser has no `randomUUID`, and a page with text can be read there too.
-	let emptyPageParagraph: ParagraphDoc | null = null;
-	const readEmptyPageParagraph = (): ParagraphDoc => {
-		emptyPageParagraph ??= {
-			id: crypto.randomUUID(),
-			type: ParagraphFeatures.type,
-		} as ParagraphDoc;
-		return emptyPageParagraph;
-	};
+	const markerPlugin = createParagraphMarkerPlugin();
 	const createState = (shownPage: PageDoc): EditorState =>
 		EditorState.create({
-			doc: createPageNode(shownPage, readEmptyPageParagraph),
-			plugins: [paragraphMarkerPlugin],
+			doc: createPageNode(shownPage),
+			plugins: [markerPlugin],
 		});
 
 	const view = new EditorView(container, {
@@ -73,12 +62,7 @@ export const createPageEditor = (
 			view.updateState(createState(nextPage));
 		},
 		update: (nextPage) => {
-			view.updateState(
-				applyPageDoc(
-					view.state,
-					createPageNode(nextPage, readEmptyPageParagraph),
-				),
-			);
+			view.updateState(applyPageDoc(view.state, createPageNode(nextPage)));
 		},
 		readVersion: () => view.state.doc,
 		destroy: () => {

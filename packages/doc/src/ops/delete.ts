@@ -1,3 +1,4 @@
+import { DocOperationError } from "./errors";
 import {
 	collectObjectIds,
 	requireObjects,
@@ -10,6 +11,7 @@ import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { EndpointRef } from "../model/objects/types/EndpointRef";
 import type { DocDefinitions } from "../plugin/DocDefinitions";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { readPage } from "../rules/page/readPage";
 import { readChildren } from "../rules/tree/readChildren";
 
 export type DeleteObjectsResult = {
@@ -52,9 +54,9 @@ const removeByIds = (
  *
  * The deletion cascades so the document stays consistent: a group takes its children with
  * it, connectors left with a missing endpoint are removed too, a group emptied by the
- * cascade goes as well, and a group left with one member is dissolved. Nothing is written
- * until every id has been resolved, so a call naming one bad id leaves the document
- * untouched.
+ * cascade goes as well, and a group left with one member is dissolved. A page left with no
+ * paragraph stays, as the empty document it is. Nothing is written until every id has been
+ * resolved, so a call naming one bad id leaves the document untouched.
  *
  * @param doc - Mutated in place
  * @param ids - Ids to delete; each must exist in the root tree. Naming both a group and one
@@ -63,7 +65,8 @@ const removeByIds = (
  *   removal descend into
  * @returns The ids that left the doc, with the cascaded ones listed separately so a caller
  *   can report what it removed on the caller's behalf, and the groups dissolved
- * @throws {@link DocOperationError} naming every id that was not found
+ * @throws {@link DocOperationError} naming every id that was not found, or when one is the
+ *   page of a page document
  */
 export const deleteObjects = (
 	doc: CanvasDoc,
@@ -71,6 +74,12 @@ export const deleteObjects = (
 	definitions: DocDefinitions,
 ): DeleteObjectsResult => {
 	const locations = requireObjects(doc, ids, definitions);
+	const page = readPage(doc);
+	if (page !== null && ids.includes(page.id)) {
+		throw new DocOperationError(
+			"the page cannot be deleted: it is the document itself; delete its paragraphs instead",
+		);
+	}
 	const namedIds = new Set(
 		locations.flatMap(({ object }) => collectObjectIds(object)),
 	);

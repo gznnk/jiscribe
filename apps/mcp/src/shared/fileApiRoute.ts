@@ -90,10 +90,10 @@ export const NOT_ON_DISPLAY_STATUS = 409;
 /**
  * The status a write gets when the file on display is a .jis.png / .jis.svg and
  * the write could not be made into one: the image could not be drawn, or the
- * image on disk carries no document to hold the revision against. Not a 5xx, so
- * the viewer does not send the same write again on its own and shows the reason
- * in its error bar (isTransientWriteStatus in ../viewer/files); its next edit
- * is sent as a new write
+ * image on disk carries no document to hold the revision against, or has come to
+ * carry a page document. Not a 5xx, so the viewer does not send the same write
+ * again on its own and shows the reason (isTransientWriteStatus in
+ * ../viewer/files); its next edit is sent as a new write
  */
 export const IMAGE_NOT_WRITTEN_STATUS = 424;
 

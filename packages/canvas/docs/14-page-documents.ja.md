@@ -31,10 +31,13 @@
   移す。確かめるのは切り替えのレンダー中。React が前の画面をページから外した後では、
   `document.activeElement` はもう `body` になっている
 - **`onSelectionChange([])`**: 何かが選択されていたら 1 回だけ知らせる（`useSelectionReport`）
+- **通知**: 出たまま残る。持つのは `Canvas`（`useCanvasNotices`）で、描くのは見えている画面
 
 **`initialConfig.objectTypes` に `page` を含めないホスト**には、文章の文書でもキャンバスを表示する。
 中身は空で、page は不透明オブジェクトとして保持し、丸ごと書き戻す。このキャンバスは、ホストが何を
 渡しても閲覧専用になる。そこで描いた図形は page の隣に保存され、パーサーがそのファイルを拒むため。
+保存も一切しない。閲覧専用になると、前の図面で開いていた文字の編集が確定するが、その保存を届ける頃には
+キャンバスの文書がもう page になっている。
 
 ## フォルダ
 
@@ -75,7 +78,8 @@ ESLint が 2 つの境界を守る（`eslint.config.js` の `pageScreenFences`�
 - **見た目は `@jiscribe/doc` から取る。**大きさ・太さ・字下げは `PARAGRAPH_LOOKS`、間隔は
   `calcParagraphSpaceBefore`、run のスタイルはキャンバスと同じ `resolveTextRunCss`。CSS に値を書き直さない
 - **記号と番号は文章に含まれない。**`calcParagraphMarkers` が並びから計算し、プラグインがブロックの要素へ
-  書き、`::before` が描く。選択もコピーもされない
+  書き、`::before` が描く。選択もコピーもされない。プラグインは変更のたびに属性を直接書く
+  （`createParagraphMarkerPlugin`）。decoration は、付けたブロックの数の 2 乗で遅くなるので使わない
 - **要素は本物の見出しと段落。**題名は `h1`、見出しは `h2` から `h4`、コードは `pre`、ほかは `p`。
   スクロールする要素は名前の付いた region でフォーカスを受け、ブラウザ自身のキー操作でスクロールする
 - **文章の中のどの要素にも `position`・`opacity`・`transform` を付けない。**SVG の `foreignObject` の中では、
@@ -87,3 +91,6 @@ ESLint が 2 つの境界を守る（`eslint.config.js` の `pageScreenFences`�
 - **ハンドルは、ページにあるものだけに答える。**カメラはスクロール位置（zoom は 1、座標はページの左上から
   の px）。選択・計測・画像・undo は無く、`isBusy` は常に false（詳しくは
   `controllers/handles/CanvasHandle.ts` の `CanvasHandle`）
+- **ホストの通知は、キャンバスと同じように上に描く。**置き場所はスクロールする要素の外（`PageOverlay`）。
+  ツールバーと、そこに入れるホストの `slot` は描かないので、ホストがそこに置いていたものは `<Canvas>` の
+  隣に出す必要がある

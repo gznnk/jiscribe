@@ -24,6 +24,21 @@ export const EMBEDDED_DOC_TEXT = JSON.stringify({
 	],
 });
 
+/** A valid page document: one page holding a heading and a paragraph. */
+export const PAGE_DOC_TEXT = JSON.stringify({
+	version: 1,
+	root: [
+		{
+			id: "body",
+			type: "page",
+			children: [
+				{ id: "p1", type: "paragraph", kind: "heading1", text: "はじめに" },
+				{ id: "p2", type: "paragraph", text: "本文" },
+			],
+		},
+	],
+});
+
 /**
  * Writes a PNG with `docText` embedded the way the canvas embeds a document.
  *

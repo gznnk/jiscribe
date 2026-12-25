@@ -1,4 +1,4 @@
-import { createDocOps, type CanvasDoc } from "@jiscribe/doc";
+import { createDocOps, type CanvasDoc, type ObjectDoc } from "@jiscribe/doc";
 
 /**
  * A drawn document holding `rect-1` on the outer canvas and two canvas objects
@@ -28,3 +28,18 @@ export const createNestedDrawnDoc = (): CanvasDoc => {
 
 /** A drawn document holding nothing, for the tests that name no nested object */
 export const EMPTY_DOC: CanvasDoc = { version: 1, root: [] };
+
+/** A page document on screen: the page `body` with the paragraphs `intro` and `closing` */
+export const PAGE_DOC: CanvasDoc = {
+	version: 1,
+	root: [
+		{
+			id: "body",
+			type: "page",
+			children: [
+				{ id: "intro", type: "paragraph", text: "First words" },
+				{ id: "closing", type: "paragraph", text: "Last words" },
+			],
+		} as ObjectDoc,
+	],
+};

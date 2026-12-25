@@ -24,12 +24,14 @@ const createScroller = (): HTMLElement => {
 const createHandle = ({ isViewOnly = false } = {}) => {
 	const scroller = createScroller();
 	let version = {};
+	const notices = { show: () => {}, clear: () => {} };
 	return {
 		scroller,
 		handle: createPageHandle({
 			pageScroll: createPageScroll(() => scroller, 0),
 			readVersion: () => version,
 			isViewOnly,
+			notices,
 		}),
 		changePage: () => {
 			version = {};

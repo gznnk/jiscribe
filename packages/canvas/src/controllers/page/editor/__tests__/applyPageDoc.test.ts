@@ -9,13 +9,11 @@ import {
 import { applyPageDoc } from "../applyPageDoc";
 import { createPageNode } from "../createPageNode";
 
-const readEmptyPageParagraph = () => createParagraph("shown");
-
 const createState = (page: PageDoc) =>
-	EditorState.create({ doc: createPageNode(page, readEmptyPageParagraph) });
+	EditorState.create({ doc: createPageNode(page) });
 
 const takeIn = (state: EditorState, page: PageDoc) =>
-	applyPageDoc(state, createPageNode(page, readEmptyPageParagraph));
+	applyPageDoc(state, createPageNode(page));
 
 /** Paragraphs whose ids and texts are the words given. */
 const paragraphs = (...words: string[]): ObjectDoc[] =>
@@ -68,9 +66,7 @@ describe("applyPageDoc", () => {
 		const page = createPageDoc(paragraphs(...nextWords));
 		const nextState = takeIn(state, page);
 		expect(wordsOf(nextState)).toEqual(nextWords);
-		expect(nextState.doc.eq(createPageNode(page, readEmptyPageParagraph))).toBe(
-			true,
-		);
+		expect(nextState.doc.eq(createPageNode(page))).toBe(true);
 	});
 
 	it.each([

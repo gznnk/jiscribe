@@ -5,9 +5,11 @@ import { act, createRef } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { CanvasPlugin } from "../../plugin/CanvasPlugin";
 import { Canvas } from "../Canvas";
 import type { CanvasProps } from "../CanvasProps";
 import type { CanvasHandle } from "../handles/CanvasHandle";
+import { outlinedPlugin } from "./support/outlinedPlugin";
 import {
 	DEFAULT_TOOLBAR_HISTORY_SECTION,
 	type ToolbarSection,
@@ -75,6 +77,19 @@ const docHolding = (...children: unknown[]): CanvasDoc =>
 	}) as unknown as CanvasDoc;
 
 const fileDoc = docHolding(rect("inner", 0));
+
+/** Its `outlined` objects throw when drawn. */
+const undrawablePlugin: CanvasPlugin = {
+	...outlinedPlugin,
+	objects: {
+		outlined: {
+			...outlinedPlugin.objects!.outlined!,
+			component: () => {
+				throw new Error("cannot be drawn");
+			},
+		},
+	},
+};
 
 const mountCanvas = (props: Partial<CanvasProps> = {}) => {
 	const container = document.createElement("div");
@@ -397,6 +412,60 @@ describe("Canvas with a canvas object opened", () => {
 		const restricted = mountCanvas({ initialConfig: { commands: ["undo"] } });
 		selectFrame(restricted);
 		expect(objectMenu(restricted)).toBeNull();
+	});
+
+	it("draws a host's notice once, on the screen in sight, and keeps it over opening and going back", () => {
+		const canvas = mountCanvas();
+		const notices = () =>
+			Array.from(
+				canvas.container.querySelectorAll('[data-notice-source="host"]'),
+			);
+		act(() => {
+			canvas.handle().notices.show({
+				id: "before",
+				message: "before",
+				lifetime: "untilDismissed",
+			});
+		});
+
+		canvas.open();
+		act(() => {
+			canvas.handle().notices.show({
+				id: "opened",
+				message: "opened",
+				lifetime: "untilDismissed",
+			});
+		});
+		expect(notices()).toHaveLength(2);
+		for (const notice of notices()) {
+			expect(canvas.screen("opened")!.contains(notice)).toBe(true);
+		}
+
+		canvas.press("Escape");
+		expect(notices()).toHaveLength(2);
+		for (const notice of notices()) {
+			expect(canvas.screen("file")!.contains(notice)).toBe(true);
+		}
+	});
+
+	it("tells of the objects that cannot be drawn on the screen in sight", () => {
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const undrawable = { id: "undrawable", type: "outlined" };
+		const doc = docHolding(rect("inner", 0));
+		const canvas = mountCanvas({
+			doc: { ...doc, root: [...doc.root, undrawable] } as CanvasDoc,
+			initialConfig: { plugins: [undrawablePlugin] },
+		});
+		const notice = () =>
+			canvas.container.querySelector('[data-notice-id="undrawnObjects"]');
+		expect(notice()).not.toBeNull();
+
+		canvas.open();
+		expect(notice()).toBeNull();
+
+		canvas.press("Escape");
+		expect(notice()).not.toBeNull();
 	});
 
 	it("gives way to the host's preview, which is of the file", () => {

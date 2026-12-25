@@ -77,7 +77,8 @@ const stepBackward = (
  * so "front" means the end of the array. Reordering happens inside each parent — root
  * children among root children, a group's children among their siblings — so ids spread over
  * several parents are each moved within their own, and an object never leaves the group it is
- * in. A group moves as the single object it is, taking its children with it.
+ * in. A group moves as the single object it is, taking its children with it. The array of a
+ * page's blocks runs from top to bottom, so there "front" is the end of the page.
  *
  * Objects moved together keep their order relative to one another, matching the arrange
  * commands (see BringToFrontCommand): sending two objects to the front does not put the

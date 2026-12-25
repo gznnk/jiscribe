@@ -27,7 +27,7 @@ export type UseSyncExternalDocParams = {
 	 * doc an external edit to the same document.
 	 */
 	docLoadId: string | undefined;
-	/** Canvas's current state (compared with, and reused from, on each incoming doc) */
+	/** CanvasFile's current state (compared with, and reused from, on each incoming doc) */
 	canvasState: CanvasControllerState;
 	/** Canvas reducer dispatch */
 	dispatch: Dispatch<CanvasAction>;

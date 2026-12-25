@@ -436,6 +436,29 @@ describe("measure", () => {
 		expect(stdout).toContain("lines 1\n");
 	});
 
+	it.each(["paragraph", "page"])(
+		"has nothing to measure for the %s of a page document, says so and exits 1",
+		(shape) => {
+			// Without --height: the answer comes before a height is asked for
+			const { code, stderr, stdout } = capture(() =>
+				runMeasureCommand([
+					"--width",
+					"600",
+					"--font-size",
+					"14",
+					"--shape",
+					shape,
+					"本文",
+				]),
+			);
+			expect(code).toBe(1);
+			expect(stderr).toBe(
+				`error: a ${shape} has no box to measure against: there is nothing to measure in a page document, whose text wraps to the page and makes it longer\n`,
+			);
+			expect(stdout).toBe("");
+		},
+	);
+
 	it("reports a type outside the shipped set as unknown, and exits 1", () => {
 		const { code, stderr, stdout } = capture(() =>
 			runMeasureCommand([

@@ -2,6 +2,7 @@ import type { Point } from "@jiscribe/geometry";
 
 import type { Viewport } from "../../rendering/Viewport";
 import type { CanvasHandle } from "../handles/CanvasHandle";
+import type { CanvasNoticesHandle } from "../handles/useNoticesHandle";
 import type { PageScroll } from "./hooks/utils/createPageScroll";
 import { calcVisibleWorldRect } from "../utils/camera/calcVisibleWorldRect";
 
@@ -11,6 +12,8 @@ type CreatePageHandleParams = {
 	readVersion: () => object;
 	/** The host's `viewOnly`. */
 	isViewOnly: boolean;
+	/** The notices of the file, which are the same on a page as on a canvas (useNoticesHandle). */
+	notices: CanvasNoticesHandle;
 };
 
 /**
@@ -23,6 +26,7 @@ export const createPageHandle = ({
 	pageScroll,
 	readVersion,
 	isViewOnly,
+	notices,
 }: CreatePageHandleParams): CanvasHandle => {
 	const readViewport = (): Viewport => {
 		const element = pageScroll.readElement();
@@ -109,5 +113,6 @@ export const createPageHandle = ({
 				isBusy: false,
 			}),
 		},
+		notices,
 	};
 };

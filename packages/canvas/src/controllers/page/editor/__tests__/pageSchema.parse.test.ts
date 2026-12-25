@@ -58,7 +58,6 @@ describe("pageSchema: reading an element back", () => {
 					],
 				}),
 			]),
-			() => createParagraph("unused"),
 		);
 		const container = document.createElement("div");
 		container.append(

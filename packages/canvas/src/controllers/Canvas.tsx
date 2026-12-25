@@ -6,6 +6,7 @@ import type { CanvasProps } from "./CanvasProps";
 import type { CanvasSidebarsState } from "./CanvasTypes";
 import type { FileScreenHandle } from "./FileScreenHandle";
 import { createCanvasFileHandle } from "./handles/createCanvasFileHandle";
+import { useCanvasNotices } from "./hooks/useCanvasNotices";
 import { useFileScreen } from "./hooks/useFileScreen";
 import { useSelectionReport } from "./hooks/useSelectionReport";
 import { useShownScreenCommit } from "./hooks/useShownScreenCommit";
@@ -17,7 +18,9 @@ const readFileScreenHandle = (
 	screenRef: RefObject<FileScreenHandle | null>,
 ): FileScreenHandle => {
 	if (screenRef.current === null) {
-		throw new Error("the canvas did not attach the handle of its screen");
+		throw new Error(
+			"the canvas is not mounted, and its handle answers only while it is",
+		);
 	}
 	return screenRef.current;
 };
@@ -51,6 +54,9 @@ const CanvasComponent = ({ ref, ...hostProps }: CanvasProps) => {
 		onSidebarsChange?.(sidebars);
 	};
 
+	// The file's, whatever it is shown as: a change of its kind leaves them up.
+	const notices = useCanvasNotices();
+
 	// One handle for as long as the canvas is mounted: a host may read the ref once and
 	// hold on to it, whatever screen is in sight by the time it calls.
 	const canvasHandle = useConstant(() => {
@@ -73,22 +79,27 @@ const CanvasComponent = ({ ref, ...hostProps }: CanvasProps) => {
 				viewOnly={viewOnly}
 				autoFocus={screen.autoFocus}
 				initialConfig={screen.initialConfig}
+				noticeEntries={notices.noticeEntries}
+				dispatchNotices={notices.dispatchNotices}
 			/>
 		);
 	}
+	// Only where the host leaves `page` out of its object types. A shape drawn on that
+	// canvas would be saved beside the page, a file the parser refuses. And no save may
+	// come of the page arriving: a text edit open in the drawing before it is committed
+	// then, by which time the document to save is the page.
+	const isPageOnCanvas = isPageDocument(doc);
 	return (
 		<CanvasFile
 			{...hostProps}
 			ref={screenRef}
-			onCommit={commitFromShownScreen}
+			onCommit={isPageOnCanvas ? undefined : commitFromShownScreen}
 			onSelectionChange={reportSelection}
 			onSidebarsChange={reportSidebars}
 			autoFocus={screen.autoFocus}
 			initialConfig={screen.initialConfig}
-			// A page document is here only when the host leaves `page` out of its object
-			// types. A shape drawn on that canvas would be saved beside the page, a file the
-			// parser refuses.
-			viewOnly={viewOnly || isPageDocument(doc)}
+			viewOnly={viewOnly || isPageOnCanvas}
+			{...notices}
 		/>
 	);
 };

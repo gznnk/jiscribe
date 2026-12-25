@@ -36,11 +36,15 @@ rewritten outside. The new screen starts as a file just opened, with these excep
   old screen off the page, `document.activeElement` is `body` already.
 - **`onSelectionChange([])`** is told once when something was selected
   (`useSelectionReport`).
+- **The notices** stay up: `Canvas` holds them (`useCanvasNotices`), and the screen in
+  sight draws them.
 
 **A host whose `initialConfig.objectTypes` leaves out `page`** gets the canvas for a page
 document too, an empty one: the page is held there as an opaque object and written back
 whole. That canvas is view-only whatever the host passes, since a shape drawn on it would
-be saved beside the page, and the parser refuses such a file.
+be saved beside the page, and the parser refuses such a file. Nor does it save anything:
+going view-only commits a text edit open in the drawing before, and by the time that save
+is delivered the document on the canvas is the page.
 
 ## The folder
 
@@ -85,7 +89,9 @@ children shows one empty paragraph.
   (`resolveTextRunCss`). The CSS restates none of them.
 - **Marks and numbers are no text.** `calcParagraphMarkers` works them out from the order,
   a plugin writes them to the block's element, and `::before` draws them, so they are
-  neither selected nor copied.
+  neither selected nor copied. The plugin writes the attribute itself after each change
+  (`createParagraphMarkerPlugin`), no decorations, whose cost grows with the square of
+  the blocks that have one.
 - **The elements are real ones**: `h1` for a title, `h2` to `h4` for the headings, `pre`
   for code, `p` for the rest. The element that scrolls is a named region that takes the
   focus, and the browser's own keys scroll it.
@@ -102,3 +108,6 @@ children shows one empty paragraph.
   in px from the page's top left corner; there is no selection, measurement, image or undo,
   and `isBusy` is always false (`CanvasHandle` in `controllers/handles/CanvasHandle.ts`
   has the details).
+- **The host's notices are drawn over it** as over a canvas, outside the element that
+  scrolls (`PageOverlay`). The toolbar and its host `slot`s are not drawn: what a host
+  keeps there it has to show beside `<Canvas>`.

@@ -349,6 +349,25 @@ describe("createCanvasToolDescriptors", () => {
 		expect(description).toContain("see that object's document alone");
 	});
 
+	it("takes the hold on edits back for a page document", () => {
+		const { description } = findDescriptor(
+			createCanvasToolDescriptors(capabilities),
+			"get_interaction_status",
+		);
+		expect(description).toContain("hold off on every edit until it ends");
+		expect(description).toContain("A page document asks for no such wait");
+	});
+
+	it("says which end of a page reorder_objects calls the back", () => {
+		const { description } = findDescriptor(
+			createCanvasToolDescriptors(capabilities),
+			"reorder_objects",
+		);
+		expect(description).toContain(
+			'In a page document "back" is the top of the page and "front" its end.',
+		);
+	});
+
 	it.each(["fit_view", "capture_canvas"])(
 		"takes a target, ids or a world rect on %s",
 		(toolName) => {

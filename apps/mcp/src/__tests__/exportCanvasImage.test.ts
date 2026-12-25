@@ -305,6 +305,39 @@ describe("exportCanvasImage", () => {
 		});
 	});
 
+	it.each(["png", "svg"] as const)(
+		"refuses a page document as %s, whether or not a canvas is mounted",
+		async (format) => {
+			const { exportHandle, pngOptions, svgOptions } =
+				createRecordingExportHandle();
+			const pageDoc: CanvasDoc = {
+				version: 1,
+				root: [
+					{
+						id: "body",
+						type: "page",
+						children: [{ id: "p1", type: "paragraph", text: "はじめに" }],
+					} as ObjectDoc,
+				],
+			};
+
+			for (const mountedHandle of [exportHandle, null]) {
+				const outcome = await exportCanvasImage(
+					{ kind: "exportImage", format, scale: 2 },
+					mountedHandle,
+					createHandleControl([]),
+					pageDoc,
+				);
+
+				expect(outcome).toEqual({
+					ok: false,
+					text: "a page document cannot be drawn as a picture yet",
+				});
+			}
+			expect([...pngOptions, ...svgOptions]).toEqual([]);
+		},
+	);
+
 	it("answers with no canvas when none is mounted", async () => {
 		const outcome = await exportCanvasImage(
 			{ kind: "exportImage", format: "png", scale: 2 },

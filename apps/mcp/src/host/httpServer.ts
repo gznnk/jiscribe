@@ -309,7 +309,7 @@ const handleWriteFile = async (
 	}
 	if (outcome.kind === "file-unsettled") {
 		// A 5xx, so the viewer sends the same write again on its backoff and says so
-		// in the error bar (isTransientWriteStatus)
+		// on screen (isTransientWriteStatus)
 		sendJson(response, 503, {
 			error: "the file kept changing while this write waited to land",
 		});
@@ -325,6 +325,13 @@ const handleWriteFile = async (
 		sendJson(response, IMAGE_NOT_WRITTEN_STATUS, {
 			error:
 				"the image on disk carries no jiscribe document to check this write against, so nothing was written",
+		});
+		return;
+	}
+	if (outcome.kind === "image-with-page") {
+		sendJson(response, IMAGE_NOT_WRITTEN_STATUS, {
+			error:
+				"the image on disk now carries a page document, which cannot be shown here, so nothing was written",
 		});
 		return;
 	}

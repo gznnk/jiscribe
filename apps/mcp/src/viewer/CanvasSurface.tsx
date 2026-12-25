@@ -9,6 +9,7 @@ import type {
 	StencilCategory,
 	ToolbarSection,
 } from "@jiscribe/canvas";
+import { isPageDocument } from "@jiscribe/doc";
 import {
 	standardStencilBarPresetIds,
 	standardStencilLibrarySections,
@@ -37,7 +38,7 @@ const stencilBar: StencilBarOptions = {
 const stencilLibrarySections: StencilCategory[] =
 	standardStencilLibrarySections;
 
-/** The bar standing in for the toolbar's host slots while view-only */
+/** The bar standing in for the toolbar's host slots while no toolbar is drawn */
 const viewOnlyBarStyle: CSSProperties = {
 	background: viewerTheme.tokens.surface,
 	color: viewerTheme.tokens.foreground,
@@ -57,8 +58,8 @@ export type CanvasSurfaceProps = {
 	/** The doc to draw. Every replacement redraws it */
 	doc: CanvasDoc;
 	/**
-	 * Workspace-relative path of the open file, shown in the toolbar (in the
-	 * view-only bar while view-only)
+	 * Workspace-relative path of the open file, shown in the toolbar, or in the bar
+	 * above while there is none
 	 */
 	relPath: string | null;
 	/**
@@ -105,8 +106,8 @@ export type CanvasSurfaceProps = {
  * A surface that draws one canvas filling its parent, with the open file's name
  * and, for a host whose owner offers actions, a small host menu in the toolbar's
  * host slots (the viewer has no chrome of its own around the canvas). While
- * view-only the canvas draws no toolbar, and the two sit in a bar of their own
- * above it instead, never in both places.
+ * view-only, and for a page document, no toolbar is drawn, and the two sit in a bar
+ * of their own above it instead, never in both places.
  *
  * It holds no file reading or writing (the doc comes down over the WebSocket, and
  * App does the saving), and no host action either (App asks the host).
@@ -125,6 +126,7 @@ export function CanvasSurface({
 	onRegisterCanvas,
 }: CanvasSurfaceProps) {
 	const canvasRef = useRef<CanvasHandle>(null);
+	const isToolbarDrawn = !isViewOnly && !isPageDocument(doc);
 
 	useEffect(() => {
 		onRegisterCanvas(canvasRef.current);
@@ -160,12 +162,12 @@ export function CanvasSurface({
 
 	// The host menu and the file name ride in a section of their own, ahead of the
 	// shape set's bar, whose history section opens with the divider separating
-	// them from it; left out while view-only, where they are in the bar above.
+	// them from it; left out while no toolbar is drawn, when they are in the bar above.
 	// Memoized so the toolbar keeps its memo: `node` is a fresh element on every
 	// render.
 	const toolbarSections = useMemo<ToolbarSection[]>(
 		() =>
-			isViewOnly
+			!isToolbarDrawn
 				? standardToolbarSections
 				: [
 						{
@@ -185,20 +187,22 @@ export function CanvasSurface({
 						},
 						...standardToolbarSections,
 					],
-		[isViewOnly, hostMenu, fileLabel],
+		[isToolbarDrawn, hostMenu, fileLabel],
 	);
 
 	// The view-only bar goes beside the canvas host rather than in it, since the
 	// Canvas root takes the host's whole height
 	return (
 		<>
-			{isViewOnly && (
+			{!isToolbarDrawn && (
 				<div className="viewer-view-only-bar" style={viewOnlyBarStyle}>
 					{hostMenu}
 					{fileLabel}
-					<span className="viewer-view-only-badge" style={viewOnlyBadgeStyle}>
-						{VIEW_ONLY_BADGE_TEXT}
-					</span>
+					{isViewOnly && (
+						<span className="viewer-view-only-badge" style={viewOnlyBadgeStyle}>
+							{VIEW_ONLY_BADGE_TEXT}
+						</span>
+					)}
 				</div>
 			)}
 			<div className="viewer-canvas-host">

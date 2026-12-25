@@ -49,7 +49,13 @@ const mountPage = (props: Partial<PageScreenProps> = {}) => {
 	const root = createRoot(container);
 	roots.push(root);
 	const ref = createRef<FileScreenHandle>();
-	let shownProps: PageScreenProps = { doc: pageSaying("one"), ref, ...props };
+	let shownProps: PageScreenProps = {
+		doc: pageSaying("one"),
+		ref,
+		noticeEntries: [],
+		dispatchNotices: () => {},
+		...props,
+	};
 	const render = (nextProps: Partial<PageScreenProps> = {}) => {
 		shownProps = { ...shownProps, ...nextProps };
 		act(() => {

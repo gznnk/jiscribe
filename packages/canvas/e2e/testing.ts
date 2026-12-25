@@ -24,8 +24,15 @@ export type {
 	AnchorId,
 	ColorSectionId,
 	EdgeAnchorId,
+	NoticeFilter,
 	ToolTitle,
 } from "./support/selectors";
+
+/** How long a notice of each severity stays up, for a spec that waits one out. */
+export { TIMED_NOTICE_DURATIONS_MS } from "../src/controllers/notices/timedNoticeDurations";
+
+/** Within how many ms a second click on the same spot pairs up, for a spec that has to click it apart. */
+export { DOUBLE_CLICK_THRESHOLD } from "../src/controllers/gestures/recognizer/GestureRecognizerConstants";
 
 export {
 	dispatchTouch,

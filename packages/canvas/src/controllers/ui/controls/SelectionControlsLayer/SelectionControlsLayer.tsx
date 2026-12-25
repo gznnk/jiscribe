@@ -1,5 +1,6 @@
 import { memo } from "react";
 
+import { SelectionControlBoundary } from "./SelectionControlBoundary";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
@@ -39,6 +40,9 @@ type SelectionControlsLayerProps = {
  * the connection anchors are: the controls would only trail the shape, and none
  * of them is what is being dragged. A control's own drag is a
  * `"selectionControl"` one, so it keeps its handles through it.
+ *
+ * Each control sits in a boundary of its own (SelectionControlBoundary), so one
+ * that throws leaves the others, and the canvas, drawn.
  */
 const SelectionControlsLayerComponent: React.FC<
 	SelectionControlsLayerProps
@@ -77,13 +81,18 @@ const SelectionControlsLayerComponent: React.FC<
 	return (
 		<>
 			{controls.map((control) => (
-				<control.Component
+				<SelectionControlBoundary
 					key={control.action}
-					object={selectedObject}
-					zoom={zoom}
 					action={control.action}
-					selectedPart={selection.part}
-				/>
+					object={selectedObject}
+				>
+					<control.Component
+						object={selectedObject}
+						zoom={zoom}
+						action={control.action}
+						selectedPart={selection.part}
+					/>
+				</SelectionControlBoundary>
 			))}
 		</>
 	);

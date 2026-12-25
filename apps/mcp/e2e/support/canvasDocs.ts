@@ -45,3 +45,20 @@ export const twoRectDoc = (): CanvasFileContent => ({
 		{ type: "rect", ...SECOND_RECT, text: "there" },
 	],
 });
+
+/** The text {@link pageDoc} holds. */
+export const PAGE_TEXT = "Meeting notes";
+
+/** A document of text: one page with one heading, reading {@link PAGE_TEXT}. */
+export const pageDoc = (): CanvasFileContent => ({
+	version: 1,
+	root: [
+		{
+			type: "page",
+			id: "page",
+			children: [
+				{ type: "paragraph", id: "p1", kind: "heading1", text: PAGE_TEXT },
+			],
+		},
+	],
+});

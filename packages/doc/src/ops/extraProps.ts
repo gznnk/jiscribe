@@ -3,6 +3,11 @@ import { applyExtraProps, declaresExtraKey } from "./utils/extraFields";
 import { requireObject } from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
+import type { ParagraphDoc } from "../model/objects/primitives/ParagraphDoc";
+import {
+	isListParagraphKind,
+	ParagraphFeatures,
+} from "../model/objects/primitives/ParagraphDoc";
 import { isSemanticError } from "../model/types/SemanticDiagnostic";
 import type { DocDefinitions } from "../plugin/DocDefinitions";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
@@ -47,6 +52,27 @@ const collectStaleLayoutKeys = (
 };
 
 /**
+ * A paragraph's `listLevel` once the write names a kind that is no list item: nothing
+ * reads it there, and left behind it would come back the next time the paragraph is made
+ * one.
+ *
+ * @param candidate - The object as the write would leave it
+ * @param written - The names the write sets
+ */
+const collectStaleListLevelKeys = (
+	candidate: ObjectRecord,
+	written: readonly string[],
+): string[] => {
+	const namesNonListKind =
+		candidate.type === ParagraphFeatures.type &&
+		written.includes("kind") &&
+		!isListParagraphKind((candidate as ParagraphDoc).kind ?? "body");
+	return namesNonListKind && candidate.listLevel !== undefined
+		? ["listLevel"]
+		: [];
+};
+
+/**
  * Set the properties belonging to the type itself on one object — the lucide icon's
  * `icon`, the callout's `tail`, the container's `headerHeight` — mutating `doc` in place.
  *
@@ -64,7 +90,8 @@ const collectStaleLayoutKeys = (
  *   and there is no way to unset a property back to its default
  * @param definitions - Type table the accepted names and the validator are read from
  * @returns The property names written, in the order `props` lists them, minus any the
- *   write itself made meaningless ({@link collectStaleLayoutKeys})
+ *   write itself made meaningless ({@link collectStaleLayoutKeys},
+ *   {@link collectStaleListLevelKeys})
  * @throws {@link DocOperationError} when the id is missing, when a name is not one the
  *   type declares, or when the result fails the type's own `validateDoc`
  */
@@ -91,7 +118,10 @@ export const setExtraProps = (
 		id,
 	);
 
-	const stale = collectStaleLayoutKeys(object, candidate, definition);
+	const stale = [
+		...collectStaleLayoutKeys(object, candidate, definition),
+		...collectStaleListLevelKeys(candidate, written),
+	];
 	for (const key of stale) {
 		delete candidate[key];
 	}
