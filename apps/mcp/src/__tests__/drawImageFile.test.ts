@@ -2045,7 +2045,7 @@ describe("an image carrying a page document", () => {
 			},
 		]);
 
-	/** The error bar's frame, as the window is sent it */
+	/** The docError frame, as the window is sent it */
 	const refusedFrame = (relPath: string) => ({
 		type: "docError",
 		relPath,
