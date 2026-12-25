@@ -12,7 +12,17 @@ import {
 import { lightCanvasTheme } from "../../../foundation/theme/themePresets";
 import type { CanvasProps } from "../../CanvasProps";
 import type { FileScreenHandle } from "../../FileScreenHandle";
+import { DEFAULT_TOOLBAR_HISTORY_SECTION } from "../../ui/menu/Toolbar/toolbarSections";
 import { PageScreen } from "../PageScreen";
+
+const onPillsRender = vi.hoisted(() => vi.fn());
+// An icon the pills alone draw, with nothing in between that keeps it from being drawn anew.
+vi.mock("../../ui/icons/HeadingNumbersIcon", () => ({
+	HeadingNumbersIcon: () => {
+		onPillsRender();
+		return null;
+	},
+}));
 
 /**
  * How the page follows its props while mounted: the documents the host passes, where the
@@ -85,6 +95,16 @@ const mountPage = (props: Partial<PageScreenProps> = {}) => {
 	};
 };
 
+const paste = (column: HTMLElement, text: string) => {
+	const event = Object.assign(
+		new Event("paste", { bubbles: true, cancelable: true }),
+		{ clipboardData: { getData: () => text } },
+	);
+	act(() => {
+		column.firstElementChild!.dispatchEvent(event);
+	});
+};
+
 describe("PageScreen: the documents the host passes", () => {
 	it("takes in an edit made elsewhere where the page stands", () => {
 		const page = mountPage();
@@ -128,16 +148,6 @@ describe("PageScreen: a file dropped", () => {
 });
 
 describe("PageScreen: what is written", () => {
-	const paste = (column: HTMLElement, text: string) => {
-		const event = Object.assign(
-			new Event("paste", { bubbles: true, cancelable: true }),
-			{ clipboardData: { getData: () => text } },
-		);
-		act(() => {
-			column.firstElementChild!.dispatchEvent(event);
-		});
-	};
-
 	it("is not undone by the host handing back a commit before the last", () => {
 		const onCommit = vi.fn<NonNullable<CanvasProps["onCommit"]>>();
 		const page = mountPage({ doc: pageSaying(""), onCommit });
@@ -285,5 +295,50 @@ describe("PageScreen: the props that follow the host", () => {
 		expect(page.scroller.tabIndex).toBe(0);
 		page.render({ viewOnly: false });
 		expect(document.activeElement).toBe(text);
+	});
+});
+
+describe("PageScreen: the pills", () => {
+	const TOOLBAR =
+		'[data-testid^="toolbar-pill"], [data-testid="page-kind-picker"]';
+
+	it("are drawn anew for another kind or step, and for no letter that changes neither", () => {
+		// A host that hands back what it was handed, its toolbar as a new object each time.
+		const sections = [DEFAULT_TOOLBAR_HISTORY_SECTION];
+		// jsdom measures no text; the page scrolls to what is typed.
+		Range.prototype.getClientRects = () =>
+			[new DOMRect(0, 0, 1, 10)] as unknown as DOMRectList;
+		const page = mountPage({
+			doc: pageSaying(""),
+			toolbar: { sections },
+			onCommit: (doc, syncNonce) => {
+				page.render({ doc, syncNonce, toolbar: { sections } });
+			},
+		});
+		onPillsRender.mockClear();
+		paste(page.column, "a");
+		// There is a step to undo now.
+		expect(onPillsRender).toHaveBeenCalled();
+		onPillsRender.mockClear();
+		paste(page.column, "b");
+		paste(page.column, "c");
+		expect(page.column.textContent).toBe("abc");
+		expect(onPillsRender).not.toHaveBeenCalled();
+		page.render({
+			doc: createPageFile(
+				createPageDoc([createParagraph("", { kind: "quote", text: "abc" })]),
+			),
+		});
+		expect(onPillsRender).toHaveBeenCalled();
+	});
+
+	it.each([
+		["on a page only read", { viewOnly: true }],
+		["where the host shows no toolbar", { toolbar: { show: false } }],
+	])("are not there %s", (_what, props) => {
+		const page = mountPage();
+		expect(page.frame.querySelector(TOOLBAR)).not.toBeNull();
+		page.render(props);
+		expect(page.frame.querySelector(TOOLBAR)).toBeNull();
 	});
 });

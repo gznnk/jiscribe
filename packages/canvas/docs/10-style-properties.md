@@ -11,6 +11,9 @@ The two layers are `StyleIntent` (the meaning, with a typed value) and a per-typ
 writing and reporting, so a menu row and the write behind it can no longer
 disagree about who was addressed.
 
+The text of a page document takes the same intents and is read through the same
+reader, over marks instead of tables ([Page Documents](./14-page-documents.md)).
+
 Everything in this chapter lives in `controllers/style/`, except `useSelectionStyle`
 (`controllers/ui/menu/SelectionStyleReaderContext.ts`).
 

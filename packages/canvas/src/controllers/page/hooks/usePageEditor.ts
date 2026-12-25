@@ -4,8 +4,10 @@ import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import type { CanvasProps } from "../../CanvasProps";
 import { useSelfSaveNonceTracker } from "../../hooks/useSelfSaveNonceTracker";
 import { classifyHostDoc } from "../../hooks/utils/classifyHostDoc";
-import type { PageEditor, PageSummary } from "../editor/createPageEditor";
+import type { PageEditor } from "../editor/createPageEditor";
 import { createPageEditor } from "../editor/createPageEditor";
+import type { PageSummary } from "../editor/pageSummary";
+import { createPageSummary } from "../editor/pageSummary";
 
 type UsePageEditorParams = Pick<
 	CanvasProps,
@@ -23,6 +25,8 @@ type UsePageEditorParams = Pick<
 	onLoad: () => void;
 	/** The last word composed was given up for a version from outside. */
 	onInputLost: () => void;
+	/** See createPageEditor. */
+	onLinkRequest: (selectionKey: string) => void;
 	/** The person asks to leave the text (Escape). */
 	onLeave: () => void;
 };
@@ -56,13 +60,11 @@ export const usePageEditor = ({
 	onRedo,
 	onLoad,
 	onInputLost,
+	onLinkRequest,
 	onLeave,
 }: UsePageEditorParams): UsePageEditorResult => {
 	const editorRef = useRef<PageEditor | null>(null);
-	const [summary, setSummary] = useState<PageSummary>(() => ({
-		selectedIds: [],
-		background: doc.background ?? null,
-	}));
+	const [summary, setSummary] = useState(() => createPageSummary(doc));
 	const previousLoadRef = useRef<{ docLoadId: string | undefined } | null>(
 		null,
 	);
@@ -75,6 +77,7 @@ export const usePageEditor = ({
 		onUndo,
 		onRedo,
 		onInputLost,
+		onLinkRequest,
 		onLeave,
 	};
 	// Written in a layout effect, and before the ones below: a letter typed ahead of the
@@ -111,6 +114,9 @@ export const usePageEditor = ({
 						: latestRef.current.onRedo;
 				requestFromHost?.();
 				return requestFromHost !== undefined;
+			},
+			onLinkRequest: (selectionKey) => {
+				latestRef.current.onLinkRequest(selectionKey);
 			},
 			onLeave: () => {
 				latestRef.current.onLeave();

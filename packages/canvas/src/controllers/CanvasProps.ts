@@ -185,8 +185,10 @@ export type CanvasProps = {
 	 * Toolbar visibility and composition. An inline object literal defeats
 	 * `<Canvas>`'s memo; `useMemo` it.
 	 *
-	 * A page document draws no toolbar for now, and so none of the host's `slot`
-	 * items: a host keeping something there shows it beside `<Canvas>` meanwhile.
+	 * A page document draws it as two pills over its top corners: the `slot` items and
+	 * the undo, redo and shortcut help commands of the `sections`, each on the side its
+	 * `align` says, besides the controls of its own. `show: false` leaves out those and the
+	 * menu over the selected text.
 	 */
 	toolbar?: {
 		/**

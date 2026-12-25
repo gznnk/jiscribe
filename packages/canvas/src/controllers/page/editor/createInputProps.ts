@@ -10,7 +10,7 @@ import {
 import { isWithinParagraph } from "./commands/isWithinParagraph";
 import { createMoveTransaction } from "./commands/moveSelectedText";
 import type { CompositionOwner } from "./createCompositionOwner";
-import type { HistoryDirection } from "./createKeyHandler";
+import type { HistoryDirection, KeyHandlerParams } from "./createKeyHandler";
 import { createKeyHandler } from "./createKeyHandler";
 import { markOwnStep } from "./pageTransactions";
 import { isCanvasClipboardText } from "../../utils/canvasClipboardMark";
@@ -18,12 +18,11 @@ import { suppressLinkClick } from "../../utils/suppressLinkClick";
 
 type CreateInputPropsParams = {
 	composition: CompositionOwner;
+	/** A word is being composed from now on. */
+	onCompositionStart: () => void;
 	/** Takes the text of a paste, also of one made while a word is being composed. */
 	onPaste: (text: string) => void;
-	onHistoryRequest: (direction: HistoryDirection) => void;
-	/** The person asks to leave the text (Escape). */
-	onLeave: () => void;
-};
+} & KeyHandlerParams;
 
 /** What a browser asks for by `beforeinput` where the person undid by a menu of its own. */
 const HISTORY_INPUT_TYPES: Record<string, HistoryDirection | undefined> = {
@@ -141,9 +140,9 @@ const handleDrop = (
  */
 export const createInputProps = ({
 	composition,
+	onCompositionStart,
 	onPaste,
-	onHistoryRequest,
-	onLeave,
+	...keyHandlerParams
 }: CreateInputPropsParams): EditorProps => {
 	const startComposition = (view: EditorView): void => {
 		if (
@@ -155,10 +154,11 @@ export const createInputProps = ({
 			return;
 		}
 		composition.start();
+		onCompositionStart();
 		prepareComposition(view);
 	};
 	return {
-		handleKeyDown: createKeyHandler({ onHistoryRequest, onLeave }),
+		handleKeyDown: createKeyHandler(keyHandlerParams),
 		handleTextInput: (view, from, to, text) => {
 			const { selection } = view.state;
 			if (selection instanceof NodeSelection) {
@@ -208,7 +208,7 @@ export const createInputProps = ({
 				}
 				event.preventDefault();
 				if (historyDirection !== undefined) {
-					onHistoryRequest(historyDirection);
+					keyHandlerParams.onHistoryRequest(historyDirection);
 				}
 				return true;
 			},

@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from "react";
+import { Fragment } from "react";
 
 import {
 	Body,
@@ -7,101 +7,37 @@ import {
 	KeyGroup,
 	RowLabel,
 } from "./ShortcutHelpStyled";
-import { useCanvasLocale } from "../../../../foundation/i18n/CanvasLocaleContext";
 import { useCanvasMessages } from "../../../../foundation/i18n/CanvasMessagesContext";
-import type {
-	CanvasMessages,
-	CanvasMessageStrings,
-} from "../../../../foundation/i18n/CanvasMessagesTypes";
-import type { CommandRegistry } from "../../../commands/CommandRegistry";
-import type { Command } from "../../../commands/CommandTypes";
-import {
-	formatShortcutTokens,
-	getPlatformShortcuts,
-	resolveCommandLabel,
-} from "../../../commands/CommandUtils";
-import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import { ModalShell } from "../ModalShell";
 
-/** Display order of categories */
-const CATEGORY_ORDER: NonNullable<Command["category"]>[] = [
-	"edit",
-	"selection",
-	"arrange",
-	"view",
-];
-
-/** Message key of each category heading */
-const CATEGORY_MESSAGE_KEYS: Record<string, keyof CanvasMessageStrings> = {
-	edit: "shortcutHelpCategoryEdit",
-	selection: "shortcutHelpCategorySelection",
-	arrange: "shortcutHelpCategoryArrange",
-	view: "shortcutHelpCategoryView",
-};
-
-type ShortcutEntry = {
+/** One row: what a shortcut does, and its keys, each drawn as a cap. */
+export type ShortcutEntry = {
 	id: string;
 	label: string;
-	tokens: string[];
+	tokens: readonly string[];
 };
 
-type CategoryGroup = {
-	category: string;
-	entries: ShortcutEntry[];
-};
-
-/**
- * Pulls shortcut-bearing commands from the commandRegistry and groups them by
- * category order.
- */
-const buildGroups = (
-	messages: CanvasMessages,
-	locale: string,
-	commandRegistry: CommandRegistry,
-): CategoryGroup[] => {
-	const allCommands = commandRegistry.getAll();
-
-	return CATEGORY_ORDER.map((category) => {
-		const entries: ShortcutEntry[] = [];
-
-		for (const command of allCommands) {
-			if (command.category !== category || command.shortcuts === undefined) {
-				continue;
-			}
-			// Show the first platform-specific shortcut as the representative
-			const binding = getPlatformShortcuts(command.shortcuts)[0];
-			if (binding === undefined) {
-				continue;
-			}
-			entries.push({
-				id: command.id,
-				label: resolveCommandLabel(command, messages, locale),
-				tokens: formatShortcutTokens(binding),
-			});
-		}
-
-		return { category, entries };
-	}).filter((group) => group.entries.length > 0);
+/** Rows under one heading. */
+export type ShortcutGroup = {
+	/** Unique among the groups shown together. */
+	title: string;
+	entries: readonly ShortcutEntry[];
 };
 
 type ShortcutHelpModalProps = {
+	groups: readonly ShortcutGroup[];
 	onClose: () => void;
 };
 
 /**
- * Modal that lists keyboard shortcuts grouped by command category.
+ * Modal that lists keyboard shortcuts in groups.
  * Closes on backdrop click or the close button.
  */
 export const ShortcutHelpModal: React.FC<ShortcutHelpModalProps> = ({
+	groups,
 	onClose,
 }) => {
 	const messages = useCanvasMessages();
-	const locale = useCanvasLocale();
-	const { command: commandRegistry } = useCanvasRegistries();
-	const groups = useMemo(
-		() => buildGroups(messages, locale, commandRegistry),
-		[messages, locale, commandRegistry],
-	);
 
 	return (
 		<ModalShell
@@ -116,12 +52,8 @@ export const ShortcutHelpModal: React.FC<ShortcutHelpModalProps> = ({
 			{/* native-wheel: when scrollable, natively scroll itself rather than the canvas */}
 			<Body data-gesture="native-wheel">
 				{groups.map((group) => (
-					<Fragment key={group.category}>
-						<CategoryTitle>
-							{CATEGORY_MESSAGE_KEYS[group.category]
-								? messages[CATEGORY_MESSAGE_KEYS[group.category]]
-								: group.category}
-						</CategoryTitle>
+					<Fragment key={group.title}>
+						<CategoryTitle>{group.title}</CategoryTitle>
 						{group.entries.map((entry) => (
 							<Fragment key={entry.id}>
 								<RowLabel data-testid={`shortcut-help:${entry.id}`}>

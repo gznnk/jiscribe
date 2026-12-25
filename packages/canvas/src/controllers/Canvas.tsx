@@ -80,6 +80,7 @@ const CanvasComponent = ({ ref, ...hostProps }: CanvasProps) => {
 				theme={hostProps.theme}
 				locale={hostProps.locale}
 				messages={hostProps.messages}
+				toolbar={hostProps.toolbar}
 				viewOnly={viewOnly}
 				autoFocus={screen.autoFocus}
 				initialConfig={screen.initialConfig}

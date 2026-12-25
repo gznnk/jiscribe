@@ -27,6 +27,7 @@ const showPage = (file: CanvasDoc, isViewOnly = false): PageEditor => {
 		onSummaryChange: () => {},
 		onInputLost: () => {},
 		onHistoryRequest: () => false,
+		onLinkRequest: () => undefined,
 		onLeave: () => {},
 	});
 	return editor;

@@ -6,6 +6,7 @@ import { Node } from "prosemirror-model";
 import { EditorView } from "prosemirror-view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { HIGHLIGHT_PRESET_COLORS } from "../../../style/highlightPresetColors";
 import {
 	createFileOfBlocks,
 	createParagraph,
@@ -13,6 +14,7 @@ import {
 } from "../../__tests__/support/createPageDoc";
 import type { PageEditor } from "../createPageEditor";
 import { createPageEditor } from "../createPageEditor";
+import type { PageSummary } from "../pageSummary";
 
 /**
  * What is handed over, taken in and undone, by the events jsdom can stand in for: keys the
@@ -23,9 +25,11 @@ import { createPageEditor } from "../createPageEditor";
 let container: HTMLElement;
 let editor: PageEditor;
 const onCommit = vi.fn<(file: CanvasDoc, key: string | null) => void>();
-const onSummaryChange = vi.fn();
+const onSummaryChange = vi.fn<(summary: PageSummary) => void>();
+const lastSummary = (): PageSummary => onSummaryChange.mock.lastCall![0];
 const onInputLost = vi.fn();
 const onHistoryRequest = vi.fn(() => false);
+const onLinkRequest = vi.fn();
 const onLeave = vi.fn();
 
 const paragraph = (id: string, text = id) => createParagraph(id, { text });
@@ -41,6 +45,7 @@ const open = (blocks: ObjectDoc[], isViewOnly = false): CanvasDoc => {
 		onSummaryChange,
 		onInputLost,
 		onHistoryRequest,
+		onLinkRequest,
 		onLeave,
 	});
 	return file;
@@ -79,8 +84,8 @@ const endComposition = async () => {
 	await waitForTimers();
 };
 
-/** Writes a text into a paragraph as an input method does: onto the screen, not by a key. */
-const writeComposed = async (index: number, text: string) => {
+/** Writes a text into a paragraph as the browser does for a key and for an input method: onto the screen. */
+const write = async (index: number, text: string) => {
 	const element = surface().children[index];
 	const node = document.createTextNode(text);
 	element.replaceChildren(node);
@@ -93,6 +98,7 @@ const wordsOf = (file: CanvasDoc) =>
 		(block) => (block as { text?: string }).text ?? "",
 	);
 const committedWords = () => onCommit.mock.calls.map(([file]) => wordsOf(file));
+const textOf = (index: number) => surface().children[index].firstChild!;
 const shownWords = () =>
 	[...surface().children].map((element) => element.textContent);
 
@@ -156,8 +162,8 @@ describe("createPageEditor: handing over", () => {
 	it("holds everything back while a word is composed, and hands over at its end", async () => {
 		open([paragraph("a")]);
 		compose("compositionstart");
-		await writeComposed(0, "ab");
-		await writeComposed(0, "abc");
+		await write(0, "ab");
+		await write(0, "abc");
 		expect(onCommit).not.toHaveBeenCalled();
 		await endComposition();
 		expect(committedWords()).toEqual([["abc"]]);
@@ -175,7 +181,7 @@ describe("createPageEditor: a version that comes while a word is composed", () =
 	const startWriting = async () => {
 		open([paragraph("a"), paragraph("b")]);
 		compose("compositionstart");
-		await writeComposed(0, "mine");
+		await write(0, "mine");
 	};
 
 	it("waits for the end, and what was written goes into it", async () => {
@@ -248,7 +254,7 @@ describe("createPageEditor: what waits for the end of a composition", () => {
 		open([paragraph("a", "")]);
 		editor.focus();
 		compose("compositionstart");
-		await writeComposed(0, "one");
+		await write(0, "one");
 		editor.setViewOnly(true);
 		expect(surface().getAttribute("contenteditable")).toBe("true");
 		await endComposition();
@@ -290,7 +296,7 @@ describe("createPageEditor: what waits for the end of a composition", () => {
 			open([paragraph("a", "")]);
 			editor.focus();
 			compose("compositionstart");
-			await writeComposed(0, "one");
+			await write(0, "one");
 			interrupt();
 			await waitForTimers();
 			expect(committedWords()).toEqual([["one"]]);
@@ -544,26 +550,213 @@ describe("createPageEditor: selecting blocks", () => {
 		expect(editor.readSelectedIds()).toEqual([]);
 	});
 
-	it("tells of a change of the selected blocks and of the paper, and of nothing else", () => {
+	it("tells of the selected blocks and of the paper", () => {
 		const file = open([paragraph("a", "")]);
-		paste("one");
-		expect(onSummaryChange).not.toHaveBeenCalled();
 		editor.select(["a"]);
-		expect(onSummaryChange).toHaveBeenLastCalledWith({
+		expect(lastSummary()).toMatchObject({
 			selectedIds: ["a"],
 			background: null,
 		});
 		editor.update({ ...file, background: "#fef3c7" });
-		expect(onSummaryChange).toHaveBeenLastCalledWith({
+		expect(lastSummary()).toMatchObject({
 			selectedIds: ["a"],
 			background: "#fef3c7",
 		});
 		editor.stepHistory("undo");
-		expect(onSummaryChange).toHaveBeenLastCalledWith({
-			selectedIds: [],
-			background: null,
+		expect(lastSummary()).toMatchObject({ selectedIds: [], background: null });
+	});
+});
+
+describe("createPageEditor: what is told of the page", () => {
+	it("is told for the first letter typed, and for none after it", async () => {
+		open([paragraph("a", "")]);
+		await write(0, "o");
+		expect(onSummaryChange).toHaveBeenCalled();
+		onSummaryChange.mockClear();
+		await write(0, "on");
+		await write(0, "one");
+		expect(onSummaryChange).not.toHaveBeenCalled();
+	});
+
+	it("says the kind of what is touched, the numbers and the steps there are", () => {
+		open([
+			createParagraph("a", { kind: "heading1", text: "a" }),
+			paragraph("b"),
+			createUnknownBlock("c", "chart"),
+		]);
+		expect(lastSummary()).toMatchObject({
+			paragraphKind: { kind: "single", value: "heading1" },
+			hasHeadingNumbers: false,
+			canUndo: false,
+			canRedo: false,
 		});
-		expect(onSummaryChange).toHaveBeenCalledTimes(3);
+		press("a", { code: "KeyA", ctrlKey: true });
+		expect(lastSummary().paragraphKind).toEqual({
+			kind: "mixed",
+			values: ["heading1", "body"],
+		});
+		editor.toggleHeadingNumbers();
+		expect(lastSummary()).toMatchObject({
+			hasHeadingNumbers: true,
+			canUndo: true,
+		});
+		editor.requestHistoryStep("undo");
+		expect(lastSummary()).toMatchObject({
+			hasHeadingNumbers: false,
+			canUndo: false,
+			canRedo: true,
+		});
+	});
+
+	it("says the caret's kind where a page is opened further down", () => {
+		open([
+			createParagraph("a", { kind: "heading1", text: "a" }),
+			paragraph("b"),
+		]);
+		surface().children[0].getBoundingClientRect = () => new DOMRect(0, -50);
+		editor.placeCaretInSight(0);
+		expect(lastSummary().paragraphKind).toEqual({
+			kind: "single",
+			value: "body",
+		});
+	});
+
+	it("has the selected letters while they can be styled", async () => {
+		open([paragraph("a")]);
+		expect(lastSummary().selectedText).toBeNull();
+		press("a", { code: "KeyA", ctrlKey: true });
+		expect(lastSummary().selectedText?.styles.fontWeight).toEqual({
+			kind: "single",
+			value: "normal",
+		});
+		compose("compositionstart");
+		expect(lastSummary().selectedText).toBeNull();
+		// What was selected gave way to the word.
+		await endComposition();
+		paste("b");
+		press("a", { code: "KeyA", ctrlKey: true });
+		expect(lastSummary().selectedText).not.toBeNull();
+		editor.setViewOnly(true);
+		expect(lastSummary().selectedText).toBeNull();
+	});
+
+	it("keeps the key of the selected letters over changes around them alone", () => {
+		open([paragraph("a", "one two"), paragraph("b")]);
+		editor.focus();
+		getSelection()!.setBaseAndExtent(textOf(0), 4, textOf(0), 7);
+		document.dispatchEvent(new Event("selectionchange"));
+		const { selectionKey, revision } = lastSummary().selectedText!;
+		editor.update(
+			createFileOfBlocks([paragraph("a", "zero one two"), paragraph("c")]),
+		);
+		expect(lastSummary().selectedText!.selectionKey).toBe(selectionKey);
+		expect(lastSummary().selectedText!.revision).toBeGreaterThan(revision);
+		editor.update(
+			createFileOfBlocks([paragraph("a", "zero one tw"), paragraph("c")]),
+		);
+		expect(lastSummary().selectedText?.selectionKey).not.toBe(selectionKey);
+	});
+});
+
+describe("createPageEditor: formatting", () => {
+	const HIGHLIGHT_KEY = { code: "KeyH", ctrlKey: true, shiftKey: true };
+	const selectAll = () => {
+		press("a", { code: "KeyA", ctrlKey: true });
+	};
+	const lastRuns = () => {
+		const [file] = onCommit.mock.lastCall!;
+		return readPage(file)!.children.map(
+			(block) => (block as { text?: unknown }).text,
+		);
+	};
+
+	it("makes a symbol and a space typed the kind they stand for, as a step of its own", async () => {
+		open([paragraph("a", "")]);
+		await write(0, "# ");
+		expect(lastSummary().paragraphKind).toMatchObject({ value: "heading1" });
+		expect(onCommit.mock.calls.map(([, key]) => key === null)).toEqual([
+			false,
+			true,
+		]);
+		editor.requestHistoryStep("undo");
+		expect(shownWords()).toEqual(["# "]);
+		expect(lastSummary().paragraphKind).toMatchObject({ value: "body" });
+		await write(0, "# x");
+		expect(shownWords()).toEqual(["# x"]);
+	});
+
+	it("makes a symbol that was composed its kind, and none that is pasted", async () => {
+		open([paragraph("a", "")]);
+		compose("compositionstart");
+		await write(0, "＃　");
+		await endComposition();
+		expect(lastSummary().paragraphKind).toMatchObject({ value: "heading1" });
+		expect(onCommit).toHaveBeenCalledTimes(2);
+		editor.destroy();
+		container.replaceChildren();
+		open([paragraph("a", "")]);
+		paste("# ");
+		expect(lastSummary().paragraphKind).toMatchObject({ value: "body" });
+	});
+
+	it("waits for the end of a composition with what the pills ask for", async () => {
+		open([paragraph("a", "")]);
+		compose("compositionstart");
+		await write(0, "ab");
+		editor.setParagraphKind("quote");
+		expect(surface().children[0].textContent).toBe("ab");
+		expect(onCommit).not.toHaveBeenCalled();
+		await endComposition();
+		expect(committedWords()).toEqual([["ab"], ["ab"]]);
+		expect(lastSummary().paragraphKind).toMatchObject({ value: "quote" });
+	});
+
+	it("changes nothing on a page only read", () => {
+		open([paragraph("a")], true);
+		editor.setParagraphKind("quote");
+		editor.toggleHeadingNumbers();
+		editor.applyStyleIntent({ kind: "code", on: true });
+		editor.toggleTextFormat("bold");
+		editor.requestLink();
+		expect(onCommit).not.toHaveBeenCalled();
+		expect(onLinkRequest).not.toHaveBeenCalled();
+	});
+
+	it("highlights by the key in the first color, then in the one last picked", () => {
+		open([paragraph("a")]);
+		selectAll();
+		press("H", HIGHLIGHT_KEY);
+		const [firstPreset, , blue] = HIGHLIGHT_PRESET_COLORS;
+		expect(lastRuns()).toEqual([[{ text: "a", highlight: firstPreset.value }]]);
+		editor.applyStyleIntent({ kind: "highlight", color: blue.value });
+		press("H", HIGHLIGHT_KEY);
+		expect(lastRuns()).toEqual(["a"]);
+		press("H", HIGHLIGHT_KEY);
+		expect(lastRuns()).toEqual([[{ text: "a", highlight: blue.value }]]);
+	});
+
+	it("asks for the link of the selected letters by the key, and with a caret in none for nothing", () => {
+		open([paragraph("a")]);
+		press("k", { code: "KeyK", ctrlKey: true });
+		expect(onLinkRequest).not.toHaveBeenCalled();
+		selectAll();
+		press("k", { code: "KeyK", ctrlKey: true });
+		expect(onLinkRequest).toHaveBeenCalledExactlyOnceWith(
+			lastSummary().selectedText!.selectionKey,
+		);
+	});
+
+	it("draws the selected text as selected while asked to, without a change of the page", () => {
+		open([paragraph("a")]);
+		selectAll();
+		onSummaryChange.mockClear();
+		const stretch = () =>
+			surface().querySelector("[data-link-stretch]")?.textContent;
+		editor.showLinkStretch(true);
+		expect(stretch()).toBe("a");
+		editor.showLinkStretch(false);
+		expect(stretch()).toBeUndefined();
+		expect(onSummaryChange).not.toHaveBeenCalled();
 	});
 });
 

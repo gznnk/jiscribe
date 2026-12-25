@@ -181,6 +181,35 @@ export type CanvasMessageStrings = {
 	pageDocumentLabel: string;
 	/** Error notice: the last word composed gave way to a change from outside. */
 	pageInputLost: string;
+	/** The kinds a paragraph can be of, in the picker and in the shortcut help */
+	pageKindTitle: string;
+	pageKindHeading1: string;
+	pageKindHeading2: string;
+	pageKindHeading3: string;
+	pageKindBody: string;
+	pageKindBullet: string;
+	pageKindNumbered: string;
+	pageKindQuote: string;
+	pageKindCode: string;
+	/** aria-label of the picker, followed by the kind it shows; also what it is called while it shows none */
+	pageParagraphKind: string;
+	/** title of the toggle that numbers the headings */
+	pageHeadingNumbers: string;
+	/** title of the menu of text colors */
+	pageTextColor: string;
+	/** title of the swatch that leaves the color of the text to the theme */
+	pageTextColorAutomatic: string;
+	/** Group titles of a page's shortcut help */
+	pageHelpFormats: string;
+	pageHelpParagraphs: string;
+	pageHelpSymbols: string;
+	pageHelpHistory: string;
+	/** Rows of a page's shortcut help that no command names */
+	pageHelpListIn: string;
+	pageHelpListOut: string;
+	pageHelpCodeLine: string;
+	pageHelpLeaveCode: string;
+	pageHelpLineBreak: string;
 
 	// Export dialog
 	exportDialogTitle: string;

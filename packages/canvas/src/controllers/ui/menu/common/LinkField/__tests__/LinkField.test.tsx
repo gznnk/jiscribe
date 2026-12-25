@@ -5,8 +5,6 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { defaultCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessages";
-import { selectionOf } from "../../../../../selection/__tests__/support/selectionOf";
-import type { CanvasSelection } from "../../../../../selection/CanvasSelection";
 import type { SelectionValue } from "../../../../../style/SelectionValue";
 import type { SelectionStyleReader } from "../../../SelectionStyleReaderContext";
 import { SelectionStyleReaderContext } from "../../../SelectionStyleReaderContext";
@@ -30,7 +28,7 @@ const TWO_LINKS: LinkValue = { kind: "mixed", values: [URL, OTHER_URL] };
 
 type FieldProps = {
 	link: LinkValue;
-	selection?: CanvasSelection;
+	selectionKey?: string;
 	isFocusRequested?: boolean;
 	onFocused?: () => void;
 	onStyleIntent?: (intent: unknown, commit: boolean) => void;
@@ -40,7 +38,7 @@ type FieldProps = {
 /** The field over a selection whose link is what the field itself last wrote, as the canvas has it. */
 const Field: React.FC<FieldProps> = ({
 	link: initialLink,
-	selection = selectionOf(["a"]),
+	selectionKey = "a",
 	isFocusRequested = false,
 	onFocused = () => {},
 	onStyleIntent,
@@ -52,7 +50,7 @@ const Field: React.FC<FieldProps> = ({
 			value={(() => link) as unknown as SelectionStyleReader}
 		>
 			<LinkField
-				selection={selection}
+				selectionKey={selectionKey}
 				isFocusRequested={isFocusRequested}
 				onFocused={onFocused}
 				onStyleIntent={(intent, commit) => {
@@ -365,7 +363,7 @@ describe("LinkField", () => {
 				<Field
 					link={linkOf(undefined)}
 					onStyleIntent={onStyleIntent}
-					selection={selectionOf(["b"])}
+					selectionKey="b"
 				/>,
 			);
 			expect(inputOf().value).toBe("");
@@ -373,10 +371,10 @@ describe("LinkField", () => {
 			expect(onStyleIntent).not.toHaveBeenCalled();
 		});
 
-		it("keeps what is typed while the selection is only restated", () => {
+		it("keeps what is typed while the selection is the same", () => {
 			renderFocused({ link: linkOf(undefined) });
 			type("exam");
-			render(<Field link={linkOf(undefined)} selection={selectionOf(["a"])} />);
+			render(<Field link={linkOf(undefined)} selectionKey="a" />);
 			expect(inputOf().value).toBe("exam");
 		});
 	});

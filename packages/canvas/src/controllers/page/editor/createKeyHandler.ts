@@ -2,10 +2,12 @@ import type { EditorState, Transaction } from "prosemirror-state";
 import { AllSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 
+import { createListLevelTransaction } from "./commands/changeListLevel";
 import {
 	createBackspaceTransaction,
 	createDeleteTransaction,
 } from "./commands/joinParagraph";
+import { createFormatToggleTransaction } from "./commands/setTextStyle";
 import {
 	createEnterTransaction,
 	createLeaveCodeTransaction,
@@ -17,18 +19,22 @@ import {
 } from "../../commands/CommandUtils";
 import { RedoCommand } from "../../commands/history/RedoCommand";
 import { UndoCommand } from "../../commands/history/UndoCommand";
+import { isEditLinkShortcut } from "../../commands/text/EditLinkCommand";
+import { isToggleHighlightShortcut } from "../../commands/text/ToggleHighlightCommand";
+import { findTextFormatByShortcut } from "../../commands/text/ToggleTextFormatCommands";
 
 export type HistoryDirection = "undo" | "redo";
 
-type KeyHandlerParams = {
+export type KeyHandlerParams = {
 	/** The person asks to go back or forward in the history. */
 	onHistoryRequest: (direction: HistoryDirection) => void;
+	/** The person asks to highlight the selected text or take the highlight off it. */
+	onHighlightRequest: () => void;
+	/** The person asks for the link of the selected text to be typed. */
+	onLinkRequest: () => void;
 	/** The person asks to leave the text (Escape). */
 	onLeave: () => void;
 };
-
-/** Letters a browser formats an editable text by; the page has no use for them yet. */
-const FORMAT_KEY_CODES: ReadonlySet<string> = new Set(["KeyB", "KeyI", "KeyU"]);
 
 type DeletionKey = "Backspace" | "Delete";
 
@@ -80,7 +86,12 @@ const createEnterKeyTransaction = (
  * @returns The handler, which answers whether the browser is to be kept from the key
  */
 export const createKeyHandler =
-	({ onHistoryRequest, onLeave }: KeyHandlerParams) =>
+	({
+		onHistoryRequest,
+		onHighlightRequest,
+		onLinkRequest,
+		onLeave,
+	}: KeyHandlerParams) =>
 	(view: EditorView, event: KeyboardEvent): boolean => {
 		const { state } = view;
 		const { key, code, altKey, ctrlKey, metaKey, shiftKey } = event;
@@ -103,6 +114,7 @@ export const createKeyHandler =
 
 		const isCommandKey =
 			!altKey && !shiftKey && (getPlatform() === "mac" ? metaKey : ctrlKey);
+		const format = findTextFormatByShortcut(event);
 		if (matchesPlatformKeyBindings(UndoCommand.shortcuts!, event)) {
 			onHistoryRequest("undo");
 		} else if (matchesPlatformKeyBindings(RedoCommand.shortcuts!, event)) {
@@ -113,10 +125,17 @@ export const createKeyHandler =
 			onLeave();
 		} else if (isCommandKey && code === "KeyA") {
 			dispatchOrNothing(state.tr.setSelection(new AllSelection(state.doc)));
-		} else if (
-			!(key === "Tab" && !altKey && !ctrlKey && !metaKey) &&
-			!(isCommandKey && FORMAT_KEY_CODES.has(code))
-		) {
+		} else if (key === "Tab" && !altKey && !ctrlKey && !metaKey) {
+			dispatchOrNothing(
+				createListLevelTransaction(state, shiftKey ? "out" : "in"),
+			);
+		} else if (format !== undefined) {
+			dispatchOrNothing(createFormatToggleTransaction(state, format));
+		} else if (isToggleHighlightShortcut(event)) {
+			onHighlightRequest();
+		} else if (isEditLinkShortcut(event)) {
+			onLinkRequest();
+		} else {
 			return false;
 		}
 		event.stopPropagation();

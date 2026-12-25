@@ -1,5 +1,4 @@
-import { HIGHLIGHT_PRESET_COLORS } from "../../style/highlightPresetColors";
-import type { SelectionValue } from "../../style/SelectionValue";
+import { toggleHighlightIntent } from "../../style/toggleHighlightIntent";
 import { applyStyleIntent } from "../../style/walk/applyStyleIntent";
 import { readSelectionStyle } from "../../style/walk/readSelectionStyle";
 import type { ExecutableCommand, PlatformKeyBindings } from "../CommandTypes";
@@ -11,24 +10,9 @@ const TOGGLE_HIGHLIGHT_SHORTCUTS: PlatformKeyBindings = {
 	default: [{ code: "KeyH", shift: true, ctrl: true }],
 };
 
-/** Whether every character read carries a highlight, of whichever color. */
-const isHighlightedThroughout = (
-	highlight: SelectionValue<string | undefined>,
-): boolean => {
-	switch (highlight.kind) {
-		case "none":
-			return false;
-		case "single":
-			return highlight.value !== undefined;
-		case "mixed":
-			return highlight.values.every((color) => color !== undefined);
-	}
-};
-
 /**
- * Takes the highlight off the text the selection reaches where all of it carries
- * one, the colors agreeing or not; otherwise highlights all of it in the color
- * last picked (`lastHighlightColor`), or the first preset while none has been.
+ * Turns the highlight of the text the selection reaches on or off
+ * (toggleHighlightIntent), on in the color last picked (`lastHighlightColor`).
  * What it reaches is what the text format commands reach
  * (ToggleTextFormatCommands).
  */
@@ -42,15 +26,12 @@ export const ToggleHighlightCommand: ExecutableCommand = {
 		readSelectionStyle(state, "highlight", registries).kind !== "none",
 
 	execute: (state, registries) => {
-		const highlight = readSelectionStyle(state, "highlight", registries);
 		const styled = applyStyleIntent(
 			state,
-			{
-				kind: "highlight",
-				color: isHighlightedThroughout(highlight)
-					? undefined
-					: (state.lastHighlightColor ?? HIGHLIGHT_PRESET_COLORS[0].value),
-			},
+			toggleHighlightIntent(
+				readSelectionStyle(state, "highlight", registries),
+				state.lastHighlightColor,
+			),
 			registries,
 		);
 		if (styled === state) {

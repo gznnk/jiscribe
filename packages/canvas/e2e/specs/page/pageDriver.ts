@@ -46,6 +46,29 @@ export const readCommittedTexts = async (page: Page): Promise<string[][]> =>
 		),
 	);
 
+/** The paragraphs of the document handed over last, without their ids. */
+export const readCommittedParagraphs = async (
+	page: Page,
+): Promise<Omit<ParagraphDoc, "id" | "type">[]> => {
+	const file = (await readHarnessReports(page)).commits.at(-1);
+	return (file === undefined ? [] : readPage(file)!.children).map((block) => {
+		const { id: _id, type: _type, ...paragraph } = block as ParagraphDoc;
+		return paragraph;
+	});
+};
+
+/** The button with the kind of the paragraphs, which opens the list of them. */
+export const pageKindPicker = (page: Page): Locator =>
+	page.getByTestId("page-kind-picker");
+
+/** The menu over the selected text. */
+export const pageTextMenu = (page: Page): Locator =>
+	page.getByTestId("page-text-menu");
+
+/** What is selected of the text. */
+export const readSelectedText = (page: Page): Promise<string> =>
+	page.evaluate(() => getSelection()!.toString());
+
 /** Selects from one place in the text to another, or puts the caret at the one given. */
 export const selectText = async (
 	page: Page,

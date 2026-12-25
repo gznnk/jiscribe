@@ -22,7 +22,7 @@ const createScroller = (): HTMLElement => {
 	} as HTMLElement;
 };
 
-const createHandle = ({ isViewOnly = false } = {}) => {
+const createHandle = ({ isViewOnly = false, isHelpOpen = false } = {}) => {
 	const scroller = createScroller();
 	const version = {};
 	const editor = {
@@ -41,6 +41,7 @@ const createHandle = ({ isViewOnly = false } = {}) => {
 			pageScroll: createPageScroll(() => scroller, 0),
 			readEditor: () => editor as unknown as PageEditor,
 			isViewOnly,
+			isHelpOpen,
 			notices,
 		}),
 		editor,
@@ -164,4 +165,9 @@ describe("createPageHandle: the rest", () => {
 			});
 		},
 	);
+
+	it("reports the open shortcut help as the modal", () => {
+		const { interaction } = createHandle({ isHelpOpen: true }).handle;
+		expect(interaction.getStatus().modal).toBe("shortcutHelp");
+	});
 });

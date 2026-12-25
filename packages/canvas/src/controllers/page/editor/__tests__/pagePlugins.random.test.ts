@@ -11,11 +11,17 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { expectReadBack } from "./support/expectReadBack";
 import { createPageState, paragraphOf, readBlocks } from "./support/pageStates";
+import { TEXT_FORMATS } from "../../../style/TextFormat";
 import {
 	createFileOfBlocks,
 	createUnknownBlock,
 } from "../../__tests__/support/createPageDoc";
 import { applyPageDoc } from "../applyPageDoc";
+import { createListLevelTransaction } from "../commands/changeListLevel";
+import {
+	createSymbolTransaction,
+	isTextPutAtCaret,
+} from "../commands/convertTypedSymbol";
 import {
 	createInsertedTextTransaction,
 	createTypedTextTransaction,
@@ -24,11 +30,17 @@ import {
 	createBackspaceTransaction,
 	createDeleteTransaction,
 } from "../commands/joinParagraph";
+import { createParagraphKindTransaction } from "../commands/setParagraphKind";
+import {
+	createFormatToggleTransaction,
+	createStyleTransaction,
+} from "../commands/setTextStyle";
 import {
 	createEnterTransaction,
 	createLineBreakTransaction,
 	createPlainerKindTransaction,
 } from "../commands/splitParagraph";
+import { createHeadingNumbersTransaction } from "../commands/toggleHeadingNumbers";
 import { createPageNode } from "../createPageNode";
 import { readBlockId } from "../followSelection";
 import { pageSchema } from "../pageSchema";
@@ -144,6 +156,40 @@ const EDITS: Record<
 		state.selection.$from.depth > 0
 			? createPlainerKindTransaction(state)
 			: null,
+	kind: (state, random) =>
+		createParagraphKindTransaction(
+			state,
+			ParagraphKinds[random(ParagraphKinds.length)],
+		),
+	level: (state, random) =>
+		createListLevelTransaction(state, random(3) === 0 ? "out" : "in"),
+	format: (state, random) =>
+		createFormatToggleTransaction(
+			state,
+			TEXT_FORMATS[random(TEXT_FORMATS.length)],
+		),
+	color: (state, random) =>
+		createStyleTransaction(state, {
+			kind: "fontColor",
+			color: ["", "#ef4444"][random(2)],
+		}),
+	typeSymbol: (state, random) => {
+		const { $from } = state.selection;
+		if ($from.depth === 0) {
+			return null;
+		}
+		const transaction = state.tr.insertText(
+			["# ", "- ", "1. ", "``` "][random(4)],
+			$from.start(),
+		);
+		return transaction.setSelection(
+			TextSelection.create(
+				transaction.doc,
+				transaction.mapping.map($from.start()),
+			),
+		);
+	},
+	headingNumbers: createHeadingNumbersTransaction,
 	byHand: changeByHand,
 	select: (state, random) => {
 		const [$start, $end] = [0, 0].map(() =>
@@ -229,6 +275,14 @@ describe("the page after any changes", () => {
 					const transaction = EDITS[names[choice]](state, random);
 					if (transaction !== null) {
 						shownView.updateState(applyPageTransaction(state, transaction));
+						const symbolTransaction = isTextPutAtCaret(transaction)
+							? createSymbolTransaction(shownView.state)
+							: null;
+						if (symbolTransaction !== null) {
+							shownView.updateState(
+								applyPageTransaction(shownView.state, symbolTransaction),
+							);
+						}
 					}
 				}
 

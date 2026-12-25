@@ -11,9 +11,13 @@ import {
 } from "react";
 
 import { createPageHandle } from "./createPageHandle";
+import type { CanvasProps } from "../CanvasProps";
+import type { FileScreenHandle } from "../FileScreenHandle";
 import { usePageEditor } from "./hooks/usePageEditor";
+import { usePageMenus } from "./hooks/usePageMenus";
 import { useShownPageScroll } from "./hooks/useShownPageScroll";
 import { collectPageFontRequests } from "./hooks/utils/collectPageFontRequests";
+import { createPagePresses } from "./hooks/utils/createPagePresses";
 import { createPageScroll } from "./hooks/utils/createPageScroll";
 import {
 	PageColumn,
@@ -21,16 +25,16 @@ import {
 	PageOverlay,
 	PageScroller,
 } from "./PageScreenStyled";
+import { PageControls } from "./ui/PageControls";
 import { useConstant } from "../../foundation/hooks/useConstant";
+import { CanvasLocaleContext } from "../../foundation/i18n/CanvasLocaleContext";
 import { resolveCanvasMessages } from "../../foundation/i18n/CanvasMessages";
 import { CanvasMessagesContext } from "../../foundation/i18n/CanvasMessagesContext";
 import { buildThemeCssVars } from "../../foundation/theme/themeCssVars";
 import { darkCanvasTheme } from "../../foundation/theme/themePresets";
 import { resolveDocumentSurface } from "../../rendering/objects/utils/resolveDocumentSurface";
-import type { CanvasProps } from "../CanvasProps";
-import type { FileScreenHandle } from "../FileScreenHandle";
+import { CanvasViewportElementRefContext } from "../CanvasViewportElementRefContext";
 import { useNoticesHandle } from "../handles/useNoticesHandle";
-import { useCanvasFocusScope } from "../hooks/useCanvasFocusScope";
 import type { useCanvasNotices } from "../hooks/useCanvasNotices";
 import { useDocFonts } from "../hooks/useDocFonts";
 import { useNotifySelectionChange } from "../hooks/useNotifySelectionChange";
@@ -51,6 +55,7 @@ type PageScreenProps = Pick<
 	| "messages"
 	| "autoFocus"
 	| "viewOnly"
+	| "toolbar"
 	| "initialConfig"
 > &
 	Pick<
@@ -75,8 +80,9 @@ const refuseFiles = (event: DragEvent): void => {
  * One page document as a sheet of text to write on, scrolling in the frame it is given.
  * Under `viewOnly` the text can be read, selected and copied, and its links opened.
  *
- * The Tab key stops at the frame and goes past the text, where it is a key like any
- * other; Enter on the frame goes into the text and Escape out to the frame.
+ * The Tab key stops at the frame and goes past the text, where it moves list items, to the
+ * pills; Enter on the frame goes into the text and Escape out to the frame,
+ * once no menu is open.
  */
 export const PageScreen = ({
 	doc,
@@ -92,6 +98,7 @@ export const PageScreen = ({
 	messages,
 	autoFocus = true,
 	viewOnly = false,
+	toolbar,
 	initialConfig,
 	noticeEntries,
 	dispatchNotices,
@@ -114,7 +121,6 @@ export const PageScreen = ({
 	const frameRef = useRef<HTMLDivElement>(null);
 	const scrollerRef = useRef<HTMLDivElement>(null);
 	const columnRef = useRef<HTMLDivElement>(null);
-	const readFrame = useCallback(() => frameRef.current, []);
 	const readScroller = useCallback(() => scrollerRef.current, []);
 
 	const { isContentHidden } = useDocFonts({
@@ -124,9 +130,20 @@ export const PageScreen = ({
 	const pageScroll = useConstant(() =>
 		createPageScroll(readScroller, initialConfig?.viewport?.minY ?? 0),
 	);
-	const scrollToTop = useCallback(() => {
+	const menus = usePageMenus();
+	const { openMenuId, openLinkField, close: closeMenus, isHelpOpen } = menus;
+	const showFromTop = useCallback(() => {
 		pageScroll.scrollTo(0);
-	}, [pageScroll]);
+		closeMenus();
+	}, [pageScroll, closeMenus]);
+	/** Escape: closes the open menu, else goes to the frame. */
+	const leave = (): void => {
+		if (openMenuId !== null) {
+			closeMenus();
+		} else {
+			frameRef.current?.focus();
+		}
+	};
 	const { editorRef, summary } = usePageEditor({
 		containerRef: columnRef,
 		doc,
@@ -137,13 +154,12 @@ export const PageScreen = ({
 		onCommit,
 		onUndo,
 		onRedo,
-		onLoad: scrollToTop,
+		onLoad: showFromTop,
 		onInputLost: () => {
 			notifyError("pageInputLost");
 		},
-		onLeave: () => {
-			frameRef.current?.focus();
-		},
+		onLinkRequest: openLinkField,
+		onLeave: leave,
 	});
 	const placeCaretInSight = useCallback(() => {
 		const scroller = scrollerRef.current;
@@ -170,11 +186,6 @@ export const PageScreen = ({
 			scrollerRef.current?.focus();
 		}
 	}, [editorRef]);
-	const readFocusTarget = useCallback(
-		() => ({ focus: focusText }),
-		[focusText],
-	);
-	useCanvasFocusScope(frameRef, readFrame, readFocusTarget, autoFocus);
 	useLayoutEffect(() => {
 		if (scrollerRef.current?.contains(document.activeElement) === true) {
 			focusText();
@@ -194,23 +205,33 @@ export const PageScreen = ({
 					return editorRef.current;
 				},
 				isViewOnly: viewOnly,
+				isHelpOpen,
 				notices: noticesHandle,
 			}),
-			readRootElement: readFrame,
+			readRootElement: () => frameRef.current,
 		}),
-		[pageScroll, editorRef, viewOnly, noticesHandle, readFrame],
+		[pageScroll, editorRef, viewOnly, isHelpOpen, noticesHandle],
 	);
 
 	const handleFrameKeyDown = (event: KeyboardEvent): void => {
-		if (
-			event.key === "Enter" &&
-			event.target === event.currentTarget &&
-			!viewOnly
-		) {
-			event.preventDefault();
-			event.stopPropagation();
-			focusText();
+		const isOnFrame = event.target === event.currentTarget;
+		if (viewOnly || event.nativeEvent.isComposing) {
+			return;
 		}
+		if (event.key === "Enter" && isOnFrame) {
+			focusText();
+		} else if (
+			event.key === "Escape" &&
+			(!isOnFrame || openMenuId !== null) &&
+			// In a host's slot the key is the host's.
+			!(event.target as Element).closest('[data-gesture="none"]')
+		) {
+			leave();
+		} else {
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
 	};
 
 	return (
@@ -229,6 +250,7 @@ export const PageScreen = ({
 				),
 			}}
 			onKeyDown={handleFrameKeyDown}
+			{...createPagePresses(editorRef, menus)}
 			onDragOver={refuseFiles}
 			onDrop={refuseFiles}
 		>
@@ -258,6 +280,24 @@ export const PageScreen = ({
 			</PageScroller>
 			<CanvasMessagesContext.Provider value={mergedMessages}>
 				<PageOverlay>
+					<CanvasLocaleContext.Provider value={locale}>
+						<CanvasViewportElementRefContext.Provider value={frameRef}>
+							<PageControls
+								frameRef={frameRef}
+								scrollerRef={scrollerRef}
+								columnRef={columnRef}
+								editorRef={editorRef}
+								summary={summary}
+								menus={menus}
+								toolbar={toolbar}
+								isViewOnly={viewOnly}
+								hasHostUndo={onUndo !== undefined}
+								hasHostRedo={onRedo !== undefined}
+								autoFocus={autoFocus}
+								focusText={focusText}
+							/>
+						</CanvasViewportElementRefContext.Provider>
+					</CanvasLocaleContext.Provider>
 					<NoticeStack
 						entries={noticeEntries}
 						dispatchNotices={dispatchNotices}

@@ -1,12 +1,13 @@
 import type { ParagraphKind } from "@jiscribe/doc";
-import { DEFAULT_PARAGRAPH_KIND, isListParagraphKind } from "@jiscribe/doc";
+import { DEFAULT_PARAGRAPH_KIND } from "@jiscribe/doc";
 import type { Attrs } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 
+import { createListLevelTransaction } from "./changeListLevel";
 import { deleteSelectedText } from "./deleteSelectedText";
 import { readReplacingMarks } from "./readReplacingMarks";
-import { convertBlockContent } from "../convertBlockContent";
+import { createParagraphKindTransaction } from "./setParagraphKind";
 import { pageSchema } from "../pageSchema";
 import { markOwnStep } from "../pageTransactions";
 
@@ -43,34 +44,9 @@ const insertBody = (
  */
 export const createPlainerKindTransaction = (
 	state: EditorState,
-): Transaction | null => {
-	const { $from } = state.selection;
-	const { type, attrs } = $from.parent;
-	const { id, meta, kind, listLevel } = attrs;
-	const transaction = markOwnStep(state.tr);
-	const position = $from.before();
-	if (type === codeBlock) {
-		transaction.replaceWith(
-			position,
-			$from.after(),
-			paragraph.create(
-				{ id, meta },
-				convertBlockContent($from.parent, paragraph),
-			),
-		);
-		// The same length, so that the caret keeps its place.
-		return transaction.setSelection(
-			TextSelection.create(transaction.doc, $from.pos),
-		);
-	}
-	if (isListParagraphKind(kind) && listLevel > 0) {
-		return transaction.setNodeAttribute(position, "listLevel", listLevel - 1);
-	}
-	if (kind === DEFAULT_PARAGRAPH_KIND) {
-		return null;
-	}
-	return transaction.setNodeMarkup(position, null, { id, meta });
-};
+): Transaction | null =>
+	createListLevelTransaction(state, "out") ??
+	createParagraphKindTransaction(state, DEFAULT_PARAGRAPH_KIND);
 
 /** Goes from code to an empty paragraph under it; null for a caret in no code. */
 export const createLeaveCodeTransaction = (

@@ -46,11 +46,13 @@ packages/canvas/src/controllers/page/
 ├── PageScreen.tsx          # 画面: 外枠・その中でスクロールする要素・文章の列
 ├── PageScreenStyled.ts     # それらのスタイルと、段落の種類ごとのスタイル
 ├── createPageHandle.ts     # 命令的ハンドルがページについて返すもの
-├── pageDomAttributes.ts    # ブロックに付ける data 属性
+├── pageDomAttributes.ts    # ブロックと、その上に浮くものに付ける data 属性
+├── paragraphSymbols.ts     # 行頭で打つと段落の種類になる記号
 ├── resolveParagraphFace.ts # 段落の種類の書体
 ├── editor/                 # ProseMirror を知るもの全部: スキーマ・段落とノードの変換・プラグイン・入力
-│   └── commands/           # キー・貼り付け・ドロップが行う変更。それぞれ 1 つのトランザクション
-└── hooks/                  # ホストの文書への追随とスクロール
+│   └── commands/           # キー・記号・ボタン・貼り付け・ドロップが行う変更。それぞれ 1 つのトランザクション
+├── ui/                     # ページの上に浮くもの: 隅のピル・文字の上のメニュー・ヘルプ
+└── hooks/                  # ホストの文書への追随、スクロール、開いているメニュー
 ```
 
 ESLint が 2 つの境界を守る（`eslint.config.js` の `pageScreenFences`）。
@@ -95,13 +97,47 @@ ESLint が 2 つの境界を守る（`eslint.config.js` の `pageScreenFences`�
 貼り付け・切り取り・ドロップ・段落の種類や段の変更は、それぞれ単独で 1 段（`markOwnStep`）。ホストには
 `undoStepKey` が同じことを伝える（`createUndoStepKeys`）。
 
-**キーと貼り付け**は、ProseMirror の既定が違うことをする所を、こちらで扱う。Enter・Backspace・Delete は、
+**キーと貼り付け**は、ProseMirror の既定が違うことをする所を、こちらで扱う。どれも、
 状態からトランザクションを作る関数（`commands/`）。貼り付けやドロップは文字だけで入れ、1 行を 1 段落にする。
 キャンバスでコピーした図形とファイルは受け取らない。選択した文章をページの中でドラッグすると、段落の id と
 `meta` ごと移る。新しい段落の id と、重なった id の付け直しはプラグインが行う（`createParagraphRepairPlugin`）。
 
-**フォーカス。**Tab キーはページの枠に止まり、文章を通り越す。文章の中の Tab はほかと同じただのキー。枠の上の
-Enter で文章に入り、Escape で枠に出る。
+**フォーカス。**Tab キーはページの枠に止まり、文章を通り越してピルに進み、その先でキャンバスを出る。文章の中の
+Tab はリストの段を変える。枠の上の Enter で文章に入る。Escape は、開いているメニューがあればそれを閉じ、
+無ければ文章から枠に出る。`useCanvasFocusScope` は `PageControls` で呼ぶ。フォーカスの載ったボタンが消えたとき、
+文章にフォーカスを戻すため。
+
+## 整形
+
+**種類と段。**段落を別の種類に変える関数は 1 つ（`changeBlockKind`）。一覧から選んだときと、Enter と
+Backspace（`setParagraphKind.ts`）も、記号を打ったとき（`convertTypedSymbol.ts`）も、これを通る。リストの段の
+規則は `changeListLevel.ts`。記号と空白は、文章に入ったあとに 2 つ目のトランザクションで変えるので、1 回の
+取り消しで打ったままに戻る。打った文字・変換を終えた言葉・キーを使わずに入った文字が対象で、貼り付けは対象外。
+
+**文字のスタイル**の読み書きはキャンバスと同じ（[スタイル](./10-style-properties.ja.md)）。ボタンやキーが
+`StyleIntent` を作り、`pageTextStyles.ts` がマークに変える。ボタン類は、ページ用の `SelectionStyleReader` を通して
+選択範囲を読む。もう一度押したときに何をするかはキャンバスの規則（`toggleTextFormatIntent`・
+`toggleHighlightIntent`）。コードの段落と未知の型のブロックは飛ばす。カーソルだけのときは、次に打つ文字に付く。
+
+**React が描くもの**は、状態の要約（`pageSummary.ts`）から作る。中身は、段落の種類、取り消せる段の有無、選択した
+文字のスタイルなど。そのどれも変えない文字を打っても、何も描き直さない。
+
+- **ピル**（`PagePills`）は上の両隅に立つ。ホストの `toolbar.sections` のうち `slot` と、元に戻す・やり直し・
+  ヘルプのコマンドだけを残し（`filterPageToolbar`）、左には段落の種類と見出しの番号を加える。
+  `collapsedAlign` は見ない
+- **文字の上のメニュー**（`PageTextMenu`）は、コード以外の文字が選択されていて、文章かメニューにフォーカスがある間
+  だけ出る。IME で変換している間と、ポインターで選択かドラッグをしている間は出ない。スクロールする中身の側に置き、
+  文章・選択・幅が変わったときと、中のパネルが開いたときに置き直す（`calcTextMenuPosition`）
+- **リンク**はキャンバスの `LinkField` に打つ。欄がフォーカスを取るとブラウザは選択を描かないので、その間は
+  decoration で範囲を描く（`createLinkStretchPlugin`）。外からの変更があっても、選択した文字が残っていれば欄も残る。
+  残っていなければ欄を閉じ、打ちかけは捨て、フォーカスは枠に移す。文章に移すと、アドレスの続きが文章を置き換えるため
+- **ヘルプ**（`PageShortcutHelp`）は、キャンバスのモーダルにページのキーを並べたもの。ここでは `?` も文字なので、
+  開くのはボタンだけ。開いている間はフォーカスを持つ
+
+これらを押したときに何をするかは、枠に付けた 1 つのハンドラーが `data-action` から読む（`createPagePresses`）。
+フォーカスと選択を文章に残すのもこのハンドラー。ホストの `slot` とリンクの欄は、自分で面倒を見る
+（`data-gesture="none"`）。`toolbar.show: false` と `viewOnly` では、ピルもメニューも描かない。前者では、
+リンク以外のキーは効く。
 
 ## 画面が守ること
 
@@ -125,6 +161,4 @@ Enter で文章に入り、Escape で枠に出る。
 - **ハンドルは、ページにあるものだけに答える。**カメラはスクロール位置（zoom は 1、座標はページの左上から
   の px）。選択はブロック単位。計測と画像は無く、`isBusy` は常に false（詳しくは
   `controllers/handles/CanvasHandle.ts` の `CanvasHandle` と、それが挙げる各名前空間）
-- **ホストの通知は、キャンバスと同じように上に描く。**置き場所はスクロールする要素の外（`PageOverlay`）。
-  ツールバーと、そこに入れるホストの `slot` は描かないので、ホストがそこに置いていたものは `<Canvas>` の
-  隣に出す必要がある
+- **ホストの通知は、キャンバスと同じように上に描く。**置き場所はスクロールする要素の外（`PageOverlay`）

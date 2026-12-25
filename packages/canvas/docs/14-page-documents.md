@@ -53,11 +53,13 @@ packages/canvas/src/controllers/page/
 ├── PageScreen.tsx          # the screen: the frame, what scrolls in it, the column of text
 ├── PageScreenStyled.ts     # their styles, and those of every kind of paragraph
 ├── createPageHandle.ts     # what the imperative handle answers for a page
-├── pageDomAttributes.ts    # the data attributes the blocks carry
+├── pageDomAttributes.ts    # the data attributes of the blocks and of what floats over them
+├── paragraphSymbols.ts     # what is typed at the start of a line for a kind
 ├── resolveParagraphFace.ts # the font face of a kind
 ├── editor/                 # all that knows ProseMirror: schema, paragraph ↔ node, plugins, input
-│   └── commands/           # what the keys, a paste and a drop change, each as one transaction
-└── hooks/                  # the page kept in step with the host's document, scrolling
+│   └── commands/           # what keys, symbols, buttons, a paste and a drop change, each as one transaction
+├── ui/                     # what floats over the page: the pills, the menu over the text, the help
+└── hooks/                  # the page kept in step with the host's document, scrolling, which menu is open
 ```
 
 Two boundaries are held by ESLint (`pageScreenFences` in `eslint.config.js`):
@@ -112,14 +114,56 @@ and a change of a paragraph's kind or level are each one by itself (`markOwnStep
 `undoStepKey` tells a host the same (`createUndoStepKeys`).
 
 **Keys and pastes** are handled here where ProseMirror's defaults would do something else.
-Enter, Backspace and Delete are functions from a state to a transaction (`commands/`). What
+All of them are functions from a state to a transaction (`commands/`). What
 is pasted or dropped comes in as plain text, a paragraph a line; shapes copied on a canvas
 and files are not taken. Selected text dragged elsewhere on the page is moved whole, with the
 ids and `meta` of its paragraphs. A plugin gives new paragraphs their ids and tells doubles
 apart (`createParagraphRepairPlugin`).
 
-**The focus.** The Tab key stops at the frame around the page and goes past the text, in
-which it is a key like any other. Enter on the frame goes into the text, Escape out of it.
+**The focus.** The Tab key stops at the frame around the page, goes past the text, in which it
+moves list items in and out, to the pills, and then out of the canvas. Enter on the frame goes
+into the text; Escape closes the menu that is open, else goes out of the text.
+`useCanvasFocusScope` is called in `PageControls`, so that a button that vanishes under the
+focus gives it back to the text.
+
+## Formatting
+
+**Kinds and levels.** One function makes a paragraph of another kind (`changeBlockKind`), for
+the list to pick from and for Enter and Backspace (`setParagraphKind.ts`) and for a symbol typed
+(`convertTypedSymbol.ts`). The rules of a list's levels are `changeListLevel.ts`. A symbol and a space are changed after they
+have gone in, as a second transaction, so that one undo gives them back; this holds for typed
+text, for a composition once it is over and for text put in without a key, not for a paste.
+
+**The style of the text** is written and read as on a canvas ([Style System](./10-style-properties.md)):
+a control or a key makes a `StyleIntent`, which `pageTextStyles.ts` turns into marks, and the
+controls read the selection through a `SelectionStyleReader` of the page's own. The rules of
+what a second press does are the canvas's (`toggleTextFormatIntent`, `toggleHighlightIntent`).
+Code paragraphs and blocks of an unknown type are passed over. At a caret a format is for the
+letters typed next.
+
+**What React draws** comes from a small value, the summary of the state (`pageSummary.ts`):
+which kind, whether there is a step to undo, the styles of the selected text. A letter that
+changes none of it draws nothing anew.
+
+- **The pills** (`PagePills`) stand over the top corners: of the host's `toolbar.sections` the
+  `slot`s and the commands for undo, redo and the help (`filterPageToolbar`), and on the left the
+  kind of the paragraphs and the numbers of the headings. `collapsedAlign` is not looked at.
+- **The menu over the text** (`PageTextMenu`) is there while letters outside code are selected,
+  the text or the menu has the focus, and no word is being composed nor text selected or dragged
+  by a pointer. It lies in what scrolls and is placed when the text, the selection or the width
+  changes and when one of its panels opens (`calcTextMenuPosition`).
+- **The link** is typed into the canvas's `LinkField`. The field takes the focus and the browser
+  draws no selection meanwhile, so the stretch is drawn by a decoration
+  (`createLinkStretchPlugin`). A change from outside that leaves the selected letters leaves the
+  field; one that does not closes it, drops what was typed and puts the focus on the frame, for
+  the rest of the address not to replace the text.
+- **The help** (`PageShortcutHelp`) is the canvas's modal with the page's keys, opened by its
+  button alone, `?` being a letter here. It holds the focus while it is open.
+
+A press on any of them is read off its `data-action` by one handler on the frame
+(`createPagePresses`), which also keeps the focus and the selection in the text; a host's `slot`
+and the link field see to their own (`data-gesture="none"`). `toolbar.show: false` and
+`viewOnly` draw neither pills nor menu; the keys still format under the first, but for the link.
 
 ## What the screen promises
 
@@ -152,5 +196,4 @@ which it is a key like any other. Enter on the frame goes into the text, Escape 
   measurement or image, and `isBusy` is always false (`CanvasHandle` in
   `controllers/handles/CanvasHandle.ts` and the namespaces it names have the details).
 - **The host's notices are drawn over it** as over a canvas, outside the element that
-  scrolls (`PageOverlay`). The toolbar and its host `slot`s are not drawn: what a host
-  keeps there it has to show beside `<Canvas>`.
+  scrolls (`PageOverlay`).

@@ -13,6 +13,8 @@ type CreatePageHandleParams = {
 	readEditor: () => PageEditor;
 	/** The host's `viewOnly`. */
 	isViewOnly: boolean;
+	/** Whether the shortcut help is on screen. */
+	isHelpOpen: boolean;
 	/** The notices of the file, which are the same on a page as on a canvas (useNoticesHandle). */
 	notices: CanvasNoticesHandle;
 };
@@ -27,6 +29,7 @@ export const createPageHandle = ({
 	pageScroll,
 	readEditor,
 	isViewOnly,
+	isHelpOpen,
 	notices,
 }: CreatePageHandleParams): CanvasHandle => {
 	const readViewport = (): Viewport => {
@@ -113,7 +116,7 @@ export const createPageHandle = ({
 				editingTextId: readEditor().readComposedId(),
 				drawingShapeType: null,
 				isDrawingPath: false,
-				modal: null,
+				modal: isHelpOpen ? "shortcutHelp" : null,
 				isPreviewing: isViewOnly,
 				isBusy: false,
 			}),
