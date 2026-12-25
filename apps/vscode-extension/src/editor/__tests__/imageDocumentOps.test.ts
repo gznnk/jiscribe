@@ -1,5 +1,6 @@
 import {
 	insertPngTextChunk,
+	PAGE_PICTURE_REFUSAL,
 	PNG_SOURCE_KEYWORD,
 	readPngTextChunk,
 } from "@jiscribe/doc";
@@ -47,6 +48,12 @@ const svgWithSource = (source: string, geometry = "0 0 100 100"): string =>
 const svgNoSource = (): string =>
 	`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">` +
 	`<rect x="0" y="0" width="100" height="100"/></svg>`;
+
+/** A page document, of which no render gives a picture. */
+const pageSource = JSON.stringify({
+	version: 1,
+	root: [{ id: "page", type: "page", children: [] }],
+});
 
 const svgBytes = (svg: string): Uint8Array =>
 	new Uint8Array(Buffer.from(svg, "utf8"));
@@ -147,6 +154,16 @@ describe("saveImageDocument", () => {
 
 		await saveImageDocument(doc, seams);
 
+		expect(doc.needsImageReconcile).toBe(false);
+	});
+
+	it("saves a page document into the image the file has, with nothing to reconcile", async () => {
+		const doc = makeDoc("png", pngWithSource("OLD"), pageSource);
+		const { seams, writes } = makeSeams();
+
+		await saveImageDocument(doc, seams);
+
+		expect(writes).toEqual([pngWithSource(pageSource)]);
 		expect(doc.needsImageReconcile).toBe(false);
 	});
 
@@ -333,6 +350,13 @@ describe("embedCurrentSource", () => {
 	it("throws on a cross-format request (would corrupt the file)", () => {
 		const doc = makeDoc("png", pngWithSource("SRC"), "SRC");
 		expect(() => embedCurrentSource(doc, "svg")).toThrow(/Cannot save as/);
+	});
+
+	it("gives a page document the reason no other format can be had", () => {
+		const doc = makeDoc("png", pngWithSource(pageSource), pageSource);
+		expect(() => embedCurrentSource(doc, "svg")).toThrow(
+			`Cannot save as .jis.svg: ${PAGE_PICTURE_REFUSAL}.`,
+		);
 	});
 
 	it("embeds into a blank placeholder when the file holds no image yet", () => {

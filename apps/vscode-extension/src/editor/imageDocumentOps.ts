@@ -1,12 +1,13 @@
 import {
 	extractCanvasSourceFromSvgText,
 	insertPngTextChunk,
+	PAGE_PICTURE_REFUSAL,
 	PNG_SOURCE_KEYWORD,
 	readPngTextChunk,
 	replaceCanvasSourceInSvgText,
 } from "@jiscribe/doc";
 
-import { EMPTY_CANVAS_DOC_JSON } from "../canvasDocSource";
+import { EMPTY_CANVAS_DOC_JSON, isPageDocSource } from "../canvasDocSource";
 
 /**
  * Save-time orchestration for `.jis.png` / `.jis.svg` documents, extracted from
@@ -141,16 +142,20 @@ function decodeRenderResult(data: string): Uint8Array {
  * cross-format Save As where `targetKind` differs) can't be produced here.
  * Writing wrong-format bytes would corrupt the file and lose the diagram, so
  * treat it as an unrecoverable fallback and throw.
+ *
+ * A page document always comes here, there being no picture of one: its text goes
+ * into the picture the file has.
  */
 export function embedCurrentSource(
 	doc: ImageDocState,
 	targetKind: JiscribeImageKind = doc.kind,
 ): Uint8Array {
 	if (targetKind !== doc.kind) {
-		throw new Error(
-			`Cannot save as .jis.${targetKind}: the canvas must be open and ` +
-				`visible to render a ${targetKind.toUpperCase()} image.`,
-		);
+		const reason =
+			doc.sourceText !== null && isPageDocSource(doc.sourceText)
+				? PAGE_PICTURE_REFUSAL
+				: `the canvas must be open and visible to render a ${targetKind.toUpperCase()} image`;
+		throw new Error(`Cannot save as .jis.${targetKind}: ${reason}.`);
 	}
 	if (doc.sourceText === null) {
 		return doc.savedBytes;
@@ -224,8 +229,10 @@ export async function saveImageDocument(
 	// A fallback save (hidden/unresponsive webview) writes the old rendered image
 	// with the new source. Flag it so the image is re-rendered and rewritten once
 	// the tab is visible again (#179). Nothing to reconcile when there is no source
-	// (the image can't change).
-	doc.needsImageReconcile = !fresh && doc.sourceText !== null;
+	// (the image can't change), nor for a page document, which no render gives a
+	// picture of.
+	doc.needsImageReconcile =
+		!fresh && doc.sourceText !== null && !isPageDocSource(doc.sourceText);
 }
 
 /**

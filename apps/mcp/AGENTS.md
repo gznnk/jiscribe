@@ -284,7 +284,13 @@ they hold.
   workspace switch (before the old host closes) send `flushEdits` to all
   windows and wait for every `flushed` or 3 s (`FLUSH_EDITS_TIMEOUT_MS`).
   Since PUT only accepts the file on display, a debounced save would otherwise
-  die with 409.
+  die with 409. A word being composed on a page document is ended first
+  (`endPageComposition` in `App.tsx`), or it would go with the document.
+- **A page document is never `isBusy`**: it holds a newer file back by itself
+  while a word is composed (`editingTextId` is set then), so neither frames nor
+  saves wait for one. A newer file for the same document therefore drops nothing
+  of it, and `takeInDoc` counts work in hand as dropped only while the canvas is
+  busy.
 - **Windows are closed with `window.close()` over the WS.** It is the only thing
   that reaches a Windows-side browser launched from WSL — `child.kill()` only
   kills the WSL interop proxy. Kill is a last resort for a Linux Chromium.

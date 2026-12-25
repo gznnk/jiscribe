@@ -42,6 +42,7 @@ import type {
 	CanvasPngExportOptions,
 	OpenReferencePayload,
 } from "@jiscribe/canvas";
+import { isPageDocument } from "@jiscribe/doc";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 
@@ -428,19 +429,43 @@ export function App() {
 	);
 
 	/**
+	 * Ends the word an input method is composing on a page document, by taking the
+	 * focus away for a moment, so that the page hands it over
+	 */
+	const endPageComposition = useCallback((): void => {
+		const focusedElement = document.activeElement;
+		if (
+			isPageDocument(drawnDocRef.current) &&
+			readWorkInHand() === "text" &&
+			focusedElement instanceof HTMLElement
+		) {
+			focusedElement.blur();
+			// A page scrolled away from its caret would jump back to it
+			focusedElement.focus({ preventScroll: true });
+		}
+	}, [readWorkInHand]);
+
+	/**
 	 * Writes out the edits, the ones the canvas has yet to hand over included, before
 	 * the host moves on to another file or closes this window. A drag still under
 	 * way is given a moment to be let go, and a drag released is committed a render
-	 * later (useCanvasCommitWait). Text still being typed cannot be committed from
+	 * later (useCanvasCommitWait), as is a word being composed on a page document
+	 * once it is ended. Text still being typed on a canvas cannot be committed from
 	 * here (the canvas offers no way to), so it goes with the document, as does a
 	 * drag held past the wait or a commit missed: each is dropped and named in a
 	 * notice rather than written anywhere (see useDocSync)
 	 */
 	const flushEditsForHost = useCallback(async (): Promise<boolean> => {
+		endPageComposition();
 		await waitForDragRelease();
 		await waitForCanvasCommit();
 		return await flushPendingSave({ isLeavingDocument: true });
-	}, [flushPendingSave, waitForCanvasCommit, waitForDragRelease]);
+	}, [
+		endPageComposition,
+		flushPendingSave,
+		waitForCanvasCommit,
+		waitForDragRelease,
+	]);
 
 	/**
 	 * Writes out the buffered edits, then closes the window. close_canvas reads

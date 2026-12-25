@@ -8,11 +8,14 @@ const validMessages: WebviewToExtensionMessage[] = [
 	{ type: "ready" },
 	{ type: "undo" },
 	{ type: "redo" },
+	{ type: "flush" },
 	{ type: "rendered" },
 	{ type: "update", data: '{"objects":[]}' },
 	{ type: "update", data: "" },
 	{ type: "update", data: '{"objects":[]}', baseVersion: 0 },
 	{ type: "update", data: '{"objects":[]}', baseVersion: 12 },
+	{ type: "update", data: "{}", undoStepKey: "typing-1" },
+	{ type: "update", data: "{}", undoStepKey: null },
 	{ type: "imageExportResult", requestId: 1, data: "QUJD" },
 	{ type: "imageExportResult", requestId: 2, data: null },
 	{
@@ -79,6 +82,16 @@ describe("isWebviewToExtensionMessage", () => {
 				type: "update",
 				data: "{}",
 				baseVersion: null,
+			}),
+		).toBe(false);
+	});
+
+	it("rejects an update whose undoStepKey is neither a string nor null", () => {
+		expect(
+			isWebviewToExtensionMessage({
+				type: "update",
+				data: "{}",
+				undoStepKey: 3,
 			}),
 		).toBe(false);
 	});

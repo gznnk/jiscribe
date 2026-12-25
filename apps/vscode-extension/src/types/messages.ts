@@ -29,9 +29,25 @@ export type WebviewToExtensionMessage =
 	 * `baseVersion` is the `version` of the newest Extension → Webview `update`
 	 * this Webview had received when it built the commit, so the Extension can
 	 * tell a commit that predates a change made outside the canvas from a current
-	 * one; undefined when no update carried a version (image docs).
+	 * one; undefined when no update carried a version (image docs). `undoStepKey` is
+	 * the canvas's own (`CanvasCommitInfo`): the text editor writes the edits of one
+	 * key as one undo step. A missing one means null, an edit that is a step by
+	 * itself.
 	 */
-	| { type: "update"; data: string; baseVersion?: number }
+	| {
+			type: "update";
+			data: string;
+			baseVersion?: number;
+			undoStepKey?: string | null;
+	  }
+	/**
+	 * Asks for the edits sent so far to be written into the document now, and not
+	 * when their undo step ends. Sent where VSCode may be about to go by the
+	 * document's text without the Webview hearing of it: the focus or the pointer
+	 * left the canvas (a menu, the window's close button), or a key was pressed that
+	 * starts a shortcut. Does nothing in the image editor, which holds no edit back.
+	 */
+	| { type: "flush" }
 	/** Undo requested on the canvas (delegated to the host editor's undo command). */
 	| { type: "undo" }
 	/** Redo requested on the canvas (delegated to the host editor's redo command). */

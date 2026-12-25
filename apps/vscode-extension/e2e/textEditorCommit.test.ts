@@ -7,11 +7,8 @@ import {
 	compactCanvasDocJson,
 	nestedCanvasDocJson,
 } from "./support/canvasFixtures";
-import {
-	CANVAS_EDITOR_VIEW_TYPE,
-	closeAllEditors,
-	openInCustomEditor,
-} from "./support/customEditor";
+import { openCanvasEditor } from "./support/canvasTextEditor";
+import { closeAllEditors } from "./support/customEditor";
 import { replaceWholeDocument } from "./support/documentEdits";
 import {
 	createFixtureDirectory,
@@ -21,11 +18,7 @@ import {
 import { delay, waitFor } from "./support/timing";
 import {
 	connectWebviewBridge,
-	latestUpdateVersion,
 	postAsWebview,
-	recordMessagesToWebview,
-	updateMessages,
-	type UpdateToWebviewMessage,
 	type WebviewBridge,
 } from "./support/webviewBridge";
 
@@ -42,71 +35,6 @@ import {
 
 /** How long an assertion watches for a message that should never arrive. */
 const QUIET_WINDOW_MS = 500;
-
-/**
- * Budget for the Webview's first message. Well past the other waits here: the
- * canvas bundle is ~1MB of JS the Webview has to evaluate before it says "ready".
- */
-const WEBVIEW_READY_TIMEOUT_MS = 15_000;
-
-/** One open canvas editor, as these tests drive it. */
-interface OpenedCanvasEditor {
-	/** The edited document, for the text and dirty-state assertions. */
-	readonly document: vscode.TextDocument;
-	/**
-	 * The `update` messages posted to the Webview since the editor finished
-	 * opening, so the file's initial contents are not counted as an echo.
-	 */
-	updatesSinceOpen(): UpdateToWebviewMessage[];
-	/**
-	 * The document version the Webview would quote on its next commit: the one
-	 * stamped on the newest update it was sent.
-	 */
-	latestReceivedVersion(): number | undefined;
-	/**
-	 * Post a canvas commit as the Webview does, built on the document state it
-	 * last received.
-	 *
-	 * @param text - the whole doc as the canvas commits it, with "\n" separators
-	 */
-	commit(text: string): void;
-	/** Release the message listener; call it before the test ends. */
-	dispose(): void;
-}
-
-/**
- * Open a canvas file and wait until the exchange that opening it causes is over.
- *
- * @param bridge - the Test-mode bridge, already connected
- * @param uri - the canvas file to open; recording starts before the editor
- *   exists, so the update triggered by the Webview's "ready" cannot be missed
- */
-async function openCanvasEditor(
-	bridge: WebviewBridge,
-	uri: vscode.Uri,
-): Promise<OpenedCanvasEditor> {
-	const recorder = recordMessagesToWebview(bridge, uri);
-	await openInCustomEditor(uri, CANVAS_EDITOR_VIEW_TYPE);
-	await waitFor(
-		() => updateMessages(recorder).length >= 1,
-		`the update the Webview's "ready" asks for on opening ${uri.path}`,
-		WEBVIEW_READY_TIMEOUT_MS,
-	);
-	const updateCountAtOpen = updateMessages(recorder).length;
-	const document = await vscode.workspace.openTextDocument(uri);
-	return {
-		document,
-		updatesSinceOpen: () => updateMessages(recorder).slice(updateCountAtOpen),
-		latestReceivedVersion: () => latestUpdateVersion(recorder),
-		commit: (text) =>
-			postAsWebview(bridge, uri, {
-				type: "update",
-				data: text,
-				baseVersion: latestUpdateVersion(recorder),
-			}),
-		dispose: () => recorder.dispose(),
-	};
-}
 
 describe("canvas editor and a commit from the Webview", () => {
 	let fixtureDirectory: string;
@@ -355,8 +283,8 @@ describe("canvas editor and a commit from the Webview", () => {
 		);
 		const editor = await openCanvasEditor(bridge, uri);
 
-		// Only the end state is asserted: the middle commit is superseded before it
-		// can be written, and whether it reaches the document at all is not part of
+		// Only the end state is asserted: the middle commit gives way before it can be
+		// written to the last, both being steps by themselves, and whether it reaches the document at all is not part of
 		// the contract (see latestWriteSerializer).
 		const lastText = canvasDocJson(["dd"]);
 		editor.commit(canvasDocJson(["bb"]));

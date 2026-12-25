@@ -1,7 +1,7 @@
 /**
- * Decides whether a canvas commit is still current, extracted from
- * JiscribeEditorProvider so it can be unit-tested without VSCode (the same shape
- * as latestWriteSerializer).
+ * Decides whether a canvas commit is still current, extracted from the text
+ * editor so it can be unit-tested without VSCode (the same shape as
+ * latestWriteSerializer).
  *
  * A commit is the canvas' whole document and is written over the file's whole
  * range, so one built before a change made outside the canvas silently undoes
@@ -15,7 +15,8 @@
  * Only what the Webview was actually sent is stamped, which is what keeps a run
  * of canvas commits writable: each write echoes back as a change event the
  * editor recognizes as its own and does not forward (see selfWriteTracker), so
- * the stamp stays where the canvas still is.
+ * the stamp stays where the canvas still is. It stays there too over a change of
+ * the text's layout alone (see knownContent).
  */
 
 /** Version bookkeeping for one editor's Webview; see the module comment. */
