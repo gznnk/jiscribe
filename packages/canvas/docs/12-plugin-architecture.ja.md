@@ -107,8 +107,8 @@ const result = parser.parse(text);
 
 `presetDefinitions` の既定は `builtinObjectDocDefinitions`（組み込み全型の Record）。
 組み込み型を自前の定義に差し替えたい場合は、その型を除いた `presetDefinitions` を
-渡し、`plugins` 側で足す。ただし group は差し替えられない（`features` にプラグインが宣言
-できないものを持つため。後述）。`createCanvasParser()` を引数なしで呼べば既定構成（組み込み型のみ）になる。
+渡し、`plugins` 側で足す。ただし、`features` にプラグインが宣言できないものを持つ型（後述。group など）は
+差し替えられない。`createCanvasParser()` を引数なしで呼べば既定構成（組み込み型のみ）になる。
 
 ## ライフサイクルと競合規則
 
@@ -125,9 +125,9 @@ const result = parser.parse(text);
 - **プラグインの型が `features.children` か `geometry: "none"` を宣言すると、構築時に
   throw する。**パーサーでも `<Canvas>` でも同じ。`children` は、その型が子の図形を
   `children` 配列に持ち、オブジェクトの木をたどる処理がそこへ降りることを表す。
-  `"none"` は、自分の箱を持たず子から箱を得ることを表す。子を持てるのは組み込みの
-  型だけである。中核が子を持つのに使う項目名も同じで、プラグインの型が `extraKeys` に
-  `children` か `childIds` を挙げると、同じく throw する。`doc` の下に文書を丸ごと持つことを
+  `"none"` は、自分の箱を持たないことを表す。group は子から箱を得て、page と paragraph は
+  箱を持たない。どちらも組み込みの型だけに許す。中核が子を持つのに使う項目名も同じで、
+  プラグインの型が `extraKeys` に `children` か `childIds` を挙げると、同じく throw する。`doc` の下に文書を丸ごと持つことを
   表す `features.nestedDoc`（組み込みの `canvas`）と、`extraKeys` の `doc` も同じ。
   `features.text: "paragraph"` も同じく throw する。その文字の見た目は、組み込みの
   paragraph の `kind` が決めるため

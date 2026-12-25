@@ -284,6 +284,24 @@ describe("parse: a nested canvas", () => {
 		]);
 	});
 
+	it("does not repeat the canvas's id in that error when it is too long for every connector to carry", () => {
+		const result = parse(
+			file([
+				rect("outer"),
+				nestedCanvas("c".repeat(101), [rect("a")]),
+				connector("link", "outer", "a"),
+			]),
+		);
+
+		expect(diagnosticsOf(result)).toEqual([
+			{
+				path: "root[2].target",
+				message:
+					'Endpoint owner ID "a" is in another canvas: a connector attaches only to objects in its own document.',
+			},
+		]);
+	});
+
 	it("refuses a connector inside a canvas ending on an object outside it", () => {
 		const result = parse(
 			file([

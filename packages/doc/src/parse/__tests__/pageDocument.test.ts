@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { ParagraphDoc } from "../../model/objects/primitives/ParagraphDoc";
 import { ParagraphKinds } from "../../model/objects/primitives/ParagraphDoc";
 import type { CanvasParseResult } from "../createCanvasParser";
 import { createCanvasParser } from "../createCanvasParser";
@@ -161,6 +162,33 @@ describe("parse: a page document", () => {
 		expect(parse(doc)).toEqual({ kind: "ok", doc, warnings: [] });
 	});
 
+	it("takes a key named __proto__ for an unknown one at every level, not for what the object inherits", () => {
+		// Written as text: in an object literal the name sets the prototype.
+		const inheritable =
+			'"textAlign": "a value of a newer build", "__proto__": { "fontFamily": "x; y: z", "kind": "code", "listLevel": 99 }';
+		const result = createCanvasParser().parse(`{
+			"version": 1,
+			"root": [{
+				"id": "body", "type": "page", ${inheritable},
+				"children": [{
+					"id": "p1", "type": "paragraph", ${inheritable},
+					"text": [{ "text": "a", ${inheritable} }]
+				}]
+			}]
+		}`);
+
+		expect(result).toMatchObject({
+			kind: "ok",
+			doc: file([page([paragraph("p1", { text: [{ text: "a" }] })])]),
+		});
+		const [body] = result.kind === "ok" ? result.doc.root : [];
+		const [first] = (body as unknown as { children: ParagraphDoc[] }).children;
+		const [run] = first.text as object[];
+		for (const value of [body, first, run]) {
+			expect(Object.getPrototypeOf(value)).toBe(Object.prototype);
+		}
+	});
+
 	it("holds the ids of the paragraphs to the rule every id is held to", () => {
 		expect(parse(file([page([paragraph("p1"), paragraph("p1")])])).kind).toBe(
 			"semantic-error",
@@ -220,6 +248,39 @@ describe("parse: where a page may sit", () => {
 
 		expect(parse(doc)).toMatchObject({ kind: "ok", doc: file([page([])]) });
 		expect(warningsOf(doc).map(({ path }) => path)).toEqual(["root[1].type"]);
+	});
+
+	it("names an entry by its place when its id is too long to repeat in every error", () => {
+		const longId = "r".repeat(101);
+		const longestNamedId = "s".repeat(100);
+
+		expect(
+			errorsOf(file([page([]), rect(longId), rect(longestNamedId)])),
+		).toEqual([
+			{
+				path: "root[0]",
+				id: "body",
+				message: `a page must be the only entry of the file's own 'root': remove root[1], "${longestNamedId}"`,
+			},
+		]);
+		expect(errorsOf(file([group(longId, [page([]), rect("r1")])]))).toEqual([
+			{
+				path: "root[0].children[0]",
+				id: "body",
+				message:
+					"a page must be the only entry of the file's own 'root': take it out of the group holding it",
+			},
+		]);
+	});
+
+	it("keeps finding a page by its own id, however long that is", () => {
+		const longId = "b".repeat(101);
+
+		expect(
+			errorsOf(file([page([], { id: longId }), rect("r1")])).map(
+				({ id }) => id,
+			),
+		).toEqual([longId]);
 	});
 
 	it("gives each of two pages an error naming the other", () => {

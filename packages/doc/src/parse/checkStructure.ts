@@ -7,6 +7,7 @@ import {
 
 import type { DocumentPlace } from "./utils/documentPlace";
 import { FILE_DOCUMENT_PLACE, joinDocumentPath } from "./utils/documentPlace";
+import { quoteOtherObjectId } from "./utils/quoteOtherObjectId";
 import { validateDocKeys } from "./validateDocKeys";
 import { CANVAS_DOC_KEYS } from "../model/canvas/CanvasDoc";
 import { VIEW_DOC_KEYS, VIEW_PADDING_KEYS } from "../model/canvas/ViewDoc";
@@ -89,12 +90,18 @@ type ObjectPosition = {
 	rootEntries: readonly unknown[] | null;
 };
 
-/** The id an error may name an entry by; null for one that has none to go by. */
+/** The id a host may find an entry by; null for one that has none to go by. */
 const readUsableId = (entry: unknown): string | null =>
 	isObject(entry) && isString(entry.id) && entry.id !== "" ? entry.id : null;
 
+/** The id of an entry as another's error may name it; null when it has none to be named by. */
+const quoteEntryId = (entry: unknown): string | null => {
+	const id = readUsableId(entry);
+	return id === null ? null : quoteOtherObjectId(id);
+};
+
 /**
- * The root entries beside `o`, by id or, without a usable one, by path. The first
+ * The root entries beside `o`, by id or, without one to name it by, by path. The first
  * {@link MAX_NAMED_ENTRIES} alone are read: every entry of a `root` may be a page
  * with an error of its own.
  */
@@ -111,9 +118,9 @@ const nameOtherRootEntries = (
 		if (rootEntries[i] === o) {
 			continue;
 		}
-		const id = readUsableId(rootEntries[i]);
 		names.push(
-			id === null ? `${joinDocumentPath(place, "root")}[${i}]` : `"${id}"`,
+			quoteEntryId(rootEntries[i]) ??
+				`${joinDocumentPath(place, "root")}[${i}]`,
 		);
 	}
 	const unnamedCount = rootEntries.length - 1 - names.length;
@@ -122,11 +129,11 @@ const nameOtherRootEntries = (
 		: `${names.join(", ")} and ${unnamedCount} more`;
 };
 
-/** What `o` sits in, as its error names it: `group "g1"`, or `the canvas holding it` when that has no id to go by. */
+/** What `o` sits in, as its error names it: `group "g1"`, or `the canvas holding it` when that has no id to be named by. */
 const nameHolder = ({ holder, rootEntries }: ObjectPosition): string => {
 	const type = rootEntries === null ? holder?.type : "canvas";
-	const id = readUsableId(holder);
-	return id === null ? `the ${type} holding it` : `${type} "${id}"`;
+	const quotedId = quoteEntryId(holder);
+	return quotedId === null ? `the ${type} holding it` : `${type} ${quotedId}`;
 };
 
 /**

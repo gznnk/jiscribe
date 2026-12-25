@@ -56,9 +56,8 @@ export const isTurnedOffAxis = (
  * @param object - Any doc object
  * @param definitions - Type table the box declaration, `features.geometry`,
  *   `features.transform` and the children are read from
- * @returns The box, or null wherever {@link getObjectBounds} has none (a connector,
- *   a type this instance does not know, a `geometry: "point"` type declaring no box)
- *   and for a group none of whose descendants has one
+ * @returns The box, or null wherever {@link getObjectBounds} has none and for a group
+ *   none of whose descendants has one
  */
 export const getObjectOccupiedBounds = (
 	object: ObjectRecord,

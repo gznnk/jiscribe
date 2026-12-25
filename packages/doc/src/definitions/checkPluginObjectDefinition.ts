@@ -21,10 +21,10 @@ const CORE_HELD_FIELD_NAMES: readonly string[] = [
  * (ObjectFeatures.children); `features.nestedDoc` (ObjectFeatures.nestedDoc);
  * `geometry: "poly"` or `"route"`, a type held as
  * `points` being mapped and validated by helpers the canvas keeps to itself;
- * `geometry: "none"`, a type with no box of its own
- * taking its box from the children it holds; `text: "paragraph"`, a text whose
- * look the `kind` of the built-in paragraph decides; and `children`, `childIds` or
- * `doc` among its `extraKeys`, the names the core keeps what an object holds under. Run on every
+ * `geometry: "none"`, a type with no box of its own (GeometryType);
+ * `text: "paragraph"`, a text whose look the `kind` of the built-in paragraph
+ * decides; and `children`, `childIds` or `doc` among its `extraKeys`, the names the
+ * core keeps what an object holds under. Run on every
  * plugin definition by both registration paths: resolveDocDefinitions and the
  * canvas's createCanvasRegistries. A definition handed in through
  * `presetDefinitions` is not a plugin's and is not run through this.
@@ -55,7 +55,7 @@ export const checkPluginObjectDefinition = (
 	}
 	if (features.geometry === "none") {
 		throw new Error(
-			`ObjectDocDefinition "${type}": a plugin's type cannot declare geometry "none", a type with no box of its own taking it from the children only a built-in type holds`,
+			`ObjectDocDefinition "${type}": a plugin's type cannot declare geometry "none", having no box of its own being open to built-in types only`,
 		);
 	}
 	if (features.text === "paragraph") {

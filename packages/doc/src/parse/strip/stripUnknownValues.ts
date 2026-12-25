@@ -187,10 +187,11 @@ const stripRecordFields = (
 ): StripUnknownValuesResult => {
 	const warnings: SemanticDiagnostic[] = [];
 	let changed = false;
-	const stripped: Record<string, unknown> = {};
-	Object.entries(record).forEach(([key, propValue]) => {
+	const keptEntries: [string, unknown][] = [];
+	Object.entries(record).forEach((entry) => {
+		const [key, propValue] = entry;
 		if (passthroughKeys.has(key)) {
-			stripped[key] = propValue;
+			keptEntries.push(entry);
 			return;
 		}
 		const isKnownEnumValue = pureEnumFields.get(key);
@@ -208,9 +209,15 @@ const stripRecordFields = (
 			warnings.push(warning);
 		}
 		changed = changed || strippedProp.value !== propValue;
-		stripped[key] = strippedProp.value;
+		keptEntries.push([key, strippedProp.value]);
 	});
-	return { node: changed ? stripped : record, warnings };
+	// Not assigned one by one: a file may name a key `__proto__`, which an assignment
+	// takes for the prototype, its fields then read as the record's own past every
+	// check of the keys.
+	return {
+		node: changed ? Object.fromEntries(keptEntries) : record,
+		warnings,
+	};
 };
 
 /**
