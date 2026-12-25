@@ -28,7 +28,7 @@ describe("list_types", () => {
 	it("answers for a file that does not exist yet, without creating it", async () => {
 		const missingPath = join(workspace.dirPath, "not-yet.jis.json");
 		const result = await client.callTool("list_types", { path: missingPath });
-		expect(result.text).toMatch(/^the object types this canvas knows:\n/);
+		expect(result.text).toMatch(/^the object types this build knows:\n/);
 		expect(result.text).toContain('"type":"rect"');
 		await expect(access(missingPath)).rejects.toThrow();
 	});
@@ -36,7 +36,7 @@ describe("list_types", () => {
 	it("answers for a file that does not parse", async () => {
 		const brokenPath = await workspace.writeText("broken.jis.json", "{");
 		const result = await client.callTool("list_types", { path: brokenPath });
-		expect(result.text).toMatch(/^the object types this canvas knows:\n/);
+		expect(result.text).toMatch(/^the object types this build knows:\n/);
 	});
 
 	it("still refuses a path that is not a canvas file", async () => {

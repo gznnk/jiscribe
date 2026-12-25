@@ -840,6 +840,38 @@ describe("a person's save", () => {
 		);
 	});
 
+	it("is refused when it puts a shape beside the page of a page document, and changes nothing", async () => {
+		const page = {
+			id: "body",
+			type: "page",
+			children: [{ id: "p1", type: "paragraph", text: "はじめに" }],
+		};
+		const shape = { id: "r1", type: "rect", x: 0, y: 0, width: 80, height: 40 };
+		const pageDocText = `${JSON.stringify({ version: 1, root: [page] })}\n`;
+		await writeOpenFile(pageDocText);
+		const host = await startTestHost();
+		const viewer = await connectFakeViewer(host);
+		await host.openFile(OPEN_REL_PATH);
+		await waitFor(() =>
+			viewer.receivedFrames.some((frame) => frame.type === "openCanvas"),
+		);
+
+		const outcome = await putOpenFile(
+			host,
+			OPEN_REL_PATH,
+			`${JSON.stringify({ version: 1, root: [page, shape] })}\n`,
+			readLatestRevision(viewer),
+		);
+
+		expect(outcome.status).toBe(422);
+		expect(outcome.body.error).toContain(
+			"a page must be the only entry of the file's own 'root'",
+		);
+		expect(await readFile(join(workspaceRoot, OPEN_REL_PATH), "utf8")).toBe(
+			pageDocText,
+		);
+	});
+
 	it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
 		"fails rather than replacing a file it cannot read",
 		async () => {

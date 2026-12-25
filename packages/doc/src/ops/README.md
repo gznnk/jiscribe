@@ -74,6 +74,18 @@ An op exported on its own that other packages call directly (`routeConnectors`) 
 itself the same way. Ids are unique across the file, so an op that allocates takes an
 allocator built from the file's own document rather than the one it works on.
 
+### A page document
+
+A file whose own document is a page of text (`isPageDocument`) is edited through the same
+ops, but its paragraphs have no coordinates. An op that works by them — placing, sizing,
+turning, joining, grouping or adding shapes, or framing the view on them — is scoped by
+`resolveCanvasOpDocument` instead (`scopeCanvas` in `createDocOps.ts`), which finds the
+document the same way and refuses a page document with `CanvasOnlyOperationError`. The op
+bodies never ask. A read about such a thing keeps the plain scope and answers that there is
+none (`getObjectBounds` null, `getConnectors` empty), and `setStyle` reports every property
+as ignored. `__tests__/pageDocument.test.ts` holds a table of what each op does there and
+fails when one is missing from it.
+
 ## Reading
 
 A `get` / `list` / `find` prefix marks an op that only reads. `get` names one subject and
@@ -170,9 +182,11 @@ the element has neither. Failures that name every offending id at once — a mis
 them together tells the caller more than pointing at the first index would.
 
 The wrapped error keeps the element's own failure as its `cause`. A refusal a host may want
-to add to from what it knows itself is a subclass carrying the facts it needs:
+to word or add to from what it knows itself is a subclass carrying the facts it needs:
 `TextKeptInOwnFieldsError` names the object and type a text op could not reach, so a host
-offering that type's own tools can point at them.
+offering that type's own tools can point at them, and `CanvasOnlyOperationError` lets the
+tool layer say its sentence (`describeCanvasOnlyRefusal`) with the tool's name in place of
+the op's.
 
 ## Adding an op
 
@@ -187,7 +201,8 @@ offering that type's own tools can point at them.
    `utils/objectAccess.ts` to resolve every id before writing
 3. Wire it into `DocOps` and `createDocOps` in `createDocOps.ts`, placing it next to its
    counterpart so the pairing reads down the type, and scope it to one document there
-   (see "The documents of a file")
+   (see "The documents of a file"), with `scopeCanvas` when it has nothing to do on a page
+   document. Say which in the table of `__tests__/pageDocument.test.ts`
 4. Export any new parameter or entry type from `index.ts`, then from `src/index.ts`
 5. Cover it in the `__tests__/` file matching its op file, beside the counterpart it
    pairs with. For a batch op that means the happy path, atomicity on a mid-list failure,

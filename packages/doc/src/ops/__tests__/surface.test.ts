@@ -24,7 +24,7 @@ describe("setBackground", () => {
 
 		docOps.setBackground(doc, "rgb(20 22 26)");
 
-		// Held as written, neither normalised nor validated, because the host is what interprets it.
+		// Held as written rather than normalised, because the host is what interprets it.
 		expect(doc.background).toBe("rgb(20 22 26)");
 		expectValid(doc);
 	});
@@ -62,6 +62,16 @@ describe("setBackground", () => {
 
 		expect(() => docOps.setBackground(doc, "   ")).toThrow(DocOperationError);
 		expect(Object.hasOwn(doc, "background")).toBe(false);
+	});
+
+	it("refuses a color the file would not open again with", () => {
+		const doc = emptyDoc();
+		docOps.setBackground(doc, "#fdf6e3");
+
+		expect(() => docOps.setBackground(doc, "url(paper.png)")).toThrow(
+			new DocOperationError("background: must be a safe CSS color value"),
+		);
+		expect(doc.background).toBe("#fdf6e3");
 	});
 
 	it("leaves the drawing alone", () => {

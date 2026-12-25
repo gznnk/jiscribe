@@ -17,6 +17,7 @@ export { measureWrappedText } from "./measureWrappedText";
 export type { TextMeasureFont, WrappedTextMetrics } from "./measureWrappedText";
 
 export {
+	formatBoxlessMeasureRefusal,
 	formatSourceTextMeasureNote,
 	resolveContentBox,
 } from "./resolveContentBox";

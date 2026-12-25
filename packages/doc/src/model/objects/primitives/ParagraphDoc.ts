@@ -51,6 +51,8 @@ export const isParagraphKind = (value: unknown): value is ParagraphKind =>
 /**
  * Whether a paragraph of the kind is an item of a list, the kinds `listLevel` is
  * read on.
+ *
+ * @param kind - A paragraph's `kind`; one that states none is "body", for the caller to fill in
  */
 export const isListParagraphKind = (kind: ParagraphKind): boolean =>
 	kind === "bullet" || kind === "numbered";

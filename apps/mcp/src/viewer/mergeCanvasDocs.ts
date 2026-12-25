@@ -13,6 +13,11 @@
 // moving a shape and recolouring it on two sides is two edits, not a conflict. The
 // document's own fields (background, view, anything unknown) are merged per key.
 //
+// In a page document the objects are the paragraphs, and one of them can hold what
+// the person took from the ones after it: joining a paragraph onto the one before it
+// leaves its text there alone. So where the file wins over such a paragraph, the ones
+// the person removed right after it stay as well.
+//
 // A canvas object's frame and the document it holds are merged apart as well, the
 // document by these same rules, so two edits inside one canvas object are a conflict
 // only where they are of the same object there.
@@ -28,8 +33,10 @@
 import type { CanvasDoc, ObjectDoc } from "@jiscribe/canvas";
 import {
 	diffCanvasDocs,
+	GroupFeatures,
 	isSameJsonFieldsExcept,
 	isSameJsonValue,
+	ParagraphFeatures,
 	readNestedDoc,
 	type CanvasDocDiff,
 } from "@jiscribe/doc";
@@ -278,6 +285,47 @@ const findParentId = (id: string, sides: readonly FlatDoc[]): ContainerId => {
 };
 
 /**
+ * The blocks of a page whose removal goes with a change to a paragraph before them.
+ * An edit across paragraphs (joining two, typing over a selection) leaves what is
+ * kept of their text in the first and removes the rest, so where the file wins over
+ * the first, the text of the rest would be in neither document.
+ *
+ * @param changedId An object the person changed
+ * @param flatBase The document the edit was made on, whose order says what follows it
+ * @param flatMine The person's document
+ * @returns Ids of the blocks the person removed after it, up to the first paragraph
+ *   they kept; empty for anything but a paragraph. A block of an unknown type they
+ *   kept is passed over, and one they removed is listed only between removed
+ *   paragraphs: with none after it, no edit across paragraphs took it
+ */
+const findIdsRemovedWith = (
+	changedId: string,
+	flatBase: FlatDoc,
+	flatMine: FlatDoc,
+): string[] => {
+	const changedBlock = flatBase.objects.get(changedId);
+	if (changedBlock?.object.type !== ParagraphFeatures.type) {
+		return [];
+	}
+	const blockIds = flatBase.memberIds.get(changedBlock.parentId) ?? [];
+	const removedIds: string[] = [];
+	let countUpToLastParagraph = 0;
+	for (const id of blockIds.slice(blockIds.indexOf(changedId) + 1)) {
+		const isParagraph =
+			flatBase.objects.get(id)?.object.type === ParagraphFeatures.type;
+		if (!flatMine.objects.has(id)) {
+			removedIds.push(id);
+			if (isParagraph) {
+				countUpToLastParagraph = removedIds.length;
+			}
+		} else if (isParagraph) {
+			break;
+		}
+	}
+	return removedIds.slice(0, countUpToLastParagraph);
+};
+
+/**
  * Merges a person's edits (mine) and a write made elsewhere (theirs), both made on
  * the same document (base). See the top of this module for the rules.
  *
@@ -290,8 +338,8 @@ const findParentId = (id: string, sides: readonly FlatDoc[]): ContainerId => {
  *   nothing to merge
  * @returns The merged document and the person's changes it dropped. Objects are
  *   written the way the side they are taken from wrote them, unknown fields
- *   included; a container left without members is dropped, since the format has
- *   no empty group
+ *   included; a group left without members is dropped, since the format has no
+ *   empty one, and a page is kept
  */
 export const mergeCanvasDocs = ({
 	base,
@@ -338,6 +386,17 @@ export const mergeCanvasDocs = ({
 		]),
 	];
 
+	// What the person removed right after a paragraph where the file wins over them
+	const isMineLost = (id: string): boolean =>
+		mineChanges.changedIds.has(id) &&
+		(!flatTheirs.objects.has(id) ||
+			(theirsChanges.changedIds.has(id) && sideDifferences.changedIds.has(id)));
+	const removedWithLostIds = new Set(
+		flatBase.orderedIds
+			.filter(isMineLost)
+			.flatMap((id) => findIdsRemovedWith(id, flatBase, flatMine)),
+	);
+
 	// Which objects stay, and which side's writing of each is kept
 	const keptObjects = new Map<string, PlacedObject>();
 	for (const id of allIds) {
@@ -361,8 +420,13 @@ export const mergeCanvasDocs = ({
 			continue;
 		}
 		if (mineObject === undefined && theirsObject !== undefined) {
-			// Deleted here. It stays deleted unless the file changed it meanwhile
-			if (theirsChanges.changedIds.has(id) || theirsChanges.movedIds.has(id)) {
+			// Deleted here. It stays deleted unless the file changed it meanwhile, or
+			// won over the paragraph its text may have gone to
+			if (
+				theirsChanges.changedIds.has(id) ||
+				theirsChanges.movedIds.has(id) ||
+				removedWithLostIds.has(id)
+			) {
 				addObjectConflict({ kind: "object", id, reason: "deleted-here" });
 				keptObjects.set(id, theirsObject);
 			}
@@ -552,7 +616,9 @@ export const mergeCanvasDocs = ({
 		return orderedIds;
 	};
 
-	// Built from the leaves up, so that a container left with no members can go
+	// Built from the leaves up, so that a group left with no members can go. Every
+	// other container stays: a page is the document itself, and an unknown type's
+	// rules are not known
 	const buildMembers = (containerId: ContainerId): ObjectDoc[] => {
 		const built: ObjectDoc[] = [];
 		for (const id of mergeMemberOrder(containerId)) {
@@ -565,7 +631,7 @@ export const mergeCanvasDocs = ({
 				continue;
 			}
 			const children = buildMembers(id);
-			if (children.length > 0) {
+			if (children.length > 0 || kept.object.type !== GroupFeatures.type) {
 				const container: JsonRecord = {
 					...kept.object,
 					[CHILDREN_KEY]: children,

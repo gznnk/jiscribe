@@ -1,12 +1,14 @@
 // What the page says about the person's changes a merge dropped (./mergeCanvasDocs),
 // in words a person can place. An object is named by the text on it, or by its
 // type where it carries none — never by its id, which for a pasted object is a
-// UUID that means nothing to anyone looking at the canvas.
+// UUID that means nothing to anyone looking at the canvas or the page.
 
 import type { CanvasDoc } from "@jiscribe/canvas";
 import {
 	isRichText,
 	isTextRows,
+	PageFeatures,
+	ParagraphFeatures,
 	readFileDocuments,
 	richTextToPlain,
 } from "@jiscribe/doc";
@@ -26,6 +28,9 @@ const MAX_LABEL_LENGTH = 16;
 
 /** What an object is called when it is in none of the docs looked through */
 const UNKNOWN_OBJECT_NAME = "図形";
+
+/** What a paragraph with no text is called, and several are counted as */
+const PARAGRAPH_NAME = "段落";
 
 /** The document fields the format defines, by what the person knows them as */
 const docFieldNames: Record<string, string> = {
@@ -93,25 +98,54 @@ const readObjectLabel = (object: JsonRecord): string => {
 		: characters.join("");
 };
 
+/** The object as the first of the docs holding it has it; null when none does */
+const findObject = (
+	id: string,
+	docs: readonly CanvasDoc[],
+): JsonRecord | null => {
+	for (const { doc } of docs.flatMap((fileDoc) =>
+		readFileDocuments(fileDoc, BUILT_IN_DEFINITIONS),
+	)) {
+		const object = findObjectInTree(doc.root, id);
+		if (object !== null) {
+			return object;
+		}
+	}
+	return null;
+};
+
+const isParagraph = (object: JsonRecord | null): boolean =>
+	object?.type === ParagraphFeatures.type;
+
 /** An object's name: its text in brackets, else its type, else a plain "図形" */
 const nameObject = (id: string, docs: readonly CanvasDoc[]): string => {
-	const fileDocuments = docs.flatMap((doc) =>
-		readFileDocuments(doc, BUILT_IN_DEFINITIONS),
-	);
-	for (const { doc } of fileDocuments) {
-		const object = findObjectInTree(doc.root, id);
-		if (object === null) {
-			continue;
-		}
-		const label = readObjectLabel(object);
-		if (label !== "") {
-			return `「${label}」`;
-		}
-		return typeof object.type === "string" && object.type !== ""
-			? object.type
-			: UNKNOWN_OBJECT_NAME;
+	const object = findObject(id, docs);
+	if (object === null) {
+		return UNKNOWN_OBJECT_NAME;
 	}
-	return UNKNOWN_OBJECT_NAME;
+	const label = readObjectLabel(object);
+	if (label !== "") {
+		return `「${label}」`;
+	}
+	if (isParagraph(object)) {
+		return PARAGRAPH_NAME;
+	}
+	return typeof object.type === "string" && object.type !== ""
+		? object.type
+		: UNKNOWN_OBJECT_NAME;
+};
+
+/** What the order of a container's members is called; null is the top level */
+const nameOrder = (
+	containerId: string | null,
+	docs: readonly CanvasDoc[],
+): string => {
+	if (containerId === null) {
+		return "重なり順";
+	}
+	return findObject(containerId, docs)?.type === PageFeatures.type
+		? `${PARAGRAPH_NAME}の順番`
+		: `${nameObject(containerId, docs)} の中の重なり順`;
 };
 
 /**
@@ -138,7 +172,8 @@ const countNames = (names: readonly string[]): string[] => {
  *   it is what is on screen now, then the person's, which still holds an object the
  *   file deleted. An object in neither is called "図形"
  * @returns The prefix followed by the objects — up to three by name, more counted
- *   as "N 個の図形" — then the stacking orders and document fields, joined by "、"
+ *   as "N 個の図形", in a page document "N 個の段落" — then the orders and document
+ *   fields, joined by "、"
  */
 export const formatMergeConflictMessage = (
 	conflicts: readonly CanvasMergeConflict[],
@@ -153,11 +188,7 @@ export const formatMergeConflictMessage = (
 				objectIds.add(conflict.id);
 				break;
 			case "order":
-				otherNames.push(
-					conflict.id === null
-						? "重なり順"
-						: `${nameObject(conflict.id, docs)} の中の重なり順`,
-				);
+				otherNames.push(nameOrder(conflict.id, docs));
 				break;
 			case "field": {
 				const fieldName = docFieldNames[conflict.key] ?? conflict.key;
@@ -170,9 +201,16 @@ export const formatMergeConflictMessage = (
 			}
 		}
 	}
+	// One paragraph among them makes the document a page's, where no shape sits
+	const countObjects = (): string =>
+		`${objectIds.size} 個の${
+			[...objectIds].some((id) => isParagraph(findObject(id, docs)))
+				? PARAGRAPH_NAME
+				: UNKNOWN_OBJECT_NAME
+		}`;
 	const objectNames =
 		objectIds.size > MAX_NAMED_OBJECTS
-			? [`${objectIds.size} 個の図形`]
+			? [countObjects()]
 			: countNames([...objectIds].map((id) => nameObject(id, docs)));
 	return `${MERGE_CONFLICT_MESSAGE_PREFIX}${[...objectNames, ...otherNames].join("、")}`;
 };

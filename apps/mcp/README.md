@@ -77,6 +77,16 @@ so. That window closes after five minutes without a draw, and the host with it
 when nothing else is on display. An image that is not there is created by
 `open_canvas`, not by these tools.
 
+A file whose `root` holds one `page` is a page document: text paragraphs in
+order, with no coordinates, instead of a drawing. The tools that read a document
+and those that change texts, their styles, a paragraph's kind, metadata, order
+and the background work on it by the paragraphs' ids, as do `delete_objects`,
+`undo` and `get_changes`; a tool that places, sizes, connects, groups or adds
+shapes refuses it and says why. The viewer does not draw one yet and shows an
+empty canvas for it. Nor can one be drawn as a picture: `capture_canvas` and
+`export_image` refuse it, and a `.jis.png` / `.jis.svg` carrying one is read by
+the tools but neither changed nor shown.
+
 `open_canvas` shows a `.jis.png` / `.jis.svg` in the viewer as the document it
 carries, and the tools that need a viewer act on it as on a `.jis`. A missing
 one is created first, as a missing `.jis` is: an empty canvas drawn in that
@@ -177,7 +187,9 @@ Edits the file does not hold yet are not drawn over by a newer file either:
 the window merges them onto it object by object, the ones inside a `canvas`
 object too, and writes the result, and where both sides changed the same object
 the file wins and a notice names — by the text on it, or its type — what was not
-saved. A newer file that arrives mid-drag or while text is being typed waits
+saved. In a page document the paragraphs the person had removed right after one
+the file wins over come back with it, since their text may have been joined onto
+it. A newer file that arrives mid-drag or while text is being typed waits
 until the person lets go. The window knows a document by
 the host that sent it as well as by its path, so a file of the same name in
 another directory starts afresh — its undo history does not reach back into

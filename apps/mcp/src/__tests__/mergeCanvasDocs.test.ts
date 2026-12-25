@@ -47,6 +47,27 @@ const canvasObject = (
 const doc = (root: Json[], fields: Json = {}): CanvasDoc =>
 	({ version: 1, ...fields, root }) as unknown as CanvasDoc;
 
+/** A paragraph whose text is its own id until an edit gives it another */
+const paragraph = (id: string, text = id): Json => ({
+	id,
+	type: "paragraph",
+	text,
+});
+
+/** A block of a type this build does not know */
+const unknownBlock = (id: string): Json => ({ id, type: "hexagram", text: id });
+
+const pageDoc = (blocks: Json[], pageFields: Json = {}): CanvasDoc =>
+	doc([{ id: "body", type: "page", ...pageFields, children: blocks }]);
+
+/** The blocks of a merged page document, checked to hold the page alone */
+const blocksOf = (merged: CanvasDoc): Json[] => {
+	expect(merged.root).toHaveLength(1);
+	const page = merged.root[0] as unknown as Json;
+	expect(page.type).toBe("page");
+	return page.children as Json[];
+};
+
 /** The ids of a merged doc as a tree, `[id, [child ids…]]` for a group */
 const shapeOf = (merged: CanvasDoc): unknown[] => {
 	const walk = (members: unknown[]): unknown[] =>
@@ -311,6 +332,21 @@ describe("mergeCanvasDocs", () => {
 		expect(result.doc.root).toEqual([rect("a"), rect("b", 70), rect("d")]);
 		expect(result.conflicts).toEqual([
 			{ kind: "object", id: "b", reason: "deleted-here" },
+		]);
+	});
+
+	it("keeps an unknown type's empty members, whose rules it does not know", () => {
+		const futureGroup: Json = { type: "hexagram", id: "u", children: [] };
+		const base = doc([rect("a"), rect("b"), futureGroup]);
+		const result = merge(
+			base,
+			doc([rect("a", 50), rect("b"), futureGroup]),
+			doc([rect("a"), rect("b", 70), futureGroup]),
+		);
+		expect(result.doc.root).toEqual([
+			rect("a", 50),
+			rect("b", 70),
+			futureGroup,
 		]);
 	});
 
@@ -621,6 +657,211 @@ describe("mergeCanvasDocs", () => {
 			expect(result.conflicts).toEqual([
 				{ kind: "object", id: "c", reason: "changed-on-both" },
 			]);
+		});
+	});
+
+	describe("in a page document", () => {
+		const changedOnBoth = (id: string): CanvasMergeConflict => ({
+			kind: "object",
+			id,
+			reason: "changed-on-both",
+		});
+		const deletedHere = (id: string): CanvasMergeConflict => ({
+			kind: "object",
+			id,
+			reason: "deleted-here",
+		});
+		const deletedThere = (id: string): CanvasMergeConflict => ({
+			kind: "object",
+			id,
+			reason: "deleted-there",
+		});
+		const [p1, p2, p3, p4] = ["p1", "p2", "p3", "p4"].map((id) =>
+			paragraph(id),
+		) as [Json, Json, Json, Json];
+		const joined = paragraph("p1", "p1p2");
+		const rewritten = paragraph("p1", "rewritten in the file");
+
+		it("merges paragraph by paragraph, the page's own fields apart from them", () => {
+			const result = merge(
+				pageDoc([p1, p2, p3]),
+				pageDoc([paragraph("p1", "mine"), paragraph("new"), p2, p3]),
+				pageDoc([p1, paragraph("p2", "theirs"), p3], { headingNumbers: true }),
+			);
+			expect(result.doc).toEqual(
+				pageDoc(
+					[
+						paragraph("p1", "mine"),
+						paragraph("new"),
+						paragraph("p2", "theirs"),
+						p3,
+					],
+					{ headingNumbers: true },
+				),
+			);
+			expect(result.conflicts).toEqual([]);
+		});
+
+		it("keeps a page left without paragraphs, where a group would go", () => {
+			const result = merge(pageDoc([p1, p2]), pageDoc([p2]), pageDoc([p1]));
+			expect(result.doc).toEqual(pageDoc([]));
+			expect(result.conflicts).toEqual([]);
+		});
+
+		it("names the page for an order of paragraphs both sides changed differently", () => {
+			const result = merge(
+				pageDoc([p1, p2, p3]),
+				pageDoc([p3, p1, p2]),
+				pageDoc([p2, p1, p3]),
+			);
+			expect(blocksOf(result.doc)).toEqual([p2, p1, p3]);
+			expect(result.conflicts).toEqual([{ kind: "order", id: "body" }]);
+		});
+
+		it("keeps a paragraph the person joined onto one the file rewrote", () => {
+			const result = merge(
+				pageDoc([p1, p2, p3]),
+				pageDoc([joined, p3]),
+				pageDoc([rewritten, p2, p3]),
+			);
+			expect(blocksOf(result.doc)).toEqual([rewritten, p2, p3]);
+			expect(result.conflicts).toEqual([
+				changedOnBoth("p1"),
+				deletedHere("p2"),
+			]);
+		});
+
+		it("keeps a paragraph the person joined onto one the file deleted", () => {
+			const result = merge(
+				pageDoc([p1, p2, p3]),
+				pageDoc([joined, p3]),
+				pageDoc([p2, p3]),
+			);
+			expect(blocksOf(result.doc)).toEqual([p2, p3]);
+			expect(result.conflicts).toEqual([deletedHere("p2"), deletedThere("p1")]);
+		});
+
+		it.each([
+			["rewrote", [rewritten, p2, p3, p4]],
+			["deleted", [p2, p3, p4]],
+		])(
+			"keeps every paragraph of a selection typed over whose first one the file %s",
+			(_, theirBlocks) => {
+				const result = merge(
+					pageDoc([p1, p2, p3, p4]),
+					pageDoc([paragraph("p1", "typed"), p4]),
+					pageDoc(theirBlocks),
+				);
+				expect(blocksOf(result.doc)).toEqual(theirBlocks);
+			},
+		);
+
+		it("puts the kept paragraph where the file has it, the person's order of the rest held", () => {
+			const result = merge(
+				pageDoc([p1, p2, p3, p4]),
+				pageDoc([p4, joined, p3]),
+				pageDoc([rewritten, p2, p3, p4]),
+			);
+			expect(blocksOf(result.doc)).toEqual([p4, rewritten, p2, p3]);
+		});
+
+		it("goes on past a paragraph the file removed too, which stays removed", () => {
+			const result = merge(
+				pageDoc([p1, p2, p3, p4]),
+				pageDoc([paragraph("p1", "p1p2p3"), p4]),
+				pageDoc([rewritten, p3, p4]),
+			);
+			expect(blocksOf(result.doc)).toEqual([rewritten, p3, p4]);
+		});
+
+		it("goes on past a block of an unknown type, kept or removed by the person", () => {
+			const block = unknownBlock("u");
+			const base = pageDoc([p1, block, p2, p3]);
+			const theirs = pageDoc([rewritten, block, p2, p3]);
+			for (const personsBlocks of [
+				[joined, block, p3],
+				[joined, p3],
+			]) {
+				expect(
+					blocksOf(merge(base, pageDoc(personsBlocks), theirs).doc),
+				).toEqual([rewritten, block, p2, p3]);
+			}
+		});
+
+		it("leaves a block of an unknown type removed when no paragraph after it went too", () => {
+			const block = unknownBlock("u");
+			const result = merge(
+				pageDoc([p1, p2, block, p3]),
+				pageDoc([joined, p3]),
+				pageDoc([rewritten, p2, block, p3]),
+			);
+			expect(blocksOf(result.doc)).toEqual([rewritten, p2, p3]);
+			expect(result.conflicts).toEqual([
+				changedOnBoth("p1"),
+				deletedHere("p2"),
+			]);
+		});
+
+		it("leaves what follows a block of an unknown type that lost removed, no text having gone there", () => {
+			const block = unknownBlock("u");
+			const theirsBlock = { ...block, text: "theirs" };
+			const result = merge(
+				pageDoc([block, p1, p2]),
+				pageDoc([{ ...block, text: "mine" }, p2]),
+				pageDoc([theirsBlock, p1, p2]),
+			);
+			expect(blocksOf(result.doc)).toEqual([theirsBlock, p2]);
+			expect(result.conflicts).toEqual([changedOnBoth("u")]);
+		});
+
+		it("leaves what the person removed past a paragraph they kept removed", () => {
+			const result = merge(
+				pageDoc([p1, p2, p3, p4]),
+				pageDoc([paragraph("p1", "mine"), p2, p4]),
+				pageDoc([rewritten, p2, p3, p4]),
+			);
+			expect(blocksOf(result.doc)).toEqual([rewritten, p2, p4]);
+			expect(result.conflicts).toEqual([changedOnBoth("p1")]);
+		});
+
+		it("leaves what follows a paragraph the person removed whole removed, no text having gone there", () => {
+			const result = merge(
+				pageDoc([p1, p2, p3]),
+				pageDoc([p3]),
+				pageDoc([rewritten, p2, p3]),
+			);
+			expect(blocksOf(result.doc)).toEqual([rewritten, p3]);
+			expect(result.conflicts).toEqual([deletedHere("p1")]);
+		});
+
+		it("leaves the joined paragraph removed where the person's join won", () => {
+			const result = merge(
+				pageDoc([p1, p2, p3]),
+				pageDoc([joined, p3]),
+				pageDoc([p1, p2, paragraph("p3", "theirs")]),
+			);
+			expect(blocksOf(result.doc)).toEqual([joined, paragraph("p3", "theirs")]);
+			expect(result.conflicts).toEqual([]);
+		});
+
+		it("leaves it removed where both sides joined it the same way", () => {
+			const result = merge(
+				pageDoc([p1, p2, p3]),
+				pageDoc([joined, p3]),
+				pageDoc([joined, p2, paragraph("p3", "theirs")]),
+			);
+			expect(blocksOf(result.doc)).toEqual([joined, paragraph("p3", "theirs")]);
+			expect(result.conflicts).toEqual([]);
+		});
+
+		it("keeps no shape that way: one removed after a shape that lost stays removed", () => {
+			const base = doc([group("g", [rect("a"), rect("b"), rect("d")])]);
+			const result = merge(
+				base,
+				doc([group("g", [rect("a", 1), rect("d")])]),
+				doc([group("g", [rect("a", 2), rect("b"), rect("d")])]),
+			);
+			expect(shapeOf(result.doc)).toEqual([["g", ["a", "d"]]]);
 		});
 	});
 });

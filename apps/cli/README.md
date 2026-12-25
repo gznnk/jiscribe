@@ -40,6 +40,10 @@ placeholder box), or one reached through a link out of the document's directory
 (a warning, the MCP viewer alone refusing it). It runs only on a file that
 validates.
 
+`validate` and `diagnose` take a page document (a file whose `root` holds one
+`page` of text) as they take a drawing. `measure` has nothing to measure there:
+a paragraph has no box, so `--shape paragraph` is refused, exit 1.
+
 ## render
 
 ```
@@ -52,7 +56,8 @@ jiscribe render <file> -o <out.png|out.svg>
 
 The format comes from the output extension. The document is validated first: a
 file the canvas would refuse to open is not worth a browser launch, and the
-diagnostics say more than a blank image would.
+diagnostics say more than a blank image would. A page document cannot be drawn as
+a picture yet: it is refused, exit 1, before a browser is looked for.
 
 ### An image named `.jis.png` / `.jis.svg` carries the document
 
@@ -255,6 +260,7 @@ it carries never part. `--create` starts a missing image from an empty document.
 - Drawing takes a Chromium, as `render` does. When none can be launched, or the
   drawing fails, the run fails and the image is left as it was; the document is
   never written into the old picture. A run that only reads launches no browser.
+  An image carrying a page document can therefore be read and not changed.
 - The four options mean what they do for [render](#render)
   and are refused for a canvas file. The image does not record how it was drawn,
   so each write draws with the options of that run: an image first rendered with

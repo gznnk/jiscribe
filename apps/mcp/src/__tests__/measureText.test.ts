@@ -77,6 +77,21 @@ describe("measure_text", () => {
 		expect(result.text).not.toContain("fits");
 	});
 
+	it.each(["paragraph", "page"])(
+		"has nothing to measure for the %s of a page document, and says so before asking for a height",
+		async (shape) => {
+			const result = await client.callTool("measure_text", {
+				text: "本文",
+				shape,
+				width: 240,
+				fontSize: 13,
+			});
+			expect(result.text).toBe(
+				`error: a ${shape} has no box to measure against: there is nothing to measure in a page document, whose text wraps to the page and makes it longer`,
+			);
+		},
+	);
+
 	it("makes an omitted height an error for anything but a rect", async () => {
 		const result = await client.callTool("measure_text", {
 			text: "ラベル",

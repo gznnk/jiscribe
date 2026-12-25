@@ -18,9 +18,14 @@ import {
 } from "./utils/textFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
+import type { ParagraphDoc } from "../model/objects/primitives/ParagraphDoc";
+import { ParagraphFeatures } from "../model/objects/primitives/ParagraphDoc";
 import { TEXT_INLINE_STYLE_KEYS } from "../model/objects/types/text/InlineTextStyle";
 import type { RichText } from "../model/objects/types/text/RichText";
-import { isRichText } from "../model/objects/types/text/RichText";
+import {
+	isRichText,
+	PARAGRAPH_TEXT_RUN_KEYS,
+} from "../model/objects/types/text/RichText";
 import type { TextRunStyleChange } from "../model/objects/types/text/TextRunMarks";
 import {
 	TEXT_RUN_MARK_KEYS,
@@ -109,7 +114,7 @@ type TextWrite =
 			/**
 			 * Whether the body may keep the styling of the characters the rewrite
 			 * left in place; false for a source body, which is a plain string
-			 * (SourceTextStyleDoc).
+			 * (SourceTextStyleDoc), and for a paragraph of code, which shows none.
 			 */
 			keepsRunStyle: boolean;
 	  }
@@ -120,6 +125,11 @@ type TextWrite =
 			/** The text to write. */
 			text: string;
 	  };
+
+/** Whether an object is a paragraph of code, which shows its text plain whatever its runs carry. */
+const isCodeParagraph = (object: ObjectRecord): boolean =>
+	object.type === ParagraphFeatures.type &&
+	(object as ParagraphDoc).kind === "code";
 
 /** Resolve where one object's text lives, failing before any of it is written. */
 const planTextWrite = (
@@ -141,7 +151,7 @@ const planTextWrite = (
 			kind: "body",
 			object,
 			text,
-			keepsRunStyle: textType !== "source",
+			keepsRunStyle: textType !== "source" && !isCodeParagraph(object),
 		};
 	}
 	if (textType !== "slots") {
@@ -207,8 +217,8 @@ const applyTextWrite = (write: TextWrite): void => {
  * @param text - The new text. Newlines are kept for a single body and split into one row
  *   each for a slot that holds rows, which "" empties to `[]`. Styling applied to parts
  *   of the old text survives on the characters the rewrite kept (see
- *   {@link rewriteBody}); a `text: "source"` body carries none, so it takes the
- *   characters as they are
+ *   {@link rewriteBody}); a `text: "source"` body carries none and a paragraph of code
+ *   shows none, so both take the characters as they are
  * @param slot - Which slot to write, for a slotted type only. `undefined` is allowed when
  *   the object has exactly one slot; the slot must already exist, since its content shape
  *   (one string or a list of rows) is not inferable for a slot that is absent. On a
@@ -399,6 +409,35 @@ const describeWholeTextRoute = (
 	].join(", and ");
 };
 
+/**
+ * Refuse a styling a paragraph would not show: any at all on one of code, and a font or
+ * a size of its own on part of another, both being what the paragraph's kind decides
+ * (PARAGRAPH_TEXT_RUN_KEYS).
+ *
+ * @throws {@link DocOperationError} saying what to change instead
+ */
+const requireShownParagraphStyle = (
+	paragraph: ObjectRecord,
+	id: string,
+	style: TextRunStyleChange,
+): void => {
+	if (isCodeParagraph(paragraph)) {
+		throw new DocOperationError(
+			`${id} is a paragraph of kind "code", which shows its text plain, so no part of it can be styled: give it another kind with setExtraProps first`,
+		);
+	}
+	const kindDecidedKeys = TEXT_RUN_STYLE_KEYS.filter(
+		(key) =>
+			style[key] !== undefined &&
+			!(PARAGRAPH_TEXT_RUN_KEYS as readonly string[]).includes(key),
+	);
+	if (kindDecidedKeys.length > 0) {
+		throw new DocOperationError(
+			`${id} is a paragraph, whose kind decides its ${kindDecidedKeys.join(" and ")}, so no part of it takes another: change the kind with setExtraProps instead`,
+		);
+	}
+};
+
 /** The body a styling job reads: a target holding no text yet reads as empty. */
 const readStyledBody = (target: Record<string, unknown>): RichText =>
 	isRichText(target.text) ? target.text : "";
@@ -440,6 +479,9 @@ const planTextStyle = (
 		throw new DocOperationError(
 			`${id} ("${object.type}") holds rows in that slot, which take no styling on part of one, so ${describeWholeTextRoute(style, "on the runs of the row's own text in the document")}`,
 		);
+	}
+	if (definition?.features.text === "paragraph") {
+		requireShownParagraphStyle(object, id, style);
 	}
 	const styleProblem = findTextRunStyleProblem(style);
 	if (styleProblem !== null) {
@@ -500,10 +542,12 @@ const applyTextStyle = (write: TextStyleWrite): void => {
  * @throws {@link DocOperationError} when the id is missing, when the type holds no
  *   text a stretch can be styled in (a slot of rows and a `text: "source"` body are
  *   styled as a whole, through `setStyle`, and take their marks in the text itself),
- *   when a value is one the document could not hold (findTextRunStyleProblem), when a
- *   connector carries no label, when `slot` is absent or unknown on a slotted type (or
- *   not the label's on a connector), when `match` does not occur in the text, or when
- *   `occurrence` is not a whole number from 1 to the count found
+ *   when a paragraph would not show the styling (`fontSize` and `fontFamily`, and any
+ *   on one of code), when a value is one the document could not hold
+ *   (findTextRunStyleProblem), when a connector carries no label, when `slot` is absent
+ *   or unknown on a slotted type (or not the label's on a connector), when `match` does
+ *   not occur in the text, or when `occurrence` is not a whole number from 1 to the
+ *   count found
  */
 export const setInlineTextStyle = (
 	doc: CanvasDoc,

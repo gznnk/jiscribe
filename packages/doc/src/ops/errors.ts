@@ -26,6 +26,29 @@ export class DocOperationError extends Error {
 }
 
 /**
+ * The sentence refusing, on a page document (isPageDocument), something that works by the
+ * coordinates of objects, which a page has none of.
+ *
+ * @param operationName - What was asked for, by the name the reader of the sentence knows it
+ *   by: an op's (`setPositions`), or that of an AI tool standing for it (`set_positions`)
+ */
+export const describeCanvasOnlyRefusal = (operationName: string): string =>
+	`a page document has no coordinates: ${operationName} works on a canvas only`;
+
+/**
+ * An op that places, measures, joins or groups shapes was asked of a page document.
+ *
+ * The message names the op. A host whose callers know it by another name (an AI tool's)
+ * recognises the refusal by this class and words it with {@link describeCanvasOnlyRefusal}.
+ */
+export class CanvasOnlyOperationError extends DocOperationError {
+	/** @param operationName - The refused op's name, as `DocOps` spells it */
+	constructor(operationName: string) {
+		super(describeCanvasOnlyRefusal(operationName));
+	}
+}
+
+/**
  * A text op refused an object whose type keeps its texts in fields of its own (a table's
  * `cells`) rather than under `text`, which the text ops do not reach.
  *

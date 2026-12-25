@@ -4,7 +4,8 @@
 // open_canvas on one: the viewer is sent the document it carries, a missing one
 // is drawn as an empty canvas first, and a person's save is drawn by the same
 // drawer and written the same way, or not at all. And export_image to one: the
-// file on display written as an image carrying it, drawn by the same drawer.
+// file on display written as an image carrying it, drawn by the same drawer. And
+// one carrying a page document, which has no drawing: read, never written or shown.
 //
 // No browser is opened: the runtime's launchViewer stands in for it and connects
 // a ws client where each window would have connected. The drawer's stand-in
@@ -51,6 +52,7 @@ import { connectMcpTestClient, type McpTestClient } from "./mcpTestClient";
 import { VIEWER_STUB_HTML } from "./viewerStubHtml";
 import { startCanvasHost } from "../host/canvasHost";
 import type { BrowserOpenOptions } from "../host/openBrowser";
+import { PAGE_IMAGE_DISPLAY_REFUSAL } from "../host/pageImageDisplayRefusal";
 import { createPathLock } from "../pathLock";
 import { DRAWER_IDLE_MS } from "../runtime";
 import { createJiscribeMcpRuntime, type JiscribeMcpRuntime } from "../server";
@@ -2010,4 +2012,193 @@ describe("export_image to a .jis.png / .jis.svg", () => {
 		expect(otherReport.unknown).toBeUndefined();
 		expect(otherReport.changes).toEqual([]);
 	});
+});
+
+describe("an image carrying a page document", () => {
+	/** A page document of one paragraph */
+	const pageDoc = (text = "はじめに"): CanvasDoc =>
+		toCanvasDoc([
+			{
+				id: "body",
+				type: "page",
+				children: [{ id: "p1", type: "paragraph", text }],
+			},
+		]);
+
+	/** The error bar's frame, as the window is sent it */
+	const refusedFrame = (relPath: string) => ({
+		type: "docError",
+		relPath,
+		message: PAGE_IMAGE_DISPLAY_REFUSAL,
+		viewOnly: false,
+	});
+
+	it.each(["png", "svg"] as const)(
+		"is read by the document tools and not written, a .jis.%s, before a browser is asked for",
+		async (format) => {
+			const imagePath = await writeImage(
+				`page.jis.${format}`,
+				format,
+				pageDoc(),
+			);
+			const before = await readFile(imagePath);
+
+			const read = await client.callTool("get_text", {
+				path: imagePath,
+				id: "p1",
+			});
+			const written = await client.callTool("set_texts", {
+				path: imagePath,
+				entries: [{ id: "p1", text: "おわりに" }],
+			});
+
+			expect(read.text).toBe('the text of "p1" is "はじめに"');
+			expect(written.text).toBe(
+				"error: failed to draw the image: a page document cannot be drawn as a picture yet",
+			);
+			expect((await readFile(imagePath)).equals(before)).toBe(true);
+			expect(runtime.getHost()).toBeNull();
+			expect(launchViewer).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each(["png", "svg"] as const)(
+		"is refused by open_canvas, a .jis.%s, which says what to open instead and starts no host",
+		async (format) => {
+			const imagePath = await writeImage(
+				`page.jis.${format}`,
+				format,
+				pageDoc(),
+			);
+
+			const opened = await client.callTool("open_canvas", { path: imagePath });
+
+			expect(opened.text).toBe(
+				"error: a page document cannot be drawn as a picture yet, so nothing changed in the viewer could be saved to this image; open a .jis file holding the document instead",
+			);
+			expect(runtime.getHost()).toBeNull();
+			expect(launchViewer).not.toHaveBeenCalled();
+		},
+	);
+
+	it("is told to the windows as an error, not sent to them, when the image on display comes to carry one", async () => {
+		const { viewer } = await openImageInViewer();
+
+		await writeImage("fig.jis.png", "png", pageDoc());
+
+		await expect.poll(() => framesOf(viewer, "docError").length).toBe(1);
+		await new Promise((resolve) => setTimeout(resolve, WATCH_SETTLE_MS));
+		expect(framesOf(viewer, "docError")).toEqual([refusedFrame("fig.jis.png")]);
+		expect(framesOf(viewer, "docChanged")).toEqual([]);
+		// A screen tool answers with the reason rather than from the drawing before it
+		const captured = await client.callTool("get_selection", {});
+		expect(captured.text).toBe(
+			`error: the file on display, fig.jis.png, cannot be read, so the viewer has nothing current to answer from: ${PAGE_IMAGE_DISPLAY_REFUSAL}`,
+		);
+		// The drawing coming back is news again, though it is the text sent before
+		await writeImage("fig.jis.png", "png", startDoc());
+		await expect
+			.poll(() => framesOf(viewer, "docChanged").map(({ docText }) => docText))
+			.toEqual([mirroredText(startDoc())]);
+	});
+
+	it("is put on display as an error by openFile, though the canvas file shown before holds the same text", async () => {
+		const pageText = mirroredText(pageDoc());
+		await writeFile(join(imageDir, "page.jis.json"), pageText, "utf8");
+		await writeImage("page.jis.png", "png", pageDoc());
+		const host = await startCanvasHost({
+			workspaceRoot: imageDir,
+			shouldOpenBrowser: false,
+			withFileLock: createPathLock(),
+		});
+		try {
+			await connectWindow(host.url, "visible", 0);
+			const [viewer] = windowsOf("visible");
+
+			await host.openFile("page.jis.json");
+			await host.openFile("page.jis.png");
+
+			await expect.poll(() => framesOf(viewer, "docError").length).toBe(1);
+			expect(framesOf(viewer, "docError")).toEqual([
+				refusedFrame("page.jis.png"),
+			]);
+			expect(
+				framesOf(viewer, "openCanvas").map(({ relPath }) => relPath),
+			).toEqual(["page.jis.json"]);
+		} finally {
+			await host.close();
+		}
+	});
+
+	it("is not written over by a person's save made on the drawing it held before", async () => {
+		const { imagePath, viewer, origin } = await openImageInViewer();
+		const openedRevision = latestDocFrame(viewer)?.revision ?? "";
+		await writeImage("fig.jis.png", "png", pageDoc());
+		const before = await readFile(imagePath);
+
+		const saved = await saveAsViewer(
+			origin,
+			"fig.jis.png",
+			serializeAsViewer(movedDoc()),
+			openedRevision,
+		);
+
+		expect(saved).toEqual({
+			status: IMAGE_NOT_WRITTEN_STATUS,
+			body: {
+				error:
+					"the image on disk now carries a page document, which cannot be shown here, so nothing was written",
+			},
+		});
+		expect((await readFile(imagePath)).equals(before)).toBe(true);
+		await expect
+			.poll(() => framesOf(viewer, "docError"))
+			.toEqual([refusedFrame("fig.jis.png")]);
+		expect(framesOf(viewer, "docChanged")).toEqual([]);
+	});
+
+	it("is not made by a person's save, nothing being drawn for it", async () => {
+		const { imagePath, viewer, origin } = await openImageInViewer();
+		const before = await readFile(imagePath);
+
+		const saved = await saveAsViewer(
+			origin,
+			"fig.jis.png",
+			serializeAsViewer(pageDoc()),
+			latestDocFrame(viewer)?.revision ?? "",
+		);
+
+		expect(saved).toEqual({
+			status: IMAGE_NOT_WRITTEN_STATUS,
+			body: {
+				error:
+					"the image could not be drawn, so nothing was written: a page document cannot be drawn as a picture yet",
+			},
+		});
+		expect((await readFile(imagePath)).equals(before)).toBe(true);
+		expect(windowsOf("drawer").flatMap(drawRequests)).toEqual([]);
+	});
+
+	it.each(["png", "svg"] as const)(
+		"is not made by export_image to a .jis.%s, the page document on display",
+		async (format) => {
+			const canvasPath = join(imageDir, "page.jis.json");
+			await writeFile(canvasPath, serializeAsViewer(pageDoc()), "utf8");
+			const opened = await client.callTool("open_canvas", {
+				path: canvasPath,
+			});
+			expect(opened.text).toMatch(/^opened page\.jis\.json — viewer: /);
+			const outputPath = join(imageDir, `out.jis.${format}`);
+
+			const exported = await client.callTool("export_image", {
+				output: outputPath,
+			});
+
+			expect(exported.text).toBe(
+				"error: failed to draw the image: a page document cannot be drawn as a picture yet",
+			);
+			await expect(readFile(outputPath)).rejects.toThrow();
+			expect(windowsOf("drawer")).toEqual([]);
+		},
+	);
 });

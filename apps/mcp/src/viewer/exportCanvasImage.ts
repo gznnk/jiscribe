@@ -17,7 +17,11 @@ import type {
 	CanvasExportRegion,
 	CanvasPngCapture,
 } from "@jiscribe/canvas";
-import type { CanvasDoc } from "@jiscribe/doc";
+import {
+	isPageDocument,
+	PAGE_PICTURE_REFUSAL,
+	type CanvasDoc,
+} from "@jiscribe/doc";
 
 import { toExportOutcome } from "./exportedImageOutcome";
 import type { ViewerOpOutcome } from "./useCanvasHostSocket";
@@ -146,7 +150,9 @@ const exportOnScreen = async (
  *   the one of its documents on screen decide whether the whole drawing draws
  *   anything, and an id held in another is refused (findOtherDocumentIdRefusal)
  * @returns On success the bytes as base64 and a text naming what was drawn, for a
- *   PNG with its pixel size and the world rect it covers; otherwise the reason
+ *   PNG with its pixel size and the world rect it covers; otherwise the reason. A
+ *   page document is refused first, there being no canvas to open that would export
+ *   it
  */
 export const exportCanvasImage = async (
 	op: ExportImageOp,
@@ -154,6 +160,9 @@ export const exportCanvasImage = async (
 	handleControl: AiHandleControl,
 	drawnDoc: CanvasDoc,
 ): Promise<ViewerOpOutcome> => {
+	if (isPageDocument(drawnDoc)) {
+		return { ok: false, text: PAGE_PICTURE_REFUSAL };
+	}
 	if (exportHandle === null || !handleControl.isAvailable()) {
 		return {
 			ok: false,

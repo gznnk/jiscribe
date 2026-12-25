@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 
 import {
+	formatBoxlessMeasureRefusal,
 	formatSourceTextMeasureNote,
 	measureWrappedText,
 	resolveContentBox,
@@ -74,8 +75,11 @@ const fail = (message?: string): number => {
  * below: the numbers come with a note in place of a verdict (`fits` is null in
  * the JSON).
  *
+ * A type of a page document has no box at all, so nothing is measured for it and
+ * the answer says so on stderr.
+ *
  * @param argv - Arguments after the sub-command name: `--width` (required), `--font-size` (required), `--bold`, `--shape` (default `rect`), `--height` (required for any shape whose outline is built from both sides and holds its text), `--json`, and the text as the single positional
- * @returns The process exit code: 0 when the text fits, for a shape whose box does not constrain it and for one that lays its body out itself, 1 when it does not fit and for a type outside the shipped set, 2 for a malformed command line
+ * @returns The process exit code: 0 when the text fits, for a shape whose box does not constrain it and for one that lays its body out itself, 1 when it does not fit, for a type outside the shipped set and for one of a page document, 2 for a malformed command line
  */
 export const runMeasureCommand = (argv: readonly string[]): number => {
 	const parsed = parseCommandArgs(USAGE, () =>
@@ -119,7 +123,7 @@ export const runMeasureCommand = (argv: readonly string[]): number => {
 	const shape = values.shape ?? "rect";
 	// No shipped calculator answers differently at one height than another about
 	// whether it has a region at all, so a missing height cannot change the kind —
-	// which is why the three-way answer is taken before the height is insisted on.
+	// which is why the kind is taken before the height is insisted on.
 	const resolution = resolveContentBox({
 		type: shape,
 		width,
@@ -127,6 +131,10 @@ export const runMeasureCommand = (argv: readonly string[]): number => {
 	});
 	if (resolution.kind === "unknown") {
 		process.stderr.write(`${unknownShapeMessage(shape)}\n`);
+		return 1;
+	}
+	if (resolution.kind === "boxless") {
+		process.stderr.write(`error: ${formatBoxlessMeasureRefusal(shape)}\n`);
 		return 1;
 	}
 

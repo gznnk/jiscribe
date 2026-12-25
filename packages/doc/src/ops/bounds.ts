@@ -21,8 +21,8 @@ import { roundDocRect } from "../rules/rounding/roundDocNumbers";
  *   missing id is an error
  * @param definitions - Type table `features.geometry` and `features.transform` are read from
  * @returns The box, each number rounded as the doc stores coordinates (roundDocRect), or null
- *   for an object that cannot be measured: a connector (it follows the objects it joins), a
- *   group holding nothing, and a type this instance does not know
+ *   for an object with no box to measure, which `getObjectBounds` of
+ *   rules/geometry/objectBounds.ts lists
  * @throws {@link DocOperationError} when no object carries the id
  */
 export const getObjectBounds = (
@@ -48,8 +48,8 @@ export const getObjectBounds = (
  *   selection of connectors alone yields null rather than an error
  * @param definitions - Type table `features.geometry` and `features.transform` are read from
  * @returns The union box, rounded once as {@link getObjectBounds} rounds, or null when
- *   nothing contributed: an empty doc, or objects that {@link getObjectBounds} cannot
- *   measure (connectors, empty groups, unknown types)
+ *   nothing contributed: an empty doc, or objects that {@link getObjectBounds} answers
+ *   null for
  * @throws {@link DocOperationError} naming every id in `ids` that was not found
  */
 export const getCombinedBounds = (

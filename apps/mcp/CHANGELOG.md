@@ -19,12 +19,29 @@ covers that.
 
 - **The document tools take a file holding a document of text**, its `root` one
   `page` of paragraphs. `diagnose_canvas` reports it valid, `list_objects` lists
-  its paragraphs, and the tools that change texts, extra properties, metadata
-  and order work on them by id. An edit that would put a shape beside the page
-  is refused, leaving the file as it was. `list_types` names both types as not
-  creatable, and `read_drawing_guide` describes the format under
-  `json-format`. The viewer does not draw such a file yet and shows an empty
-  canvas for it.
+  its paragraphs, and the tools that change texts, text styles, extra
+  properties, metadata, order and the background work on them by id, as do
+  `delete_objects`, `undo` and `get_changes`; their answers speak of the page.
+  A tool that places, sizes, connects, groups or adds shapes, `add_ellipses`
+  included, refuses it and leaves the file as it was ("a page document has no
+  coordinates: … works on a canvas only"); a save from the viewer that would
+  put a shape beside the page is refused too. Of the screen tools,
+  `get_selection`, `select_objects` and `get_interaction_status` answer, and
+  the others are refused. `list_types` names both types as not creatable,
+  `measure_text` says that a paragraph has no box to measure against, and
+  `read_drawing_guide` describes the format under `json-format`. The viewer
+  does not draw such a file yet and shows an empty canvas for it.
+- **A document of text is not drawn as a picture yet**, and what would do so
+  says it: `capture_canvas`, `export_image`, and a change to a `.jis.png` /
+  `.jis.svg` carrying one, which the document tools read. `open_canvas` refuses
+  such an image, and one on display that comes to carry a document of text is
+  shown as an error, a save made on the drawing before it writing nothing.
+- **The viewer's merge keeps the text of joined paragraphs.** Where a person
+  joined a paragraph onto the one before it while an AI rewrote or deleted that
+  one, the file wins and the joined paragraph is kept, since its text was only
+  in what the person wrote. The notice names it, and speaks of the order of the
+  paragraphs where it speaks of the stacking order on a canvas. A page left
+  without paragraphs stays a page.
 - **`set_text_styles` and `table_set_text_style` set a link, a highlight or
   inline code on part of a text**: `link` (an absolute `http:` / `https:` /
   `mailto:` URL), `highlight` (a CSS color) and `code: true`. `null` takes one

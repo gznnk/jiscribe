@@ -4,11 +4,14 @@
 // host (given the same object, Canvas never decides it has to sync).
 
 import {
+	CanvasOnlyOperationError,
 	type ConnectorRouteKeptReason,
 	ConnectorRouteKeptReasons,
+	describeCanvasOnlyRefusal,
 	DocOperationError,
 	type CanvasDoc,
 	type DocOps,
+	isPageDocument,
 	type ObjectDoc,
 	type ObjectSummary,
 	type RemappedConnectorEnd,
@@ -20,7 +23,6 @@ import {
 
 import {
 	MAX_DESCRIBE_CHARS,
-	MAX_SUMMARY_CHARS,
 	NESTED_CANVAS_COORDINATES_NOTE,
 } from "../canvasOps";
 import type {
@@ -30,10 +32,12 @@ import type {
 	AiViewPadding,
 	AiZOrderPlacement,
 } from "../canvasOps";
+import { applyPageChange, applyPageRead, listLevelNote } from "./applyPageOp";
 import { canonicalizeFontWeights } from "./canonicalFontWeight";
 import type { CanvasOpHistory } from "./canvasOpHistory";
 import type { CanvasToolSet } from "../canvasToolSet";
 import { describeRectEdges, formatNumber, quoteIds } from "../resultText";
+import { describeSummaries } from "./describeSummaries";
 import type { AiDocBridge } from "./docBridge";
 
 /** Why routeConnectors left a connector alone, as the result sentence says it */
@@ -57,36 +61,14 @@ const describeCanvas = (doc: CanvasDoc): string => {
 		return json;
 	}
 	return [
-		`(document truncated: ${json.length} chars total, showing the first ${MAX_DESCRIBE_CHARS}. The rest cannot be reached this way: read list_objects for the whole canvas as summaries, find_objects to narrow it down, and get_object for one object in full.)`,
+		`(document truncated: ${json.length} chars total, showing the first ${MAX_DESCRIBE_CHARS}. The rest cannot be reached this way: read list_objects for the whole document as summaries, find_objects to narrow it down, and get_object for one object in full.)`,
 		json.slice(0, MAX_DESCRIBE_CHARS),
 	].join("\n");
 };
 
-/**
- * The summary list as JSON. Over the budget it does not cut through the middle
- * of a shape: it returns as many whole entries as fit and points at narrowing
- * the search instead (keeping the result in a form the AI can read back as
- * JSON)
- */
-const describeSummaries = (summaries: readonly ObjectSummary[]): string => {
-	const json = JSON.stringify(summaries);
-	if (json.length <= MAX_SUMMARY_CHARS) {
-		return json;
-	}
-	let charCount = "[]".length;
-	let shownCount = 0;
-	for (const summary of summaries) {
-		charCount += JSON.stringify(summary).length + ",".length;
-		if (charCount > MAX_SUMMARY_CHARS) {
-			break;
-		}
-		shownCount += 1;
-	}
-	return [
-		`(showing the first ${shownCount} of ${summaries.length} objects; the whole list is ${json.length} chars. Narrow the search with find_objects — by type, by the text a shape carries, by a rect, or by group — instead of reading the rest.)`,
-		JSON.stringify(summaries.slice(0, shownCount)),
-	].join("\n");
-};
+/** What a summary list too long for a canvas's result says to do about the rest of it */
+const NARROW_SEARCH_ADVICE =
+	"Narrow the search with find_objects — by type, by the text a shape carries, by a rect, or by group — instead of reading the rest.";
 
 /**
  * The note a summary list carries when some of it is of a type this build does not
@@ -219,14 +201,14 @@ const applyDocRead = (
 			const summaries = docOps.listObjects(doc);
 			return summaries.length === 0
 				? "the canvas is empty: it holds no objects at all"
-				: `${summaries.length} object(s), in drawing order (back to front), each group followed by what it holds${nestedCanvasNote(summaries)}${unknownTypeNote(summaries)}:\n${describeSummaries(summaries)}`;
+				: `${summaries.length} object(s), in drawing order (back to front), each group followed by what it holds${nestedCanvasNote(summaries)}${unknownTypeNote(summaries)}:\n${describeSummaries(summaries, NARROW_SEARCH_ADVICE)}`;
 		}
 		case "findObjects": {
 			const { kind: _kind, ...filter } = op;
 			const summaries = docOps.findObjects(doc, filter);
 			return summaries.length === 0
 				? `no object matches: the canvas holds ${docOps.listObjects(doc).length} object(s), and every condition you gave has to hold at once, so drop one of them or widen it`
-				: `${summaries.length} match(es), in drawing order (back to front)${nestedCanvasNote(summaries)}${unknownTypeNote(summaries)}:\n${describeSummaries(summaries)}`;
+				: `${summaries.length} match(es), in drawing order (back to front)${nestedCanvasNote(summaries)}${unknownTypeNote(summaries)}:\n${describeSummaries(summaries, NARROW_SEARCH_ADVICE)}`;
 		}
 		case "getObject":
 			return `"${op.id}" in full:\n${JSON.stringify(docOps.getObject(doc, op.id))}`;
@@ -292,7 +274,7 @@ const applyDocRead = (
 					? summary
 					: { ...summary, tools: toolNames };
 			});
-			return `the object types this canvas knows:\n${JSON.stringify(typeSummaries)}`;
+			return `the object types this build knows:\n${JSON.stringify(typeSummaries)}`;
 		}
 		default:
 			return null;
@@ -317,8 +299,9 @@ const resolveAddCanvasId = (
 	const groupSummary = docOps
 		.listObjects(draftDoc)
 		.find((summary) => summary.id === op.parentGroupId);
-	// A group no document holds is left for addObjectsToGroup to name
-	if (groupSummary === undefined) {
+	// A group no document holds is left for addObjectsToGroup to name, and a page
+	// document, which has no canvas around the drawing, for addObjects to refuse
+	if (groupSummary === undefined || isPageDocument(draftDoc)) {
 		return op.parentCanvasId;
 	}
 	if (
@@ -590,11 +573,14 @@ const applyDocChange = (
 				: `styled ${quoteIds(styledIds)}${ignoredNote}`;
 		}
 		case "setExtraProps": {
+			const hadListLevel =
+				Object.hasOwn(docOps.getObject(draftDoc, op.id), "listLevel") ||
+				Object.hasOwn(op.extraProps, "listLevel");
 			const written = docOps.setExtraProps(draftDoc, op.id, op.extraProps);
 			// It only comes back empty when every value was undefined; nothing was written
 			return written.length === 0
 				? `nothing to set on "${op.id}": every value was empty`
-				: `set ${written.join(" / ")} on "${op.id}"`;
+				: `set ${written.join(" / ")} on "${op.id}"${listLevelNote(docOps.getObject(draftDoc, op.id), hadListLevel)}`;
 		}
 		case "setTexts": {
 			docOps.setTexts(draftDoc, op.entries);
@@ -721,15 +707,26 @@ const findTextKeptInOwnFieldsError = (
 		: null;
 };
 
+/** The name the AI called the tool behind `op` by: a built-in tool is named after its op's kind */
+const toolNameOf = (op: AiDocOp): string =>
+	op.kind === "objectTool"
+		? op.tool
+		: op.kind.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+
 /**
- * Levels a failure during applying into an ok:false for the AI; what docOps had to say is
- * passed through as it is, a text op refusal for a type with tools of its own followed by
+ * Levels a failure during applying into an ok:false for the AI. What docOps had to say is
+ * passed through as it is, except that the refusal of a page document names the tool
+ * instead of the op, and a text op refusal for a type with tools of its own is followed by
  * the pointer to them
  */
 const toFailureOutcome = (
 	error: unknown,
+	op: AiDocOp,
 	toolSet: CanvasToolSet,
 ): AiCanvasOpOutcome => {
+	if (error instanceof CanvasOnlyOperationError) {
+		return { ok: false, text: describeCanvasOnlyRefusal(toolNameOf(op)) };
+	}
 	if (error instanceof DocOperationError) {
 		const refusal = findTextKeptInOwnFieldsError(error);
 		const pointer =
@@ -800,7 +797,7 @@ const applyObjectTool = (
 	try {
 		target = docOps.getObject(currentDoc, op.id);
 	} catch (error) {
-		return toFailureOutcome(error, toolSet);
+		return toFailureOutcome(error, op, toolSet);
 	}
 	if (target.type !== tool.objectType) {
 		return {
@@ -888,7 +885,7 @@ export const applyCanvasOp = (
 				text:
 					history.depth() === 0
 						? "nothing of yours left to undo"
-						: "the canvas changed after your last edit, so undoing it would discard someone else's work; read the canvas and fix it forward instead",
+						: "the document changed after your last edit, so undoing it would discard someone else's work; read it again and fix it forward instead",
 			};
 		}
 		docBridge.replaceDoc(structuredClone(restoredDoc));
@@ -901,12 +898,14 @@ export const applyCanvasOp = (
 
 	// A read never replaces the document, so it needs neither a clone nor an undo entry
 	try {
-		const readText = applyDocRead(op, currentDoc, docOps, toolSet);
+		const readText =
+			applyPageRead(op, currentDoc, docOps) ??
+			applyDocRead(op, currentDoc, docOps, toolSet);
 		if (readText !== null) {
 			return { ok: true, text: readText };
 		}
 	} catch (error) {
-		return toFailureOutcome(error, toolSet);
+		return toFailureOutcome(error, op, toolSet);
 	}
 
 	const draftDoc = structuredClone(currentDoc);
@@ -916,13 +915,14 @@ export const applyCanvasOp = (
 		const text =
 			createResult !== null
 				? createResult.text
-				: applyDocChange(canonicalOp, draftDoc, docOps, toolSet);
+				: (applyPageChange(canonicalOp, draftDoc, docOps) ??
+					applyDocChange(canonicalOp, draftDoc, docOps, toolSet));
 		history.push(currentDoc, draftDoc);
 		docBridge.replaceDoc(draftDoc);
 		return createResult === null
 			? { ok: true, text }
 			: { ok: true, text, createdIds: createResult.createdIds };
 	} catch (error) {
-		return toFailureOutcome(error, toolSet);
+		return toFailureOutcome(error, op, toolSet);
 	}
 };

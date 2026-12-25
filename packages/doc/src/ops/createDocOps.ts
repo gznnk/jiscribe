@@ -94,7 +94,10 @@ import {
 	type InlineTextStyleParams,
 } from "./text";
 import { listTypes, type ObjectTypeSummary } from "./types";
-import { resolveOpDocument } from "./utils/documentScope";
+import {
+	resolveCanvasOpDocument,
+	resolveOpDocument,
+} from "./utils/documentScope";
 import { createIdAllocator } from "./utils/ids";
 import type { StyleParams } from "./utils/styleFields";
 import type { DocDefinitionsConfig } from "../definitions/resolveDocDefinitions";
@@ -141,6 +144,12 @@ import type {
  * refused, having written nothing; an object's coordinates are those of the document
  * holding it, and ids are unique across the whole file. `listObjects` and `findObjects`
  * read every document.
+ *
+ * A page document (isPageDocument) holds a page of paragraphs instead of a drawing, and
+ * its paragraphs are read, retexted, reordered and deleted as shapes are. An op that
+ * places, sizes, turns, joins, groups or adds shapes, or frames the view on them, throws
+ * `CanvasOnlyOperationError` there, whatever the ids it is given. A read asking for such a
+ * thing answers that there is none, and `setStyle` that nothing took the style.
  *
  * A `get` / `list` / `find` prefix marks an op that only reads, and each one sits beside the
  * op that writes what it reads, so a write always has its counterpart in view. The naming
@@ -193,7 +202,8 @@ export type DocOps = {
 	/**
 	 * Delete objects by id, cascading to a group's children and to connectors left dangling,
 	 * then dropping a group left with nothing and dissolving one left with a single member.
-	 * Throws `DocOperationError` naming every id that was not found.
+	 * Throws `DocOperationError` naming every id that was not found, or when one is the page
+	 * of a page document, having deleted nothing.
 	 */
 	deleteObjects(doc: CanvasDoc, ids: readonly string[]): DeleteObjectsResult;
 	/**
@@ -256,9 +266,10 @@ export type DocOps = {
 	): SetStyleResult;
 	/**
 	 * Set the canvas surface color, or clear it with null so the surface follows the host
-	 * theme again: the file's own, or that of the canvas `canvasId` names. A literal CSS
-	 * color, never a `var(...)`, so the file stays portable.
-	 * Throws `DocOperationError` for a blank color or a `canvasId` naming no canvas.
+	 * theme again: the file's own (of a page document, its paper's), or that of the canvas
+	 * `canvasId` names. A literal CSS color, never a `var(...)`, so the file stays portable.
+	 * Throws `DocOperationError` for a blank color, one the document could not hold, or a
+	 * `canvasId` naming no canvas.
 	 */
 	setBackground(doc: CanvasDoc, color: string | null, canvasId?: string): void;
 	/**
@@ -292,8 +303,9 @@ export type DocOps = {
 	): MetaDoc | null;
 	/**
 	 * Set the properties belonging to the type itself on one object (the callout's `tail`,
-	 * the container's `headerHeight`), and return the names written. One object at a time,
-	 * because these names belong to a single type.
+	 * a paragraph's `kind`), and return the names written. One object at a time,
+	 * because these names belong to a single type. A `kind` that is no list item takes the
+	 * paragraph's `listLevel` with it.
 	 * Throws `DocOperationError` for a missing id, a name the type does not declare, or a
 	 * value the type rejects, having written nothing.
 	 */
@@ -341,6 +353,7 @@ export type DocOps = {
 	setPointsMany(doc: CanvasDoc, entries: readonly SetPointsEntry[]): void;
 	/**
 	 * Restack objects within the parent holding them, keeping their order relative to each other.
+	 * In a page document `back` is the top of the page and `front` its end.
 	 * Throws `DocOperationError` naming every id that was not found.
 	 */
 	reorderObjects(
@@ -374,8 +387,8 @@ export type DocOps = {
 	 * rest of it as it is: its typography, and its marks (`link`, `highlight`, `code`),
 	 * which `null` takes off.
 	 * Throws `DocOperationError` for a missing id, a type or slot whose text is styled
-	 * only as a whole, an unknown slot, a value the document could not hold, or a
-	 * stretch that does not occur.
+	 * only as a whole, a styling a paragraph would not show, an unknown slot, a value the
+	 * document could not hold, or a stretch that does not occur.
 	 */
 	setInlineTextStyle(
 		doc: CanvasDoc,
@@ -519,7 +532,8 @@ export type DocOps = {
 		ids: readonly string[],
 	): RemoveObjectsFromGroupResult;
 	/**
-	 * Read the group holding an object, or null when it sits at the root.
+	 * Read the group holding an object, or null when none does: it sits at the root, or it
+	 * is a paragraph of a page.
 	 * Throws `DocOperationError` when the id is not in the doc.
 	 */
 	getParentGroup(doc: CanvasDoc, id: string): string | null;
@@ -601,10 +615,18 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 		ids: Iterable<string>,
 		canvasId?: string,
 	): CanvasDoc => resolveOpDocument(doc, ids, canvasId, definitions).doc;
+	/** The same for an op working by coordinates, which refuses a page document. */
+	const scopeCanvas = (
+		operationName: keyof DocOps,
+		doc: CanvasDoc,
+		ids: Iterable<string>,
+		canvasId?: string,
+	): CanvasDoc =>
+		resolveCanvasOpDocument(operationName, doc, ids, canvasId, definitions).doc;
 	return {
 		addObject: (doc, type, params, canvasId) =>
 			addObject(
-				resolveOpDocument(doc, [], canvasId, definitions),
+				resolveCanvasOpDocument("addObject", doc, [], canvasId, definitions),
 				type,
 				params,
 				definitions,
@@ -613,7 +635,7 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 			),
 		addObjects: (doc, entries, canvasId) =>
 			addObjects(
-				resolveOpDocument(doc, [], canvasId, definitions),
+				resolveCanvasOpDocument("addObjects", doc, [], canvasId, definitions),
 				entries,
 				definitions,
 				validatorRegistry,
@@ -621,14 +643,14 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 			),
 		connect: (doc, params, canvasId) =>
 			connect(
-				scope(doc, collectEndOwnerIds([params]), canvasId),
+				scopeCanvas("connect", doc, collectEndOwnerIds([params]), canvasId),
 				params,
 				definitions,
 				createIdAllocator(doc),
 			),
 		connectMany: (doc, entries, canvasId) =>
 			connectMany(
-				scope(doc, collectEndOwnerIds(entries), canvasId),
+				scopeCanvas("connectMany", doc, collectEndOwnerIds(entries), canvasId),
 				entries,
 				definitions,
 				createIdAllocator(doc),
@@ -636,23 +658,55 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 		deleteObjects: (doc, ids) =>
 			deleteObjects(scope(doc, ids), ids, definitions),
 		setPosition: (doc, id, params) =>
-			setPosition(scope(doc, [id]), id, params, definitions),
+			setPosition(
+				scopeCanvas("setPosition", doc, [id]),
+				id,
+				params,
+				definitions,
+			),
 		setPositions: (doc, entries) =>
-			setPositions(scope(doc, collectEntryIds(entries)), entries, definitions),
+			setPositions(
+				scopeCanvas("setPositions", doc, collectEntryIds(entries)),
+				entries,
+				definitions,
+			),
 		translateObjects: (doc, ids, deltaX, deltaY) =>
-			translateObjects(scope(doc, ids), ids, deltaX, deltaY, definitions),
+			translateObjects(
+				scopeCanvas("translateObjects", doc, ids),
+				ids,
+				deltaX,
+				deltaY,
+				definitions,
+			),
 		resizeObject: (doc, id, params) =>
-			resizeObject(scope(doc, [id]), id, params, definitions),
+			resizeObject(
+				scopeCanvas("resizeObject", doc, [id]),
+				id,
+				params,
+				definitions,
+			),
 		resizeObjects: (doc, entries) =>
-			resizeObjects(scope(doc, collectEntryIds(entries)), entries, definitions),
+			resizeObjects(
+				scopeCanvas("resizeObjects", doc, collectEntryIds(entries)),
+				entries,
+				definitions,
+			),
 		setHeightMode: (doc, ids, params) =>
-			setHeightMode(scope(doc, ids), ids, params, definitions),
+			setHeightMode(
+				scopeCanvas("setHeightMode", doc, ids),
+				ids,
+				params,
+				definitions,
+			),
 		setStyle: (doc, ids, style) =>
 			setStyle(scope(doc, ids), ids, style, definitions),
 		setBackground: (doc, color, canvasId) =>
 			setBackground(scope(doc, [], canvasId), color),
 		setView: (doc, params, canvasId) =>
-			setView(resolveOpDocument(doc, [], canvasId, definitions), params),
+			setView(
+				resolveCanvasOpDocument("setView", doc, [], canvasId, definitions),
+				params,
+			),
 		setMeta: (doc, params, canvasId) =>
 			setMeta(
 				scope(doc, params.id === undefined ? [] : [params.id], canvasId),
@@ -678,11 +732,20 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 				definitions,
 			),
 		setRotation: (doc, ids, rotation) =>
-			setRotation(scope(doc, ids), ids, rotation, definitions),
+			setRotation(
+				scopeCanvas("setRotation", doc, ids),
+				ids,
+				rotation,
+				definitions,
+			),
 		setPoints: (doc, id, points) =>
-			setPoints(scope(doc, [id]), id, points, definitions),
+			setPoints(scopeCanvas("setPoints", doc, [id]), id, points, definitions),
 		setPointsMany: (doc, entries) =>
-			setPointsMany(scope(doc, collectEntryIds(entries)), entries, definitions),
+			setPointsMany(
+				scopeCanvas("setPointsMany", doc, collectEntryIds(entries)),
+				entries,
+				definitions,
+			),
 		reorderObjects: (doc, ids, placement) =>
 			reorderObjects(scope(doc, ids), ids, placement, definitions),
 		getZOrder: (doc, id) => getZOrder(scope(doc, [id]), id, definitions),
@@ -694,14 +757,17 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 			getText(scope(doc, [id]), id, slot, definitions),
 		updateConnector: (doc, id, params) =>
 			updateConnector(
-				scope(doc, [id, ...collectEndOwnerIds([params])]),
+				scopeCanvas("updateConnector", doc, [
+					id,
+					...collectEndOwnerIds([params]),
+				]),
 				id,
 				params,
 				definitions,
 			),
 		updateConnectors: (doc, entries) =>
 			updateConnectors(
-				scope(doc, [
+				scopeCanvas("updateConnectors", doc, [
 					...collectEntryIds(entries),
 					...collectEndOwnerIds(entries),
 				]),
@@ -709,39 +775,73 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 				definitions,
 			),
 		remapConnectPoints: (doc, ownerId, remap) =>
-			remapConnectPoints(scope(doc, [ownerId]), ownerId, remap, definitions),
+			remapConnectPoints(
+				scopeCanvas("remapConnectPoints", doc, [ownerId]),
+				ownerId,
+				remap,
+				definitions,
+			),
 		getConnectors: (doc, id) =>
 			getConnectors(scope(doc, [id]), id, definitions),
 		getConnectedObjects: (doc, id) =>
 			getConnectedObjects(scope(doc, [id]), id, definitions),
 		alignObjects: (doc, ids, edge) =>
-			alignObjects(scope(doc, ids), ids, edge, definitions),
+			alignObjects(
+				scopeCanvas("alignObjects", doc, ids),
+				ids,
+				edge,
+				definitions,
+			),
 		distributeObjects: (doc, ids, axis, spacing) =>
-			distributeObjects(scope(doc, ids), ids, axis, spacing, definitions),
+			distributeObjects(
+				scopeCanvas("distributeObjects", doc, ids),
+				ids,
+				axis,
+				spacing,
+				definitions,
+			),
 		layoutObjects: (doc, ids, params = {}, canvasId) =>
-			layoutObjects(scope(doc, ids ?? [], canvasId), ids, params, definitions),
+			layoutObjects(
+				scopeCanvas("layoutObjects", doc, ids ?? [], canvasId),
+				ids,
+				params,
+				definitions,
+			),
 		// Scoped by routeConnectors itself, which is also exported on its own.
 		routeConnectors: (doc, ids, canvasId) =>
 			routeConnectors(doc, ids, definitions, canvasId),
 		groupObjects: (doc, ids) =>
-			groupObjects(scope(doc, ids), ids, definitions, createIdAllocator(doc)),
+			groupObjects(
+				scopeCanvas("groupObjects", doc, ids),
+				ids,
+				definitions,
+				createIdAllocator(doc),
+			),
 		dissolveGroup: (doc, id) =>
-			dissolveGroup(scope(doc, [id]), id, definitions),
+			dissolveGroup(scopeCanvas("dissolveGroup", doc, [id]), id, definitions),
 		dissolveGroups: (doc, ids) =>
-			dissolveGroups(scope(doc, ids), ids, definitions),
+			dissolveGroups(scopeCanvas("dissolveGroups", doc, ids), ids, definitions),
 		addObjectsToGroup: (doc, groupId, ids) =>
 			addObjectsToGroup(
-				scope(doc, [groupId, ...ids]),
+				scopeCanvas("addObjectsToGroup", doc, [groupId, ...ids]),
 				groupId,
 				ids,
 				definitions,
 			),
 		removeObjectsFromGroup: (doc, ids) =>
-			removeObjectsFromGroup(scope(doc, ids), ids, definitions),
+			removeObjectsFromGroup(
+				scopeCanvas("removeObjectsFromGroup", doc, ids),
+				ids,
+				definitions,
+			),
 		getParentGroup: (doc, id) =>
 			getParentGroup(scope(doc, [id]), id, definitions),
 		getGroupMembers: (doc, groupId) =>
-			getGroupMembers(scope(doc, [groupId]), groupId, definitions),
+			getGroupMembers(
+				scopeCanvas("getGroupMembers", doc, [groupId]),
+				groupId,
+				definitions,
+			),
 		getCombinedBounds: (doc, ids, canvasId) =>
 			getCombinedBounds(scope(doc, ids ?? [], canvasId), ids, definitions),
 		getObject: (doc, id) => getObject(scope(doc, [id]), id, definitions),

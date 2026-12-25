@@ -1,3 +1,5 @@
+import { isCssSafeValue } from "@jiscribe/basic-validators";
+
 import { DocOperationError } from "./errors";
 import { requireObject } from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
@@ -27,7 +29,8 @@ import { mergeViewDoc, type ViewParams } from "../rules/view/mergeViewDoc";
  * @param color - A literal CSS color (`"#fafafa"`, `"rgb(250 250 250)"`), or null to drop
  *   the field so the surface follows the host theme again
  * @throws {@link DocOperationError} when the color is an empty or blank string, which
- *   would otherwise be written as a surface no host can paint
+ *   would otherwise be written as a surface no host can paint, or one the parser refuses
+ *   the file for (isCssSafeValue)
  */
 export const setBackground = (doc: CanvasDoc, color: string | null): void => {
 	if (color === null) {
@@ -38,6 +41,9 @@ export const setBackground = (doc: CanvasDoc, color: string | null): void => {
 		throw new DocOperationError(
 			"background must be a CSS color; pass null to clear it and follow the theme instead",
 		);
+	}
+	if (!isCssSafeValue(color)) {
+		throw new DocOperationError("background: must be a safe CSS color value");
 	}
 	doc.background = color;
 };
