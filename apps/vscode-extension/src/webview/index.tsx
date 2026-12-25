@@ -2,6 +2,7 @@ import {
 	Canvas,
 	type StencilBarOptions,
 	type Camera,
+	type CanvasCommitInfo,
 	type CanvasConfig,
 	type CanvasDoc,
 	type CanvasExportImagePayload,
@@ -16,6 +17,7 @@ import {
 	standardToolbarSections,
 } from "@jiscribe/standard-shapes";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import "@jiscribe/canvas/fonts.css";
 import "katex/dist/katex.min.css";
@@ -35,6 +37,7 @@ import {
 } from "./docViewState";
 import { exportImageAsBase64 } from "./exportViaCanvasHandle";
 import { showLossyContent } from "./lossyContent";
+import { showPageInPicture } from "./pageInPictureNotice";
 import { createPersistedState, type VscodeStateApi } from "./persistedState";
 import { createWebviewImageResolver } from "./resolveImage";
 import { useVscodeColorScheme } from "./useVscodeColorScheme";
@@ -86,8 +89,8 @@ const {
  * Root component of the Canvas editor.
  *
  * State:
- *   - docView: last document that parsed clean plus the current text's error and
- *     what an edit would lose of it
+ *   - docView: last document that parsed clean plus the current text's error, what
+ *     an edit would lose of it and whether it is a page in a picture, shown view-only
  *     (see {@link DocViewState}; the canvas stays mounted while an error stands)
  *   - missingEmbeddedSource: image (.jis.svg / .jis.png) has no embedded source
  *   - isReadOnlyDocument: the document is a read-only stand-in (a git diff side),
@@ -135,9 +138,9 @@ function App() {
 
 	// While the editor's text does not parse, the canvas is showing an older
 	// document than the file holds, and a commit replaces the file's whole range
-	// with it. Editing is therefore paused: the overlay takes the pointer events
-	// and the keystrokes are swallowed below, so the user's edit is refused
-	// visibly rather than made and then dropped.
+	// with it. Editing is therefore paused: the overlay takes the pointer events, the
+	// canvas under it is inert and the keystrokes are swallowed below, so the user's
+	// edit is refused visibly rather than made and then dropped.
 	const isEditingPaused = docView.error !== null;
 	// Read by handlers that must keep one identity for the canvas's memo, which
 	// would otherwise re-render it on every broken keystroke.
@@ -151,27 +154,33 @@ function App() {
 	// rebuilding them, and it changes nothing on screen.
 	const lastReceivedDocumentVersionRef = useRef<number | undefined>(undefined);
 
-	// The Canvas save scheduler throttles high-frequency commits (key repeat,
-	// etc.) (#125), so send straight to the Extension without debouncing here.
-	// The written-back payload is always the doc's JSON text regardless of
-	// docType; image docs (.jis.svg / .jis.png) render at save time via
-	// requestImageExport (keeping the commit path off DOM rendering).
-	const handleCommit = useCallback((doc: CanvasDoc) => {
-		// Backstop for anything that reaches the canvas past the pause (a commit
-		// already scheduled when the text broke).
-		if (isEditingPausedRef.current) {
-			return;
-		}
-		const message: WebviewToExtensionMessage = {
-			type: "update",
-			data: JSON.stringify(doc, null, 2),
-			baseVersion: lastReceivedDocumentVersionRef.current,
-		};
-		vscode.postMessage(message);
-	}, []);
+	// Sent straight to the Extension, though a page document commits every letter
+	// typed: what is held back here is lost when the tab hides. The Extension holds
+	// the letters of one undo step (commitHold), and a canvas's own save scheduler
+	// throttles its high-frequency commits (#125).
+	// The payload is always the doc's JSON text regardless of docType; image docs
+	// (.jis.svg / .jis.png) render at save time via requestImageExport (keeping the
+	// commit path off DOM rendering).
+	const handleCommit = useCallback(
+		(doc: CanvasDoc, _saveNonce: string, { undoStepKey }: CanvasCommitInfo) => {
+			// Backstop for anything that reaches the canvas past the pause (a commit
+			// already scheduled when the text broke).
+			if (isEditingPausedRef.current) {
+				return;
+			}
+			const message: WebviewToExtensionMessage = {
+				type: "update",
+				data: JSON.stringify(doc, null, 2),
+				baseVersion: lastReceivedDocumentVersionRef.current,
+				undoStepKey,
+			};
+			vscode.postMessage(message);
+		},
+		[],
+	);
 
-	// The canvas listens for shortcuts on its own container, so the overlay above
-	// it stops the pointer but not the keyboard. Stopping the event here, in the
+	// The overlay stops the pointer but not the keyboard, and a canvas gone inert
+	// keeps the focus until the browser next draws. Stopping the event here, in the
 	// capture phase, keeps Delete or a paste from changing a canvas whose changes
 	// cannot be written back.
 	const handleKeyDownCapture = useCallback(
@@ -224,7 +233,7 @@ function App() {
 
 			switch (message.type) {
 				case "update": {
-					setIsReadOnlyDocument(message.isReadOnlyDocument);
+					const { isReadOnlyDocument } = message;
 					const docType = message.docType ?? "json";
 
 					// For image docs (svg / png), the Extension has already extracted
@@ -232,11 +241,13 @@ function App() {
 					// embedded source.
 					const jsonText = message.data;
 					if (docType !== "json" && jsonText === "") {
-						setMissingEmbeddedSource(true);
-						setDocView(initialDocViewState);
+						flushSync(() => {
+							setIsReadOnlyDocument(isReadOnlyDocument);
+							setMissingEmbeddedSource(true);
+							setDocView(initialDocViewState);
+						});
 						break;
 					}
-					setMissingEmbeddedSource(false);
 
 					// Delegate JSON syntax → CanvasDoc semantic checks to the shared
 					// parser. It returns a discriminated union without throwing, so the
@@ -245,6 +256,18 @@ function App() {
 					// records the error, so mid-edit text (which is broken most of the
 					// time) neither rebuilds the canvas nor drops the viewport (#136).
 					const result = canvasParser.parse(jsonText);
+					// Drawn at once and in one render: no letter can be typed between the
+					// document coming in and it being on screen, nor into a page in a
+					// picture before it is view-only.
+					flushSync(() => {
+						setIsReadOnlyDocument(isReadOnlyDocument);
+						setMissingEmbeddedSource(false);
+						setDocView((prev) =>
+							applyParseResult(prev, result, { docType, isReadOnlyDocument }),
+						);
+					});
+					// After the document is on screen: a commit of the one before that was
+					// still waiting in an effect has gone out by now, under its own version.
 					// Recorded only for text the canvas adopts: while the text is broken
 					// the canvas stays on the older document, and a commit still on its
 					// way from it must keep quoting that document's version, so the
@@ -253,9 +276,6 @@ function App() {
 					if (result.kind === "ok") {
 						lastReceivedDocumentVersionRef.current = message.version;
 					}
-					setDocView((prev) =>
-						applyParseResult(prev, result, message.isReadOnlyDocument),
-					);
 					break;
 				}
 
@@ -294,6 +314,28 @@ function App() {
 		};
 	}, []);
 
+	// What the Extension holds of an undo step has to be in the document before
+	// VSCode goes by its text on its own: Edit > Undo, a shortcut, the window closed.
+	useEffect(() => {
+		const postFlush = () => {
+			vscode.postMessage({ type: "flush" });
+		};
+		const handleKeyDown = ({ key, repeat }: KeyboardEvent) => {
+			if (!repeat && (key === "Control" || key === "Meta" || key === "Alt")) {
+				postFlush();
+			}
+		};
+		const pageElement = document.documentElement;
+		window.addEventListener("blur", postFlush);
+		window.addEventListener("keydown", handleKeyDown, true);
+		pageElement.addEventListener("pointerleave", postFlush);
+		return () => {
+			window.removeEventListener("blur", postFlush);
+			window.removeEventListener("keydown", handleKeyDown, true);
+			pageElement.removeEventListener("pointerleave", postFlush);
+		};
+	}, []);
+
 	// Notify the Extension whenever a document has rendered and the export
 	// handle is available. This effect runs after the Canvas commits (the handle
 	// is set via useImperativeHandle during commit, before this effect), so
@@ -313,6 +355,15 @@ function App() {
 		}
 	}, [docView.lossyContent]);
 
+	// A read-only document is not edited anywhere, whatever it holds.
+	const isPageInPictureNoticeShown =
+		docView.isPageInPicture && !isReadOnlyDocument;
+	useEffect(() => {
+		if (canvasRef.current) {
+			showPageInPicture(canvasRef.current.notices, isPageInPictureNoticeShown);
+		}
+	}, [isPageInPictureNoticeShown]);
+
 	// Display priority:
 	// missing source > Canvas (with the error as an overlay) > error notice > loading
 
@@ -326,23 +377,25 @@ function App() {
 				style={{ width: "100%", height: "100vh", position: "relative" }}
 				onKeyDownCapture={handleKeyDownCapture}
 			>
-				<Canvas
-					doc={docView.doc}
-					initialConfig={mountConfig}
-					toolbar={{ sections: toolbarSections }}
-					stencilBar={stencilBar}
-					stencilLibrary={{ sections: stencilLibrarySections }}
-					onViewportChange={handleViewportChange}
-					onSidebarsChange={handleSidebarsChange}
-					onCommit={handleCommit}
-					onUndo={handleUndo}
-					onRedo={handleRedo}
-					theme={vscodeCanvasThemes[colorScheme]}
-					ref={canvasRef}
-					onExportImage={handleExportImage}
-					resolveImage={imageResolver.resolveImage}
-					viewOnly={isReadOnlyDocument}
-				/>
+				<div style={{ width: "100%", height: "100%" }} inert={isEditingPaused}>
+					<Canvas
+						doc={docView.doc}
+						initialConfig={mountConfig}
+						toolbar={{ sections: toolbarSections }}
+						stencilBar={stencilBar}
+						stencilLibrary={{ sections: stencilLibrarySections }}
+						onViewportChange={handleViewportChange}
+						onSidebarsChange={handleSidebarsChange}
+						onCommit={handleCommit}
+						onUndo={handleUndo}
+						onRedo={handleRedo}
+						theme={vscodeCanvasThemes[colorScheme]}
+						ref={canvasRef}
+						onExportImage={handleExportImage}
+						resolveImage={imageResolver.resolveImage}
+						viewOnly={isReadOnlyDocument || docView.isPageInPicture}
+					/>
+				</div>
 				{docView.error && <DocEditingPausedOverlay error={docView.error} />}
 			</div>
 		);

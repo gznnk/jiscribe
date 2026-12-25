@@ -13,8 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is one `page` of paragraphs instead of a drawing: the JSON schema completes
   and checks what each may hold, and a page that is not alone in the file is
   marked, naming the objects to remove by id. The editor shows
-  such a file as a page of text to type on. Undo takes back one letter at a
-  time there for now, and the kind of a paragraph is changed in the JSON.
+  such a file as a page of text to type on. Undo takes back a stretch of typing
+  at a time, a pause ending one, and the first letter typed into a saved file by
+  itself. The kind of a paragraph is changed in the JSON for now. In a
+  `.jis.png` / `.jis.svg` such a document can be read but not edited, since it
+  cannot be drawn as a picture yet; a notice says so.
 - **Part of a text can carry a link, a highlight or inline code.** Write
   `link`, `highlight` or `code` on a run of a text in the file; the JSON schema
   completes and checks them. A link that is not an absolute `http:`, `https:` or
@@ -51,6 +54,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An edit made on the canvas while the file is being saved is no longer
+  dropped when VS Code tidies the file up.** A final newline added on save
+  (`files.insertFinalNewline`) or a formatter counted as a change made outside
+  the canvas: an edit made at that moment was refused with a warning, or failed
+  to save. A change of the layout alone now leaves the canvas as it is, and the
+  edit is written on top of it.
 - **Selecting a shape that cannot be drawn, or editing its text, no longer takes
   the canvas down.**
 - **Enter presses the focused button around a selected shape.** With a shape

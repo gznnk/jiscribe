@@ -189,8 +189,11 @@ object too, and writes the result, and where both sides changed the same object
 the file wins and a notice names — by the text on it, or its type — what was not
 saved. In a page document the paragraphs the person had removed right after one
 the file wins over come back with it, since their text may have been joined onto
-it. A newer file that arrives mid-drag or while text is being typed waits
-until the person lets go. The window knows a document by
+it. A newer file that arrives mid-drag or while a shape's text is being typed
+waits until the person lets go; a page document takes one in between two letters,
+or once the word an input method is composing is finished. Edits are written half
+a second after the last one, and at the latest 3 seconds after the first.
+The window knows a document by
 the host that sent it as well as by its path, so a file of the same name in
 another directory starts afresh — its undo history does not reach back into
 the previous file — while a reconnect to the same host keeps it. Nothing is

@@ -1,8 +1,9 @@
 // Keeping the file and the drawn doc the same, in both directions.
 //
 // The file in the workspace is the source of truth: its text arrives from the host
-// and is drawn, and a person's edits go back after a short pause. Two things keep
-// one side from throwing away the other's work:
+// and is drawn, and a person's edits go back after a short pause, or within a few
+// seconds where none comes (./saveDelay). Two things keep one side from throwing
+// away the other's work:
 //
 // - every write quotes the revision of the text it replaces, and the host refuses
 //   it when the file has moved on since (a conflict is not retried as it is — the
@@ -14,7 +15,9 @@
 //   and a notice names what of the person's was dropped
 // - while the person has something in hand — a drag, a resize, text being typed —
 //   a newer file is held back rather than drawn, since drawing it would cut that
-//   off; it is taken in, merged with what the person committed, once they let go
+//   off; it is taken in, merged with what the person committed, once they let go.
+//   Typing on a page document holds nothing back: each letter is committed, and the
+//   page itself waits for a word being composed
 // - while the text that arrived cannot be parsed, saving is blocked. The doc on
 //   screen is then older than the file, so writing it out would undo whatever is
 //   being edited outside
@@ -61,6 +64,7 @@ import {
 	type Dispatch,
 	type SetStateAction,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { canvasParser } from "./canvasPlugins";
 import {
@@ -84,6 +88,7 @@ import {
 	type DocIdentity,
 	type IncomingDocKind,
 } from "./ownEcho";
+import { calcSaveDelay } from "./saveDelay";
 import {
 	addUnansweredWrite,
 	createUnsavedEdits,
@@ -93,13 +98,6 @@ import {
 } from "./unsavedEdits";
 import { useCanvasCommitWait } from "./useCanvasCommitWait";
 import type { DroppedCanvasEdits } from "../shared/canvasMergeConflict";
-
-/**
- * How long to wait after the edits settle before writing out. Writing on every
- * single drag would let the AI catch a half-finished shape the moment it reads, so
- * they are buffered briefly first
- */
-const SAVE_DEBOUNCE_MS = 500;
 
 /**
  * How many revisions of the document drawn are remembered as adopted. A query
@@ -455,6 +453,8 @@ export function useDocSync({
 	// there — but the synced text coming back is then a recovery, not an echo
 	const isFileMissingRef = useRef(false);
 	const saveTimerRef = useRef<number | null>(null);
+	// When the first commit since that timer last ran out or was taken came
+	const firstCommitAtRef = useRef(0);
 	// The write that is on its way, so that a second save queues behind it rather
 	// than racing it, and so that closing or flushing can wait for it
 	const inFlightSaveRef = useRef<Promise<boolean> | null>(null);
@@ -891,12 +891,18 @@ export function useDocSync({
 					(unsavedEditsRef.current !== null &&
 						!unsavedEditsRef.current.isLossSaid));
 			// So does whatever the person has in hand, which the canvas drops as it
-			// takes this doc — or dropped already, drawing a newer file on the way out
+			// takes this doc — or dropped already, drawing a newer file on the way out.
+			// Text in hand on a page document outlives a newer file for it: the page
+			// holds that back until the word is finished, and is never interacting
 			const workInHand = readWorkInHandRef.current();
 			const droppedWorkInHand = droppedWorkInHandRef.current;
 			if (!isSameDocument) {
 				droppedWorkInHandRef.current = null;
-			} else if (previousDoc !== null && workInHand !== null) {
+			} else if (
+				previousDoc !== null &&
+				workInHand !== null &&
+				isPersonInteractingRef.current()
+			) {
 				droppedWorkInHandRef.current = { identity: previousDoc, workInHand };
 			}
 			const lostWorkInHand = isSameDocument
@@ -944,9 +950,18 @@ export function useDocSync({
 			}
 			adoptRevision(revision);
 			latestDocRef.current = { identity, doc: docToDraw };
-			setOpenDoc(identity);
+			// Before the draw, in which the canvas may hand that work over
+			if (!isSameDocument) {
+				lostWorkInHandDocRef.current =
+					lostWorkInHand === null ? null : previousDoc;
+			}
 			docHandOverCountRef.current += 1;
-			setDoc(docToDraw);
+			// Drawn at once, so that no letter typed on the page document before this
+			// one can come between
+			flushSync(() => {
+				setOpenDoc(identity);
+				setDoc(docToDraw);
+			});
 			// The file is drawn, so nothing said of the one before holds
 			reportFileState(null);
 			const lossyContent = collectLossyContent(
@@ -971,10 +986,6 @@ export function useDocSync({
 			);
 			if (mergedDoc !== null) {
 				void saveNow();
-			}
-			if (!isSameDocument) {
-				lostWorkInHandDocRef.current =
-					lostWorkInHand === null ? null : previousDoc;
 			}
 			if ((hasLostEdit || lostWorkInHand !== null) && previousDoc !== null) {
 				reportLostEdits(
@@ -1173,13 +1184,19 @@ export function useDocSync({
 			}
 			docHandOverCountRef.current += 1;
 			setDoc(committedDoc);
-			if (saveTimerRef.current !== null) {
+			const committedAt = performance.now();
+			if (saveTimerRef.current === null) {
+				firstCommitAtRef.current = committedAt;
+			} else {
 				window.clearTimeout(saveTimerRef.current);
 			}
-			saveTimerRef.current = window.setTimeout(() => {
-				saveTimerRef.current = null;
-				void saveNow();
-			}, SAVE_DEBOUNCE_MS);
+			saveTimerRef.current = window.setTimeout(
+				() => {
+					saveTimerRef.current = null;
+					void saveNow();
+				},
+				calcSaveDelay(firstCommitAtRef.current, committedAt),
+			);
 		},
 		[reportLostEdits, saveNow],
 	);

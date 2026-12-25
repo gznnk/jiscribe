@@ -4,7 +4,12 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 
 import { DRAG_RELEASE_WAIT_MS } from "../../src/viewer/dragReleaseWait";
-import { SINGLE_RECT, singleRectDoc } from "../support/canvasDocs";
+import {
+	SECOND_RECT,
+	SINGLE_RECT,
+	singleRectDoc,
+	twoRectDoc,
+} from "../support/canvasDocs";
 import {
 	expect,
 	expectFileOnDisplay,
@@ -31,6 +36,9 @@ const RELEASE_AFTER_MS = 300;
  * drag to be let go, with room for the switch itself
  */
 const MARQUEE_SWITCH_LIMIT_MS = DRAG_RELEASE_WAIT_MS - 300;
+
+/** Long enough for a write of the AI's to have reached the page, the file watch included */
+const PAST_FRAME_MS = 1_000;
 
 /** The notice's text for what a switch took from under the person's hands */
 const lostInHandPattern = (fileName: string, whatWasLost: string): RegExp =>
@@ -265,4 +273,32 @@ test("text still being typed when the page moves to another directory is said to
 	);
 	expect(await readNoticeLog(page)).toHaveLength(1);
 	expect((await workspace.readDoc(firstPath)).root[0].text).toBe("hello");
+});
+
+test("text being typed that a held-back file took on the way out is said to be lost", async ({
+	page,
+	canvas,
+	mcp,
+	workspace,
+	openInViewer,
+}) => {
+	await installNoticeLog(page, WARNING_NOTICE_SELECTOR);
+	const firstPath = await workspace.writeDoc("a.jis.json", twoRectDoc());
+	const secondPath = join(workspace.dirPath, "b.jis.json");
+	await openInViewer(firstPath);
+
+	await canvas.typeTextAt(await objectCenter(canvas, SINGLE_RECT.id), " typed");
+	await mcp.callTool("set_texts", {
+		path: firstPath,
+		entries: [{ id: SECOND_RECT.id, text: "from the AI" }],
+	});
+	// The frame has come, and the page holds it back while the text is typed
+	await page.waitForTimeout(PAST_FRAME_MS);
+	await mcp.callTool("open_canvas", { path: secondPath });
+	await expectFileOnDisplay(page, "b.jis.json");
+
+	await expect(warningNotice(page)).toHaveText(
+		lostInHandPattern("a.jis.json", "入力中のテキスト"),
+	);
+	expect(await readNoticeLog(page)).toHaveLength(1);
 });
