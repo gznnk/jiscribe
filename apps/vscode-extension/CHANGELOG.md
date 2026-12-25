@@ -32,9 +32,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   virtual workspaces, open for editing as before.
 - **A Canvas in the shape library's Basic section.** It places an empty frame
   holding a drawing of its own; double-click the frame to draw inside it.
+- **The canvas says so before an edit loses something of the file.** A file holding
+  what this version cannot read (an unknown property, say) opened without a word on
+  the canvas, and the first edit dropped it. A notice at the bottom centre now gives
+  the number of such items, with each under **Show details**, until you close it;
+  `.jis.png` and `.jis.svg` files have it too.
+
+### Changed
+
+- **A shape that cannot be drawn is marked instead of vanishing.** A dashed frame
+  with a ⚠ stands in its place, in the editor and in an exported image, and can be
+  selected, moved and deleted as the shape itself. A notice at the bottom centre
+  gives the number of such shapes, with the type, id and reason of each under
+  **Show details**.
+- **A failed copy or image export is reported at the bottom centre, for 6
+  seconds.** It used to be a red box at the bottom right that went away after 4.
 
 ### Fixed
 
+- **Selecting a shape that cannot be drawn, or editing its text, no longer takes
+  the canvas down.**
+- **Enter presses the focused button around a selected shape.** With a shape
+  holding text selected, Enter on a dropdown of the properties sidebar, a button
+  of the export or shortcut dialog, or the shape library's "Show all" opened the
+  shape's text for editing instead.
 - **An image whose file is not a picture draws its placeholder.** An image
   naming a file that was there but could not be decoded (text saved as `.png`,
   an SVG named `.png`, an empty file) drew nothing at all, where a missing file

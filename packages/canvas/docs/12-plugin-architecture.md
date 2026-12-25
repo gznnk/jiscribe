@@ -223,8 +223,9 @@ The handle also reads back what the canvas made of the document — the part no
 a shape draws outside its box, the route a connector took, which shapes overlap,
 what is drawn at a point), `history` (the undo stack, with `mark` / `revertTo` to
 roll a whole batch of edits back), and `interaction` (whether the user is
-mid-gesture, which is when an external write would be destructive); see
-`packages/canvas/src/controllers/handles/CanvasHandle.ts`. Editing the
+mid-gesture, which is when an external write would be destructive). And it
+carries what the host has to tell the user over the drawing, `notices` (`show` /
+`clear`); see `packages/canvas/src/controllers/handles/CanvasHandle.ts`. Editing the
 document itself needs no canvas and belongs to `createDocOps` in the headless
 `@jiscribe/doc`.
 

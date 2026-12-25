@@ -50,8 +50,8 @@ type EditorHandlers = {
  * the text in and the part outline traces.
  *
  * @param overflow - The slot's resolved overflow; a growing slot of an owner with a transformed box may extend to the owner's bottom edge, any other is capped at its region
- * @returns The placement, or null when the slot has no place (no kind
- *   registered, or a connector whose path does not resolve)
+ * @returns The placement, or null when the slot has no place (see
+ *   ObjectPartKindRegistry.resolvePlacement)
  */
 const placeTextEditor = (
 	target: ObjectState & TextStyleState,

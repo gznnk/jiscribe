@@ -4,7 +4,9 @@ import { flushSync } from "react-dom";
 import type { CanvasControllerState } from "../CanvasTypes";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
+import { isButtonEnterPress } from "./utils/isButtonEnterPress";
 import { isEditableFieldTarget } from "./utils/isEditableFieldTarget";
+import { isNoticeDetailsTarget } from "./utils/isNoticeDetailsTarget";
 import { isPreviewing } from "../utils/uiState/previewState";
 
 export type UseKeyboardShortcutsParams = {
@@ -70,8 +72,12 @@ export const useKeyboardShortcuts = ({
 		}
 
 		const handleKeyDown = (event: KeyboardEvent) => {
-			// Disabled while focus is in a field the keystroke belongs to.
-			if (isEditableFieldTarget(event.target)) {
+			// Left alone where the keystroke belongs to what holds the focus.
+			if (
+				isEditableFieldTarget(event.target) ||
+				isNoticeDetailsTarget(event.target) ||
+				isButtonEnterPress(event)
+			) {
 				return;
 			}
 
