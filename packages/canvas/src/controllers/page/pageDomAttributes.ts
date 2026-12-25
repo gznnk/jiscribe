@@ -10,6 +10,10 @@ export const PARAGRAPH_KIND_ATTRIBUTE = "data-paragraph-kind";
 /** How deep a list item sits, its `listLevel`; on list items alone. */
 export const LIST_LEVEL_ATTRIBUTE = "data-list-level";
 
+/** Which field of a run's style a `<span>` in a paragraph draws, and the value it has. */
+export const RUN_STYLE_ATTRIBUTE = "data-run-style";
+export const RUN_VALUE_ATTRIBUTE = "data-run-value";
+
 /**
  * What stands before a block, from calcParagraphMarkers; on the blocks that have one.
  * CSS draws it, so it is no text of the page's: nothing selects or copies it.

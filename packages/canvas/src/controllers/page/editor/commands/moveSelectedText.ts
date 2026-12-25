@@ -1,13 +1,14 @@
 import { Fragment, Slice } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 import { NodeSelection, TextSelection } from "prosemirror-state";
-import { dropPoint, ReplaceStep } from "prosemirror-transform";
+import { dropPoint } from "prosemirror-transform";
 
 import { deleteSelectedText } from "./deleteSelectedText";
+import { placeOpenSlice } from "./placeOpenSlice";
 import { pageSchema } from "../pageSchema";
 import { markOwnStep } from "../pageTransactions";
 
-const { codeBlock, paragraph, unknownBlock } = pageSchema.nodes;
+const { codeBlock, unknownBlock } = pageSchema.nodes;
 
 /**
  * Moves what is selected to another place, with everything about it: blocks the page does
@@ -58,23 +59,7 @@ export const createMoveTransaction = (
 	}
 	const $target = transaction.doc.resolve(target);
 	if ($target.depth > 0) {
-		if (
-			slice.content.childCount > 1 &&
-			slice.content.lastChild!.type === codeBlock &&
-			target < $target.end()
-		) {
-			// What stands behind the place cannot go on in the code: it stays a paragraph of
-			// the kind it is, in the format it has.
-			const { kind, listLevel } = $target.parent.attrs;
-			transaction
-				.split(target, 1, [{ type: paragraph, attrs: { kind, listLevel } }])
-				.step(
-					new ReplaceStep(target, target + 1, new Slice(slice.content, 1, 0)),
-				);
-			return selectMoved(target, target + slice.size);
-		}
-		// A stretch of text, both of whose ends go on in the paragraph it is dropped in.
-		transaction.step(new ReplaceStep(target, target, slice));
+		placeOpenSlice(transaction, target, slice);
 		return selectMoved(target, target + slice.size);
 	}
 	// Between two blocks. The paragraph the stretch began in stays where it was, with

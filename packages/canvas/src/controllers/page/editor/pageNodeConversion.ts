@@ -1,30 +1,14 @@
-import type {
-	ObjectDoc,
-	ParagraphDoc,
-	RichText,
-	TextRunStyle,
-} from "@jiscribe/doc";
+import type { ObjectDoc, ParagraphDoc, RichText } from "@jiscribe/doc";
 import {
 	DEFAULT_PARAGRAPH_KIND,
 	normalizeRichText,
 	ParagraphFeatures,
 	richTextToPlain,
 } from "@jiscribe/doc";
-import type { Mark, Node } from "prosemirror-model";
+import type { Node } from "prosemirror-model";
 
-import type { PageMarkName } from "./pageSchema";
+import { createRunMarks } from "./createRunMarks";
 import { pageSchema } from "./pageSchema";
-
-const markNames = Object.keys(pageSchema.marks) as PageMarkName[];
-
-/** One mark for each field of the style that is set. */
-const createRunMarks = (runStyle: TextRunStyle): Mark[] =>
-	markNames.flatMap((markName) => {
-		const value = runStyle[markName];
-		return value === undefined
-			? []
-			: [pageSchema.marks[markName].create({ value })];
-	});
 
 /** The text and line breaks of a paragraph, a break marked as the run it is in is. */
 const createInlineNodes = (text: RichText): Node[] => {

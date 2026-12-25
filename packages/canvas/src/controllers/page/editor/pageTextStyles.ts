@@ -4,7 +4,7 @@ import type { Mark } from "prosemirror-model";
 import type { EditorState } from "prosemirror-state";
 import { TextSelection } from "prosemirror-state";
 
-import type { PageMarkName } from "./pageSchema";
+import type { PageMarkName } from "./PageMarkName";
 import { pageSchema } from "./pageSchema";
 import { readBlockKind } from "./readBlockKind";
 import {

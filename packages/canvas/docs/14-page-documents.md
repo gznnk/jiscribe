@@ -57,6 +57,7 @@ packages/canvas/src/controllers/page/
 ├── paragraphSymbols.ts     # what is typed at the start of a line for a kind
 ├── resolveParagraphFace.ts # the font face of a kind
 ├── editor/                 # all that knows ProseMirror: schema, paragraph ↔ node, plugins, input
+│   ├── clipboard/          # the HTML and the text a copy writes, and what a paste or a drop is read as
 │   └── commands/           # what keys, symbols, buttons, a paste and a drop change, each as one transaction
 ├── ui/                     # what floats over the page: the pills, the menu over the text, the help
 └── hooks/                  # the page kept in step with the host's document, scrolling, which menu is open
@@ -115,12 +116,10 @@ row are one step, paragraphs begun and joined between them included; a paste, a 
 and a change of a paragraph's kind or level are each one by itself (`markOwnStep`).
 `undoStepKey` tells a host the same (`createUndoStepKeys`).
 
-**Keys and pastes** are handled here where ProseMirror's defaults would do something else.
-All of them are functions from a state to a transaction (`commands/`). What
-is pasted or dropped comes in as plain text, a paragraph a line; shapes copied on a canvas
-and files are not taken. Selected text dragged elsewhere on the page is moved whole, with the
-ids and `meta` of its paragraphs. A plugin gives new paragraphs their ids and tells doubles
-apart (`createParagraphRepairPlugin`).
+**Keys and drags** are handled here where ProseMirror's defaults would do something else.
+All of them are functions from a state to a transaction (`commands/`). Selected text dragged
+elsewhere on the page is moved whole, with the ids and `meta` of its paragraphs. A plugin
+gives new paragraphs their ids and tells doubles apart (`createParagraphRepairPlugin`).
 
 **The focus.** The Tab key stops at the frame around the page, goes past the text, in which it
 moves list items in and out, to the pills, and then out of the canvas. Enter on the frame goes
@@ -128,6 +127,34 @@ into the text; Escape closes the menu that is open, else goes out of the text.
 `useCanvasFocusScope` is called in `PageControls`, so that a button that vanishes under the
 focus gives it back to the text; so does one its own press disables, as the last undo does. A
 key held down on a control writes nothing in the text the focus goes to (`useHeldKeyGuard`).
+
+## The clipboard
+
+A copy writes HTML and plain text (`clipboard/`). The HTML is of the tags other programs read
+(`h1` for a title and a first heading, nested `ul` / `ol`, `blockquote`, `pre`, `strong` and so
+on), not of those on screen; what they cannot say, the exact kind, the exact value of a format
+and the id, is in `data-jiscribe-…` attributes beside them (`createClipboardSerializer`). Blocks
+of an unknown type are left out, and nothing but such blocks leaves the clipboard as it was.
+
+What comes in takes this way, pasted or dropped:
+
+1. The paste is taken from ProseMirror in `createInputProps`, and held while a word is being
+   composed. Shapes copied on a canvas are refused, by the name in their text; files are not
+   looked at.
+2. `view.pasteHTML` parses the HTML in a document of its own, never in the page, and
+   `readPastedBlocks` reads it as a flat row of paragraphs and code: headings, lists, quotes,
+   code, bold, italic, struck-through text, inline code and links from any program, everything
+   from a page. Word's lists are found before that, in the text of the HTML (`markWordLists`).
+3. `cleanPastedSlice` makes every block anew from values the parser would take in a file. Any
+   HTML may carry a page's attributes, and ProseMirror's `data-pm-slice` any node, so nothing
+   comes in but through it.
+4. `createInsertedBlocksTransaction` puts the row in: in the place of an empty body paragraph,
+   else its first and last going on in the text around the caret. In code it is the plain text.
+   A pasted paragraph keeps its id where the page has none of that id, so that what was cut comes
+   back as itself; `meta` never comes in.
+
+Plain text goes in by the same command, a paragraph for each line there is something on. It is
+taken where there is no HTML, where nothing is left of the HTML and in code.
 
 ## Formatting
 

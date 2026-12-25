@@ -313,7 +313,11 @@ function HarnessApp({
 
 	const query = new URLSearchParams(window.location.search);
 	if (query.has("multi")) {
-		return <MultiCanvasApp />;
+		return (
+			<MultiCanvasApp
+				doc={start.docText === undefined ? undefined : loadedDoc}
+			/>
+		);
 	}
 	if (query.has("pageScroll")) {
 		return <PageScrollApp isViewOnly={isViewOnly} />;

@@ -1,8 +1,15 @@
 import type { Slice } from "prosemirror-model";
+import type { EditorState, Transaction } from "prosemirror-state";
 import { NodeSelection, Selection } from "prosemirror-state";
 import type { EditorProps, EditorView } from "prosemirror-view";
 
+import { cleanPastedSlice } from "./clipboard/cleanPastedSlice";
+import { createClipboardParser } from "./clipboard/createClipboardParser";
+import { createClipboardSerializer } from "./clipboard/createClipboardSerializer";
+import { markWordLists } from "./clipboard/markWordLists";
+import { serializeSliceText } from "./clipboard/serializeSliceText";
 import { deleteSelectedText } from "./commands/deleteSelectedText";
+import { createBroughtInTransaction } from "./commands/insertBroughtIn";
 import {
 	createInsertedTextTransaction,
 	createTypedTextTransaction,
@@ -12,7 +19,9 @@ import { createMoveTransaction } from "./commands/moveSelectedText";
 import type { CompositionOwner } from "./createCompositionOwner";
 import type { HistoryDirection, KeyHandlerParams } from "./createKeyHandler";
 import { createKeyHandler } from "./createKeyHandler";
+import { pageSchema } from "./pageSchema";
 import { markOwnStep } from "./pageTransactions";
+import { isCssColor } from "../../../foundation/color/isCssColor";
 import { isCanvasClipboardText } from "../../utils/canvasClipboardMark";
 import { suppressLinkClick } from "../../utils/suppressLinkClick";
 
@@ -20,8 +29,12 @@ type CreateInputPropsParams = {
 	composition: CompositionOwner;
 	/** A word is being composed from now on. */
 	onCompositionStart: () => void;
-	/** Takes the text of a paste, also of one made while a word is being composed. */
-	onPaste: (text: string) => void;
+	/**
+	 * The person pastes.
+	 *
+	 * @param putIn - Puts it in, now or once the word being composed is over
+	 */
+	onPaste: (putIn: () => void) => void;
 } & KeyHandlerParams;
 
 /** What a browser asks for by `beforeinput` where the person undid by a menu of its own. */
@@ -61,11 +74,25 @@ const openLink = ({ href, target, rel }: HTMLAnchorElement): void => {
 	anchor.click();
 };
 
-/** The plain text of what is brought in; none for shapes copied on a canvas, which are not text to anyone. */
-const readBroughtText = (data: DataTransfer | null): string => {
+/** What a clipboard or a drop holds, each "" where it has none. */
+type BroughtIn = { html: string; text: string };
+
+/** Reads what is brought in, but for files; null for shapes copied on a canvas, which are not text to anyone. */
+const readBroughtIn = (data: DataTransfer | null): BroughtIn | null => {
 	const text = data?.getData("text/plain") ?? "";
-	return isCanvasClipboardText(text) ? "" : text;
+	return data === null || isCanvasClipboardText(text)
+		? null
+		: { html: data.getData("text/html"), text };
 };
+
+/** Whether nothing is selected but blocks of a type the page does not know, which are not copied. */
+const isUncopiedSelection = ({ selection }: EditorState): boolean =>
+	!selection.empty &&
+	selection
+		.content()
+		.content.content.every(
+			({ type }) => type === pageSchema.nodes.unknownBlock,
+		);
 
 /**
  * Makes ready for a composition what the browser would write the word over by itself:
@@ -103,11 +130,11 @@ const handlePlainInput = (
 	return true;
 };
 
-/** Moves the selected text, or puts in text from elsewhere, where it is dropped. */
+/** Moves the selected text, or puts in what comes from elsewhere, where it is dropped. */
 const handleDrop = (
 	view: EditorView,
 	event: DragEvent,
-	_slice: Slice,
+	slice: Slice,
 	isMove: boolean,
 ): boolean => {
 	const position = view.posAtCoords({
@@ -118,14 +145,23 @@ const handleDrop = (
 		return true;
 	}
 	const { state } = view;
+	const createDropTransaction = (): Transaction | null => {
+		const broughtIn = readBroughtIn(event.dataTransfer);
+		if (broughtIn === null) {
+			return null;
+		}
+		const { html, text } = broughtIn;
+		const targetState = state.apply(
+			state.tr.setSelection(Selection.near(state.doc.resolve(position))),
+		);
+		// Of plain text alone ProseMirror makes HTML, which is not looked at.
+		return html === ""
+			? createInsertedTextTransaction(targetState, text)
+			: createBroughtInTransaction(targetState, slice, text);
+	};
 	const transaction = isMove
 		? createMoveTransaction(state, position)
-		: createInsertedTextTransaction(
-				state.apply(
-					state.tr.setSelection(Selection.near(state.doc.resolve(position))),
-				),
-				readBroughtText(event.dataTransfer),
-			);
+		: createDropTransaction();
 	if (transaction !== null) {
 		view.focus();
 		view.dispatch(transaction);
@@ -157,7 +193,42 @@ export const createInputProps = ({
 		onCompositionStart();
 		prepareComposition(view);
 	};
+	/** The plain text beside the HTML that is on its way through ProseMirror. */
+	let textBesideHtml = "";
+	const putIn = (
+		view: EditorView,
+		event: ClipboardEvent,
+		{ html, text }: BroughtIn,
+	): void => {
+		if (html !== "") {
+			textBesideHtml = text;
+			view.pasteHTML(html, event);
+			return;
+		}
+		const transaction = createInsertedTextTransaction(view.state, text);
+		if (transaction !== null) {
+			view.dispatch(transaction);
+		}
+	};
 	return {
+		clipboardSerializer: createClipboardSerializer(),
+		clipboardTextSerializer: serializeSliceText,
+		clipboardParser: createClipboardParser(),
+		transformPastedHTML: markWordLists,
+		transformPasted: (slice) => cleanPastedSlice(slice, isCssColor),
+		// Asked by `pasteHTML`. True for a slice with nothing in it as well: ProseMirror
+		// would delete what is selected.
+		handlePaste: (view, _event, slice) => {
+			const transaction = createBroughtInTransaction(
+				view.state,
+				slice,
+				textBesideHtml,
+			);
+			if (transaction !== null) {
+				view.dispatch(transaction);
+			}
+			return true;
+		},
 		handleKeyDown: createKeyHandler(keyHandlerParams),
 		handleTextInput: (view, from, to, text) => {
 			const { selection } = view.state;
@@ -212,14 +283,19 @@ export const createInputProps = ({
 				}
 				return true;
 			},
-			// All of it here, and not in `handlePaste`, which is not asked while ProseMirror
-			// takes a word to be composed: the browser would then write into the page itself.
+			// Taken from ProseMirror, which leaves a paste to the browser while it takes a word
+			// to be composed: that would write into the page itself.
 			paste: (view, event) => {
 				if (!view.editable) {
 					return false;
 				}
 				event.preventDefault();
-				onPaste(readBroughtText(event.clipboardData));
+				const broughtIn = readBroughtIn(event.clipboardData);
+				if (broughtIn !== null) {
+					onPaste(() => {
+						putIn(view, event, broughtIn);
+					});
+				}
 				return true;
 			},
 			cut: (view, event) => {
@@ -232,12 +308,14 @@ export const createInputProps = ({
 					return false;
 				}
 				event.preventDefault();
-				const { dom, text } = view.serializeForClipboard(
-					state.selection.content(),
-				);
-				event.clipboardData.clearData();
-				event.clipboardData.setData("text/html", dom.innerHTML);
-				event.clipboardData.setData("text/plain", text);
+				if (!isUncopiedSelection(state)) {
+					const { dom, text } = view.serializeForClipboard(
+						state.selection.content(),
+					);
+					event.clipboardData.clearData();
+					event.clipboardData.setData("text/html", dom.innerHTML);
+					event.clipboardData.setData("text/plain", text);
+				}
 				view.dispatch(
 					markOwnStep(deleteSelectedText(state.tr)).scrollIntoView(),
 				);
@@ -245,7 +323,17 @@ export const createInputProps = ({
 			},
 			// ProseMirror takes in no selection reaching into the host's own text, and would
 			// copy the one before it; the browser copies what is seen to be selected.
-			copy: ({ dom }) => !isSelectionInside(dom),
+			copy: ({ dom, state }, event) => {
+				if (!isSelectionInside(dom)) {
+					return true;
+				}
+				if (!isUncopiedSelection(state)) {
+					return false;
+				}
+				// The clipboard stays as it was.
+				event.preventDefault();
+				return true;
+			},
 			click: (view, event) => {
 				// A page only read leaves its links to the browser.
 				if (!view.editable) {
