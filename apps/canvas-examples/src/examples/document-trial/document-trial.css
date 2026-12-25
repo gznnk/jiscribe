@@ -1,0 +1,292 @@
+/* The document trial (DocumentTrial.jsx): a white page in both colour schemes. */
+.trial {
+	position: relative;
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+	background: #ffffff;
+	color: #000000;
+	color-scheme: light;
+	font:
+		400 16px/1.5 "Source Sans 3",
+		"Noto Sans JP",
+		"Hiragino Sans",
+		"Yu Gothic UI",
+		Meiryo,
+		sans-serif;
+	font-synthesis: weight style;
+	-webkit-font-smoothing: auto;
+}
+.trial *,
+.trial *::before {
+	box-sizing: border-box;
+}
+.trial-scroller {
+	position: absolute;
+	inset: 0;
+	overflow: auto;
+}
+.trial-content {
+	position: relative;
+	min-height: 100%;
+}
+
+/* The text */
+.trial-page {
+	position: relative;
+	max-width: 760px;
+	min-height: 100vh;
+	margin: 0 auto;
+	padding: 72px 20px 40vh;
+	outline: none;
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+	word-break: normal;
+	line-break: strict;
+	font-variant-ligatures: none;
+}
+.trial-page .block {
+	position: relative;
+	margin: 10px 0 0;
+	font: inherit;
+}
+.trial-page .block::before {
+	content: attr(data-marker);
+}
+.trial-page [data-kind="title"] {
+	margin-top: 8px;
+	font-size: 28px;
+	font-weight: 700;
+}
+.trial-page [data-kind="heading1"] {
+	margin-top: 30px;
+	font-size: 22px;
+	font-weight: 700;
+}
+.trial-page [data-kind="heading2"] {
+	margin-top: 22px;
+	font-size: 18px;
+	font-weight: 700;
+}
+.trial-page [data-kind="heading3"] {
+	margin-top: 16px;
+	font-weight: 700;
+}
+.trial-page [data-kind^="heading"]::before {
+	margin-right: 8px;
+}
+.no-numbers [data-kind^="heading"]::before {
+	content: none !important;
+}
+.trial-page [data-kind^="heading"] + .block:not([data-kind^="heading"]) {
+	margin-top: 8px;
+}
+.trial-page [data-kind="bullet"],
+.trial-page [data-kind="numbered"] {
+	padding-left: calc(26px * (var(--level, 0) + 1));
+}
+.trial-page [data-kind="bullet"]::before,
+.trial-page [data-kind="numbered"]::before {
+	position: absolute;
+	left: calc(26px * var(--level, 0) + 4px);
+}
+.trial-page [data-level="1"] {
+	--level: 1;
+}
+.trial-page [data-level="2"] {
+	--level: 2;
+}
+.trial-page [data-level="3"] {
+	--level: 3;
+}
+.trial-page [data-level="4"] {
+	--level: 4;
+}
+.trial-page [data-level="5"] {
+	--level: 5;
+}
+.trial-page [data-level="6"] {
+	--level: 6;
+}
+.trial-page [data-level="7"] {
+	--level: 7;
+}
+.trial-page [data-level="8"] {
+	--level: 8;
+}
+.trial-page
+	:is([data-kind="bullet"], [data-kind="numbered"])
+	+ :is([data-kind="bullet"], [data-kind="numbered"]) {
+	margin-top: 4px;
+}
+.trial-page [data-kind="quote"] {
+	padding-left: 20px;
+	border-left: 3px solid #c8c8c8;
+	color: #4b5563;
+}
+.trial-page pre.block {
+	margin-top: 16px;
+	padding: 10px 12px;
+	border-radius: 4px;
+	background: #f5f5f5;
+	font:
+		14px/1.5 "Source Code Pro",
+		"Noto Sans JP",
+		ui-monospace,
+		Consolas,
+		monospace;
+	white-space: pre-wrap;
+}
+.trial-page pre.block + .block {
+	margin-top: 16px;
+}
+.trial-page pre.block code {
+	font: inherit;
+}
+.trial-page a {
+	color: inherit;
+}
+
+/* A figure in the text */
+.trial-figure {
+	margin: 16px 0;
+}
+.trial-frame {
+	position: relative;
+	overflow: hidden;
+	border-radius: 4px;
+	cursor: pointer;
+}
+.trial-frame:hover {
+	box-shadow: 0 0 0 1px #c8c8c8;
+}
+.trial-frame.active {
+	overflow: visible;
+	box-shadow: 0 0 0 2px #005fb8;
+	cursor: auto;
+}
+.ProseMirror-selectednode .trial-frame {
+	box-shadow: 0 0 0 2px #005fb8;
+}
+.trial-frame > * {
+	width: 100%;
+	height: 100%;
+}
+
+/* The bars, in the look of the canvas's own */
+.trial-pill {
+	position: absolute;
+	z-index: 10;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding: 4px;
+	border: 1px solid #c8c8c8;
+	border-radius: 6px;
+	background: #f3f3f3;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+	white-space: nowrap;
+}
+.trial-tools {
+	top: 12px;
+	left: 12px;
+}
+.trial-help {
+	top: 12px;
+	right: 24px;
+}
+.trial-bubble {
+	transform: translateX(-50%);
+}
+.trial-pill i {
+	width: 1px;
+	height: 20px;
+	margin: 0 4px;
+	background: #c8c8c8;
+}
+.trial-pill button {
+	min-width: 30px;
+	height: 30px;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: #3b3b3b;
+	font: 14px/1 inherit;
+	font-family: inherit;
+	cursor: pointer;
+}
+.trial-pill button:hover {
+	background: rgba(0, 0, 0, 0.06);
+}
+.trial-pill button.on {
+	background: rgba(0, 95, 184, 0.16);
+	color: #005fb8;
+}
+.trial-pill button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+.trial-pill button:focus-visible {
+	outline: 2px solid #005fb8;
+	outline-offset: -2px;
+}
+.trial-help > button {
+	padding: 0 12px;
+}
+.trial-kinds {
+	position: relative;
+}
+.trial-pill .trial-kind {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-width: 140px;
+	padding: 0 8px 0 10px;
+}
+.trial-menu {
+	position: absolute;
+	top: 38px;
+	left: 0;
+	display: grid;
+	padding: 4px;
+	border: 1px solid #c8c8c8;
+	border-radius: 6px;
+	background: #f3f3f3;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+}
+.trial-menu button {
+	padding: 0 28px 0 10px;
+	text-align: left;
+}
+.trial-sheet {
+	right: 0;
+	left: auto;
+	width: 400px;
+	max-width: calc(100vw - 48px);
+	padding: 14px 16px;
+	color: #3b3b3b;
+	font-size: 14px;
+	line-height: 1.5;
+	white-space: normal;
+}
+.trial-sheet dl {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+}
+.trial-sheet dt {
+	font-weight: 700;
+}
+.trial-sheet dd {
+	margin: 0;
+}
+.trial-sheet p {
+	margin: 12px 0 8px;
+	color: #616161;
+}
+.trial-sheet button {
+	margin-bottom: 6px;
+	padding: 0 12px;
+	border: 1px solid #c8c8c8;
+	text-align: center;
+}

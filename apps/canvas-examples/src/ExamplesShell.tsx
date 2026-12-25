@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { DocumentTrial } from "./examples/document-trial/DocumentTrial";
 import { ExternalSyncExample } from "./examples/external-sync";
 import { FileIoExample } from "./examples/file-io";
 import { MinimalExample } from "./examples/minimal";
@@ -25,6 +26,14 @@ type ShellEntry = {
 // be copy-pasted on its own. None of them depends on the shell (their only contract is to
 // fill the parent element).
 const EXAMPLE_ENTRIES: ReadonlyArray<ShellEntry> = [
+	{
+		id: "document-trial",
+		title: "Document (trial)",
+		description:
+			"A throwaway trial of the document mode: paragraphs edited as one text, and figures edited in place",
+		source: "src/examples/document-trial/DocumentTrial.jsx",
+		Component: DocumentTrial,
+	},
 	{
 		id: "minimal",
 		title: "Minimal",
