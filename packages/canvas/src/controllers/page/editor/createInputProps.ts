@@ -2,14 +2,12 @@ import type { Slice } from "prosemirror-model";
 import { NodeSelection, Selection } from "prosemirror-state";
 import type { EditorProps, EditorView } from "prosemirror-view";
 
-import {
-	deleteSelectedText,
-	isWithinParagraph,
-} from "./commands/deleteSelectedText";
+import { deleteSelectedText } from "./commands/deleteSelectedText";
 import {
 	createInsertedTextTransaction,
 	createTypedTextTransaction,
 } from "./commands/insertText";
+import { isWithinParagraph } from "./commands/isWithinParagraph";
 import { createMoveTransaction } from "./commands/moveSelectedText";
 import type { CompositionOwner } from "./createCompositionOwner";
 import type { HistoryDirection } from "./createKeyHandler";

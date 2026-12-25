@@ -86,16 +86,20 @@ export const createSelectionMarkPlugin = (): Plugin<ReadonlySet<string>> =>
 					: markedIds;
 			},
 		},
-		view: () => ({
-			update: (view, previousState) => {
-				// With blocks marked every time: an element can be made anew with the page
-				// unchanged.
-				if (
-					readMarkedIds(view.state).size > 0 ||
-					readMarkedIds(previousState).size > 0
-				) {
-					writeMarks(view);
-				}
-			},
-		}),
+		view: (createdView) => {
+			// A page loaded in place of another keeps the elements of the blocks they share.
+			writeMarks(createdView);
+			return {
+				update: (view, previousState) => {
+					// With blocks marked every time: an element can be made anew with the page
+					// unchanged.
+					if (
+						readMarkedIds(view.state).size > 0 ||
+						readMarkedIds(previousState).size > 0
+					) {
+						writeMarks(view);
+					}
+				},
+			};
+		},
 	});

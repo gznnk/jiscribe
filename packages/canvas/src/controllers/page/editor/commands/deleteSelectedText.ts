@@ -22,11 +22,6 @@ const setCaretNear = (
 	);
 };
 
-/** Whether what is selected is text of one paragraph, or a caret: the browser's own to write over. */
-export const isWithinParagraph = (selection: Selection): boolean =>
-	selection instanceof TextSelection &&
-	selection.$from.sameParent(selection.$to);
-
 /** Whether text is selected that is everything the page says, in more than the one paragraph it is. */
 const isWholePageSelected = ({ doc, selection }: Transaction): boolean =>
 	selection instanceof AllSelection ||

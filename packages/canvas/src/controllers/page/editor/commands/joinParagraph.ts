@@ -1,7 +1,8 @@
 import type { EditorState, Transaction } from "prosemirror-state";
 import { NodeSelection } from "prosemirror-state";
 
-import { deleteSelectedText, isWithinParagraph } from "./deleteSelectedText";
+import { deleteSelectedText } from "./deleteSelectedText";
+import { isWithinParagraph } from "./isWithinParagraph";
 import { joinBlocks } from "./joinBlocks";
 import { createPlainerKindTransaction } from "./splitParagraph";
 import { pageSchema } from "../pageSchema";

@@ -472,6 +472,13 @@ describe("createPageEditor: selecting blocks", () => {
 		expect(markedElements()).toEqual([false, false, false, false]);
 	});
 
+	it("leaves no mark on the same blocks loaded again", () => {
+		const loadedAgain = structuredClone(open3());
+		editor.select(["a", "x"]);
+		editor.load(loadedAgain);
+		expect(markedElements()).toEqual([false, false, false]);
+	});
+
 	it("makes a selection of text a caret, but not for the blocks it is in already", () => {
 		open3();
 		press("a", { code: "KeyA", ctrlKey: true });
