@@ -241,8 +241,11 @@ export const createPageEditor = ({
 
 	const dispatchTransaction = (transaction: Transaction): void => {
 		hasPersonActed = true;
+		const { doc: previousDoc } = view.state;
 		showState(applyPageTransaction(view.state, transaction));
-		deliver(!isOwnStep(transaction));
+		if (view.state.doc !== previousDoc) {
+			deliver(!isOwnStep(transaction));
+		}
 	};
 
 	/** Takes in a version from outside, keeping what is on the page and not handed over yet. */
@@ -417,15 +420,19 @@ export const createPageEditor = ({
 			}
 			const { doc } = view.state;
 			let caret: number | null = null;
-			let isInSight = false;
-			doc.forEach((block, position) => {
-				if (!isInSight && block.isTextblock) {
+			let position = 0;
+			// The page draws one element per block and nothing between them.
+			let element = view.dom.firstElementChild;
+			for (const block of doc.children) {
+				if (block.isTextblock) {
 					caret = position + 1;
-					isInSight =
-						(view.nodeDOM(position) as HTMLElement).getBoundingClientRect()
-							.top >= top;
+					if (element!.getBoundingClientRect().top >= top) {
+						break;
+					}
 				}
-			});
+				position += block.nodeSize;
+				element = element!.nextElementSibling;
+			}
 			if (caret !== null) {
 				view.updateState(
 					view.state.apply(
@@ -442,13 +449,13 @@ export const createPageEditor = ({
 			}
 			const { doc, selection } = view.state;
 			const blockIds = new Set(doc.children.map(readBlockId));
-			const wantedIds = requestedIds.filter((id) => blockIds.has(id));
+			const wantedIds = new Set(requestedIds.filter((id) => blockIds.has(id)));
 			const selectedIds = readSelectedIds();
 			if (
-				selectedIds.length !== wantedIds.length ||
-				!selectedIds.every((id) => wantedIds.includes(id))
+				selectedIds.length !== wantedIds.size ||
+				!selectedIds.every((id) => wantedIds.has(id))
 			) {
-				const transaction = setSelectionMarks(view.state.tr, wantedIds);
+				const transaction = setSelectionMarks(view.state.tr, [...wantedIds]);
 				if (!selection.empty && !composition.isComposing()) {
 					transaction.setSelection(
 						Selection.findFrom(selection.$head, 1, true) ??

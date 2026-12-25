@@ -7,6 +7,7 @@ import {
 	TextSelection,
 } from "prosemirror-state";
 
+import { joinBlocks } from "./joinBlocks";
 import { pageSchema } from "../pageSchema";
 
 /** Puts the caret in the text nearest to a place, that before it first; on a block where the page has none. */
@@ -21,7 +22,12 @@ const setCaretNear = (
 	);
 };
 
-/** Whether everything the page says is selected, in more than the one paragraph it is. */
+/** Whether what is selected is text of one paragraph, or a caret: the browser's own to write over. */
+export const isWithinParagraph = (selection: Selection): boolean =>
+	selection instanceof TextSelection &&
+	selection.$from.sameParent(selection.$to);
+
+/** Whether text is selected that is everything the page says, in more than the one paragraph it is. */
 const isWholePageSelected = ({ doc, selection }: Transaction): boolean =>
 	selection instanceof AllSelection ||
 	(doc.childCount > 1 &&
@@ -43,15 +49,9 @@ export const deleteSelectedText = (transaction: Transaction): Transaction => {
 	if (selection.empty) {
 		return transaction;
 	}
-	if (isWholePageSelected(transaction) || transaction.doc.childCount === 0) {
-		transaction.replaceWith(
-			0,
-			transaction.doc.content.size,
-			pageSchema.nodes.paragraph.create(),
-		);
-		return transaction.setSelection(TextSelection.create(transaction.doc, 1));
-	}
 	const { from, to, $from, $to } = selection;
+	// Before the whole page: a block without text is as long as what a page of text has at
+	// either end.
 	if (selection instanceof NodeSelection) {
 		if (transaction.doc.childCount === 1) {
 			transaction.replaceWith(from, to, pageSchema.nodes.paragraph.create());
@@ -61,13 +61,20 @@ export const deleteSelectedText = (transaction: Transaction): Transaction => {
 		setCaretNear(transaction, transaction.doc.resolve(from));
 		return transaction;
 	}
+	if (isWholePageSelected(transaction)) {
+		transaction.replaceWith(
+			0,
+			transaction.doc.content.size,
+			pageSchema.nodes.paragraph.create(),
+		);
+		return transaction.setSelection(TextSelection.create(transaction.doc, 1));
+	}
 	if ($from.sameParent($to)) {
 		return transaction.delete(from, to);
 	}
 	transaction
 		.delete($to.start(), to)
 		.delete($from.after(), $to.before())
-		.delete(from, $from.end())
-		.join(from + 1);
-	return transaction.setSelection(TextSelection.create(transaction.doc, from));
+		.delete(from, $from.end());
+	return joinBlocks(transaction, from + 1);
 };

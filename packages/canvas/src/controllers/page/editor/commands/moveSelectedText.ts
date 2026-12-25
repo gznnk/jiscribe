@@ -7,7 +7,7 @@ import { deleteSelectedText } from "./deleteSelectedText";
 import { pageSchema } from "../pageSchema";
 import { markOwnStep } from "../pageTransactions";
 
-const { codeBlock, unknownBlock } = pageSchema.nodes;
+const { codeBlock, paragraph, unknownBlock } = pageSchema.nodes;
 
 /**
  * Moves what is selected to another place, with everything about it: blocks the page does
@@ -56,7 +56,23 @@ export const createMoveTransaction = (
 		transaction.insertText(movedText, target);
 		return selectMoved(target, target + movedText.length);
 	}
-	if (transaction.doc.resolve(target).depth > 0) {
+	const $target = transaction.doc.resolve(target);
+	if ($target.depth > 0) {
+		if (
+			slice.content.childCount > 1 &&
+			slice.content.lastChild!.type === codeBlock &&
+			target < $target.end()
+		) {
+			// What stands behind the place cannot go on in the code: it stays a paragraph of
+			// the kind it is, in the format it has.
+			const { kind, listLevel } = $target.parent.attrs;
+			transaction
+				.split(target, 1, [{ type: paragraph, attrs: { kind, listLevel } }])
+				.step(
+					new ReplaceStep(target, target + 1, new Slice(slice.content, 1, 0)),
+				);
+			return selectMoved(target, target + slice.size);
+		}
 		// A stretch of text, both of whose ends go on in the paragraph it is dropped in.
 		transaction.step(new ReplaceStep(target, target, slice));
 		return selectMoved(target, target + slice.size);

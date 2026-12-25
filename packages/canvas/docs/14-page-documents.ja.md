@@ -108,9 +108,10 @@ Enter で文章に入り、Escape で枠に出る。
 - **見た目は `@jiscribe/doc` から取る。**大きさ・太さ・字下げは `PARAGRAPH_LOOKS`、間隔は
   `calcParagraphSpaceBefore`、run のスタイルはキャンバスと同じ `resolveTextRunCss`。CSS に値を書き直さない
 - **記号と番号は文章に含まれない。**`calcParagraphMarkers` が並びから計算し、プラグインがブロックの要素へ
-  書き、`::before` が描く。選択もコピーもされない。プラグインは変更のたびに属性を直接書く
-  （`createParagraphMarkerPlugin`）。decoration は、付けたブロックの数の 2 乗で遅くなるので使わない
-  （プログラムが選択したブロックの枠だけは decoration。次の変更までしか無い）
+  書き、`::before` が描く。選択もコピーもされない。プラグインは、記号や番号が動きうる変更のあとに属性を
+  直接書く（`createParagraphMarkerPlugin`）。decoration は、付けたブロックの数の 2 乗で遅くなるので使わない。
+  プログラムが選択したブロックの枠も同じ書き方で（`createSelectionMarkPlugin`）、どちらの属性も
+  `createTextBlockView` が ProseMirror に無視させる
 - **要素は本物の見出しと段落。**題名は `h1`、見出しは `h2` から `h4`、コードは `pre`、ほかは `p`。
   文章は名前の付いた `textbox`。`viewOnly` のときは、スクロールする要素が名前の付いた region になって
   フォーカスを受け、ブラウザ自身のキー操作でスクロールする

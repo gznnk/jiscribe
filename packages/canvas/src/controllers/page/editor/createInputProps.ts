@@ -2,7 +2,10 @@ import type { Slice } from "prosemirror-model";
 import { NodeSelection, Selection } from "prosemirror-state";
 import type { EditorProps, EditorView } from "prosemirror-view";
 
-import { deleteSelectedText } from "./commands/deleteSelectedText";
+import {
+	deleteSelectedText,
+	isWithinParagraph,
+} from "./commands/deleteSelectedText";
 import {
 	createInsertedTextTransaction,
 	createTypedTextTransaction,
@@ -29,6 +32,12 @@ const HISTORY_INPUT_TYPES: Record<string, HistoryDirection | undefined> = {
 	historyUndo: "undo",
 	historyRedo: "redo",
 };
+
+/** What a browser puts text in by, a composition's own aside. */
+const TEXT_INPUT_TYPES: ReadonlySet<string> = new Set([
+	"insertText",
+	"insertReplacementText",
+]);
 
 /** Whether both ends of what is selected on the web page lie in an element. */
 const isSelectionInside = (element: HTMLElement): boolean => {
@@ -66,10 +75,35 @@ const readBroughtText = (data: DataTransfer | null): string => {
  * paragraphs selected across are deleted, as by a letter typed over them.
  */
 const prepareComposition = (view: EditorView): void => {
-	const { $from, $to } = view.state.selection;
-	if (!$from.sameParent($to)) {
+	if (!isWithinParagraph(view.state.selection)) {
 		view.dispatch(deleteSelectedText(view.state.tr));
 	}
+};
+
+/**
+ * Text that comes by neither a key nor a composition, as from an emoji panel or by
+ * dictation. Over more than the text of one paragraph the browser would write it as it
+ * sees fit; it goes the way of a typed letter there (`handleTextInput`).
+ *
+ * @returns Whether it was seen to; the browser is to write it where it was not
+ */
+const handlePlainInput = (
+	view: EditorView,
+	{ inputType, isComposing, data, dataTransfer }: InputEvent,
+): boolean => {
+	const { selection } = view.state;
+	if (
+		isComposing ||
+		!TEXT_INPUT_TYPES.has(inputType) ||
+		isWithinParagraph(selection)
+	) {
+		return false;
+	}
+	const text = data ?? dataTransfer?.getData("text/plain") ?? "";
+	if (text !== "" && !(selection instanceof NodeSelection)) {
+		view.dispatch(createTypedTextTransaction(view.state, text));
+	}
+	return true;
 };
 
 /** Moves the selected text, or puts in text from elsewhere, where it is dropped. */
@@ -134,7 +168,7 @@ export const createInputProps = ({
 				return true;
 			}
 			if (
-				selection.$from.sameParent(selection.$to) ||
+				isWithinParagraph(selection) ||
 				from !== selection.from ||
 				to !== selection.to
 			) {
@@ -161,6 +195,10 @@ export const createInputProps = ({
 			beforeinput: (view, event) => {
 				if (!event.isComposing) {
 					composition.finish();
+				}
+				if (view.editable && handlePlainInput(view, event)) {
+					event.preventDefault();
+					return true;
 				}
 				const historyDirection = HISTORY_INPUT_TYPES[event.inputType];
 				if (

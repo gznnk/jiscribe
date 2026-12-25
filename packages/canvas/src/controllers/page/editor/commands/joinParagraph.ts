@@ -1,14 +1,10 @@
 import type { EditorState, Transaction } from "prosemirror-state";
-import { NodeSelection, TextSelection } from "prosemirror-state";
+import { NodeSelection } from "prosemirror-state";
 
-import { deleteSelectedText } from "./deleteSelectedText";
+import { deleteSelectedText, isWithinParagraph } from "./deleteSelectedText";
+import { joinBlocks } from "./joinBlocks";
 import { createPlainerKindTransaction } from "./splitParagraph";
 import { pageSchema } from "../pageSchema";
-
-/** Whether a selection is one the browser would delete by itself: within one paragraph's text. */
-const isWithinParagraph = ({ selection }: EditorState): boolean =>
-	selection instanceof TextSelection &&
-	selection.$from.sameParent(selection.$to);
 
 /** Selects a block the page does not know, which a second press deletes. */
 const selectUnknownBlock = (
@@ -31,7 +27,7 @@ export const createBackspaceTransaction = (
 	state: EditorState,
 ): Transaction | null => {
 	const { selection, doc } = state;
-	if (!isWithinParagraph(state)) {
+	if (!isWithinParagraph(selection)) {
 		return deleteSelectedText(state.tr).scrollIntoView();
 	}
 	const { $from, empty } = selection;
@@ -53,7 +49,7 @@ export const createBackspaceTransaction = (
 	}
 	return previousBlock.content.size === 0
 		? state.tr.delete(previousStart, start).scrollIntoView()
-		: state.tr.join(start).scrollIntoView();
+		: joinBlocks(state.tr, start).scrollIntoView();
 };
 
 /**
@@ -67,7 +63,7 @@ export const createDeleteTransaction = (
 	state: EditorState,
 ): Transaction | null => {
 	const { selection, doc } = state;
-	if (!isWithinParagraph(state)) {
+	if (!isWithinParagraph(selection)) {
 		return deleteSelectedText(state.tr).scrollIntoView();
 	}
 	const { $from, empty } = selection;
@@ -81,5 +77,5 @@ export const createDeleteTransaction = (
 	}
 	return nextBlock.type === pageSchema.nodes.unknownBlock
 		? selectUnknownBlock(state, end)
-		: state.tr.join(end).scrollIntoView();
+		: joinBlocks(state.tr, end).scrollIntoView();
 };

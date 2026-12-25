@@ -1,6 +1,7 @@
 import { undo, undoDepth } from "prosemirror-history";
+import { Node } from "prosemirror-model";
 import { TextSelection } from "prosemirror-state";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { expectReadBack } from "../../__tests__/support/expectReadBack";
 import {
@@ -51,6 +52,32 @@ describe("createParagraphRepairPlugin", () => {
 		);
 		expect(nextState.doc.child(1).textContent).toContain("\n");
 		expectReadBack(nextState);
+	});
+
+	it("does it in one step for each paragraph, the caret staying", () => {
+		const state = createPageState([paragraphOf("body", "a", "ab")]);
+		const transaction = state.tr.insertText("1\n2\n3\n4", 2);
+		const { transactions, state: nextState } = state.applyTransaction(
+			transaction.setSelection(TextSelection.create(transaction.doc, 5)),
+		);
+		expect(transactions.map(({ steps }) => steps.length)).toEqual([1, 1]);
+		expect(describePage(nextState)).toEqual(["a body: a1\n2|\n3\n4b"]);
+	});
+
+	it("looks at the text of no paragraph a letter leaves alone", () => {
+		const state = createPageState([
+			paragraphOf("body", "a", "one"),
+			paragraphOf("body", "b", "two"),
+			paragraphOf("body", "c", "three"),
+		]);
+		const read = vi.spyOn(Node.prototype, "children", "get");
+		const nextState = state.apply(state.tr.insertText("x", 7));
+		const readBlocks = new Set(read.mock.contexts);
+		read.mockRestore();
+		expect(nextState.doc.child(1).textContent).toBe("txwo");
+		expect(readBlocks.has(nextState.doc.child(0))).toBe(false);
+		expect(readBlocks.has(nextState.doc.child(1))).toBe(true);
+		expect(readBlocks.has(nextState.doc.child(2))).toBe(false);
 	});
 
 	it("gives the paragraph an empty page shows an id once it is written in, not before", () => {

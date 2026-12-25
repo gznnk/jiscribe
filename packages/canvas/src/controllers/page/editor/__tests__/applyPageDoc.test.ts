@@ -90,6 +90,21 @@ describe("applyPageDoc", () => {
 		},
 	);
 
+	it("goes on with the nodes on screen of what is the same between two changes", () => {
+		const state = createState(
+			createFileOfBlocks(paragraphs("a", "b", "c", "d", "e")),
+		);
+		const nextState = takeIn(
+			state,
+			createFileOfBlocks(paragraphs("x", "c", "new", "b", "d", "y")),
+		);
+		expect(wordsOf(nextState)).toEqual(["x", "c", "new", "b", "d", "y"]);
+		const [, b, c, d] = state.doc.children;
+		expect(nextState.doc.child(1)).toBe(c);
+		expect(nextState.doc.child(3)).toBe(b);
+		expect(nextState.doc.child(4)).toBe(d);
+	});
+
 	it("takes in headingNumbers, alone and with a change of the blocks", () => {
 		const state = selectWord(
 			createState(createFileOfBlocks(paragraphs("a", "b"))),

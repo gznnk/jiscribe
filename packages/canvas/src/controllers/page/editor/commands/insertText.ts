@@ -26,8 +26,15 @@ export const createTypedTextTransaction = (
 		.scrollIntoView();
 };
 
+/**
+ * One of many paragraphs. With its id from the start: createParagraphRepairPlugin would
+ * give each its own by a step, which take quadratic time together.
+ */
 const createBody = (line: string, marks: readonly Mark[]): Node =>
-	pageSchema.nodes.paragraph.create(null, pageSchema.text(line, marks));
+	pageSchema.nodes.paragraph.create(
+		{ id: crypto.randomUUID() },
+		pageSchema.text(line, marks),
+	);
 
 /** The lines of a text there is something on, each to be a paragraph; a lone line as it is. */
 const splitIntoParagraphs = (text: string): string[] => {
@@ -51,13 +58,16 @@ export const createInsertedTextTransaction = (
 	state: EditorState,
 	text: string,
 ): Transaction | null => {
-	const lines = splitIntoParagraphs(text);
-	if (lines.length === 0) {
+	if (text === "") {
 		return null;
 	}
+	const lines = splitIntoParagraphs(text);
 	const transaction = markOwnStep(state.tr);
 	const { selection } = state;
 	if (selection instanceof NodeSelection) {
+		if (lines.length === 0) {
+			return null;
+		}
 		transaction.insert(
 			selection.to,
 			lines.map((line) => createBody(line, [])),
@@ -79,6 +89,9 @@ export const createInsertedTextTransaction = (
 		return transaction
 			.insertText(text.replace(/\r\n?/g, "\n"), from)
 			.scrollIntoView();
+	}
+	if (lines.length === 0) {
+		return null;
 	}
 	if (lines.length === 1) {
 		return transaction

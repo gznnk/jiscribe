@@ -1,5 +1,7 @@
 import type { Node } from "prosemirror-model";
 
+import { readBlockId } from "./followSelection";
+
 type BlockLists = {
 	/** The blocks before the person wrote. */
 	base: readonly Node[];
@@ -21,10 +23,26 @@ const findRun = (blocks: readonly Node[], run: readonly Node[]): number =>
 		run.every((block, i) => blocks[start + i]?.eq(block)),
 	);
 
+/** Whether blocks already say what one run of them became, the ones it deleted gone too. */
+const isRunIn = (
+	blocks: readonly Node[],
+	nextRun: readonly Node[],
+	previousRun: readonly Node[],
+): boolean => {
+	const nextIds = new Set(nextRun.map(readBlockId));
+	const deletedIds = new Set(
+		previousRun.map(readBlockId).filter((id) => !nextIds.has(id)),
+	);
+	return (
+		findRun(blocks, nextRun) >= 0 &&
+		!blocks.some((block) => deletedIds.has(readBlockId(block)))
+	);
+};
+
 /**
  * Puts what the person wrote into a version of the page that came from outside in the
  * meantime. What they wrote is one run of blocks; it goes in where the version still has
- * that run as it was, and is lost where it does not.
+ * that run as it was, stays where the version says the same already, and is lost otherwise.
  */
 export const mergePageBlocks = ({
 	base,
@@ -52,6 +70,10 @@ export const mergePageBlocks = ({
 	const runEnd =
 		isOnlyPutIn && start === 0 ? start + 1 : base.length - sharedAtEnd;
 	const run = base.slice(runStart, runEnd);
+	const myRun = mine.slice(runStart, mine.length - (base.length - runEnd));
+	if (isRunIn(theirs, myRun, run)) {
+		return { blocks: theirs, isMineKept: true };
+	}
 	const theirStart = findRun(theirs, run);
 	if (theirStart < 0) {
 		return { blocks: theirs, isMineKept: false };
@@ -59,7 +81,7 @@ export const mergePageBlocks = ({
 	return {
 		blocks: [
 			...theirs.slice(0, theirStart),
-			...mine.slice(runStart, mine.length - (base.length - runEnd)),
+			...myRun,
 			...theirs.slice(theirStart + run.length),
 		],
 		isMineKept: true,

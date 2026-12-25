@@ -2,6 +2,8 @@
 
 import type { CanvasDoc, ObjectDoc } from "@jiscribe/doc";
 import { readPage } from "@jiscribe/doc";
+import { Node } from "prosemirror-model";
+import { EditorView } from "prosemirror-view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -106,6 +108,7 @@ beforeEach(() => {
 afterEach(() => {
 	editor.destroy();
 	document.body.replaceChildren();
+	vi.restoreAllMocks();
 });
 
 describe("createPageEditor: handing over", () => {
@@ -128,6 +131,19 @@ describe("createPageEditor: handing over", () => {
 		editor.load(createFileOfBlocks([paragraph("c")]));
 		expect(shownWords()).toEqual(["c"]);
 		expect(onCommit).not.toHaveBeenCalled();
+	});
+
+	it("compares no block for a caret moved, after a version from outside neither", () => {
+		open([paragraph("a"), paragraph("b"), paragraph("c")]);
+		editor.update(
+			createFileOfBlocks([paragraph("a"), paragraph("b"), paragraph("d")]),
+		);
+		const isEqual = vi.spyOn(Node.prototype, "eq");
+		press("a", { code: "KeyA", ctrlKey: true });
+		const comparedTypes = isEqual.mock.contexts.map(
+			(node) => (node as Node).type.name,
+		);
+		expect(comparedTypes).not.toContain("paragraph");
 	});
 
 	it("makes a version from outside an undo step, whose undoing is handed over", () => {
@@ -400,6 +416,40 @@ describe("createPageEditor: the history", () => {
 	});
 });
 
+describe("createPageEditor: the caret of a page opened", () => {
+	it("goes to the first paragraph in sight, asking the browser about none after it", () => {
+		open([
+			paragraph("a"),
+			createUnknownBlock("x", "chart"),
+			paragraph("b"),
+			paragraph("c"),
+			paragraph("d"),
+		]);
+		const measured: string[] = [];
+		vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+			function (this: Element) {
+				const index = [...surface().children].indexOf(this);
+				measured.push(this.textContent);
+				return new DOMRect(0, index * 20, 100, 20);
+			},
+		);
+		// Finds an element by going through those before it.
+		const findElement = vi.spyOn(EditorView.prototype, "nodeDOM");
+		editor.placeCaretInSight(50);
+		expect(measured).toEqual(["a", "b", "c"]);
+		expect(findElement).not.toHaveBeenCalled();
+		paste("here ");
+		expect(shownWords()).toEqual(["a", "", "b", "here c", "d"]);
+	});
+
+	it("goes to the last paragraph where none starts in sight", () => {
+		open([paragraph("a"), paragraph("b"), createUnknownBlock("x", "chart")]);
+		editor.placeCaretInSight(50);
+		paste("here ");
+		expect(shownWords()).toEqual(["a", "here b", ""]);
+	});
+});
+
 describe("createPageEditor: selecting blocks", () => {
 	const open3 = () =>
 		open([paragraph("a"), createUnknownBlock("x", "chart"), paragraph("b")]);
@@ -431,6 +481,41 @@ describe("createPageEditor: selecting blocks", () => {
 		editor.select(["a"]);
 		editor.select([]);
 		expect(editor.readSelectedIds()).toEqual([]);
+	});
+
+	it("marks a block of every type without having it drawn anew, and one drawn anew again", async () => {
+		open([
+			paragraph("a"),
+			createParagraph("c", { kind: "code", text: "c" }),
+			createUnknownBlock("x", "chart"),
+		]);
+		await waitForTimers();
+		const elements = [...surface().children];
+		// A mark ProseMirror does not pass over has it draw the block, which is marked, and
+		// draw it again, for ever.
+		const { updateState } = EditorView.prototype;
+		let updateCount = 0;
+		vi.spyOn(EditorView.prototype, "updateState").mockImplementation(function (
+			this: EditorView,
+			state,
+		) {
+			if (updateCount++ < 20) {
+				updateState.call(this, state);
+			}
+		});
+		editor.select(["a", "c", "x"]);
+		await waitForTimers();
+		expect(updateCount).toBe(1);
+		expect(markedElements()).toEqual([true, true, true]);
+		expect([...surface().children]).toEqual(elements);
+		expect(editor.readSelectedIds()).toEqual(["a", "c", "x"]);
+
+		elements[1].setAttribute("title", "written by something else");
+		await waitForTimers();
+		expect(surface().children[1]).not.toBe(elements[1]);
+		expect(markedElements()).toEqual([true, true, true]);
+		editor.select([]);
+		expect(markedElements()).toEqual([false, false, false]);
 	});
 
 	it("keeps the marks over a change from outside, but for a block gone", () => {
@@ -528,6 +613,54 @@ describe("createPageEditor: keys", () => {
 		);
 		expect(press("Tab", { ctrlKey: true }).defaultPrevented).toBe(false);
 		expect(hostListener).toHaveBeenCalledTimes(2);
+	});
+
+	describe("that delete", () => {
+		const pressOn = (
+			userAgent: string,
+			key: string,
+			init: KeyboardEventInit,
+			offset: number,
+		) => {
+			vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+			open([paragraph("a"), paragraph("b"), paragraph("c")]);
+			editor.focus();
+			// The caret stands in the second paragraph.
+			getSelection()!.collapse(surface().children[1].firstChild, offset);
+			document.dispatchEvent(new Event("selectionchange"));
+			const { defaultPrevented } = press(key, init);
+			return { defaultPrevented, words: shownWords() };
+		};
+		const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
+		const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
+		const keyH = { code: "KeyH", ctrlKey: true };
+		const keyD = { code: "KeyD", ctrlKey: true };
+
+		it.each([
+			["h", keyH, 0, ["ab", "c"]],
+			["d", keyD, 1, ["a", "bc"]],
+		])("Ctrl+%s joins on a Mac", (key, init, offset, words) => {
+			expect(pressOn(MAC, key, init, offset)).toEqual({
+				defaultPrevented: true,
+				words,
+			});
+		});
+
+		it.each([
+			["Ctrl+h is no such key on Windows", "h", keyH, 0],
+			["Ctrl+d is no such key on Windows", "d", keyD, 1],
+			[
+				"Shift+Delete, the cut of Windows, is none",
+				"Delete",
+				{ shiftKey: true },
+				1,
+			],
+		])("%s", (_what, key, init, offset) => {
+			expect(pressOn(WINDOWS, key, init, offset)).toEqual({
+				defaultPrevented: false,
+				words: ["a", "b", "c"],
+			});
+		});
 	});
 
 	it("keeps the browser from formatting by a menu of its own", () => {

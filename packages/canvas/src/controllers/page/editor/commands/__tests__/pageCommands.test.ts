@@ -439,6 +439,57 @@ describe("typing over a selection across paragraphs", () => {
 	});
 });
 
+describe("a block of many lines made one of another type", () => {
+	const lines = paragraphOf("code", "b", "1\n2\n3\n4");
+	it.each<[string, ObjectDoc[], [TextPlace, TextPlace?], Command]>([
+		[
+			"code joined onto a paragraph",
+			[paragraphOf("body", "a", "a"), lines],
+			[["a", 1]],
+			createDeleteTransaction,
+		],
+		[
+			"a paragraph joined onto code",
+			[paragraphOf("code", "a", "a"), { ...lines, kind: "body" } as ObjectDoc],
+			[["a", 1]],
+			createDeleteTransaction,
+		],
+		["code made running text", [lines], [["b", 0]], createBackspaceTransaction],
+	])("is by one step, however many: %s", (_what, blocks, places, command) => {
+		const state = selectText(createPageState(blocks), ...places);
+		const { transactions } = state.applyTransaction(command(state)!);
+		expect(transactions.map(({ steps }) => steps.length)).toEqual([1]);
+	});
+});
+
+describe("a selected block it does not know, deleted", () => {
+	const chart = (id: string) => createUnknownBlock(id, "chart");
+	const commands = {
+		Backspace: createBackspaceTransaction,
+		Delete: createDeleteTransaction,
+	};
+	it.each(
+		(["Backspace", "Delete"] as const).flatMap((key) => [
+			{ key, ids: ["x", "y"], deletedId: "x", left: ["y unknown selected"] },
+			{ key, ids: ["x", "y"], deletedId: "y", left: ["x unknown selected"] },
+			{
+				key,
+				ids: ["x", "y", "z"],
+				deletedId: "y",
+				left: ["x unknown", "z unknown selected"],
+			},
+		]),
+	)(
+		"by $key, $deletedId of $ids goes by itself",
+		({ key, ids, deletedId, left }) => {
+			const state = selectBlock(createPageState(ids.map(chart)), deletedId);
+			const nextState = applyOrKeep(state, commands[key](state));
+			expect(describePage(nextState)).toEqual(left);
+			expectReadBack(nextState);
+		},
+	);
+});
+
 describe("text brought in", () => {
 	const insert =
 		(text: string): Command =>
@@ -466,6 +517,18 @@ describe("text brought in", () => {
 			[paragraphOf("code", "a", "ab")],
 			[["a", 1]],
 			["a code: ax\n\n  \n- y\nz|b"],
+		],
+	]);
+
+	testRows(insert("\r\n\n"), [
+		[
+			"goes into code though it is line breaks alone",
+			[paragraphOf("code", "a", "abc")],
+			[
+				["a", 1],
+				["a", 2],
+			],
+			["a code: a\n\n|c"],
 		],
 	]);
 
@@ -506,6 +569,12 @@ describe("text brought in", () => {
 			"a body: ",
 		]);
 		expectReadBack(nextState);
+	});
+
+	it("brings the ids of its paragraphs along, nothing being left to give each", () => {
+		const state = createPageState([paragraphOf("body", "a", "one")]);
+		const { transactions } = state.applyTransaction(insert("x\ny\nz")(state)!);
+		expect(transactions).toHaveLength(1);
 	});
 
 	it("is one undo step, with the ids it was given", () => {

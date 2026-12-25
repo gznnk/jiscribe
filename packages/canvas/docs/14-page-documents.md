@@ -128,10 +128,11 @@ which it is a key like any other. Enter on the frame goes into the text, Escape 
   (`resolveTextRunCss`). The CSS restates none of them.
 - **Marks and numbers are no text.** `calcParagraphMarkers` works them out from the order,
   a plugin writes them to the block's element, and `::before` draws them, so they are
-  neither selected nor copied. The plugin writes the attribute itself after each change
-  (`createParagraphMarkerPlugin`), no decorations, whose cost grows with the square of
-  the blocks that have one. (The outline of blocks a program selected is one: it is
-  there only until the next change.)
+  neither selected nor copied. The plugin writes the attribute itself after a change that
+  can move one (`createParagraphMarkerPlugin`), no decorations, whose cost grows with the
+  square of the blocks that have one. The outline of blocks a program selected is written
+  the same way (`createSelectionMarkPlugin`), and `createTextBlockView` has ProseMirror
+  pass over both.
 - **The elements are real ones**: `h1` for a title, `h2` to `h4` for the headings, `pre`
   for code, `p` for the rest. The text is a named `textbox`; under `viewOnly` the element
   that scrolls is a named region that takes the focus, and the browser's own keys scroll it.

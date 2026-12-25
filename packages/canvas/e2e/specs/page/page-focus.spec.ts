@@ -144,6 +144,22 @@ test.describe("page: blocks selected", () => {
 			.toEqual([["p0", "p1"], []]);
 	});
 
+	test("one of a type it does not know takes in no text from no key, and is cut alone", async ({
+		page,
+	}) => {
+		await openHarness(page, {
+			docText: buildPageText([{ type: "firstChart" }, { type: "futureChart" }]),
+		});
+		const secondBlock = page.locator('[data-unknown-type="futureChart"]');
+		await secondBlock.click();
+		await expect.poll(() => readOutlined(page)).toEqual([false, true]);
+		await page.keyboard.insertText("😀");
+		expect(await readShownTexts(page)).toEqual(["firstChart", "futureChart"]);
+		expect(await readCommittedTexts(page)).toEqual([]);
+		await page.keyboard.press("Control+x");
+		expect(await readCommittedTexts(page)).toEqual([["firstChart"]]);
+	});
+
 	test("one of a type it does not know: pressed, passed over by letters, deleted and undone", async ({
 		page,
 	}) => {
@@ -153,7 +169,10 @@ test.describe("page: blocks selected", () => {
 		await page.locator("[data-unknown-type]").click();
 		await expect.poll(() => readOutlined(page)).toEqual([false, true]);
 		await page.keyboard.type("xy");
+		// As from an emoji panel or by dictation.
+		await page.keyboard.insertText("😀");
 		expect(await readCommittedTexts(page)).toEqual([]);
+		await expect.poll(() => readOutlined(page)).toEqual([false, true]);
 		await page.keyboard.press("Enter");
 		await page.keyboard.type("b");
 		expect(await readShownTexts(page)).toEqual(["a", "futureChart", "b"]);
