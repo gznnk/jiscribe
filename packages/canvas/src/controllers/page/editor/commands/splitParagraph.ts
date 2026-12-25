@@ -6,6 +6,7 @@ import { NodeSelection, TextSelection } from "prosemirror-state";
 
 import { deleteSelectedText } from "./deleteSelectedText";
 import { readReplacingMarks } from "./readReplacingMarks";
+import { convertBlockContent } from "../convertBlockContent";
 import { pageSchema } from "../pageSchema";
 import { markOwnStep } from "../pageTransactions";
 
@@ -49,10 +50,18 @@ export const createPlainerKindTransaction = (
 	const transaction = markOwnStep(state.tr);
 	const position = $from.before();
 	if (type === codeBlock) {
-		return transaction.setBlockType(position, $from.after(), paragraph, {
-			id,
-			meta,
-		});
+		transaction.replaceWith(
+			position,
+			$from.after(),
+			paragraph.create(
+				{ id, meta },
+				convertBlockContent($from.parent, paragraph),
+			),
+		);
+		// The same length, so that the caret keeps its place.
+		return transaction.setSelection(
+			TextSelection.create(transaction.doc, $from.pos),
+		);
 	}
 	if (isListParagraphKind(kind) && listLevel > 0) {
 		return transaction.setNodeAttribute(position, "listLevel", listLevel - 1);

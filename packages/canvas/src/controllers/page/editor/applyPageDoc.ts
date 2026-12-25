@@ -1,7 +1,7 @@
 import type { Node } from "prosemirror-model";
 import type { EditorState } from "prosemirror-state";
 
-import { followSelection } from "./followSelection";
+import { followSelection, readBlockId } from "./followSelection";
 import { applyPageTransaction, markIncoming } from "./pageTransactions";
 
 const sumNodeSizes = (nodes: readonly Node[]): number =>
@@ -55,10 +55,19 @@ export const applyPageDoc = (
 		sharedAtEnd++;
 	}
 	const changedStart = sumNodeSizes(blocks.slice(0, sharedAtStart));
-	const changedBlocks = nextBlocks.slice(
-		sharedAtStart,
-		nextBlocks.length - sharedAtEnd,
+	const shownBlocksById = new Map(
+		blocks
+			.slice(sharedAtStart, blocks.length - sharedAtEnd)
+			.map((block) => [readBlockId(block), block]),
 	);
+	// The run between two changes far apart is most of the page: the history would hold a
+	// copy of it for each version taken in.
+	const changedBlocks = nextBlocks
+		.slice(sharedAtStart, nextBlocks.length - sharedAtEnd)
+		.map((nextBlock) => {
+			const shownBlock = shownBlocksById.get(readBlockId(nextBlock));
+			return shownBlock?.eq(nextBlock) ? shownBlock : nextBlock;
+		});
 	if (sharedAtStart < Math.max(blocks.length, nextBlocks.length)) {
 		transaction.replaceWith(
 			changedStart,

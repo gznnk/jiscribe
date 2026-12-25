@@ -38,12 +38,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   (`@jiscribe/canvas`).** Headings, lists with their marks and numbers, quotes,
   code and the runs' styles are drawn in one column on a sheet in the
   document's `background`, which scrolls by wheel, keys or the handle's
-  `viewport`. Text is typed, split, joined, moved by dragging and deleted across
-  paragraphs, with an undo history of its own; what is pasted comes in as plain
-  text, a paragraph a line. There is no way yet to change a paragraph's kind or
-  level by choice, or the style of its text. A link opens on a click with
-  Ctrl/Cmd, and on a plain one under `viewOnly`, which leaves the text to be
-  read and copied. An object of an unknown type is a box with
+  `viewport`. Text is typed, split, joined, moved by dragging and deleted
+  across paragraphs, with an undo history of its own; what is pasted comes in
+  as plain text, a paragraph a line. There is no way yet to change a
+  paragraph's kind or level by choice, or the style of its text. A link opens
+  on a click with Ctrl/Cmd, and on a plain one under `viewOnly`, which leaves
+  the text to be read and copied. An object of an unknown type is a box with
   the type's name, to be selected and deleted. Every letter is an `onCommit`,
   and so is every word composed with an IME once it is over; a document that
   comes in meanwhile waits for that and is merged with the word by paragraph.
@@ -52,14 +52,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   it is null for every commit of a canvas. The handle's `selection` is of the
   page's blocks and `history` its own; there is nothing to measure or export.
   `onViewportChange` tells the scroll position as `minY`, and
-  `initialConfig.viewport.minY` is where it starts. The handle's `notices` are shown as over a
-  canvas. The screen changes with the document when a mounted canvas is given
-  the other kind, and the notices stay up. No toolbar is drawn, nor the `slot`
-  items a host puts in one. A host whose
+  `initialConfig.viewport.minY` is where it starts. The handle's `notices` are
+  shown as over a canvas. The screen changes with the document when a mounted
+  canvas is given the other kind, and the notices stay up. No toolbar is drawn,
+  nor the `slot` items a host puts in one. A host whose
   `initialConfig.objectTypes` leaves out `page` shows an empty, view-only
   canvas for such a file and hears no `onCommit` of it. `CanvasMessages` gains
-  `pageDocumentLabel` and `pageInputLost`. The CLI's `preview` shows such a file
-  too, to be read only.
+  `pageDocumentLabel` and `pageInputLost`. The CLI's `preview` shows such a
+  file too, to be read only.
 - **The document ops, the AI tools and the CLI answer for a document of text
   (`@jiscribe/doc`, `@jiscribe/ai-tools`, `@jiscribe/doc-tools`,
   `@jiscribe/cli`).** Reading, `setTexts`, `setInlineTextStyles`,

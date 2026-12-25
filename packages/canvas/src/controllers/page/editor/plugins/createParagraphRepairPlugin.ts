@@ -1,14 +1,17 @@
 import { isHistoryTransaction } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
 import type { Transaction } from "prosemirror-state";
-import { Plugin } from "prosemirror-state";
+import { Plugin, Selection } from "prosemirror-state";
 
+import { convertBlockContent } from "../convertBlockContent";
 import { isEmptyPageNode } from "../createPageNode";
+import type { ChangedRun } from "../findChangedRun";
+import { findChangedRun } from "../findChangedRun";
 import { readBlockId } from "../followSelection";
 import { pageSchema } from "../pageSchema";
 import { isIncoming } from "../pageTransactions";
 
-const { unknownBlock, paragraph, hardBreak } = pageSchema.nodes;
+const { unknownBlock, paragraph } = pageSchema.nodes;
 
 /** Gives every paragraph without an id one, and one whose id a block before it has. */
 const repairIds = (transaction: Transaction, pageNode: Node): void => {
@@ -25,25 +28,53 @@ const repairIds = (transaction: Transaction, pageNode: Node): void => {
 	});
 };
 
-/** Makes each "\n" among the characters of a paragraph the line break it is read back as. */
-const repairLineBreaks = (transaction: Transaction, pageNode: Node): void => {
-	pageNode.forEach((block, blockPosition) => {
-		if (block.type !== paragraph) {
-			return;
+/**
+ * Makes each "\n" among the characters of a paragraph the line break it is read back as.
+ * One step a paragraph, for the reason convertBlockContent has.
+ *
+ * @param run - The blocks to look at (findChangedRun)
+ */
+const repairLineBreaks = (
+	transaction: Transaction,
+	{ start, nextEnd }: ChangedRun,
+): void => {
+	const { doc: pageNode, selection } = transaction;
+	let blockPosition = 0;
+	pageNode.children.slice(0, nextEnd).forEach((block, index) => {
+		const contentStart = blockPosition + 1;
+		blockPosition += block.nodeSize;
+		if (
+			index >= start &&
+			block.type === paragraph &&
+			block.children.some(({ text }) => text?.includes("\n"))
+		) {
+			transaction.replaceWith(
+				contentStart,
+				contentStart + block.content.size,
+				convertBlockContent(block, paragraph),
+			);
 		}
-		block.forEach((inline, offset) => {
-			// The same length, so that no position moves.
-			for (const { index } of (inline.text ?? "").matchAll(/\n/g)) {
-				const position = blockPosition + 1 + offset + index;
-				transaction.replaceWith(
-					position,
-					position + 1,
-					hardBreak.create(null, null, inline.marks),
-				);
-			}
-		});
 	});
+	if (transaction.docChanged) {
+		// The same length, so that no position moves; mapped through the step, one in there
+		// would go to its end.
+		transaction.setSelection(
+			Selection.fromJSON(transaction.doc, selection.toJSON()),
+		);
+	}
 };
+
+/** Whether the blocks of a run are, id by id, those there were before: none new, none twice. */
+const areIdsKept = (
+	previousPageNode: Node,
+	pageNode: Node,
+	{ start, previousEnd, nextEnd }: ChangedRun,
+): boolean =>
+	previousEnd === nextEnd &&
+	pageNode.children.slice(start, nextEnd).every((block, i) => {
+		const id = readBlockId(block);
+		return id !== null && id === readBlockId(previousPageNode.child(start + i));
+	});
 
 /**
  * Makes the plugin that keeps the page one that can be written to a file and read back as
@@ -66,8 +97,12 @@ export const createParagraphRepairPlugin = (): Plugin =>
 				return null;
 			}
 			const { tr: transaction } = state;
-			repairLineBreaks(transaction, state.doc);
-			repairIds(transaction, state.doc);
+			// The page before was so already, and so is every block it is shared by.
+			const changedRun = findChangedRun(previousState.doc, state.doc);
+			repairLineBreaks(transaction, changedRun);
+			if (!areIdsKept(previousState.doc, state.doc, changedRun)) {
+				repairIds(transaction, state.doc);
+			}
 			return transaction.docChanged ? transaction : null;
 		},
 	});

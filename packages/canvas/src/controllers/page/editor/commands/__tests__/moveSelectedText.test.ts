@@ -109,6 +109,34 @@ describe("createMoveTransaction", () => {
 			["a body: a|b", "x unknown", "b body: c|d", "c code: ef"],
 		],
 		[
+			"ends it in code, what stood behind the place staying a paragraph",
+			[
+				paragraphOf("body", "a", "ab"),
+				paragraphOf("code", "b", "cd"),
+				paragraphOf("bullet", "c", "efgh", 1),
+			],
+			[
+				["a", 1],
+				["b", 1],
+			],
+			["c", 2],
+			["a body: ad", "c bullet 1: ef|b", "b code: c|", "new bullet 1: gh"],
+		],
+		[
+			"ends it in code at the end of a paragraph",
+			[
+				paragraphOf("body", "a", "ab"),
+				paragraphOf("code", "b", "cd"),
+				paragraphOf("body", "c", "ef"),
+			],
+			[
+				["a", 1],
+				["b", 1],
+			],
+			["c", 2],
+			["a body: ad", "c body: ef|b", "b code: c|"],
+		],
+		[
 			"does nothing onto itself",
 			[paragraphOf("body", "a", "abcd")],
 			[
@@ -124,6 +152,33 @@ describe("createMoveTransaction", () => {
 			target,
 		);
 		expect(describePage(state)).toEqual(expected);
+		expectReadBack(state);
+	});
+
+	it.each([
+		["a mark", [{ text: "gh", fontWeight: "bold" }]],
+		["a line break", [{ text: "g\nh" }]],
+	])("ends it in code in front of text with %s", (_what, rest) => {
+		const state = moveTo(
+			selectText(
+				createPageState([
+					paragraphOf("body", "a", "ab"),
+					paragraphOf("code", "b", "cd"),
+					paragraphOf("body", "c", [{ text: "ef" }, ...rest]),
+				]),
+				["a", 1],
+				["b", 1],
+			),
+			["c", 1],
+		);
+		expect(readBlocks(state)).toMatchObject([
+			{ id: "a", text: "ad" },
+			{ id: "c", text: "eb" },
+			{ id: "b", kind: "code", text: "c" },
+			{
+				text: rest[0].text === "gh" ? [{ text: "f" }, ...rest] : "fg\nh",
+			},
+		]);
 		expectReadBack(state);
 	});
 

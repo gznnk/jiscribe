@@ -1,48 +1,48 @@
+import type { Node } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 import { Plugin, PluginKey } from "prosemirror-state";
-import { Decoration, DecorationSet } from "prosemirror-view";
+import type { EditorView } from "prosemirror-view";
 
 import { SELECTED_ATTRIBUTE } from "../../pageDomAttributes";
 import { readBlockId } from "../followSelection";
 import { isIncoming } from "../pageTransactions";
 
-type SelectionMarks = {
-	/** The ids of the marked blocks. */
-	ids: ReadonlySet<string>;
-	/** What draws them, on the page as it is. */
-	decorations: DecorationSet;
-};
+const NO_IDS: ReadonlySet<string> = new Set();
 
-const NO_MARKS: SelectionMarks = {
-	ids: new Set(),
-	decorations: DecorationSet.empty,
-};
+const selectionMarkKey = new PluginKey<ReadonlySet<string>>(
+	"pageSelectionMarks",
+);
 
-const selectionMarkKey = new PluginKey<SelectionMarks>("pageSelectionMarks");
-
-/** Marks the blocks of the ids there are on the page, and nothing else. */
-const createMarks = (
-	{ doc }: Pick<Transaction, "doc">,
+/** Those of the ids the page has a block of. */
+const keepPresentIds = (
+	pageNode: Node,
 	ids: ReadonlySet<string>,
-): SelectionMarks => {
+): ReadonlySet<string> => {
 	const presentIds = new Set<string>();
-	const decorations: Decoration[] = [];
-	if (ids.size > 0) {
-		doc.forEach((block, position) => {
-			const id = readBlockId(block);
-			if (id !== null && ids.has(id)) {
-				presentIds.add(id);
-				decorations.push(
-					Decoration.node(position, position + block.nodeSize, {
-						[SELECTED_ATTRIBUTE]: "",
-					}),
-				);
-			}
-		});
+	for (const block of ids.size === 0 ? [] : pageNode.children) {
+		const id = readBlockId(block);
+		if (id !== null && ids.has(id)) {
+			presentIds.add(id);
+		}
 	}
-	return decorations.length === 0
-		? NO_MARKS
-		: { ids: presentIds, decorations: DecorationSet.create(doc, decorations) };
+	return presentIds.size === 0 ? NO_IDS : presentIds;
+};
+
+/** Writes the marks onto the elements where they differ from what is there. */
+const writeMarks = ({ dom, state }: EditorView): void => {
+	const markedIds = readMarkedIds(state);
+	// The page draws one element per block and nothing between them.
+	let element = dom.firstElementChild;
+	for (const block of state.doc.children) {
+		if (element === null) {
+			return;
+		}
+		const isMarked = markedIds.has(readBlockId(block) ?? "");
+		if (element.hasAttribute(SELECTED_ATTRIBUTE) !== isMarked) {
+			element.toggleAttribute(SELECTED_ATTRIBUTE, isMarked);
+		}
+		element = element.nextElementSibling;
+	}
 };
 
 /** Has the change mark the blocks of the ids in the place of those marked so far. */
@@ -53,36 +53,53 @@ export const setSelectionMarks = (
 
 /** The ids of the marked blocks; in no order. */
 export const readMarkedIds = (state: EditorState): ReadonlySet<string> =>
-	selectionMarkKey.getState(state)!.ids;
+	selectionMarkKey.getState(state)!;
 
 /**
  * Makes the plugin that holds which blocks are marked as selected, apart from the
  * selected text: a program selects by these, and a letter typed next leaves them alone.
  * What the person does next takes the marks off; a change from outside keeps those of the
  * blocks it leaves on the page.
+ *
+ * The marks are written on the elements (SELECTED_ATTRIBUTE), not drawn as decorations,
+ * for the reason createParagraphMarkerPlugin has, whose views of the blocks this one
+ * relies on for ProseMirror to pass over them.
  */
-export const createSelectionMarkPlugin = (): Plugin<SelectionMarks> =>
-	new Plugin<SelectionMarks>({
+export const createSelectionMarkPlugin = (): Plugin<ReadonlySet<string>> =>
+	new Plugin<ReadonlySet<string>>({
 		key: selectionMarkKey,
 		state: {
-			init: () => NO_MARKS,
-			apply: (transaction, marks) => {
+			init: () => NO_IDS,
+			apply: (transaction, markedIds) => {
 				const nextIds = transaction.getMeta(selectionMarkKey);
 				if (nextIds !== undefined) {
-					return createMarks(transaction, nextIds);
+					return keepPresentIds(transaction.doc, nextIds);
 				}
-				if (marks === NO_MARKS) {
-					return marks;
+				if (markedIds.size === 0) {
+					return markedIds;
 				}
 				if (isIncoming(transaction)) {
-					return createMarks(transaction, marks.ids);
+					return keepPresentIds(transaction.doc, markedIds);
 				}
 				return transaction.docChanged || transaction.selectionSet
-					? NO_MARKS
-					: marks;
+					? NO_IDS
+					: markedIds;
 			},
 		},
-		props: {
-			decorations: (state) => selectionMarkKey.getState(state)!.decorations,
+		view: (createdView) => {
+			// A page loaded in place of another keeps the elements of the blocks they share.
+			writeMarks(createdView);
+			return {
+				update: (view, previousState) => {
+					// With blocks marked every time: an element can be made anew with the page
+					// unchanged.
+					if (
+						readMarkedIds(view.state).size > 0 ||
+						readMarkedIds(previousState).size > 0
+					) {
+						writeMarks(view);
+					}
+				},
+			};
 		},
 	});

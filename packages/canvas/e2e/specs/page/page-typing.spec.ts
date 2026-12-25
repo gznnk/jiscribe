@@ -1,8 +1,10 @@
 import type { ParagraphDoc } from "@jiscribe/doc";
 import { readPage } from "@jiscribe/doc";
+import type { Page } from "@playwright/test";
 
 import { buildPageText } from "./buildPageText";
 import {
+	ImeDriver,
 	pageText,
 	readCommittedTexts,
 	readShownTexts,
@@ -127,6 +129,68 @@ test.describe("page: writing", () => {
 		expect(readPage(commits.at(-1)!)!.children).toEqual([
 			{ id: expect.any(String), type: "paragraph", text: "new" },
 		]);
+	});
+
+	for (const { what, blocks } of [
+		{ what: "a heading", blocks: [{ kind: "heading1", text: "one" }] },
+		{
+			what: "a block it does not know and a quote",
+			blocks: [{ type: "futureChart" }, { kind: "quote", text: "one" }],
+		},
+		{
+			what: "code and a block it does not know",
+			blocks: [{ kind: "code", text: "one" }, { type: "futureChart" }],
+		},
+	] as const) {
+		for (const { way, write } of [
+			{
+				way: "a letter",
+				write: (page: Page) => page.keyboard.press("x"),
+			},
+			{
+				way: "text without a key",
+				write: (page: Page) => page.keyboard.insertText("x"),
+			},
+			{
+				way: "a word composed",
+				write: async (page: Page) => {
+					const ime = await ImeDriver.create(page);
+					await ime.compose("n");
+					await ime.confirm("x");
+				},
+			},
+		]) {
+			test(`leaves ${way} alone of the whole page, which was ${what}`, async ({
+				page,
+			}) => {
+				await openPage(page, ...blocks);
+				await page.keyboard.press("Control+a");
+				await write(page);
+				const { commits } = await readHarnessReports(page);
+				expect(commits.map((file) => readPage(file)!.children)).toEqual([
+					[
+						{
+							id: expect.not.stringMatching(/^p0$/),
+							type: "paragraph",
+							text: "x",
+						},
+					],
+				]);
+				await page.keyboard.type("y");
+				expect(await readShownTexts(page)).toEqual(["xy"]);
+			});
+		}
+	}
+
+	test("puts text without a key in the place of what is selected across paragraphs", async ({
+		page,
+	}) => {
+		await openPage(page, "one", { type: "futureChart" }, "two", "z");
+		await selectText(page, [0, 1], [2, 2]);
+		await page.keyboard.insertText("😀");
+		expect(await readCommittedTexts(page)).toEqual([["o😀o", "z"]]);
+		await page.keyboard.insertText("b");
+		expect(await readShownTexts(page)).toEqual(["o😀bo", "z"]);
 	});
 
 	test("starts an empty page, whose first letter makes the first block", async ({
