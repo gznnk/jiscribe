@@ -54,8 +54,8 @@ export type ObjectFeatures = {
 	 * type the definitions do not know is never descended into. Open to built-in
 	 * types only: a plugin's type declaring it is refused when the definitions are
 	 * resolved (checkPluginObjectDefinition), so a built-in type declaring it (the
-	 * group) cannot be swapped out for a plugin's own definition. The type still
-	 * names `children` among its `extraKeys` for a doc to be accepted with one.
+	 * group, the page) cannot be swapped out for a plugin's own definition. The type
+	 * still names `children` among its `extraKeys` for a doc to be accepted with one.
 	 */
 	children?: boolean;
 	/**

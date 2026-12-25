@@ -120,14 +120,17 @@ const result = parser.parse(text);
 - **型の重複も、コマンド id の重複も構築時に throw する。**last-wins にはしない。
   2 つのプラグインが偶然衝突したとき、どちらの図形が描かれるか・メニューの項目が
   どのコマンドを走らせるかが黙って変わるより、大きな音を立てて失敗するほうがよい。
-  意図的な差し替えは「除去 + 追加」で表現する
+  意図的な差し替えは「除去 + 追加」で表現する。`page` と `paragraph` は、キャンバスが
+  描かなくても使用済みとして扱う（文章の文書のために、ファイルの形式が自分で持つ型）
 - **プラグインの型が `features.children` か `geometry: "none"` を宣言すると、構築時に
   throw する。**パーサーでも `<Canvas>` でも同じ。`children` は、その型が子の図形を
   `children` 配列に持ち、オブジェクトの木をたどる処理がそこへ降りることを表す。
   `"none"` は、自分の箱を持たず子から箱を得ることを表す。子を持てるのは組み込みの
   型だけである。中核が子を持つのに使う項目名も同じで、プラグインの型が `extraKeys` に
   `children` か `childIds` を挙げると、同じく throw する。`doc` の下に文書を丸ごと持つことを
-  表す `features.nestedDoc`（組み込みの `canvas`）と、`extraKeys` の `doc` も同じ
+  表す `features.nestedDoc`（組み込みの `canvas`）と、`extraKeys` の `doc` も同じ。
+  `features.text: "paragraph"` も同じく throw する。その文字の見た目は、組み込みの
+  paragraph の `kind` が決めるため
 - **プラグインの型が `geometry: "poly"` か `"route"` を宣言しても、構築時に throw する。**
   どちらも型の座標を `points` 配列で持つ。`"poly"` は頂点が `handleIn` / `handleOut` を
   持ち、区間を 3 次ベジェに曲げられる形（polygon と polyline）、`"route"` は線が通る

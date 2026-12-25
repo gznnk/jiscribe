@@ -6,6 +6,8 @@ import { EllipseObjectFactory } from "./ellipse/EllipseObjectFactory";
 import { validateEllipseDoc } from "./ellipse/validateEllipseDoc";
 import { validateGroupDoc } from "./group/validateGroupDoc";
 import { validateImageDoc } from "./image/validateImageDoc";
+import { validatePageDoc } from "./page/validatePageDoc";
+import { validateParagraphDoc } from "./paragraph/validateParagraphDoc";
 import { PolygonObjectFactory } from "./polygon/PolygonObjectFactory";
 import { validatePolygonDoc } from "./polygon/validatePolygonDoc";
 import { PolylineObjectFactory } from "./polyline/PolylineObjectFactory";
@@ -41,6 +43,14 @@ import {
 	NestedCanvasFeatures,
 } from "../../model/objects/primitives/NestedCanvasDoc";
 import {
+	PAGE_EXTRA_KEYS,
+	PageFeatures,
+} from "../../model/objects/primitives/PageDoc";
+import {
+	PARAGRAPH_EXTRA_KEYS,
+	ParagraphFeatures,
+} from "../../model/objects/primitives/ParagraphDoc";
+import {
 	POLYGON_DOC_DEFAULTS,
 	PolygonFeatures,
 } from "../../model/objects/primitives/PolygonDoc";
@@ -68,19 +78,21 @@ import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextReg
  * One {@link ObjectDocDefinition} per built-in object type — the single source of
  * truth for the headless (doc) layer of the built-ins. The UI table
  * (`BUILTIN_OBJECT_DEFINITIONS`) spreads each entry and adds its render/interaction
- * fields, and `resolveDocDefinitions` uses them verbatim as the default preset
+ * fields, but for `page` and `paragraph`, which the canvas does not draw, and
+ * `resolveDocDefinitions` uses them verbatim as the default preset
  * that `createCanvasParser` / `createDocOps` fall back to.
  *
  * When adding a new built-in type, add its entry here (otherwise parse-time
  * structure validation and connectability checks report it as unknown). `factory`
  * is present only for types created programmatically (group / connector / svg /
- * image have none).
+ * image / page / paragraph have none).
  *
  * `textRegion` is declared by every type that holds text: it is what a headless
  * overflow check measures against (`@jiscribe/doc-tools`), and the UI table
  * registers the same calculator, so the two cannot drift. The types carrying no
- * text at all (group / polygon / polyline / svg / image / canvas) leave it out, and so
- * does the connector, whose label lies along its routed path rather than in a box.
+ * text at all (group / polygon / polyline / svg / image / canvas / page) leave it out,
+ * and so do the connector, whose label lies along its routed path rather than in a
+ * box, and the paragraph, which has no box for its text to overflow.
  *
  * `bounds` is declared by every `geometry: "point"` type — text alone among the
  * built-ins — a doc of one storing no size for anything to read instead. It is
@@ -89,11 +101,12 @@ import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextReg
  *
  * `description` / `summary` / `defaults` feed the generated JSON schema and AI docs
  * (`pnpm generate:schema`); types whose schema `$def` is a handwritten template
- * (group / connector / svg / image / canvas / polyline / polygon) carry no
- * `description`.
+ * (group / connector / svg / image / canvas / polyline / polygon / page / paragraph)
+ * carry no `description`.
  * `defaults` is declared past that whenever the type has creation defaults to
  * state at all, the draw-time style registries reading the very same field
- * (ObjectShapeStyleDefaultsRegistry); only group, svg and image leave it out.
+ * (ObjectShapeStyleDefaultsRegistry); only group, svg, image, page and paragraph
+ * leave it out.
  */
 export const builtinObjectDocDefinitions = {
 	rect: {
@@ -191,5 +204,18 @@ export const builtinObjectDocDefinitions = {
 		factory: NestedCanvasObjectFactory,
 		defaults: NESTED_CANVAS_DOC_DEFAULTS,
 		summary: "frame holding a whole nested document, drawn scaled to fit",
+	},
+	page: {
+		features: PageFeatures,
+		validateDoc: validatePageDoc,
+		extraKeys: PAGE_EXTRA_KEYS,
+		summary:
+			"page of text holding paragraphs, the only entry of its file's root",
+	},
+	paragraph: {
+		features: ParagraphFeatures,
+		validateDoc: validateParagraphDoc,
+		extraKeys: PARAGRAPH_EXTRA_KEYS,
+		summary: "paragraph, heading or list item of a page",
 	},
 } satisfies Readonly<Record<string, ObjectDocDefinition>>;

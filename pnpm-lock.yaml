@@ -777,6 +777,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.1
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
       playwright-core:
         specifier: ^1.62.1
         version: 1.62.1

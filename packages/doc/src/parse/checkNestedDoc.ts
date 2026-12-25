@@ -13,11 +13,11 @@ const NESTED_DOCUMENT_PLACE: DocumentPlace = { path: "", isNested: true };
  * The full check of a value about to be stored as a nested canvas's `doc`
  * outside the parser (a paste, an op): the parser's own stages, run on a copy as
  * a nested document. It has to hold up as a document of its own (version 1, the
- * frame's fields, a `root` array of objects, connectors only at its top), hold no
- * canvas at any depth, have every connector end resolve inside it, use no id
- * twice — nor any id in `usedElsewhereIds` — and nest no deeper than
- * MAX_NESTING_DEPTH, counted from its own top rather than from the file it is to
- * join.
+ * frame's fields, a `root` array of objects, connectors only at its top), be a
+ * drawing rather than a page, hold no canvas at any depth, have every connector end
+ * resolve inside it, use no id twice — nor any id in `usedElsewhereIds` — and nest
+ * no deeper than MAX_NESTING_DEPTH, counted from its own top rather than from the
+ * file it is to join.
  *
  * Whether a warning is acceptable is the caller's to decide: an op refuses one,
  * as nothing may be stored that the next save would rewrite, while a paste stores

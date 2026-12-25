@@ -19,6 +19,7 @@ import {
 	validateTextStyleFields,
 } from "../../fieldGroups/validateTextFields";
 import {
+	integerRangeValidator,
 	validateOptionalNumber,
 	validateRequiredNumber,
 } from "../fieldValidators";
@@ -132,4 +133,27 @@ describe("validateOptionalNumber", () => {
 			{ path: "root.w", message: "must be >= 0", severity: "error" },
 		]);
 	});
+});
+
+describe("integerRangeValidator", () => {
+	const validate = integerRangeValidator(0, 8);
+
+	it("takes the whole numbers of the range, both ends included", () => {
+		expect(validate(0, "root.level")).toEqual([]);
+		expect(validate(3, "root.level")).toEqual([]);
+		expect(validate(8, "root.level")).toEqual([]);
+	});
+
+	it.each([-1, 9, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "3", null])(
+		"refuses %s with one diagnostic naming both ends",
+		(value) => {
+			expect(validate(value, "root.level")).toEqual([
+				{
+					path: "root.level",
+					message: "must be an integer between 0 and 8",
+					severity: "error",
+				},
+			]);
+		},
+	);
 });

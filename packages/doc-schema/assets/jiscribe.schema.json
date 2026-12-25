@@ -69,10 +69,36 @@
 			}
 		},
 		"root": {
-			"description": "All objects on the canvas (shapes, polylines, groups, connectors) in z-order (back to front). Connectors are mixed in among the objects; array order is the stacking order.",
+			"description": "What the file holds: the objects of a drawing, or one `page` of text and nothing else.",
 			"type": "array",
-			"items": {
-				"$ref": "#/$defs/AnyObjectDoc"
+			"$comment": "The condition is that the first entry is not a page, rather than that it is one, for the sake of an editor completing the `type` of a file's first object: it goes on offering the shapes, where the other way round it would offer `page` alone.",
+			"if": {
+				"prefixItems": [
+					{
+						"properties": {
+							"type": {
+								"not": {
+									"const": "page"
+								}
+							}
+						}
+					}
+				]
+			},
+			"then": {
+				"description": "All objects on the canvas (shapes, polylines, groups, connectors) in z-order (back to front). Connectors are mixed in among the objects; array order is the stacking order.",
+				"items": {
+					"$ref": "#/$defs/AnyObjectDoc"
+				}
+			},
+			"else": {
+				"description": "The document's one `page`. Nothing may sit beside it.",
+				"maxItems": 1,
+				"prefixItems": [
+					{
+						"$ref": "#/$defs/PageDoc"
+					}
+				]
 			}
 		}
 	},
@@ -4494,6 +4520,97 @@
 				}
 			}
 		},
+		"PageDoc": {
+			"description": "A page of text. A file whose `root` holds this one object and nothing else is a document of text rather than a drawing: its paragraphs are stacked top to bottom in the order `children` lists them, and nothing in it has a position or a size. A page sits nowhere else: not beside another object, not in a group, not in the document of a `canvas`. The file's `background` is the color of the paper; its `view` has no effect here.",
+			"type": "object",
+			"required": ["id", "type", "children"],
+			"additionalProperties": false,
+			"properties": {
+				"id": {
+					"description": "Unique identifier.",
+					"type": "string"
+				},
+				"type": {
+					"description": "Must be \"page\".",
+					"type": "string",
+					"const": "page"
+				},
+				"meta": {
+					"$ref": "#/$defs/MetaDoc"
+				},
+				"headingNumbers": {
+					"description": "Whether the headings are drawn numbered (\"1.\", \"1.1\", \"1.1.1\"), counted from their order. The numbers are never part of a heading's `text`. Default: false",
+					"type": "boolean",
+					"default": false
+				},
+				"children": {
+					"description": "The paragraphs, top to bottom. May be empty.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/ParagraphDoc"
+					}
+				}
+			}
+		},
+		"ParagraphDoc": {
+			"description": "One paragraph of a `page`, which is the only place it may sit. Its `kind` decides how it is drawn: it has no position, size or color of its own.",
+			"type": "object",
+			"required": ["id", "type"],
+			"additionalProperties": false,
+			"properties": {
+				"id": {
+					"description": "Unique identifier.",
+					"type": "string"
+				},
+				"type": {
+					"description": "Must be \"paragraph\".",
+					"type": "string",
+					"const": "paragraph"
+				},
+				"meta": {
+					"$ref": "#/$defs/MetaDoc"
+				},
+				"kind": {
+					"description": "What the paragraph is. \"title\": the title of the whole document. \"heading1\" / \"heading2\" / \"heading3\": the headings, outermost first. \"body\": running text. \"bullet\" / \"numbered\": one item of a list; a list is its items following one another, with no object around them. \"quote\": a quotation. \"code\": a block of code, each newline in its text starting a new line; the styling of its runs is not drawn. Default: \"body\"",
+					"type": "string",
+					"default": "body",
+					"enum": [
+						"title",
+						"heading1",
+						"heading2",
+						"heading3",
+						"body",
+						"bullet",
+						"numbered",
+						"quote",
+						"code"
+					]
+				},
+				"listLevel": {
+					"description": "How deep a \"bullet\" or \"numbered\" item sits, 0 being the outermost. Ignored on every other kind. Default: 0",
+					"type": "integer",
+					"minimum": 0,
+					"default": 0,
+					"maximum": 8
+				},
+				"text": {
+					"description": "The paragraph's characters: a plain string, or an array of runs when part of it has to be drawn differently, concatenated in order. Leave list marks, list numbers and heading numbers out of it: they are worked out from `kind`, `listLevel` and the order of the paragraphs. Default: \"\"",
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/ParagraphTextRun"
+							},
+							"minItems": 1
+						}
+					],
+					"default": ""
+				}
+			}
+		},
 		"NestedDocument": {
 			"description": "A whole document held by a `canvas` object: the same fields as the file's own document, in a coordinate space of its own. Its `root` holds no `canvas`, at any depth (one level only). `view.open` and `view.scroll` are accepted and ignored while it is shown in its frame.",
 			"type": "object",
@@ -5397,6 +5514,38 @@
 					"description": "Lock aspect ratio during resize. Default: false",
 					"type": "boolean",
 					"default": false
+				}
+			}
+		},
+		"ParagraphTextRun": {
+			"description": "One stretch of a paragraph's text: a TextRun without `fontSize` and `fontFamily`, which the paragraph's `kind` decides.",
+			"type": "object",
+			"required": ["text"],
+			"additionalProperties": false,
+			"properties": {
+				"text": {
+					"$ref": "#/$defs/TextRun/properties/text"
+				},
+				"fontColor": {
+					"$ref": "#/$defs/TextRun/properties/fontColor"
+				},
+				"fontWeight": {
+					"$ref": "#/$defs/TextRun/properties/fontWeight"
+				},
+				"fontStyle": {
+					"$ref": "#/$defs/TextRun/properties/fontStyle"
+				},
+				"textDecoration": {
+					"$ref": "#/$defs/TextRun/properties/textDecoration"
+				},
+				"link": {
+					"$ref": "#/$defs/TextRun/properties/link"
+				},
+				"highlight": {
+					"$ref": "#/$defs/TextRun/properties/highlight"
+				},
+				"code": {
+					"$ref": "#/$defs/TextRun/properties/code"
 				}
 			}
 		},

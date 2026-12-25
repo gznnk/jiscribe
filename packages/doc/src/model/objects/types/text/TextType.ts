@@ -30,9 +30,20 @@ import { TEXT_BLOCK_STYLE_KEYS } from "./TextSlot";
  *   style set (no `verticalAlign`, its box being sized from its text). The
  *   connector's, and no other type's: its place is worked out from the
  *   connector's routed path.
+ * - 'paragraph': The same single body as 'body', as one paragraph of a page
+ *   (ParagraphTextDoc). The paragraph's `kind` decides how large its text is and
+ *   in which font it is drawn, so the object carries no style field at all, and
+ *   its runs none for those two (PARAGRAPH_TEXT_RUN_KEYS). The built-in
+ *   paragraph's, and no other type's.
  */
 export type TextType =
-	"body" | "source" | "label" | "innerLabel" | "slots" | "pathLabel";
+	| "body"
+	| "source"
+	| "label"
+	| "innerLabel"
+	| "slots"
+	| "pathLabel"
+	| "paragraph";
 
 /**
  * Whether the type holds its text as a caption sized from its own text — `"label"`
@@ -62,16 +73,20 @@ export const hasLabelFill = (textType: TextType | undefined): boolean =>
 
 /**
  * Whether the type holds its text as one body on the object itself rather than in
- * named slots — the root-form docs, `"body"`, `"source"`, `"label"` and `"innerLabel"` alike. Every side
+ * named slots — the root-form docs, `"body"`, `"source"`, `"label"`, `"innerLabel"`
+ * and `"paragraph"` alike. Every side
  * asking "is there a single text here to read, write or place" asks it through
  * this, so the two cannot drift apart on the question.
  *
  * @param textType - The type's `ObjectFeatures.text`; `undefined`, which is a
  *   type holding no text at all, is false
- * @returns True for `"body"`, `"source"`, `"label"` and `"innerLabel"`, false for `"slots"`, `"pathLabel"` (held in the nested `label`, not on the object) and `undefined`
+ * @returns True for `"body"`, `"source"`, `"label"`, `"innerLabel"` and `"paragraph"`, false for `"slots"`, `"pathLabel"` (held in the nested `label`, not on the object) and `undefined`
  */
 export const isSingleBodyText = (textType: TextType | undefined): boolean =>
-	textType === "body" || textType === "source" || isCaptionText(textType);
+	textType === "body" ||
+	textType === "source" ||
+	textType === "paragraph" ||
+	isCaptionText(textType);
 
 /**
  * The block alignment of a text whose box is sized from the text itself: no
@@ -92,6 +107,8 @@ const SELF_SIZED_TEXT_BLOCK_STYLE_KEYS = ["textAlign"] as const;
  *   showing another.
  * - `"label"` / `"innerLabel"` / `"pathLabel"`: the whole set less
  *   `verticalAlign`, the box being sized from the text.
+ * - `"paragraph"`: none, the look of the whole text following from the
+ *   paragraph's `kind`.
  */
 export const TEXT_STYLE_KEYS_BY_TYPE = {
 	body: [...TEXT_BLOCK_STYLE_KEYS, ...TEXT_INLINE_STYLE_KEYS],
@@ -100,6 +117,7 @@ export const TEXT_STYLE_KEYS_BY_TYPE = {
 	innerLabel: [...SELF_SIZED_TEXT_BLOCK_STYLE_KEYS, ...TEXT_INLINE_STYLE_KEYS],
 	slots: [...TEXT_BLOCK_STYLE_KEYS, ...TEXT_INLINE_STYLE_KEYS],
 	pathLabel: [...SELF_SIZED_TEXT_BLOCK_STYLE_KEYS, ...TEXT_INLINE_STYLE_KEYS],
+	paragraph: [],
 } as const satisfies Record<TextType, readonly (keyof TextSlotStyle)[]>;
 
 /**
@@ -129,11 +147,12 @@ export const textStyleKeysOf = (
 
 /**
  * Whether a text of this type takes any of the emphasis fields — bold, italic and
- * the decoration lines (`TEXT_EMPHASIS_STYLE_KEYS`).
+ * the decoration lines (`TEXT_EMPHASIS_STYLE_KEYS`) — for the whole of it. A
+ * `"paragraph"` text takes them on its runs alone.
  *
  * @param textType - The type's `ObjectFeatures.text`; `undefined`, which is a
  *   type holding no text at all, is false
- * @returns True for `"body"`, `"label"`, `"innerLabel"`, `"slots"` and `"pathLabel"`, false for `"source"` and `undefined`
+ * @returns True for `"body"`, `"label"`, `"innerLabel"`, `"slots"` and `"pathLabel"`, false for `"source"`, `"paragraph"` and `undefined`
  */
 export const acceptsTextEmphasisStyle = (
 	textType: TextType | undefined,
@@ -148,7 +167,7 @@ export const acceptsTextEmphasisStyle = (
  *
  * @param textType - The type's `ObjectFeatures.text`; `undefined`, which is a
  *   type holding no text at all, is false
- * @returns True for `"body"`, `"source"`, `"label"`, `"innerLabel"` and `"slots"`, false for `"pathLabel"` (held in a field the type declares itself) and `undefined`
+ * @returns True for `"body"`, `"source"`, `"label"`, `"innerLabel"`, `"paragraph"` and `"slots"`, false for `"pathLabel"` (held in a field the type declares itself) and `undefined`
  */
 export const hasRootTextField = (textType: TextType | undefined): boolean =>
 	isSingleBodyText(textType) || textType === "slots";

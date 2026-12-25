@@ -1,7 +1,7 @@
-import { builtinObjectDocDefinitions } from "@jiscribe/doc";
 import type { ObjectDoc, ObjectFeatures } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
+import { BUILTIN_OBJECT_DEFINITIONS } from "../../../../controllers/registries/applyObjectDefinition";
 import { createCanvasRegistries } from "../../../../controllers/registries/createCanvasRegistries";
 import type { TextSlots } from "../../types/TextSlots";
 import type { ObjectState } from "../ObjectState";
@@ -237,7 +237,7 @@ describe("doc ↔ state text round-trip", () => {
 describe("mapper invariant across every built-in type", () => {
 	const registries = createCanvasRegistries();
 	const types: [string, ObjectFeatures][] = Object.entries(
-		builtinObjectDocDefinitions,
+		BUILTIN_OBJECT_DEFINITIONS,
 	).map(([type, definition]) => [type, definition.features]);
 
 	const toState = (doc: Record<string, unknown>): Record<string, unknown> =>

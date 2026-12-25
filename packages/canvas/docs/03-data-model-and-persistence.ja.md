@@ -53,7 +53,7 @@ CanvasMapper は形状タイプごとの Mapper を、引数で受け取る `Obj
 }
 ```
 
-- `root` … 図形とコネクターを混在させた単一配列。図形には登録済みの型なら何でも置ける（組み込みの型は `@jiscribe/doc` の `definitions/builtin/builtinObjectDocDefinitions.ts`、それ以外はプラグインが足す）。**配列順がそのまま重なり順（z-order）**になる
+- `root` … 図形とコネクターを混在させた単一配列。図形には登録済みの型なら何でも置ける（組み込みの型は `@jiscribe/doc` の `definitions/builtin/builtinObjectDocDefinitions.ts`、それ以外はプラグインが足す）。**配列順がそのまま重なり順（z-order）**になる。文章の文書では、代わりに `page` を 1 つだけ置く（下の「ページの文書」）
 - トップ階層には `version` と `root` のほか、省略可能なフィールド（キャンバス面の色 `background` など）がある。正本は `CanvasDoc.ts`
 - `$schema` … 生成しない。既存の `.jis` が持っていても parse は受け付けるが、保存時に `canvasToDoc` が落とす（`$schema` 行のあるファイルを編集すると保存でその行が消えるのは意図どおり）
 - コネクター（`type: "connector"`）… 端点は `source` / `target` の `owner{type,id}` + `anchor` で対象図形を参照する。`root` 直下にのみ置かれ、group の子にはならない。少なくとも一方の端点が owned であること（両端 free は不正）
@@ -61,6 +61,35 @@ CanvasMapper は形状タイプごとの Mapper を、引数で受け取る `Obj
 - 数値フィールド（座標・サイズ・回転）… 丸めは **State → Doc へ変換する地点**で `PRECISION` に揃える。ジェスチャーやコマンドの計算地点では丸めない。Doc の幾何は State から導出されるため（`x = cx - width / 2`）、手前で丸めても導出でずれる。境界 1 か所で決めることで、自前では丸めない経路（グループ変換・プラグインの制御点・`createDocOps`）も同じ精度に乗る。丸め関数は `@jiscribe/doc` の `rules/rounding/roundDocNumbers.ts` にまとまっている
 - polygon / polyline の頂点（`points`）… 頂点は `handleIn` / `handleOut` を持てる。値はその頂点からの相対のずれ（ワールドの単位と軸）で、2 頂点の間の区間を 3 次ベジェに曲げる（`@jiscribe/geometry` の `PolyVertex`）。省いた側はずれ 0 とみなし、polygon の閉じる区間は最後の `handleOut` と最初の `handleIn` を使う。制御点を持てるのは `geometry: "poly"` の型（polygon と polyline）で、connector は `geometry: "route"` の型として経由点を素の点で持つ。connector の経由点に制御点を書くと他の未知のキーと同じくパーサーが警告して削る。制御点のずれは座標と同じく丸め、書かれた制御点はずれ 0 でも保つので、文書は同じ綴りで往復する
 - 形式仕様の全文は `../../doc-schema/assets/jiscribe.schema.json` を参照（散文の導入は `../../doc-schema/assets/ai-guide.md`）
+
+### ページの文書: 図面の代わりに `page` を 1 つ
+
+`root` が `page` 型のオブジェクトちょうど 1 つのファイルは、文章の文書。ファイルのほかの場所にそれを示すものは
+無い（モードも別の `version` も持たない）。parse 済みの doc には `isPageDocument` / `readPage`（`@jiscribe/doc` の
+`rules/page/`）で問う。
+
+```jsonc
+{
+	"version": 1,
+	"background": "#ffffff", // 紙の色
+	"root": [
+		{
+			"id": "body",
+			"type": "page",
+			"headingNumbers": true,
+			"children": [
+				{ "id": "p1", "type": "paragraph", "kind": "heading1", "text": "概要" },
+				{ "id": "p2", "type": "paragraph", "text": "注文はまず保存される。" },
+			],
+		},
+	],
+}
+```
+
+- **置ける場所** … 構造の決まり（`checkStructure`）。page はファイル自身の `root` のただ 1 つの要素、paragraph は page の直下だけで、パーサーが知っているほかの型は page の直下に置けない。未登録の型のオブジェクトは page の中にも置け、その位置に残る。page の隣に何かがあるファイルは、直して開くのではなくエラーにする。この型を知らない古いビルドは、こうしたファイルを空のキャンバスとして開き、そこで描いたものは page の隣に入るため。エラーは、取り除くべきオブジェクトを id で挙げる
+- **`kind`** … その段落が何か（`ParagraphKinds`。題名・見出し・本文・箇条書きの項目・引用・コード）。見た目はこれで決まる。値は `PARAGRAPH_LOOKS`、上に何があるかで変わる間隔は `calcParagraphSpaceBefore`。段落は自分のスタイルを持たず、run も文字サイズと書体を持たない
+- **箇条書きと番号** … 箇条書きを表すオブジェクトは無く、続いて並ぶ項目（`bullet` / `numbered`、深さは `listLevel`）がそのまま箇条書きになる。項目の記号・番号と見出しの番号は保存せず、並びから計算する（`calcParagraphMarkers`）。段落を動かせば、後ろの番号は付け直される
+- **キャンバスはどちらの型も描かない** … State も Mapper もコンポーネントも持たない（`PageOnlyObjectTypes`）ので、page は不透明オブジェクトと同じ扱いになる（下の「不透明オブジェクトの往復」）。何も描かず、丸ごと書き戻す。それでも貼り付けの検査は 2 つの型を知っている（`createCanvasDocValidatorRegistry`）。page を持つ `canvas` の貼り付けを受け入れると、開けないファイルとして保存されてしまうため
 
 ### `image` はファイルを指すだけで、キャンバスは読まない
 
@@ -106,6 +135,9 @@ URL と、同じバイト列の `data:` URI の 2 つで、後者が書き出し
 - **複数スロットの図形（uml-shapes の record など）** … `features.text: "slots"` を宣言し、`text` を
   **スロット ID キーのオブジェクト**で持つ（`text: { name: {…}, rows: {…} }`。各スロットは
   `TextSlot` = 内容＋タイポグラフィで、スロット集合は型ごとにクローズド）。
+- **page の段落** … `features.text: "paragraph"` を宣言し、トップ階層に `text` だけを持つ（`ParagraphTextDoc`）。
+  中身は `RichText` で、文字の書式も配置も横に持たず（どちらも段落の `kind` が決める）、run も文字サイズと書体を
+  持たない（`PARAGRAPH_TEXT_RUN_KEYS`）。`"pathLabel"` と同じく、宣言できるのは組み込みの型だけ。
 - **コネクター** … `features.text: "pathLabel"` を宣言し、注記を `label` の **ネストした 1 オブジェクト**で持つ。
   中身は本文 `text`（`RichText`。図形の本文と同じく run で部分スタイルを持てる）、経路上の配置（`position` / `offset`）、
   文字スタイル（キャプションと同じ集合。スロットの全項目から `verticalAlign` を除いたもの。`textStyleKeysOf("pathLabel")`
@@ -191,17 +223,17 @@ _本文_」（中心的・ほぼ主役・ボックス内整列あり）。コネ
 その中の `canvas` は構造エラーとし、中は見ない。意味検証の段は id をファイルの全文書にわたって確かめる。
 1 つの doc がパーサーを通るとき、どの段が何を見て、見つけたものをどうするか:
 
-| 段                                                                                    | 見るもの                                                                                                                                                                                                               | 結果                                                                                                      |
-| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `checkNestingDepth`                                                                   | オブジェクトと配列が何重に入れ子になっているか。何の中かは問わない（group・`meta`・未知のキー・未登録の型のオブジェクト）                                                                                              | error。後の段へは進まない                                                                                 |
-| `migrateDoc`                                                                          | 形式が昔書いていた旧形式: run の列として書かれた source の本文・空の run の列                                                                                                                                          | 今の形式へ書き換える。どちらも warning                                                                    |
-| `stripUnknownContent`                                                                 | 列挙型フィールドに書かれた既知の集合の外の文字列（オブジェクトと `view` の `open` / `scroll`）・run の `link` に書かれた、このビルドが開かない URL・未登録の型のオブジェクト・未知の anchor kind に繋ぐコネクター      | 値は削除、オブジェクトは不透明として保持（id が無ければ連鎖して削除）、コネクターは削除。いずれも warning |
-| `checkStructure`                                                                      | 文書の骨格: `version`・旧トップレベルの `connectors`・`$schema`・`background`・`view`・`root` 各要素の `id` / `type` / `meta`・group の `children`・`canvas` の `doc`。ルート・`view`・`view.padding` の骨格に無い名前 | error。未知の名前は `unknownKeyPath` を持つ warning                                                       |
-| `registry.validate`（型の `validateDoc`）                                             | 型が持つフィールドの値                                                                                                                                                                                                 | error                                                                                                     |
-| `validateDocKeys`（レジストリが `features` + `extraKeys` から組み立てた名前に照らす） | 型が持たないフィールド名（オブジェクト直下と、doc が形を決める器の中: テキストの run とスロット・poly の頂点・コネクターの端点・アンカー・label）・キー順が保てないスロット id                                         | 未知の名前は `unknownKeyPath` を持つ warning、整数風のスロット id は error                                |
-| `checkSemantics`                                                                      | 文書全体でしか答えられないもの: id の一意性・コネクターの端点・自己ループのアンカー                                                                                                                                    | error                                                                                                     |
-| 未知キーの削除                                                                        | その warning が持つ位置                                                                                                                                                                                                | `ok.doc` からフィールドを削除し、次の保存で消える                                                         |
-| `settleGroupTree`                                                                     | 各 group の子の数。内側から                                                                                                                                                                                            | 子が 0 個の group は落とし、1 個の group は解いて子をその位置に入れる。どちらも warning                   |
+| 段                                                                                    | 見るもの                                                                                                                                                                                                                                                     | 結果                                                                                                      |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `checkNestingDepth`                                                                   | オブジェクトと配列が何重に入れ子になっているか。何の中かは問わない（group・`meta`・未知のキー・未登録の型のオブジェクト）                                                                                                                                    | error。後の段へは進まない                                                                                 |
+| `migrateDoc`                                                                          | 形式が昔書いていた旧形式: run の列として書かれた source の本文・空の run の列                                                                                                                                                                                | 今の形式へ書き換える。どちらも warning                                                                    |
+| `stripUnknownContent`                                                                 | 列挙型フィールドに書かれた既知の集合の外の文字列（オブジェクト。段落の `kind` を含む。それと `view` の `open` / `scroll`）・run の `link` に書かれた、このビルドが開かない URL・未登録の型のオブジェクト・未知の anchor kind に繋ぐコネクター                | 値は削除、オブジェクトは不透明として保持（id が無ければ連鎖して削除）、コネクターは削除。いずれも warning |
+| `checkStructure`                                                                      | 文書の骨格: `version`・旧トップレベルの `connectors`・`$schema`・`background`・`view`・`root` 各要素の `id` / `type` / `meta`・group と page の `children`・`canvas` の `doc`。page と paragraph の置き場所。ルート・`view`・`view.padding` の骨格に無い名前 | error。未知の名前は `unknownKeyPath` を持つ warning                                                       |
+| `registry.validate`（型の `validateDoc`）                                             | 型が持つフィールドの値                                                                                                                                                                                                                                       | error                                                                                                     |
+| `validateDocKeys`（レジストリが `features` + `extraKeys` から組み立てた名前に照らす） | 型が持たないフィールド名（オブジェクト直下と、doc が形を決める器の中: テキストの run とスロット・poly の頂点・コネクターの端点・アンカー・label）・キー順が保てないスロット id                                                                               | 未知の名前は `unknownKeyPath` を持つ warning、整数風のスロット id は error                                |
+| `checkSemantics`                                                                      | 文書全体でしか答えられないもの: id の一意性・コネクターの端点・自己ループのアンカー                                                                                                                                                                          | error                                                                                                     |
+| 未知キーの削除                                                                        | その warning が持つ位置                                                                                                                                                                                                                                      | `ok.doc` からフィールドを削除し、次の保存で消える                                                         |
+| `settleGroupTree`                                                                     | 各 group の子の数。内側から                                                                                                                                                                                                                                  | 子が 0 個の group は落とし、1 個の group は解いて子をその位置に入れる。どちらも warning                   |
 
 削除と group の整理が走るのは最後、2 つの error の関門を通った後だけ（開けない文書に保存すべき内容は無く、壊れた group は整理せずに報告する）。
 
@@ -222,14 +254,16 @@ _本文_」（中心的・ほぼ主役・ボックス内整列あり）。コネ
    バリデータに任せて error にする。文書ルートの `view` の `open` / `scroll` も同じ扱い。run の `link` に
    このビルドが開かない URL（`isTextLinkUrl`）が書かれているときも同じで、新しいビルドなら開くかもしれないので、
    リンクだけを落として文字は残す。ここでの run は形だけで見分ける（配列の要素で、`text` が文字列のもの。
-   表のセルも当たる）ので、図形がそれ以外の場所に持つ `link` には触れない。端点の anchor が
+   表のセルも当たる）ので、図形がそれ以外の場所に持つ `link` には触れない。段落の `kind` を列挙型とみなすのは
+   paragraph 型のオブジェクトだけで、同じ名前に別のものを持つほかの型には触れない。端点の anchor が
    既知の集合の外の kind を名指すコネクターは、anchor だけを落とせないのでコネクターごと取り除く。除去はエラーにせず
    `ok` の `warnings` として報告し、文書の残りは読み込む。`ok.doc` は除去後の doc なので、それを保存すると
    除去が確定する。未登録の型のオブジェクトは取り除かず、**不透明オブジェクト**（`OpaqueObjectDoc`）として
    中身に触れずその位置に残し、同じく `warnings` で報告する。参照先として扱えるよう id は要り、id の無い
    ものだけは取り除く（その中の図形を指すコネクターも連鎖して。それで子が 2 個未満になった group は 5 で整理する）。
 3. **構造検証 `checkStructure`** — 各ノードの型・必須フィールドを検証。型別の検証は
-   パーサーが構築した doc バリデータのレジストリに委譲し、`group` の `children` 再帰だけは構造ルールとしてここで処理する。
+   パーサーが構築した doc バリデータのレジストリに委譲し、木そのものが決めることだけを構造ルールとしてここで処理する
+   （`children` の再帰と、page と paragraph の置き場所。上の「ページの文書」）。
    この段は、その型が持たないフィールドが書かれていればそれも報告する（`validateDocKeys`。綴り間違い、`markdown` カードに
    残った `fontWeight` のような、その図形が取らないスタイル）。持てる名前は型の定義（`features` と `extraKeys`）から
    読むので、登録された型すべてが対象になり、`validateDoc` は許可リストを持たない。これはエラーではなく **warning**

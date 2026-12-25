@@ -84,7 +84,10 @@ export type CanvasRegistries = Omit<
  * kept in place and written back on save, but not drawn (see `canvasToState`).
  */
 export type CanvasCapabilities = {
-	/** Enabled object types. Default: all registered types. */
+	/**
+	 * Enabled object types. Default: all registered types. Naming those of a page
+	 * document (`page`, `paragraph`) has no effect, the canvas drawing neither.
+	 */
 	objectTypes?: ObjectType[];
 	/**
 	 * Enabled command ids. Default: all registered commands. Listing `openCanvas`

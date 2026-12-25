@@ -14,8 +14,11 @@ import {
 	hasLabelFill,
 	holdsChildren,
 	holdsNestedDoc,
+	MAX_LIST_LEVEL,
 	OPACITY_MAX,
 	OPACITY_MIN,
+	PARAGRAPH_TEXT_RUN_KEYS,
+	ParagraphKinds,
 	STROKE_STYLE_KEYS,
 	STROKE_WIDTH_MIN,
 	supportsAutoHeight,
@@ -34,6 +37,7 @@ import { COMMON_ICON_GROUPS } from "@jiscribe/plugin-lucide-icon-shape/doc";
 
 import {
 	CANONICAL_TYPE_ORDER,
+	DRAWING_TYPE_ORDER,
 	TEMPLATE_DEF_TYPES,
 	docDefName,
 	type CanonicalType,
@@ -164,6 +168,26 @@ function applyTextLinkFacts(defs: Record<string, JsonSchemaNode>): void {
 }
 
 applyTextLinkFacts(handwrittenDefs);
+
+/**
+ * Writes the kinds a paragraph may be and the deepest level of a list item into the
+ * paragraph's def, in place, both being the doc package's constants like the facts
+ * above.
+ *
+ * @param defs - The parsed template; its `ParagraphDoc` must state neither itself
+ */
+function applyParagraphFacts(defs: Record<string, JsonSchemaNode>): void {
+	const props = defs.ParagraphDoc.properties as Record<string, JsonSchemaNode>;
+	if ("enum" in props.kind || "maximum" in props.listLevel) {
+		throw new Error(
+			"ParagraphDoc states its kinds or its deepest list level in handwrittenDefs; both come from @jiscribe/doc",
+		);
+	}
+	props.kind = { ...props.kind, enum: ParagraphKinds };
+	props.listLevel = { ...props.listLevel, maximum: MAX_LIST_LEVEL };
+}
+
+applyParagraphFacts(handwrittenDefs);
 
 /**
  * Names a template description can ask for rather than spell out, so a list that also
@@ -964,6 +988,28 @@ const NESTED_ANY_OBJECT_DEF_NAME = "NestedAnyObjectDoc";
 const NESTED_GROUP_CHILD_DEF_NAME = "NestedGroupChildDoc";
 
 /**
+ * One run of a paragraph's text: the fields of TextRun a paragraph's run holds
+ * (PARAGRAPH_TEXT_RUN_KEYS), each a $ref into that def where their prose is written
+ * once.
+ */
+function buildParagraphTextRunDef(): JsonSchemaNode {
+	const { required, additionalProperties } = handwrittenDefs.TextRun;
+	return {
+		description:
+			"One stretch of a paragraph's text: a TextRun without `fontSize` and `fontFamily`, which the paragraph's `kind` decides.",
+		type: "object",
+		required,
+		additionalProperties,
+		properties: Object.fromEntries(
+			PARAGRAPH_TEXT_RUN_KEYS.map((key) => [
+				key,
+				{ $ref: `#/$defs/TextRun/properties/${key}` },
+			]),
+		),
+	};
+}
+
+/**
  * The $def a type is referred to by inside a nested document: a type holding
  * children has a counterpart whose children are the nested document's (see
  * {@link buildNestedParentDef}), so a `canvas` is refused at every depth there.
@@ -1012,14 +1058,18 @@ function buildNestedParentDef(
 
 /**
  * The document a `canvas` object holds: the root template's own structure, its
- * `root` taking {@link NESTED_ANY_OBJECT_DEF_NAME} instead of AnyObjectDoc.
+ * `root` that of a drawing alone (the template's `then` branch: a page is never
+ * nested) and taking {@link NESTED_ANY_OBJECT_DEF_NAME} instead of AnyObjectDoc.
  */
 function buildNestedDocumentDef(): JsonSchemaNode {
 	const properties = rootTemplate.properties as Record<string, JsonSchemaNode>;
-	const root = properties.root;
-	if ((root.items as JsonSchemaNode).$ref !== "#/$defs/AnyObjectDoc") {
+	const drawingRoot = (properties.root.then ?? {}) as JsonSchemaNode;
+	if (
+		(drawingRoot.items as JsonSchemaNode | undefined)?.$ref !==
+		"#/$defs/AnyObjectDoc"
+	) {
 		throw new Error(
-			"The root template's `root` takes its items from somewhere other than AnyObjectDoc, so the nested document cannot be derived (templates/rootTemplate.json)",
+			"The root template's `root` has no `then` branch taking its items from AnyObjectDoc, so the nested document cannot be derived (templates/rootTemplate.json)",
 		);
 	}
 	return {
@@ -1031,7 +1081,8 @@ function buildNestedDocumentDef(): JsonSchemaNode {
 		properties: {
 			...properties,
 			root: {
-				...root,
+				description: drawingRoot.description,
+				type: properties.root.type,
 				items: { $ref: `#/$defs/${NESTED_ANY_OBJECT_DEF_NAME}` },
 			},
 		},
@@ -1052,7 +1103,7 @@ export function generateSchema(
 	defs.AnyObjectDoc = {
 		description:
 			"Any placeable object at the top level of 'root'. Connectors are allowed here.",
-		oneOf: CANONICAL_TYPE_ORDER.map((type) => ({
+		oneOf: DRAWING_TYPE_ORDER.map((type) => ({
 			$ref: `#/$defs/${docDefName(type)}`,
 		})),
 		$comment: UNION_COMMENT,
@@ -1060,7 +1111,7 @@ export function generateSchema(
 	defs.GroupChildDoc = {
 		description:
 			"Objects allowed inside a group's children. Connectors are top-level only (root), so they are excluded here.",
-		oneOf: CANONICAL_TYPE_ORDER.filter((type) => type !== "connector").map(
+		oneOf: DRAWING_TYPE_ORDER.filter((type) => type !== "connector").map(
 			(type) => ({ $ref: `#/$defs/${docDefName(type)}` }),
 		),
 		$comment: UNION_COMMENT,
@@ -1080,7 +1131,7 @@ export function generateSchema(
 	// The document a `canvas` holds, with unions of their own that leave out every
 	// type holding a nested document, and a counterpart of each type holding
 	// children whose children are those of the nested document.
-	const nestedDocumentTypes = CANONICAL_TYPE_ORDER.filter(
+	const nestedDocumentTypes = DRAWING_TYPE_ORDER.filter(
 		(type) => !holdsNestedDoc(manifest.get(type)!.features),
 	);
 	defs[NESTED_DOCUMENT_DEF_NAME] = buildNestedDocumentDef();
@@ -1112,10 +1163,10 @@ export function generateSchema(
 		}
 	}
 
-	const connectables = CANONICAL_TYPE_ORDER.filter(
+	const connectables = DRAWING_TYPE_ORDER.filter(
 		(type) => manifest.get(type)!.features.connectable,
 	);
-	const nonConnectables = CANONICAL_TYPE_ORDER.filter(
+	const nonConnectables = DRAWING_TYPE_ORDER.filter(
 		(type) => !manifest.get(type)!.features.connectable,
 	);
 	const endpointDefNames = [
@@ -1150,6 +1201,7 @@ export function generateSchema(
 	for (const defName of sharedStructureDefNames) {
 		defs[defName] = handwrittenDefs[defName];
 	}
+	defs.ParagraphTextRun = buildParagraphTextRunDef();
 	// Only the combinations some shape def extends: with four of them and the
 	// shipped set using three, publishing all four would put a structure in the
 	// schema that no shape has.

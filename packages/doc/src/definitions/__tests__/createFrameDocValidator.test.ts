@@ -340,3 +340,25 @@ describe("createFrameDocValidator innerLabel text group", () => {
 		).toEqual([]);
 	});
 });
+
+describe("createFrameDocValidator paragraph text group", () => {
+	const validate = createFrameDocValidator(
+		features({ type: "paragraph", geometry: "none", text: "paragraph" }),
+	);
+
+	it("asks for nothing, a type without a geometry having no field to leave out", () => {
+		expect(validate({}, "root")).toEqual([]);
+	});
+
+	it("checks the runs", () => {
+		expect(
+			paths(validate({ text: [{ text: "a", fontWeight: 700 }] }, "root")),
+		).toEqual(["root.text[0].fontWeight"]);
+	});
+
+	it("passes over a style on the object, as it does every field the features exclude", () => {
+		expect(
+			validate({ fontSize: "large", textAlign: "justify" }, "root"),
+		).toEqual([]);
+	});
+});

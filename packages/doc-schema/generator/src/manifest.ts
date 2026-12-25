@@ -1,14 +1,16 @@
 import {
 	builtinObjectDocDefinitions,
 	type ObjectDocDefinition,
+	PageOnlyObjectTypes,
 } from "@jiscribe/doc";
 import { standardDocPlugins } from "@jiscribe/standard-shapes/doc";
 
 /**
  * Total order of the types shipped in the official schema and AI docs. The
- * schema unions (AnyObjectDoc / GroupChildDoc), the ai-guide tables, and the
- * $defs ordering all follow it. Add one line here when shipping a new
- * shape (a missing or leftover entry fails generation).
+ * $defs ordering follows it, and so do the schema unions (AnyObjectDoc /
+ * GroupChildDoc) and the ai-guide tables, through {@link DRAWING_TYPE_ORDER}. Add
+ * one line here when shipping a new shape (a missing or leftover entry fails
+ * generation).
  */
 export const CANONICAL_TYPE_ORDER = [
 	"rect",
@@ -88,9 +90,23 @@ export const CANONICAL_TYPE_ORDER = [
 	// $def, whose unions leave it out (one level only)
 	"canvas",
 	"connector",
+	// The two types of a page document, found in no drawing (DRAWING_TYPE_ORDER)
+	"page",
+	"paragraph",
 ] as const;
 
 export type CanonicalType = (typeof CANONICAL_TYPE_ORDER)[number];
+
+/**
+ * {@link CANONICAL_TYPE_ORDER} less the types of a page document: what a drawing may
+ * hold. Every enumeration of shapes is taken from it (the schema unions, the
+ * connectable types, the ai-guide tables), a page or a paragraph fitting none of
+ * them: neither may sit among shapes, and neither has a size to give.
+ */
+export const DRAWING_TYPE_ORDER: readonly CanonicalType[] =
+	CANONICAL_TYPE_ORDER.filter(
+		(type) => !(PageOnlyObjectTypes as readonly string[]).includes(type),
+	);
 
 /**
  * Types whose $def is taken verbatim from templates/handwrittenDefs.json instead
@@ -110,6 +126,8 @@ export const TEMPLATE_DEF_TYPES: ReadonlySet<string> = new Set([
 	"image",
 	"canvas",
 	"connector",
+	"page",
+	"paragraph",
 ]);
 
 /**

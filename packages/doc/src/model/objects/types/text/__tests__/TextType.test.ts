@@ -17,6 +17,7 @@ describe("isSingleBodyText", () => {
 		expect(isSingleBodyText("source")).toBe(true);
 		expect(isSingleBodyText("label")).toBe(true);
 		expect(isSingleBodyText("innerLabel")).toBe(true);
+		expect(isSingleBodyText("paragraph")).toBe(true);
 		expect(isSingleBodyText("slots")).toBe(false);
 		expect(isSingleBodyText("pathLabel")).toBe(false);
 		expect(isSingleBodyText(undefined)).toBe(false);
@@ -31,6 +32,7 @@ describe("isCaptionText", () => {
 		expect(isCaptionText("source")).toBe(false);
 		expect(isCaptionText("slots")).toBe(false);
 		expect(isCaptionText("pathLabel")).toBe(false);
+		expect(isCaptionText("paragraph")).toBe(false);
 		expect(isCaptionText(undefined)).toBe(false);
 	});
 });
@@ -43,6 +45,7 @@ describe("hasLabelFill", () => {
 		expect(hasLabelFill("source")).toBe(false);
 		expect(hasLabelFill("slots")).toBe(false);
 		expect(hasLabelFill("pathLabel")).toBe(false);
+		expect(hasLabelFill("paragraph")).toBe(false);
 		expect(hasLabelFill(undefined)).toBe(false);
 	});
 });
@@ -50,6 +53,10 @@ describe("hasLabelFill", () => {
 describe("textStyleKeysOf", () => {
 	it("gives a type holding no text nothing to be styled with", () => {
 		expect(textStyleKeysOf(undefined)).toEqual([]);
+	});
+
+	it("gives a paragraph nothing to be styled with, its kind deciding its look", () => {
+		expect(textStyleKeysOf("paragraph")).toEqual([]);
 	});
 
 	it("gives a body and a slots type the whole slot set, in its own order", () => {
@@ -95,13 +102,14 @@ describe("textStyleKeysOf", () => {
 });
 
 describe("acceptsTextEmphasisStyle", () => {
-	it("is true for every type but the one whose syntax sets the emphasis itself", () => {
+	it("is true for every type but the ones whose syntax or kind sets the emphasis", () => {
 		expect(acceptsTextEmphasisStyle("body")).toBe(true);
 		expect(acceptsTextEmphasisStyle("slots")).toBe(true);
 		expect(acceptsTextEmphasisStyle("label")).toBe(true);
 		expect(acceptsTextEmphasisStyle("innerLabel")).toBe(true);
 		expect(acceptsTextEmphasisStyle("pathLabel")).toBe(true);
 		expect(acceptsTextEmphasisStyle("source")).toBe(false);
+		expect(acceptsTextEmphasisStyle("paragraph")).toBe(false);
 		expect(acceptsTextEmphasisStyle(undefined)).toBe(false);
 	});
 });
@@ -114,6 +122,7 @@ describe("isPlainText", () => {
 		expect(isPlainText("label")).toBe(false);
 		expect(isPlainText("innerLabel")).toBe(false);
 		expect(isPlainText("slots")).toBe(false);
+		expect(isPlainText("paragraph")).toBe(false);
 		expect(isPlainText(undefined)).toBe(false);
 	});
 });

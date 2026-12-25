@@ -13,6 +13,9 @@ export type CanvasDocAny = CanvasDocV1;
  * order is directly the stacking order. Connectors are never group children and
  * exist only directly under root.
  *
+ * A document of text holds one `page` there and nothing beside it, its paragraphs
+ * being that page's children (`PageDoc`).
+ *
  * An entry of a type the reader does not know is an `OpaqueObjectDoc`: kept
  * where it is and written back unchanged, so the tree may hold objects no one
  * reading it understands.
@@ -42,14 +45,15 @@ export type CanvasDocV1 = {
 	 * concrete color — not a `var(...)` — so the file stays portable). Omit to
 	 * follow the theme's `canvasBg`. When set it is the surface for both display
 	 * and image export, and the grid line color is derived from it so the grid
-	 * stays readable on any background (see `deriveGridLineColor`).
+	 * stays readable on any background (see `deriveGridLineColor`). In a document of
+	 * text it is the color of the paper.
 	 */
 	background?: string;
 	/**
 	 * Display declaration: the empty space that belongs around the drawing and how
 	 * the view is framed on open (see {@link ViewDoc}). Presentation only — it
 	 * frames rendered images and the initial camera, and constrains neither the
-	 * geometry nor the editing.
+	 * geometry nor the editing. In a document of text it is kept and read by nothing.
 	 */
 	view?: ViewDoc;
 	root: ObjectDoc[];

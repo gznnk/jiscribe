@@ -119,6 +119,31 @@ describe("diagnoseDoc", () => {
 		expect(diagnoseDoc(grouped)).toHaveLength(1);
 	});
 
+	it("reports nothing for a page of text, which has no box to run out of", () => {
+		const doc = parseDoc(
+			{
+				version: 1,
+				root: [
+					{
+						id: "body",
+						type: "page",
+						children: [
+							{ id: "p1", type: "paragraph", kind: "title", text: "Spec" },
+							{
+								id: "p2",
+								type: "paragraph",
+								text: "one line after another ".repeat(200),
+							},
+							{ id: "p3", type: "paragraph" },
+						],
+					},
+				],
+			},
+			"a page document",
+		);
+		expect(diagnoseDoc(doc)).toEqual([]);
+	});
+
 	it("passes over a shape whose label is drawn outside its outline", () => {
 		const doc: CanvasDoc = {
 			version: 1,

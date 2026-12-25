@@ -695,6 +695,22 @@ describe("checkNestedDoc", () => {
 		]);
 	});
 
+	it("refuses a page it holds, the canvas having no id at hand to be named by", () => {
+		const result = checkNestedDoc(
+			{ version: 1, root: [{ id: "body", type: "page", children: [] }] },
+			registry,
+			new Set(),
+		);
+
+		expect(diagnosticsOf(result)).toEqual([
+			{
+				path: "root[0]",
+				message:
+					"a page must be the only entry of the file's own 'root': take it out of the canvas holding it",
+			},
+		]);
+	});
+
 	it("refuses a connector ending outside it", () => {
 		const result = checkNestedDoc(
 			{ version: 1, root: [rect("a"), connector("link", "a", "outer")] },

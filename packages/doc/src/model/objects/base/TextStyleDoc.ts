@@ -97,3 +97,12 @@ export type LabelTextStyleDoc = InnerLabelTextStyleDoc & {
 export const LABEL_TEXT_KEYS = exhaustiveKeysOf<
 	Omit<LabelTextStyleDoc, keyof TextSlot>
 >()(["labelFill"] as const);
+
+/**
+ * The doc form of a paragraph's text (features.text: "paragraph"): the content
+ * alone, with neither a style field nor a placement. A run in it holds no
+ * `fontSize` and no `fontFamily` (`PARAGRAPH_TEXT_RUN_KEYS`), which the shared run
+ * type does not say. Picked from {@link TextStyleDoc} rather than copied, like
+ * {@link SourceTextStyleDoc}.
+ */
+export type ParagraphTextDoc = Pick<TextStyleDoc, "text">;

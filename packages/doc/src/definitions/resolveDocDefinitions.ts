@@ -139,8 +139,8 @@ const checkPathLabelTextFeature = (
  * `plugins` entry; a `type` present in both `presetDefinitions` and a plugin (or
  * shared between two plugins) is rejected rather than silently last-wins, so an
  * accidental duplicate fails loudly. Merge order is `presetDefinitions` → `plugins`
- * (declared order). A built-in type declaring `features.children` (the group) cannot
- * be swapped out this way (ObjectFeatures.children).
+ * (declared order). A built-in type declaring `features.children` (the group, the page)
+ * cannot be swapped out this way (ObjectFeatures.children).
  *
  * @param config - The preset / plugin sources to merge; omit for the built-in set as-is
  * @returns One definition per type, keyed by the `type` each was registered under
