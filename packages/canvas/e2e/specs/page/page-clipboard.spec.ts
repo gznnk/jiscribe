@@ -4,6 +4,7 @@ import { buildPageText, type PageParagraph } from "./buildPageText";
 import {
 	ImeDriver,
 	pageText,
+	pageTextMenu,
 	readCommittedTexts,
 	readShownTexts,
 	selectText,
@@ -152,7 +153,12 @@ test.describe("page: moving text by dragging it", () => {
 	}) => {
 		await openPage(page, { text: "one two" }, { text: "three" });
 		await selectText(page, [0, 0], [0, 4]);
-		await dragText(page, [0, 2], [1, 2]);
+		await expect(pageTextMenu(page)).toBeVisible();
+		// The menu would be in the way.
+		await dragText(page, [0, 2], [1, 2], () =>
+			expect(pageTextMenu(page)).toHaveCount(0),
+		);
+		await expect(pageTextMenu(page)).toBeVisible();
 		expect(await readShownTexts(page)).toEqual(["two", "thone ree"]);
 		expect(await readCommittedTexts(page)).toHaveLength(1);
 		await page.keyboard.type("x");

@@ -25,8 +25,10 @@ import type { ObjectMenuItemProps } from "../../ObjectMenuTypes";
 
 type LinkMenuProps = Pick<
 	ObjectMenuItemProps,
-	"selection" | "openSectionId" | "onStyleIntent"
+	"openSectionId" | "onStyleIntent"
 > & {
+	/** See LinkField. */
+	selectionKey: string;
 	/** Whether the link field is to take the focus (`linkFieldFocusRequest`). */
 	isLinkFieldFocusRequested: boolean;
 	onSectionClose: () => void;
@@ -43,7 +45,7 @@ type LinkMenuProps = Pick<
  * other section's does.
  */
 const LinkMenuComponent: React.FC<LinkMenuProps> = ({
-	selection,
+	selectionKey,
 	openSectionId,
 	isLinkFieldFocusRequested,
 	onStyleIntent,
@@ -91,7 +93,7 @@ const LinkMenuComponent: React.FC<LinkMenuProps> = ({
 				>
 					<LinkMenuWrapper>
 						<LinkField
-							selection={selection}
+							selectionKey={selectionKey}
 							isFocusRequested={isLinkFieldFocusRequested}
 							onFocused={onLinkFieldFocus}
 							onStyleIntent={onStyleIntent}

@@ -5,6 +5,7 @@ import type { BuiltinItemProps } from "./BuiltinItemProps";
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";
 import { isSelectionTextBlock } from "../../../../commands/shape/ToggleTextLayoutCommand";
 import type { CanvasSelection } from "../../../../selection/CanvasSelection";
+import { readSelectionKey } from "../../../../selection/readers/readSelectionKey";
 import {
 	isMixedSelectionValue,
 	selectionMixedValues,
@@ -223,7 +224,7 @@ const TextFormatItemComponent: React.FC<TextFormatItemProps> = ({
 			{link.kind !== "none" && (
 				<PropertyRow label={messages.menuLink}>
 					<LinkField
-						selection={selection}
+						selectionKey={readSelectionKey(selection)}
 						isFocusRequested={isLinkFieldFocusRequested}
 						onFocused={onLinkFieldFocus}
 						onStyleIntent={onStyleIntent}

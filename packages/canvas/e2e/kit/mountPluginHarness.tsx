@@ -136,6 +136,29 @@ const createReportingCallbacks = ({
 	};
 };
 
+/** What a host puts in a `slot` of the toolbar (HarnessStart.hasToolbarSlot). */
+const HostSlot = () => {
+	const [pressCount, setPressCount] = useState(0);
+	return (
+		<>
+			<button
+				type="button"
+				onClick={() => {
+					setPressCount(pressCount + 1);
+				}}
+			>
+				Host {pressCount}
+			</button>
+			<input aria-label="Host input" size={6} />
+		</>
+	);
+};
+
+const HOST_SLOT_SECTION: ToolbarSection = {
+	id: "host",
+	items: [{ type: "slot", id: "host", node: <HostSlot /> }],
+};
+
 type HarnessAppProps = {
 	theme: CanvasTheme;
 	initialConfig: CanvasConfig;
@@ -306,9 +329,12 @@ function HarnessApp({
 	}
 	// ?defaultToolbar shows the bar a host gets by passing no sections, for specs
 	// on the default sections themselves rather than the page's composition.
-	const pageToolbarSections = query.has("defaultToolbar")
+	const sectionsWithoutSlot = query.has("defaultToolbar")
 		? undefined
 		: toolbarSections;
+	const pageToolbarSections = start.hasToolbarSlot
+		? [HOST_SLOT_SECTION, ...(sectionsWithoutSlot ?? [])]
+		: sectionsWithoutSlot;
 	return (
 		<div className="app" onDrop={handleDrop} onDragOver={handleDragOver}>
 			<Canvas
@@ -330,9 +356,10 @@ function HarnessApp({
 				resolveImage={resolveImage}
 				onOpenReference={handleOpenReference}
 				viewOnly={isViewOnly}
-				toolbar={
-					pageToolbarSections ? { sections: pageToolbarSections } : undefined
-				}
+				toolbar={{
+					sections: pageToolbarSections,
+					show: start.isToolbarHidden !== true,
+				}}
 				stencilBar={stencilBar}
 				stencilLibrary={
 					pageStencilLibrarySections

@@ -80,7 +80,7 @@ import {
 } from "./ui/menu/Toolbar";
 import { isPreviewToggleInBar } from "./ui/menu/Toolbar/utils/isPreviewToggleInBar";
 import { ExportDialog } from "./ui/modal/ExportDialog";
-import { ShortcutHelpModal } from "./ui/modal/ShortcutHelp/ShortcutHelpModal";
+import { CommandShortcutHelp } from "./ui/modal/ShortcutHelp/CommandShortcutHelp";
 import { resolveRenderedObjectIds } from "./utils/resolveRenderedObjectIds";
 import { isDrawingPath } from "./utils/uiState/isDrawingPath";
 import {
@@ -751,7 +751,7 @@ const CanvasScreenComponent = ({
 					/>
 				)}
 				{state.activeModal === "shortcutHelp" && (
-					<ShortcutHelpModal onClose={closeModal} />
+					<CommandShortcutHelp onClose={closeModal} />
 				)}
 			</CanvasRoot>
 		</CanvasProviders>

@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc";
+import type { CanvasDoc, ParagraphKind } from "@jiscribe/doc";
 import { history, redo, redoDepth, undo, undoDepth } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
 import type { Transaction } from "prosemirror-state";
@@ -6,7 +6,19 @@ import { EditorState, Selection, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 
 import { applyPageDoc } from "./applyPageDoc";
+import {
+	createSymbolTransaction,
+	isTextPutAtCaret,
+} from "./commands/convertTypedSymbol";
 import { createInsertedTextTransaction } from "./commands/insertText";
+import { createLinkSelectionTransaction } from "./commands/selectLink";
+import { createParagraphKindTransaction } from "./commands/setParagraphKind";
+import {
+	createFormatToggleTransaction,
+	createHighlightToggleTransaction,
+	createStyleTransaction,
+} from "./commands/setTextStyle";
+import { createHeadingNumbersTransaction } from "./commands/toggleHeadingNumbers";
 import { convertPageNodeToFile } from "./convertPageNodeToFile";
 import { createCompositionOwner } from "./createCompositionOwner";
 import { createInputProps } from "./createInputProps";
@@ -14,8 +26,18 @@ import type { HistoryDirection } from "./createKeyHandler";
 import { createPageNode } from "./createPageNode";
 import { createUndoStepKeys } from "./createUndoStepKeys";
 import { createFirstSelection, readBlockId } from "./followSelection";
+import type { SelectedLines } from "./measureSelectedLines";
+import { measureSelectedLines } from "./measureSelectedLines";
 import { mergePageBlocks } from "./mergePageBlocks";
+import type { PageSummary } from "./pageSummary";
+import { createPageSummary, readPageSummary } from "./pageSummary";
+import { readSelectedLetters } from "./pageTextStyles";
 import { applyPageTransaction, isOwnStep } from "./pageTransactions";
+import {
+	createLinkStretchPlugin,
+	isLinkStretchShown,
+	setLinkStretchShown,
+} from "./plugins/createLinkStretchPlugin";
 import { createParagraphMarkerPlugin } from "./plugins/createParagraphMarkerPlugin";
 import { createParagraphRepairPlugin } from "./plugins/createParagraphRepairPlugin";
 import { createSelectedBlockPlugin } from "./plugins/createSelectedBlockPlugin";
@@ -24,20 +46,15 @@ import {
 	readMarkedIds,
 	setSelectionMarks,
 } from "./plugins/createSelectionMarkPlugin";
+import { readSelectionKey } from "./readSelectionKey";
+import type { StyleIntent } from "../../style/StyleIntent";
+import type { TextFormat } from "../../style/TextFormat";
 
 /** Undo steps the page keeps. A step of text is small, so there are more than a canvas has. */
 const MAX_UNDO_STEPS = 500;
 
 /** How long a pause in typing starts a new undo step, in ms. */
 const UNDO_STEP_PAUSE = 1000;
-
-/** What of the page something outside of it is drawn or told by. */
-export type PageSummary = {
-	/** The selected blocks, top to bottom (PageEditor.readSelectedIds). */
-	selectedIds: readonly string[];
-	/** The color of the paper as the page holds it now; null where it holds none. */
-	background: string | null;
-};
 
 type CreatePageEditorParams = {
 	/** The element the page's own is appended to. */
@@ -63,6 +80,8 @@ type CreatePageEditorParams = {
 	onInputLost: () => void;
 	/** The person asks to undo or redo; answers whether that was seen to elsewhere. */
 	onHistoryRequest: (direction: HistoryDirection) => boolean;
+	/** The person asks for the link of the selected text to be typed (SelectedText.isLinkTarget). */
+	onLinkRequest: () => void;
 	/** The person asks to leave the text (Escape). */
 	onLeave: () => void;
 };
@@ -86,6 +105,11 @@ export type PageEditor = {
 	/** Stops the page being written in or allows it again; a word being composed is handed over first. */
 	setViewOnly: (isViewOnly: boolean) => void;
 	setLabel: (label: string) => void;
+	/**
+	 * Tells whether the menu over the selected text could be shown now. While it could not,
+	 * as at first, no selected text is told of and no link asked for.
+	 */
+	setTextMenuOffered: (isOffered: boolean) => void;
 	/**
 	 * Puts the focus in the text, without scrolling to it.
 	 *
@@ -129,6 +153,23 @@ export type PageEditor = {
 	 * @returns Whether the page is at it now; false changes nothing
 	 */
 	revertTo: (version: object) => boolean;
+	/** Undoes or redoes as the person asks for, which is the host's to do where it has a history of its own. */
+	requestHistoryStep: (direction: HistoryDirection) => void;
+	/**
+	 * Makes every paragraph the selection touches one of a kind. Like the changes below, at
+	 * the end of the composition while a word is being composed.
+	 */
+	setParagraphKind: (kind: ParagraphKind) => void;
+	toggleHeadingNumbers: () => void;
+	/** Styles the selected text (createStyleTransaction). */
+	applyStyleIntent: (intent: StyleIntent) => void;
+	toggleTextFormat: (format: TextFormat) => void;
+	/** Asks for the link of the selected text to be typed (onLinkRequest); of the link the caret is in, which is selected first. Nothing where the menu it is typed in could not be shown. */
+	requestLink: () => void;
+	/** Draws the selected text as selected although the focus is elsewhere, or stops to. */
+	showLinkStretch: (isShown: boolean) => void;
+	/** Measures where the selected letters are drawn; null with a caret. */
+	measureSelectedLines: () => SelectedLines | null;
 	/** Takes the page off the screen. Nothing may be called on it afterwards. */
 	destroy: () => void;
 };
@@ -140,9 +181,6 @@ const createHostVersion = (file: CanvasDoc): HostVersion => ({
 	file,
 	node: createPageNode(file),
 });
-
-const isSameList = (a: readonly string[], b: readonly string[]): boolean =>
-	a.length === b.length && a.every((id, i) => id === b[i]);
 
 /**
  * Puts a page of text on screen. ProseMirror draws it and holds its state, its history
@@ -157,6 +195,7 @@ export const createPageEditor = ({
 	onSummaryChange,
 	onInputLost,
 	onHistoryRequest,
+	onLinkRequest,
 	onLeave,
 }: CreatePageEditorParams): PageEditor => {
 	const plugins = [
@@ -164,6 +203,7 @@ export const createPageEditor = ({
 		createParagraphMarkerPlugin(),
 		createSelectionMarkPlugin(),
 		createSelectedBlockPlugin(),
+		createLinkStretchPlugin(),
 		history({ depth: MAX_UNDO_STEPS, newGroupDelay: UNDO_STEP_PAUSE }),
 	];
 	const createState = (pageNode: Node): EditorState =>
@@ -177,12 +217,17 @@ export const createPageEditor = ({
 	/** What the host asked for last; the end of a composition is waited for. */
 	let isViewOnlyWanted = isViewOnly;
 	let isEditable = !isViewOnly;
+	let isTextMenuOffered = false;
+	/** The text the link field is open for, by readSelectionKey; null while it is not. */
+	let linkSelectionKey: string | null = null;
 	/** The last version handed over or taken in: what the host is taken to hold. */
 	let hostVersion = createHostVersion(firstFile);
 	/** The last version that came while a word was being composed; null once taken in. */
 	let heldVersion: HostVersion | null = null;
-	/** The texts pasted while a word was being composed, in order. */
-	let heldPastes: string[] = [];
+	/** What the person did beside composing a word, in order, for when that is over. */
+	let heldEdits: (() => void)[] = [];
+	/** The color a menu last highlighted text in; null for none yet. */
+	let lastHighlightColor: string | null = null;
 	let hasPersonActed = false;
 	const undoStepKeys = createUndoStepKeys();
 
@@ -208,18 +253,29 @@ export const createPageEditor = ({
 		return selectedIds;
 	};
 
-	let summary: PageSummary = {
-		selectedIds: [],
-		background: hostVersion.node.attrs.background,
-	};
+	let summary = createPageSummary(firstFile);
+	/** What the last summary was read off, and how many times that was another page or selection. */
+	let summedUpState: EditorState | null = null;
+	let revision = 0;
 	const reportSummary = (): void => {
-		const selectedIds = readSelectedIds();
-		const { background } = view.state.doc.attrs;
+		const { state } = view;
 		if (
-			background !== summary.background ||
-			!isSameList(selectedIds, summary.selectedIds)
+			summedUpState?.doc !== state.doc ||
+			!summedUpState.selection.eq(state.selection)
 		) {
-			summary = { selectedIds, background };
+			revision++;
+		}
+		summedUpState = state;
+		const nextSummary = readPageSummary(summary, state, {
+			selectedIds: readSelectedIds(),
+			canStyleText: isTextMenuOffered && !isChangeBlocked(),
+			isLinkTarget:
+				linkSelectionKey !== null &&
+				readSelectionKey(state) === linkSelectionKey,
+			revision,
+		});
+		if (nextSummary !== summary) {
+			summary = nextSummary;
 			onSummaryChange(summary);
 		}
 	};
@@ -244,7 +300,21 @@ export const createPageEditor = ({
 		const { doc: previousDoc } = view.state;
 		showState(applyPageTransaction(view.state, transaction));
 		if (view.state.doc !== previousDoc) {
-			deliver(!isOwnStep(transaction));
+			const isTyped = !isOwnStep(transaction);
+			deliver(isTyped);
+			if (
+				isTyped &&
+				!composition.isComposing() &&
+				isTextPutAtCaret(transaction)
+			) {
+				dispatchIfAny(createSymbolTransaction(view.state));
+			}
+		}
+	};
+
+	const dispatchIfAny = (transaction: Transaction | null): void => {
+		if (transaction !== null) {
+			view.dispatch(transaction);
 		}
 	};
 
@@ -270,10 +340,24 @@ export const createPageEditor = ({
 		}
 	};
 
-	const insertText = (text: string): void => {
-		const transaction = createInsertedTextTransaction(view.state, text);
-		if (transaction !== null) {
-			view.dispatch(transaction);
+	/**
+	 * Makes a change the person asks for beside typing, at the end of the composition while
+	 * there is one: changed under it, the browser would lose the word or write it elsewhere.
+	 * It is made then even where the page is only read by that time, as the word is taken.
+	 */
+	const edit = (
+		createTransaction: (state: EditorState) => Transaction | null,
+	): void => {
+		if (isViewOnlyWanted) {
+			return;
+		}
+		const makeEdit = (): void => {
+			dispatchIfAny(createTransaction(view.state));
+		};
+		if (composition.isComposing()) {
+			heldEdits.push(makeEdit);
+		} else {
+			makeEdit();
 		}
 	};
 
@@ -296,26 +380,49 @@ export const createPageEditor = ({
 			heldVersion = null;
 			takeInVersion(version);
 		}
+		const { file } = hostVersion;
 		deliver(true);
-		for (const text of heldPastes.splice(0)) {
-			insertText(text);
+		if (hostVersion.file !== file && !isViewOnlyWanted) {
+			dispatchIfAny(createSymbolTransaction(view.state));
+		}
+		for (const makeEdit of heldEdits.splice(0)) {
+			makeEdit();
 		}
 		applyViewOnly();
+		// The selected text is told of again.
+		reportSummary();
 	});
 
-	const isHistoryBlocked = (): boolean =>
+	const isChangeBlocked = (): boolean =>
 		isViewOnlyWanted || composition.isComposing();
 	const canStepHistory = (direction: HistoryDirection): boolean =>
-		!isHistoryBlocked() &&
+		!isChangeBlocked() &&
 		(direction === "undo" ? undoDepth : redoDepth)(view.state) > 0;
 	const stepHistory = (direction: HistoryDirection): boolean =>
 		canStepHistory(direction) &&
 		(direction === "undo" ? undo : redo)(view.state, dispatchTransaction);
 	/** What every way of undoing the person has comes to. */
 	const requestHistoryStep = (direction: HistoryDirection): void => {
-		if (!isHistoryBlocked() && !onHistoryRequest(direction)) {
+		if (!isChangeBlocked() && !onHistoryRequest(direction)) {
 			stepHistory(direction);
 		}
+	};
+
+	const requestLink = (): void => {
+		if (isChangeBlocked() || !isTextMenuOffered) {
+			return;
+		}
+		const transaction = createLinkSelectionTransaction(view.state);
+		const linkState =
+			transaction === null ? view.state : view.state.apply(transaction);
+		// None of its letters could be styled, as in a link on a line break alone.
+		if (readSelectedLetters(linkState).length === 0) {
+			return;
+		}
+		linkSelectionKey = readSelectionKey(linkState);
+		dispatchIfAny(transaction);
+		reportSummary();
+		onLinkRequest();
 	};
 
 	const view: EditorView = new EditorView(container, {
@@ -337,17 +444,22 @@ export const createPageEditor = ({
 		},
 		...createInputProps({
 			composition,
+			onCompositionStart: reportSummary,
 			onPaste: (text) => {
-				if (composition.isComposing()) {
-					heldPastes.push(text);
-				} else {
-					insertText(text);
-				}
+				edit((state) => createInsertedTextTransaction(state, text));
 			},
 			onHistoryRequest: requestHistoryStep,
+			onHighlightRequest: () => {
+				edit((state) =>
+					createHighlightToggleTransaction(state, lastHighlightColor),
+				);
+			},
+			onLinkRequest: requestLink,
 			onLeave,
 		}),
 	});
+
+	reportSummary();
 
 	return {
 		load: (file) => {
@@ -357,7 +469,7 @@ export const createPageEditor = ({
 			view.dom.blur();
 			composition.forget();
 			heldVersion = null;
-			heldPastes = [];
+			heldEdits = [];
 			undoStepKeys.forget();
 			hasPersonActed = false;
 			hostVersion = createHostVersion(file);
@@ -407,6 +519,12 @@ export const createPageEditor = ({
 			label = nextLabel;
 			view.setProps({});
 		},
+		setTextMenuOffered: (isOffered) => {
+			if (isOffered !== isTextMenuOffered) {
+				isTextMenuOffered = isOffered;
+				reportSummary();
+			}
+		},
 		focus: () => {
 			if (isViewOnlyWanted) {
 				return false;
@@ -434,7 +552,7 @@ export const createPageEditor = ({
 				element = element!.nextElementSibling;
 			}
 			if (caret !== null) {
-				view.updateState(
+				showState(
 					view.state.apply(
 						view.state.tr.setSelection(TextSelection.create(doc, caret)),
 					),
@@ -481,7 +599,7 @@ export const createPageEditor = ({
 			if (state.doc === version) {
 				return true;
 			}
-			if (isHistoryBlocked()) {
+			if (isChangeBlocked()) {
 				return false;
 			}
 			while (!state.doc.eq(version as Node)) {
@@ -496,6 +614,34 @@ export const createPageEditor = ({
 			deliver(false);
 			return true;
 		},
+		requestHistoryStep,
+		setParagraphKind: (kind) => {
+			edit((state) => createParagraphKindTransaction(state, kind));
+		},
+		toggleHeadingNumbers: () => {
+			edit(createHeadingNumbersTransaction);
+		},
+		applyStyleIntent: (intent) => {
+			if (intent.kind === "highlight" && "color" in intent && intent.color) {
+				lastHighlightColor = intent.color;
+			}
+			edit((state) => createStyleTransaction(state, intent));
+		},
+		toggleTextFormat: (format) => {
+			edit((state) => createFormatToggleTransaction(state, format));
+		},
+		requestLink,
+		showLinkStretch: (isShown) => {
+			if (!isShown) {
+				linkSelectionKey = null;
+			}
+			if (isLinkStretchShown(view.state) !== isShown) {
+				view.updateState(
+					view.state.apply(setLinkStretchShown(view.state.tr, isShown)),
+				);
+			}
+		},
+		measureSelectedLines: () => measureSelectedLines(view),
 		destroy: () => {
 			composition.forget();
 			view.destroy();

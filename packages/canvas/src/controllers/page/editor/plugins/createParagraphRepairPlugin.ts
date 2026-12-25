@@ -1,13 +1,14 @@
 import { isHistoryTransaction } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
 import type { Transaction } from "prosemirror-state";
-import { Plugin, Selection } from "prosemirror-state";
+import { Plugin } from "prosemirror-state";
 
 import { convertBlockContent } from "../convertBlockContent";
 import { isEmptyPageNode } from "../createPageNode";
 import type { ChangedRun } from "../findChangedRun";
 import { findChangedRun } from "../findChangedRun";
 import { readBlockId } from "../followSelection";
+import { keepSelectionInPlace } from "../keepSelectionInPlace";
 import { pageSchema } from "../pageSchema";
 import { isIncoming } from "../pageTransactions";
 
@@ -56,11 +57,7 @@ const repairLineBreaks = (
 		}
 	});
 	if (transaction.docChanged) {
-		// The same length, so that no position moves; mapped through the step, one in there
-		// would go to its end.
-		transaction.setSelection(
-			Selection.fromJSON(transaction.doc, selection.toJSON()),
-		);
+		keepSelectionInPlace(transaction, selection);
 	}
 };
 

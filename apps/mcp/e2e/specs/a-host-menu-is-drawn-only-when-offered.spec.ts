@@ -31,6 +31,7 @@ import {
 	test,
 	warningNotice,
 } from "../support/fixtures";
+import { pageText } from "../support/pageEditing";
 
 /** The button the menu opens from; absent when nothing is offered */
 const menuButton = (page: Page) => page.getByTestId("host-menu");
@@ -210,37 +211,51 @@ test("moves the menu into the view-only bar, where its dropdown opens over the c
 	await expectNoViewerError(page);
 });
 
-test("keeps the menu and the file name in the bar over a page of text, which is not called view-only", async ({
+test("draws the menu and the file name in the toolbar of a page of text, and in the bar once view-only", async ({
 	page,
 	mcp,
 	workspace,
 	openInViewer,
 }) => {
 	const pagePath = await workspace.writeDoc("notes.jis.json", pageDoc());
-	const drawingPath = await workspace.writeDoc(
-		"drawing.jis.json",
-		singleRectDoc(),
-	);
 	await announceHostActions(page, ["openFile", "quit"]);
 	const actionRequests = await recordActionRequests(page);
 	await openInViewer(pagePath);
 
 	const bar = page.locator(".viewer-view-only-bar");
+	const pill = page.getByTestId("toolbar-pill:start");
+	const fileName = page.locator(".viewer-file-name");
 	await expect(page.getByText(PAGE_TEXT)).toBeVisible();
-	await expect(bar.locator(".viewer-file-name")).toHaveText("notes.jis.json");
-	await expect(bar).not.toContainText("閲覧専用");
+	await expect(pill.locator(".viewer-file-name")).toHaveText("notes.jis.json");
+	await expect(pill.getByTestId("host-menu")).toBeVisible();
+	await expect(fileName).toHaveCount(1);
 	await expect(menuButton(page)).toHaveCount(1);
+	// Nothing of the bar is left above the page
+	await expect(bar).toHaveCount(0);
+	expect((await page.locator(".viewer-canvas-host").boundingBox())?.y).toBe(0);
+
+	await menuButton(page).click();
+	await expect(openDropdown(page)).toBeVisible();
+	await pageText(page).click();
+	await expect(openDropdown(page)).toHaveCount(0);
+	expect(actionRequests).toEqual([]);
+
+	// A click lands only on what is on top, so the dropdown is not under the page
 	await menuButton(page).click();
 	await page.getByTestId("host-menu-item:quit").click();
 	await expect.poll(() => actionRequests.length).toBe(1);
 
 	await mcp.callTool("open_canvas", { path: pagePath, viewOnly: true });
 	await expect(bar).toContainText("閲覧専用");
-
-	await mcp.callTool("open_canvas", { path: drawingPath });
-	await expectFileOnDisplay(page, "drawing.jis.json");
-	await expect(bar).toHaveCount(0);
+	await expect(bar.locator(".viewer-file-name")).toHaveText("notes.jis.json");
+	await expect(bar.getByTestId("host-menu")).toBeVisible();
+	await expect(pill).toHaveCount(0);
+	await expect(fileName).toHaveCount(1);
 	await expect(menuButton(page)).toHaveCount(1);
+
+	await mcp.callTool("open_canvas", { path: pagePath });
+	await expect(bar).toHaveCount(0);
+	await expect(pill.getByTestId("host-menu")).toBeVisible();
 	await expectNoViewerError(page);
 });
 

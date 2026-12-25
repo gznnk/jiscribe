@@ -4,6 +4,7 @@ import type { ObjectDoc } from "@jiscribe/doc";
 import { calcParagraphMarkers, ParagraphKinds } from "@jiscribe/doc";
 import { redo, undo } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
+import { DOMSerializer } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 import { Selection, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
@@ -11,11 +12,22 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { expectReadBack } from "./support/expectReadBack";
 import { createPageState, paragraphOf, readBlocks } from "./support/pageStates";
+import { TEXT_FORMATS } from "../../../style/TextFormat";
 import {
 	createFileOfBlocks,
 	createUnknownBlock,
 } from "../../__tests__/support/createPageDoc";
+import {
+	LIST_LEVEL_ATTRIBUTE,
+	PARAGRAPH_KIND_ATTRIBUTE,
+	UNKNOWN_TYPE_ATTRIBUTE,
+} from "../../pageDomAttributes";
 import { applyPageDoc } from "../applyPageDoc";
+import { createListLevelTransaction } from "../commands/changeListLevel";
+import {
+	createSymbolTransaction,
+	isTextPutAtCaret,
+} from "../commands/convertTypedSymbol";
 import {
 	createInsertedTextTransaction,
 	createTypedTextTransaction,
@@ -24,11 +36,17 @@ import {
 	createBackspaceTransaction,
 	createDeleteTransaction,
 } from "../commands/joinParagraph";
+import { createParagraphKindTransaction } from "../commands/setParagraphKind";
+import {
+	createFormatToggleTransaction,
+	createStyleTransaction,
+} from "../commands/setTextStyle";
 import {
 	createEnterTransaction,
 	createLineBreakTransaction,
 	createPlainerKindTransaction,
 } from "../commands/splitParagraph";
+import { createHeadingNumbersTransaction } from "../commands/toggleHeadingNumbers";
 import { createPageNode } from "../createPageNode";
 import { readBlockId } from "../followSelection";
 import { pageSchema } from "../pageSchema";
@@ -144,6 +162,40 @@ const EDITS: Record<
 		state.selection.$from.depth > 0
 			? createPlainerKindTransaction(state)
 			: null,
+	kind: (state, random) =>
+		createParagraphKindTransaction(
+			state,
+			ParagraphKinds[random(ParagraphKinds.length)],
+		),
+	level: (state, random) =>
+		createListLevelTransaction(state, random(3) === 0 ? "out" : "in"),
+	format: (state, random) =>
+		createFormatToggleTransaction(
+			state,
+			TEXT_FORMATS[random(TEXT_FORMATS.length)],
+		),
+	color: (state, random) =>
+		createStyleTransaction(state, {
+			kind: "fontColor",
+			color: ["", "#ef4444"][random(2)],
+		}),
+	typeSymbol: (state, random) => {
+		const { $from } = state.selection;
+		if ($from.depth === 0) {
+			return null;
+		}
+		const transaction = state.tr.insertText(
+			["# ", "- ", "1. ", "``` "][random(4)],
+			$from.start(),
+		);
+		return transaction.setSelection(
+			TextSelection.create(
+				transaction.doc,
+				transaction.mapping.map($from.start()),
+			),
+		);
+	},
+	headingNumbers: createHeadingNumbersTransaction,
 	byHand: changeByHand,
 	select: (state, random) => {
 		const [$start, $end] = [0, 0].map(() =>
@@ -192,6 +244,16 @@ const calcMarkers = ({ children, attrs }: Node): (string | null)[] =>
 		attrs.headingNumbers,
 	);
 
+/** What a block's element says of it, by which it is drawn and read back. */
+const readElementSpec = (element: Element) => [
+	element.tagName,
+	...[
+		PARAGRAPH_KIND_ATTRIBUTE,
+		LIST_LEVEL_ATTRIBUTE,
+		UNKNOWN_TYPE_ATTRIBUTE,
+	].map((name) => element.getAttribute(name)),
+];
+
 let view: EditorView | null = null;
 
 afterEach(() => {
@@ -211,6 +273,7 @@ describe("the page after any changes", () => {
 				plugins: [createParagraphMarkerPlugin()],
 			});
 			view = shownView;
+			const serializer = DOMSerializer.fromSchema(pageSchema);
 			const names = Object.keys(EDITS);
 			for (let i = 0; i < EDITS_PER_RUN; i++) {
 				const { state } = shownView;
@@ -229,6 +292,14 @@ describe("the page after any changes", () => {
 					const transaction = EDITS[names[choice]](state, random);
 					if (transaction !== null) {
 						shownView.updateState(applyPageTransaction(state, transaction));
+						const symbolTransaction = isTextPutAtCaret(transaction)
+							? createSymbolTransaction(shownView.state)
+							: null;
+						if (symbolTransaction !== null) {
+							shownView.updateState(
+								applyPageTransaction(shownView.state, symbolTransaction),
+							);
+						}
 					}
 				}
 
@@ -238,6 +309,11 @@ describe("the page after any changes", () => {
 				expect(
 					elements.map((element) => element.getAttribute("data-marker")),
 				).toEqual(calcMarkers(doc));
+				expect(elements.map(readElementSpec)).toEqual(
+					doc.children.map((block) =>
+						readElementSpec(serializer.serializeNode(block) as Element),
+					),
+				);
 				const markedIds = readMarkedIds(shownView.state);
 				expect(
 					elements.map((element) => element.hasAttribute("data-selected")),

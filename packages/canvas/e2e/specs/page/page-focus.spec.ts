@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { buildLongPageText, buildPageText } from "./buildPageText";
 import {
@@ -23,8 +23,21 @@ const addHostButton = (page: Page) =>
 		}
 	});
 
+/** Presses the key until the element has the focus, which the text never gets on the way. */
+const tabUntilFocused = async (
+	page: Page,
+	key: "Tab" | "Shift+Tab",
+	target: Locator,
+) => {
+	await expect(async () => {
+		await page.keyboard.press(key);
+		await expect(pageText(page)).not.toBeFocused();
+		await expect(target).toBeFocused({ timeout: 50 });
+	}).toPass({ intervals: [0], timeout: 5000 });
+};
+
 test.describe("page: the keyboard", () => {
-	test("goes from the text to the frame and into it again, the Tab key past it", async ({
+	test("goes from the text to the frame and into it again, the Tab key past it by the pills", async ({
 		page,
 	}) => {
 		await openHarness(page, { docText: buildPageText([{ text: "one" }]) });
@@ -35,10 +48,12 @@ test.describe("page: the keyboard", () => {
 
 		await page.keyboard.press("Escape");
 		await expect(pageFrame(page)).toBeFocused();
+		// Through the pills, and out.
 		await page.keyboard.press("Tab");
-		await expect(page.getByRole("button", { name: "append" })).toBeFocused();
-		await page.keyboard.press("Shift+Tab");
-		await expect(pageFrame(page)).toBeFocused();
+		await expect(pageFrame(page).locator(":focus")).toHaveCount(1);
+		const appended = page.getByRole("button", { name: "append" });
+		await tabUntilFocused(page, "Tab", appended);
+		await tabUntilFocused(page, "Shift+Tab", pageFrame(page));
 		await page.keyboard.press("x");
 		await page.keyboard.press("Enter");
 		await expect(pageText(page)).toBeFocused();

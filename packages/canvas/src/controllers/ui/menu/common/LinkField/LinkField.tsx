@@ -11,8 +11,6 @@ import {
 } from "./LinkFieldStyled";
 import { useNativeKeyDown } from "./useNativeKeyDown";
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";
-import type { CanvasSelection } from "../../../../selection/CanvasSelection";
-import { readSelectionKey } from "../../../../selection/readers/readSelectionKey";
 import {
 	isMixedSelectionValue,
 	selectionMixedValues,
@@ -251,8 +249,8 @@ const LinkFieldControl: React.FC<LinkFieldControlProps> = ({
 };
 
 type LinkFieldProps = LinkFieldControlProps & {
-	/** What the field states the link of; what is typed belongs to it, and goes once the objects or the part picked change. */
-	selection: CanvasSelection;
+	/** Tells what the field states the link of from anything else; what is typed belongs to it, and goes once the key is another. */
+	selectionKey: string;
 };
 
 /**
@@ -267,14 +265,11 @@ type LinkFieldProps = LinkFieldControlProps & {
  * when one is open; on a button Enter presses it instead.
  *
  * Reads the selection's link itself (useSelectionStyle), so it is rendered inside
- * the ObjectMenu or the properties sidebar.
+ * the ObjectMenu, the properties sidebar or a page document's text menu.
  */
 const LinkFieldComponent: React.FC<LinkFieldProps> = ({
-	selection,
+	selectionKey,
 	...controlProps
-}) => (
-	// By content, so a selection restated in new references keeps what is typed.
-	<LinkFieldControl key={readSelectionKey(selection)} {...controlProps} />
-);
+}) => <LinkFieldControl key={selectionKey} {...controlProps} />;
 
 export const LinkField = memo(LinkFieldComponent);

@@ -40,8 +40,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   document's `background`, which scrolls by wheel, keys or the handle's
   `viewport`. Text is typed, split, joined, moved by dragging and deleted
   across paragraphs, with an undo history of its own; what is pasted comes in
-  as plain text, a paragraph a line. There is no way yet to change a
-  paragraph's kind or level by choice, or the style of its text. A link opens
+  as plain text, a paragraph a line. A paragraph's kind is picked from a list
+  or typed as a symbol and a space at the start of a line (`#`, `-`, `1.`, `>`,
+  ` ``` ` and their full-width forms), Tab and Shift+Tab move a list item in and
+  out, and a menu over the selected text and the canvas's own keys make it bold,
+  italic, struck through, code, highlighted, colored or a link. The numbers of
+  the headings are a button's to turn on. A link opens
   on a click with Ctrl/Cmd, and on a plain one under `viewOnly`, which leaves
   the text to be read and copied. An object of an unknown type is a box with
   the type's name, to be selected and deleted. Every letter is an `onCommit`,
@@ -54,11 +58,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `onViewportChange` tells the scroll position as `minY`, and
   `initialConfig.viewport.minY` is where it starts. The handle's `notices` are
   shown as over a canvas. The screen changes with the document when a mounted
-  canvas is given the other kind, and the notices stay up. No toolbar is drawn,
-  nor the `slot` items a host puts in one. A host whose
+  canvas is given the other kind, and the notices stay up. Of the host's
+  `toolbar.sections` a page draws the `slot` items and undo, redo and the
+  shortcut help, which lists the keys of a page, as two pills over its top
+  corners. A host whose
   `initialConfig.objectTypes` leaves out `page` shows an empty, view-only
   canvas for such a file and hears no `onCommit` of it. `CanvasMessages` gains
-  `pageDocumentLabel` and `pageInputLost`. The CLI's `preview` shows such a
+  `pageDocumentLabel`, `pageInputLost` and the words of these controls
+  (`page…`). The CLI's `preview` shows such a
   file too, to be read only.
 - **The document ops, the AI tools and the CLI answer for a document of text
   (`@jiscribe/doc`, `@jiscribe/ai-tools`, `@jiscribe/doc-tools`,

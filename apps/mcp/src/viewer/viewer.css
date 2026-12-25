@@ -124,9 +124,9 @@ body {
 	white-space: pre-wrap;
 }
 
-/* Holds the host menu and the file name while no toolbar is drawn to hold them:
-   while the canvas is view-only, and for a page document; colors from the canvas theme (CanvasSurface). Tall enough for the
-   menu's 32px button. No overflow clipping and no stacking context, or the
+/* Holds the host menu and the file name while the canvas is view-only, when no
+   toolbar is drawn to hold them; colors from the canvas theme (CanvasSurface).
+   Tall enough for the menu's 32px button. No overflow clipping and no stacking context, or the
    menu's dropdown would be cut off or drawn under the canvas */
 .viewer-view-only-bar {
 	display: flex;

@@ -22,6 +22,10 @@ export type HarnessStart = {
 	isEchoing?: boolean;
 	/** Has the host take undo and redo over (`onUndo` / `onRedo`); it changes nothing by them. */
 	hasOwnHistory?: boolean;
+	/** Has the host put a slot of its own first on the toolbar: a button counting its presses, and an input. */
+	hasToolbarSlot?: boolean;
+	/** Has the host pass `toolbar.show: false`. */
+	isToolbarHidden?: boolean;
 };
 
 /** Everything the canvas has handed its host, in order. */

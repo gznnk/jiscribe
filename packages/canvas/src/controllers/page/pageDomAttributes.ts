@@ -21,3 +21,12 @@ export const UNKNOWN_TYPE_ATTRIBUTE = "data-unknown-type";
 
 /** On a block a program selected (`CanvasHandle.selection.select`), for as long as it is. */
 export const SELECTED_ATTRIBUTE = "data-selected";
+
+/**
+ * On what floats over the page and is pressed without the text losing the focus and the
+ * selection: "pill" or "textMenu".
+ */
+export const PAGE_CONTROL_ATTRIBUTE = "data-page-control";
+
+/** On the selected text while its link is typed in a field, where the browser draws no selection of the text. */
+export const LINK_STRETCH_ATTRIBUTE = "data-link-stretch";

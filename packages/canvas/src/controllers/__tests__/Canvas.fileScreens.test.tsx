@@ -121,7 +121,9 @@ describe("Canvas: the screen a file is shown on", () => {
 	it("shows a page document as text and a drawing as a canvas, one at a time", () => {
 		const canvas = mountCanvas();
 		canvas.show(page);
-		expect(canvas.screen("page")!.textContent).toBe("Written text");
+		expect(
+			canvas.screen("page")!.querySelector('[role="textbox"]')!.textContent,
+		).toBe("Written text");
 		expect(canvas.screen("file")).toBeNull();
 
 		canvas.show(drawing);

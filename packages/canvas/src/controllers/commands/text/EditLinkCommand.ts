@@ -5,7 +5,7 @@ import { closeStencilPopups } from "../../utils/uiState/closeStencilPopups";
 import type { ExecutableCommand, PlatformKeyBindings } from "../CommandTypes";
 import { matchesPlatformKeyBindings } from "../CommandUtils";
 
-const EDIT_LINK_SHORTCUTS: PlatformKeyBindings = {
+export const EDIT_LINK_SHORTCUTS: PlatformKeyBindings = {
 	mac: [{ code: "KeyK", meta: true }],
 	win: [{ code: "KeyK", ctrl: true }],
 	default: [{ code: "KeyK", ctrl: true }],

@@ -1,6 +1,7 @@
 import { memo } from "react";
 
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
+import { readSelectionKey } from "../../../../../selection/readers/readSelectionKey";
 import { BoldIcon } from "../../../../icons/BoldIcon";
 import { useTextFormatToggles } from "../../../hooks/useTextFormatToggles";
 import { ObjectMenuButton } from "../../ObjectMenuStyled";
@@ -54,7 +55,7 @@ const TextFormatMenuComponent: React.FC<TextFormatMenuProps> = ({
 				onSectionClose={onSectionClose}
 			/>
 			<LinkMenu
-				selection={selection}
+				selectionKey={readSelectionKey(selection)}
 				openSectionId={openSectionId}
 				isLinkFieldFocusRequested={isLinkFieldFocusRequested}
 				onStyleIntent={onStyleIntent}

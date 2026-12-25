@@ -7,19 +7,14 @@ import type { EditorView, NodeView } from "prosemirror-view";
 import { MARKER_ATTRIBUTE } from "../../pageDomAttributes";
 import { createTextBlockView } from "../createTextBlockView";
 import { findChangedRun } from "../findChangedRun";
-import { pageSchema } from "../pageSchema";
+import { readBlockKind } from "../readBlockKind";
 
 /** What a block's marker is counted by; null for one of a type the page does not know. */
-const readMarkedBlock = ({
-	type,
-	attrs,
-}: Node): Pick<ParagraphDoc, "kind" | "listLevel"> | null => {
-	if (type === pageSchema.nodes.unknownBlock) {
-		return null;
-	}
-	return type === pageSchema.nodes.codeBlock
-		? { kind: "code" }
-		: { kind: attrs.kind, listLevel: attrs.listLevel };
+const readMarkedBlock = (
+	block: Node,
+): Pick<ParagraphDoc, "kind" | "listLevel"> | null => {
+	const kind = readBlockKind(block);
+	return kind === null ? null : { kind, listLevel: block.attrs.listLevel };
 };
 
 /** Writes the markers onto the elements where they differ from what is there. */

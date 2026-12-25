@@ -10,6 +10,9 @@
 （`StyleTable`）。選択を歩くのは 1 本で、書きと読みが同じ歩き手を使うため、
 メニューの行とその裏の書き込みが「誰に当たるか」で食い違うことはない。
 
+文章の文書の文字も同じ intent を受け取り、同じ仕組みで読む。ただし表ではなくマークに書く
+（[文章の文書](./14-page-documents.ja.md)）。
+
 この章のものは `useSelectionStyle`（`controllers/ui/menu/SelectionStyleReaderContext.ts`）を除き、
 すべて `controllers/style/` にある。
 

@@ -10,6 +10,7 @@ import {
 } from "@jiscribe/doc";
 
 import {
+	LINK_STRETCH_ATTRIBUTE,
 	LIST_LEVEL_ATTRIBUTE,
 	MARKER_ATTRIBUTE,
 	PARAGRAPH_KIND_ATTRIBUTE,
@@ -109,11 +110,14 @@ export const PageFrame = styled.div`
 	overflow: hidden;
 	outline: none;
 	color: ${theme.objectInk};
+	/* The list of kinds is no longer than this is high (KindList). */
+	container-type: size;
 `;
 
 /**
- * What stays in place over the page while it scrolls: the notices, laid out against the
- * frame. The two rules are the ones they are drawn under on a canvas (CanvasRoot).
+ * What stays in place over the page while it scrolls: the pills, the help and the notices,
+ * laid out against the frame. The two rules are the ones they are drawn under on a canvas
+ * (CanvasRoot).
  */
 export const PageOverlay = styled.div`
 	user-select: none;
@@ -130,6 +134,9 @@ export const PageOverlay = styled.div`
  * as it is on the canvas (CanvasRoot).
  */
 export const PageScroller = styled.div`
+	/* What the menu over the text is placed against, and kept under the pills by. */
+	position: relative;
+	isolation: isolate;
 	height: 100%;
 	overflow: hidden auto;
 	outline: none;
@@ -220,6 +227,11 @@ export const PageColumn = styled.div`
 		display: inline !important;
 		border: none !important;
 		margin: 0 !important;
+	}
+
+	/* The selected text while its link is typed, in place of the browser's selection. */
+	& [${LINK_STRETCH_ATTRIBUTE}] {
+		background: color-mix(in srgb, ${theme.accent} 30%, transparent);
 	}
 
 	/* A block selected by itself, by a click or by a program. */
