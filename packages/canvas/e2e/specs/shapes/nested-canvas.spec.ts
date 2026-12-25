@@ -64,17 +64,7 @@ const docText = JSON.stringify({
 });
 
 async function loadDoc(canvas: CanvasDriver) {
-	await canvas.page.evaluate((text) => {
-		const hook = (
-			window as unknown as { __setHarnessDoc?: (docText: string) => void }
-		).__setHarnessDoc;
-		if (!hook) {
-			throw new Error(
-				"__setHarnessDoc is undefined (harness hook not installed)",
-			);
-		}
-		hook(text);
-	}, docText);
+	await loadHarnessDoc(canvas.page, docText);
 	await expect(canvas.objectById("frame")).toHaveCount(1);
 }
 

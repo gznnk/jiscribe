@@ -145,7 +145,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   a new tab, a drag from one still pans, and a right-click gives the browser's
   own menu; in a Markdown shape that goes for `http:`, `https:` and `mailto:`
   links, and any other (a relative path, `#heading`, `tel:`) takes no press. A
-  paste whose text holds a malformed mark is refused.
+  paste whose text holds a malformed mark is refused; inside a pasted `canvas`
+  object, a link to a URL that is not allowed is dropped instead.
 
   All three go on and come off by hand, over the characters selected in the
   text editor or the whole text of the selected shapes and labels: inline code
