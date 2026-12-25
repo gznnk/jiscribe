@@ -184,7 +184,7 @@ const readStringField = (value: unknown, field: string): string | null => {
  * @param revision The revision of the text this page last had from the host. The
  *   server writes only on a match, which is what keeps this write from landing on
  *   top of an edit made somewhere else in the meantime
- * @returns The new revision on a write that landed, the bare conflict when the
+ * @returns The new revision once saved (SaveFileResult), the bare conflict when the
  *   file had moved on (not to be retried), document-gone when the host no longer
  *   takes writes for the document at all, or the failure — the network error, or
  *   the error message the server returned for any other refusal — together with

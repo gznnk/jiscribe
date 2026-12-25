@@ -1,5 +1,5 @@
 import type { CanvasDoc } from "@jiscribe/canvas";
-import { diffCanvasDocs } from "@jiscribe/doc";
+import { diffCanvasDocs, type CanvasDocDiff } from "@jiscribe/doc";
 
 import type { DocFile } from "./docFile";
 
@@ -7,7 +7,8 @@ import type { DocFile } from "./docFile";
 export type UnsavedEdits = {
 	/**
 	 * The text the host held when they were made, which is what a newer file drawn
-	 * over them has to be told apart from (and a merge would start from)
+	 * over them has to be told apart from. A merge starts from it unless that file
+	 * shows one of the unanswered writes (findLandedWrite)
 	 */
 	baseText: string;
 	/**
@@ -75,17 +76,12 @@ export const findUnansweredWrite = (
 	unsavedEdits?.unansweredWrites.find(({ text }) => text === fileText) ?? null;
 
 /**
- * Where two documents differ, a key for each part that can change on its own: whether
- * an object is there, a field of one, the container it is in, the order of a
- * container's members, a field of the document.
+ * What a diff says of the objects both documents hold and of the documents themselves,
+ * a key for each part that can change on its own: a field of an object, the container
+ * it is in, the order of a container's members, a field of the document.
  */
-const collectDifferingParts = (
-	before: CanvasDoc,
-	after: CanvasDoc,
-): Set<string> => {
-	const diff = diffCanvasDocs(before, after);
+const collectChangedParts = (diff: CanvasDocDiff): Set<string> => {
 	const parts: (string | null)[][] = [
-		...[...diff.added, ...diff.removed].map(({ id }) => ["object", id]),
 		...diff.changed.flatMap(({ id, keys }) =>
 			keys.map((key) => ["objectField", id, key]),
 		),
@@ -98,14 +94,15 @@ const collectDifferingParts = (
 
 /**
  * Tells which unanswered write a newer file was made on top of, by what the write
- * changed: the file has some of it, and none of it as it was before. What another
- * writer has since changed again, or deleted, tells nothing either way.
+ * changed. A shape it deleted being there rules it out: another writer has no reason
+ * to put one back. Otherwise the file has to show no fewer of its changes than parts that are as
+ * they were before it: another writer may have put some back, or come to the same on
+ * its own. What has been changed to something else, or deleted, since tells nothing.
  *
- * @param unansweredWrites Oldest first; of two the file tells alike, the older
+ * @param unansweredWrites Oldest first; of two the file shows equally, the older
  * @param baseDoc What the file held before any of them (UnsavedEdits' baseText)
  * @param newerDoc The newer file, which holds none of their texts as sent
- * @returns null when the file shows none of them, which then changed nothing in it
- *   that is still there
+ * @returns null when the file shows none of them
  */
 export const findLandedWrite = (
 	unansweredWrites: readonly DocFile[],
@@ -115,21 +112,35 @@ export const findLandedWrite = (
 	if (unansweredWrites.length === 0) {
 		return null;
 	}
-	const partsOffBase = collectDifferingParts(baseDoc, newerDoc);
+	const partsOffBase = collectChangedParts(diffCanvasDocs(baseDoc, newerDoc));
 	let landedWrite: DocFile | null = null;
-	let mostKeptParts = 0;
+	let highestLead = -1;
 	for (const write of unansweredWrites) {
-		const partsOffWrite = collectDifferingParts(write.doc, newerDoc);
-		const writtenParts = [...collectDifferingParts(baseDoc, write.doc)];
-		const isAnyAsBefore = writtenParts.some(
-			(part) => partsOffWrite.has(part) && !partsOffBase.has(part),
-		);
-		const keptParts = writtenParts.filter(
-			(part) => partsOffBase.has(part) && !partsOffWrite.has(part),
-		).length;
-		if (!isAnyAsBefore && keptParts > mostKeptParts) {
+		const written = diffCanvasDocs(baseDoc, write.doc);
+		const sinceWrite = diffCanvasDocs(write.doc, newerDoc);
+		const deletedIds = new Set(written.removed.map(({ id }) => id));
+		if (sinceWrite.added.some(({ id }) => deletedIds.has(id))) {
+			continue;
+		}
+		const deletedSinceIds = new Set(sinceWrite.removed.map(({ id }) => id));
+		const partsOffWrite = collectChangedParts(sinceWrite);
+		let asWrittenCount =
+			deletedIds.size +
+			written.added.filter(({ id }) => !deletedSinceIds.has(id)).length;
+		let asBeforeCount = 0;
+		for (const part of collectChangedParts(written)) {
+			const isOffBase = partsOffBase.has(part);
+			const isOffWrite = partsOffWrite.has(part);
+			if (isOffBase && !isOffWrite) {
+				asWrittenCount += 1;
+			} else if (isOffWrite && !isOffBase) {
+				asBeforeCount += 1;
+			}
+		}
+		const lead = asWrittenCount - asBeforeCount;
+		if (asWrittenCount > 0 && lead > highestLead) {
 			landedWrite = write;
-			mostKeptParts = keptParts;
+			highestLead = lead;
 		}
 	}
 	return landedWrite;
