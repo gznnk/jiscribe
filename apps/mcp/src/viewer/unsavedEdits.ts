@@ -1,6 +1,7 @@
 import type { CanvasDoc } from "@jiscribe/canvas";
+import { diffCanvasDocs } from "@jiscribe/doc";
 
-import { createWrittenFile, isSameDrawing, type DocFile } from "./docFile";
+import type { DocFile } from "./docFile";
 
 /** Edits on screen that the host is not known to hold */
 export type UnsavedEdits = {
@@ -74,23 +75,62 @@ export const findUnansweredWrite = (
 	unsavedEdits?.unansweredWrites.find(({ text }) => text === fileText) ?? null;
 
 /**
- * The text to merge the edits on screen onto a newer file from.
- *
- * Taken back, they leave the drawing at their base, from where the undo would count
- * for nothing; but the newer file may be made on a write that got no answer. From the
- * last of those the undo is an edit, and one the file has already where none landed.
- *
- * @param syncedFile What the host was last known to hold
+ * Where two documents differ, a key for each part that can change on its own: whether
+ * an object is there, a field of one, the container it is in, the order of a
+ * container's members, a field of the document.
  */
-export const pickMergeBaseText = (
-	{ baseText, unansweredWrites }: UnsavedEdits,
-	docOnScreen: CanvasDoc,
-	syncedFile: DocFile | null,
-): string => {
-	const lastUnansweredWrite = unansweredWrites.at(-1);
-	return lastUnansweredWrite !== undefined &&
-		syncedFile?.text === baseText &&
-		isSameDrawing(createWrittenFile(docOnScreen), syncedFile)
-		? lastUnansweredWrite.text
-		: baseText;
+const collectDifferingParts = (
+	before: CanvasDoc,
+	after: CanvasDoc,
+): Set<string> => {
+	const diff = diffCanvasDocs(before, after);
+	const parts: (string | null)[][] = [
+		...[...diff.added, ...diff.removed].map(({ id }) => ["object", id]),
+		...diff.changed.flatMap(({ id, keys }) =>
+			keys.map((key) => ["objectField", id, key]),
+		),
+		...diff.moved.map(({ id }) => ["parent", id]),
+		...diff.reordered.map(({ containerId }) => ["order", containerId]),
+		...diff.fields.map(({ key }) => ["docField", key]),
+	];
+	return new Set(parts.map((part) => JSON.stringify(part)));
+};
+
+/**
+ * Tells which unanswered write a newer file was made on top of, by what the write
+ * changed: the file has some of it, and none of it as it was before. What another
+ * writer has since changed again, or deleted, tells nothing either way.
+ *
+ * @param unansweredWrites Oldest first; of two the file tells alike, the older
+ * @param baseDoc What the file held before any of them (UnsavedEdits' baseText)
+ * @param newerDoc The newer file, which holds none of their texts as sent
+ * @returns null when the file shows none of them, which then changed nothing in it
+ *   that is still there
+ */
+export const findLandedWrite = (
+	unansweredWrites: readonly DocFile[],
+	baseDoc: CanvasDoc,
+	newerDoc: CanvasDoc,
+): DocFile | null => {
+	if (unansweredWrites.length === 0) {
+		return null;
+	}
+	const partsOffBase = collectDifferingParts(baseDoc, newerDoc);
+	let landedWrite: DocFile | null = null;
+	let mostKeptParts = 0;
+	for (const write of unansweredWrites) {
+		const partsOffWrite = collectDifferingParts(write.doc, newerDoc);
+		const writtenParts = [...collectDifferingParts(baseDoc, write.doc)];
+		const isAnyAsBefore = writtenParts.some(
+			(part) => partsOffWrite.has(part) && !partsOffBase.has(part),
+		);
+		const keptParts = writtenParts.filter(
+			(part) => partsOffBase.has(part) && !partsOffWrite.has(part),
+		).length;
+		if (!isAnyAsBefore && keptParts > mostKeptParts) {
+			landedWrite = write;
+			mostKeptParts = keptParts;
+		}
+	}
+	return landedWrite;
 };

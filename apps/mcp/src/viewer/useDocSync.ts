@@ -87,8 +87,8 @@ import {
 import {
 	addUnansweredWrite,
 	createUnsavedEdits,
+	findLandedWrite,
 	findUnansweredWrite,
-	pickMergeBaseText,
 	type UnsavedEdits,
 } from "./unsavedEdits";
 import { useCanvasCommitWait } from "./useCanvasCommitWait";
@@ -190,16 +190,19 @@ const formatLostEditMessage = (
 const emptyDoc: CanvasDoc = { version: 1, root: [] };
 
 /**
- * Merges the edits on screen onto a newer file for the same document.
+ * Merges the edits on screen onto a newer file for the same document. They are taken
+ * from the write that got no answer when the file is made on top of one: from the text
+ * before it, an edit taken back since would count for nothing, and a further one of the
+ * same object would be up against the page's own write.
  *
- * @param baseText The text to take the edits from (pickMergeBaseText)
+ * @param unsavedEdits What is known of the edits
  * @param mineDoc The doc on screen, the edits in it
  * @param theirsDoc The newer file, parsed
  * @returns The merged doc, parsed again so that the canvas is handed nothing the
  *   parser has not passed; failed when the base or the merge does not parse
  */
 const mergeUnsavedEdits = (
-	baseText: string,
+	{ baseText, unansweredWrites }: UnsavedEdits,
 	mineDoc: CanvasDoc,
 	theirsDoc: CanvasDoc,
 ): UnsavedEditsMerge => {
@@ -207,8 +210,13 @@ const mergeUnsavedEdits = (
 	if (baseResult.kind !== "ok") {
 		return { kind: "failed" };
 	}
+	const landedWrite = findLandedWrite(
+		unansweredWrites,
+		baseResult.doc,
+		theirsDoc,
+	);
 	const { doc, conflicts } = mergeCanvasDocs({
-		base: baseResult.doc,
+		base: landedWrite?.doc ?? baseResult.doc,
 		mine: mineDoc,
 		theirs: theirsDoc,
 	});
@@ -906,15 +914,7 @@ export function useDocSync({
 			const docOnScreen = latestDocRef.current?.doc ?? null;
 			const merge =
 				isSameDocument && unsavedEdits !== null && docOnScreen !== null
-					? mergeUnsavedEdits(
-							pickMergeBaseText(
-								unsavedEdits,
-								docOnScreen,
-								syncedFileRef.current,
-							),
-							docOnScreen,
-							result.doc,
-						)
+					? mergeUnsavedEdits(unsavedEdits, docOnScreen, result.doc)
 					: null;
 			// Key order and the like aside, a merge that came to the file's own doc has
 			// nothing to write, and the file's is drawn as it is

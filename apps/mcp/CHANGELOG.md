@@ -162,7 +162,7 @@ covers that.
   The save may have landed, and the file then kept the edit, which came back on
   screen without a word. A further edit of the same shape, which the file's
   version won over, is now saved on top. Where another writer has changed the
-  shape since, the file's version still wins and the viewer says so.
+  shape since, the file's version still wins.
 - **An edit refused because another file was open is saved once its own file is
   back on display.** It stayed on screen and out of the file until the next edit
   or Ctrl+S.

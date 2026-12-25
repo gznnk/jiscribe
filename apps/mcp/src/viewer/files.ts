@@ -98,7 +98,10 @@ export async function requestHostAction(
 
 /** How a write ended, short of an error */
 export type SaveFileResult =
-	/** The file now holds the text, under this revision */
+	/**
+	 * The file now holds the text, under this revision. For the very text the quoted
+	 * revision names nothing was written, and the file may be gone instead
+	 */
 	| { kind: "saved"; revision: string }
 	/**
 	 * Nothing was written: the file had moved on from the revision the write

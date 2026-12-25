@@ -200,12 +200,14 @@ they hold.
   is still owed: what is sent then is the text from before the write, under its
   own revision. The host writes nothing for a text the revision names
   (`writeOpenFile`), or it would put back a file deleted meanwhile and draw an
-  image over; it answers whether the file still holds that text. A frame holding
-  one of those writes makes it the synced text, and the undo is written on top;
-  one holding the text from before them leaves them open, since the host may
-  still be at one. Any other newer file is merged from the last of them when the
-  edit is taken back (`pickMergeBaseText`), and content of the parser's dropping
-  that it comes without is put down to them.
+  image over; it answers whether the file has moved on to another text, which one
+  that is gone has not. A frame holding one of those writes makes it the synced
+  text, and the undo is written on top; one holding the text from before them
+  leaves them open, since the host may still be at one. Any other newer file is
+  merged from the write it shows the changes of (`findLandedWrite`), or from the
+  text before them when it shows none: from the wrong one an undo is dropped, or
+  an object deleted elsewhere is put back. Content of the parser's dropping that
+  such a file comes without is put down to the unanswered writes.
 - **An edit refused because the host is on another file stays owed**
   (`isLossSaid`): the person has been told it is lost, but it is on screen until
   the next document is drawn, so the same file coming back saves it, and Ctrl+S

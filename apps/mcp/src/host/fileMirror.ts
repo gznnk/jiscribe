@@ -222,7 +222,8 @@ export type FileMirror = {
 	 *   drawn
 	 * @param ifMatch The revision this write replaces: of the file's text, or of
 	 *   the document an image carries. With body the very text it names, nothing is
-	 *   written, and the outcome says whether the file still holds that text
+	 *   written, and the outcome says whether the file has moved on to another text:
+	 *   one that is gone has not
 	 * @returns What became of it. A path leading out of the workspace, or a write
 	 *   that fails, is thrown rather than returned
 	 */

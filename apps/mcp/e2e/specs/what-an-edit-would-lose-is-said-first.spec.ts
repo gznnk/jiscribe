@@ -1,6 +1,6 @@
 import { access, readFile, rm } from "node:fs/promises";
 
-import { selectors } from "@jiscribe/canvas/testing";
+import { selectors, type CanvasDriver } from "@jiscribe/canvas/testing";
 import type { Page, Request } from "@playwright/test";
 
 import type { CanvasFileContent } from "../../src/__tests__/tempCanvasWorkspace";
@@ -421,67 +421,84 @@ test("saves a further edit of the same shape once the file is seen to hold the w
 
 // What a connection back brings is the newest text alone, here with a tool's edit made
 // on top of the write.
-test("keeps an edit taken back when a tool has edited the file on top of its write", async ({
-	page,
-	canvas,
-	mcp,
-	workspace,
-	openInViewer,
-}) => {
-	await installNoticeLog(page, HOST_NOTICE_SELECTOR);
-	const filePath = await workspace.writeDoc(
-		"drawing.jis.json",
-		lossyDoc(["zzUnknown"]),
-	);
-	const heldFrames = await holdDocChangedFrames(page);
-	await openInViewer(filePath);
-	await expect(lossyContentNotice(page)).toHaveCount(1);
-	let isCutOff = true;
-	await page.route(isWriteUrl, async (route) => {
-		if (route.request().method() === "PUT" && isCutOff) {
-			await route.abort();
-			return;
-		}
-		await route.continue();
-	});
-	const heldAnswer = await holdNextWriteAnswer(page);
-	await selectObject(canvas, SINGLE_RECT.id);
-	await canvas.nudge("right", { large: true });
-	await heldAnswer.written;
-	heldAnswer.lose();
-	await expect(fileStateNotice(page)).toContainText(SAVE_FAILED_PREFIX);
-	await page.keyboard.press("Control+z");
-	// Past the save debounce, so that the undo has been sent and cut off too
-	await page.waitForTimeout(PAST_ECHO_MS);
+for (const { edit, editAgain, x } of [
+	{
+		edit: "an edit taken back",
+		editAgain: async (page: Page) => {
+			await page.keyboard.press("Control+z");
+		},
+		x: SINGLE_RECT.x,
+	},
+	{
+		edit: "a further edit",
+		editAgain: async (_page: Page, canvas: CanvasDriver) => {
+			await canvas.nudge("right", { large: true });
+		},
+		x: SINGLE_RECT.x + 2 * NUDGE_STEP,
+	},
+]) {
+	test(`keeps ${edit} when a tool has edited the file on top of the write before it`, async ({
+		page,
+		canvas,
+		mcp,
+		workspace,
+		openInViewer,
+	}) => {
+		await installNoticeLog(page, HOST_NOTICE_SELECTOR);
+		const filePath = await workspace.writeDoc(
+			"drawing.jis.json",
+			lossyDoc(["zzUnknown"]),
+		);
+		const heldFrames = await holdDocChangedFrames(page);
+		await openInViewer(filePath);
+		await expect(lossyContentNotice(page)).toHaveCount(1);
+		let isCutOff = true;
+		await page.route(isWriteUrl, async (route) => {
+			if (route.request().method() === "PUT" && isCutOff) {
+				await route.abort();
+				return;
+			}
+			await route.continue();
+		});
+		const heldAnswer = await holdNextWriteAnswer(page);
+		await selectObject(canvas, SINGLE_RECT.id);
+		await canvas.nudge("right", { large: true });
+		await heldAnswer.written;
+		heldAnswer.lose();
+		await expect(fileStateNotice(page)).toContainText(SAVE_FAILED_PREFIX);
+		await editAgain(page, canvas);
+		// Past the save debounce, so that this has been sent and cut off too
+		await page.waitForTimeout(PAST_ECHO_MS);
 
-	heldFrames.drop();
-	const added = await mcp.callTool("add_objects", {
-		path: filePath,
-		objects: [
-			{
-				type: "rect",
-				x: 480,
-				y: 40,
-				width: 120,
-				height: 80,
-				text: "from the AI",
-			},
-		],
-	});
-	expect(added.isError).toBe(false);
-	await expect(page.getByText("from the AI").first()).toBeVisible();
-	isCutOff = false;
+		heldFrames.drop();
+		const added = await mcp.callTool("add_objects", {
+			path: filePath,
+			objects: [
+				{
+					type: "rect",
+					x: 480,
+					y: 40,
+					width: 120,
+					height: 80,
+					text: "from the AI",
+				},
+			],
+		});
+		expect(added.isError).toBe(false);
+		await expect(page.getByText("from the AI").first()).toBeVisible();
+		isCutOff = false;
 
-	await expect
-		.poll(async () => (await workspace.readDoc(filePath)).root, {
-			timeout: RESENT_WITHIN_MS,
-		})
-		.toMatchObject([{ x: SINGLE_RECT.x }, { text: "from the AI" }]);
-	const saidOfContent = (await readNoticeLog(page))
-		.slice(1)
-		.filter((text) => !text.includes(SAVE_FAILED_PREFIX));
-	expect(saidOfContent).toEqual([lostMessage("drawing.jis.json", 1)]);
-});
+		await expect
+			.poll(async () => (await workspace.readDoc(filePath)).root, {
+				timeout: RESENT_WITHIN_MS,
+			})
+			.toMatchObject([{ x }, { text: "from the AI" }]);
+		const saidOfContent = (await readNoticeLog(page))
+			.slice(1)
+			.filter((text) => !text.includes(SAVE_FAILED_PREFIX));
+		expect(saidOfContent).toEqual([lostMessage("drawing.jis.json", 1)]);
+	});
+}
 
 // The host may still be at the write (an image to draw, a tool holding the file) as the
 // connection is back, and then sends the text from before it.
