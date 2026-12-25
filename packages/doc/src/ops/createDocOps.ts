@@ -149,7 +149,8 @@ import type {
  * its paragraphs are read, retexted, reordered and deleted as shapes are. An op that
  * places, sizes, turns, joins, groups or adds shapes, or frames the view on them, throws
  * `CanvasOnlyOperationError` there, whatever the ids it is given. A read asking for such a
- * thing answers that there is none, and `setStyle` that nothing took the style.
+ * thing answers that there is none, except `getGroupMembers`, which throws too, having no
+ * group to read. `setStyle` answers that nothing took the style.
  *
  * A `get` / `list` / `find` prefix marks an op that only reads, and each one sits beside the
  * op that writes what it reads, so a write always has its counterpart in view. The naming

@@ -707,7 +707,11 @@ const findTextKeptInOwnFieldsError = (
 		: null;
 };
 
-/** The name the AI called the tool behind `op` by: a built-in tool is named after its op's kind */
+/**
+ * The name of this package's tool behind `op`: a built-in one is named after its op's kind.
+ * A host's own tool may stand in front of it (jiscribe-mcp's `add_ellipses` applies
+ * addObjects), and the name given is then not the one the AI called
+ */
 const toolNameOf = (op: AiDocOp): string =>
 	op.kind === "objectTool"
 		? op.tool

@@ -82,7 +82,8 @@ turning, joining, grouping or adding shapes, or framing the view on them — is 
 `resolveCanvasOpDocument` instead (`scopeCanvas` in `createDocOps.ts`), which finds the
 document the same way and refuses a page document with `CanvasOnlyOperationError`. The op
 bodies never ask. A read about such a thing keeps the plain scope and answers that there is
-none (`getObjectBounds` null, `getConnectors` empty), and `setStyle` reports every property
+none (`getObjectBounds` null, `getConnectors` empty), except `getGroupMembers`, which is
+refused: it names the group to read, and a page holds none. `setStyle` reports every property
 as ignored. `__tests__/pageDocument.test.ts` holds a table of what each op does there and
 fails when one is missing from it.
 

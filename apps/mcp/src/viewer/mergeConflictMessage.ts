@@ -5,11 +5,12 @@
 
 import type { CanvasDoc } from "@jiscribe/canvas";
 import {
+	isPageDocument,
 	isRichText,
 	isTextRows,
-	PageFeatures,
 	ParagraphFeatures,
 	readFileDocuments,
+	readPage,
 	richTextToPlain,
 } from "@jiscribe/doc";
 
@@ -98,41 +99,28 @@ const readObjectLabel = (object: JsonRecord): string => {
 		: characters.join("");
 };
 
-/** The object as the first of the docs holding it has it; null when none does */
-const findObject = (
-	id: string,
-	docs: readonly CanvasDoc[],
-): JsonRecord | null => {
-	for (const { doc } of docs.flatMap((fileDoc) =>
-		readFileDocuments(fileDoc, BUILT_IN_DEFINITIONS),
-	)) {
-		const object = findObjectInTree(doc.root, id);
-		if (object !== null) {
-			return object;
-		}
-	}
-	return null;
-};
-
-const isParagraph = (object: JsonRecord | null): boolean =>
-	object?.type === ParagraphFeatures.type;
-
 /** An object's name: its text in brackets, else its type, else a plain "図形" */
 const nameObject = (id: string, docs: readonly CanvasDoc[]): string => {
-	const object = findObject(id, docs);
-	if (object === null) {
-		return UNKNOWN_OBJECT_NAME;
+	const fileDocuments = docs.flatMap((doc) =>
+		readFileDocuments(doc, BUILT_IN_DEFINITIONS),
+	);
+	for (const { doc } of fileDocuments) {
+		const object = findObjectInTree(doc.root, id);
+		if (object === null) {
+			continue;
+		}
+		const label = readObjectLabel(object);
+		if (label !== "") {
+			return `「${label}」`;
+		}
+		if (object.type === ParagraphFeatures.type) {
+			return PARAGRAPH_NAME;
+		}
+		return typeof object.type === "string" && object.type !== ""
+			? object.type
+			: UNKNOWN_OBJECT_NAME;
 	}
-	const label = readObjectLabel(object);
-	if (label !== "") {
-		return `「${label}」`;
-	}
-	if (isParagraph(object)) {
-		return PARAGRAPH_NAME;
-	}
-	return typeof object.type === "string" && object.type !== ""
-		? object.type
-		: UNKNOWN_OBJECT_NAME;
+	return UNKNOWN_OBJECT_NAME;
 };
 
 /** What the order of a container's members is called; null is the top level */
@@ -143,7 +131,7 @@ const nameOrder = (
 	if (containerId === null) {
 		return "重なり順";
 	}
-	return findObject(containerId, docs)?.type === PageFeatures.type
+	return docs.some((doc) => readPage(doc)?.id === containerId)
 		? `${PARAGRAPH_NAME}の順番`
 		: `${nameObject(containerId, docs)} の中の重なり順`;
 };
@@ -201,16 +189,12 @@ export const formatMergeConflictMessage = (
 			}
 		}
 	}
-	// One paragraph among them makes the document a page's, where no shape sits
-	const countObjects = (): string =>
-		`${objectIds.size} 個の${
-			[...objectIds].some((id) => isParagraph(findObject(id, docs)))
-				? PARAGRAPH_NAME
-				: UNKNOWN_OBJECT_NAME
-		}`;
+	const countedName = docs.some(isPageDocument)
+		? PARAGRAPH_NAME
+		: UNKNOWN_OBJECT_NAME;
 	const objectNames =
 		objectIds.size > MAX_NAMED_OBJECTS
-			? [countObjects()]
+			? [`${objectIds.size} 個の${countedName}`]
 			: countNames([...objectIds].map((id) => nameObject(id, docs)));
 	return `${MERGE_CONFLICT_MESSAGE_PREFIX}${[...objectNames, ...otherNames].join("、")}`;
 };

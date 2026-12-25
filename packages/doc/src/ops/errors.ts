@@ -36,7 +36,8 @@ export const describeCanvasOnlyRefusal = (operationName: string): string =>
 	`a page document has no coordinates: ${operationName} works on a canvas only`;
 
 /**
- * An op that places, measures, joins or groups shapes was asked of a page document.
+ * An op that places, sizes, turns, joins, groups or adds shapes, frames the view on them, or
+ * reads a group's members was asked of a page document.
  *
  * The message names the op. A host whose callers know it by another name (an AI tool's)
  * recognises the refusal by this class and words it with {@link describeCanvasOnlyRefusal}.

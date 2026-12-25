@@ -292,6 +292,8 @@ const findParentId = (id: string, sides: readonly FlatDoc[]): ContainerId => {
  *
  * @param changedId An object the person changed
  * @param flatBase The document the edit was made on, whose order says what follows it
+ * @param baseMemberIndexes Where each object of the base stands among the members of
+ *   its container
  * @param flatMine The person's document
  * @returns Ids of the blocks the person removed after it, up to the first paragraph
  *   they kept; empty for anything but a paragraph. A block of an unknown type they
@@ -301,16 +303,22 @@ const findParentId = (id: string, sides: readonly FlatDoc[]): ContainerId => {
 const findIdsRemovedWith = (
 	changedId: string,
 	flatBase: FlatDoc,
+	baseMemberIndexes: ReadonlyMap<string, number>,
 	flatMine: FlatDoc,
 ): string[] => {
 	const changedBlock = flatBase.objects.get(changedId);
-	if (changedBlock?.object.type !== ParagraphFeatures.type) {
+	const changedIndex = baseMemberIndexes.get(changedId);
+	if (
+		changedBlock?.object.type !== ParagraphFeatures.type ||
+		changedIndex === undefined
+	) {
 		return [];
 	}
 	const blockIds = flatBase.memberIds.get(changedBlock.parentId) ?? [];
 	const removedIds: string[] = [];
 	let countUpToLastParagraph = 0;
-	for (const id of blockIds.slice(blockIds.indexOf(changedId) + 1)) {
+	for (let index = changedIndex + 1; index < blockIds.length; index += 1) {
+		const id = blockIds[index];
 		const isParagraph =
 			flatBase.objects.get(id)?.object.type === ParagraphFeatures.type;
 		if (!flatMine.objects.has(id)) {
@@ -386,18 +394,28 @@ export const mergeCanvasDocs = ({
 		]),
 	];
 
-	// What the person removed right after a paragraph where the file wins over them
+	// Whether the merge below reports a change of the person's to this object as lost:
+	// its "deleted-there" and "changed-on-both" cases, which this has to agree with
 	const isMineLost = (id: string): boolean =>
 		mineChanges.changedIds.has(id) &&
 		(!flatTheirs.objects.has(id) ||
 			(theirsChanges.changedIds.has(id) && sideDifferences.changedIds.has(id)));
+	const baseMemberIndexes = new Map(
+		[...flatBase.memberIds.values()].flatMap((memberIds) =>
+			memberIds.map((id, index) => [id, index] as const),
+		),
+	);
+	// What the person removed right after a paragraph where the file wins over them
 	const removedWithLostIds = new Set(
 		flatBase.orderedIds
 			.filter(isMineLost)
-			.flatMap((id) => findIdsRemovedWith(id, flatBase, flatMine)),
+			.flatMap((id) =>
+				findIdsRemovedWith(id, flatBase, baseMemberIndexes, flatMine),
+			),
 	);
 
-	// Which objects stay, and which side's writing of each is kept
+	// Which objects stay, and which side's writing of each is kept. Where a change of
+	// the person's to an object of the base is lost here, isMineLost has to say so too
 	const keptObjects = new Map<string, PlacedObject>();
 	for (const id of allIds) {
 		const baseObject = flatBase.objects.get(id);

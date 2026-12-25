@@ -44,7 +44,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   code no run style; a `kind` that is no list drops `listLevel`; every
   paragraph may go, the page may not. A question about a box, a connector or a
   group is answered with none. An op that places, sizes, turns, connects,
-  groups or adds shapes, or sets the view, throws the new
+  groups or adds shapes, or sets the view, and `getGroupMembers`, throws the new
   `CanvasOnlyOperationError`, which an AI reads as "a page document has no
   coordinates: set_positions works on a canvas only". The tools' results are
   worded for a page ("moved … to the top of the page"), and

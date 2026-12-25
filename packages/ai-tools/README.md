@@ -33,8 +33,8 @@ Both answer for a page document too, a file whose `root` holds one `page` of tex
 paragraphs instead of a drawing. The tools that work on texts, metadata, extra
 properties, order and selection act on its paragraphs, with results worded for
 a page (`src/apply/applyPageOp.ts`); one asking for a box, a connector or a
-group answers that there is none; the rest refuse it in one sentence that says
-why. What each tool does is in the table of doc-tools'
+group answers that there is none; the rest, `get_group_members` among them,
+refuse it in one sentence that says why. What each tool does is in the table of doc-tools'
 `pageDocumentTools.test.ts`, which fails until a new tool is entered in it.
 
 ## Which canvas API a tool drives

@@ -122,7 +122,8 @@ const reorderBlocks = (
 ): string => {
 	const blockIdsBefore = page.children.map(({ id }) => id);
 	docOps.reorderObjects(draftDoc, op.ids, op.placement);
-	const namedBlockIds = blockIdsBefore.filter((id) => op.ids.includes(id));
+	const opIds = new Set(op.ids);
+	const namedBlockIds = blockIdsBefore.filter((id) => opIds.has(id));
 	if (namedBlockIds.length === 0) {
 		return `nothing moved: "${page.id}" is the page itself, which stands in no order; name its paragraphs instead`;
 	}
