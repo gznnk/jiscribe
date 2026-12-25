@@ -31,6 +31,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `@jiscribe/doc` exports `isPageDocument`, `readPage`, the `PageDoc` and
   `ParagraphDoc` models (`ParagraphKinds`, `DEFAULT_PARAGRAPH_KIND`,
   `isParagraphKind`, `MAX_LIST_LEVEL`, `PARAGRAPH_TEXT_RUN_KEYS`),
+  `isObjectId` (whether a value may be an object's `id`),
   `PARAGRAPH_LOOKS`, `calcParagraphSpaceBefore`, `calcParagraphMarkers` and
   `PageOnlyObjectTypes`, and `TextType` gains `"paragraph"`. A plugin's type may
   neither declare that text type nor be named `page` or `paragraph`.
@@ -39,8 +40,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   code and the runs' styles are drawn in one column on a sheet in the
   document's `background`, which scrolls by wheel, keys or the handle's
   `viewport`. Text is typed, split, joined, moved by dragging and deleted
-  across paragraphs, with an undo history of its own; what is pasted comes in
-  as plain text, a paragraph a line. A paragraph's kind is picked from a list
+  across paragraphs, with an undo history of its own. Copied text goes to other
+  programs with its headings, lists and formats and comes from them with the
+  same; pasted into a page again it is as it was, a color and a highlight
+  included, and what was cut keeps its ids. A paragraph's kind is picked from a list
   or typed as a symbol and a space at the start of a line (`#`, `-`, `1.`, `>`,
   ` ``` ` and their full-width forms), Tab and Shift+Tab move a list item in and
   out, and a menu over the selected text and the canvas's own keys make it bold,

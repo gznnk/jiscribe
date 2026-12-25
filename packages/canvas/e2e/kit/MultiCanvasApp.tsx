@@ -26,15 +26,19 @@ const parseMultiDoc = (rectId: string): CanvasDoc => {
 const multiDocA = parseMultiDoc("rect-a");
 const multiDocB = parseMultiDoc("rect-b");
 
-/** Page for verifying multiple embedded Canvases. autoFocus is off, as the host owns focus. */
-export function MultiCanvasApp() {
+/**
+ * Page for verifying multiple embedded Canvases. autoFocus is off, as the host owns focus.
+ *
+ * @param props.doc - What both show, in place of a drawing with one rectangle each
+ */
+export function MultiCanvasApp({ doc }: { doc?: CanvasDoc }) {
 	return (
 		<div className="app" style={{ display: "flex" }}>
 			<div data-testid="canvas-a" style={{ flex: 1, minWidth: 0 }}>
-				<Canvas doc={multiDocA} autoFocus={false} />
+				<Canvas doc={doc ?? multiDocA} autoFocus={false} />
 			</div>
 			<div data-testid="canvas-b" style={{ flex: 1, minWidth: 0 }}>
-				<Canvas doc={multiDocB} autoFocus={false} />
+				<Canvas doc={doc ?? multiDocB} autoFocus={false} />
 			</div>
 		</div>
 	);

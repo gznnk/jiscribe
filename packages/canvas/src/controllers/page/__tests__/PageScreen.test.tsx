@@ -97,7 +97,9 @@ const mountPage = (props: Partial<PageScreenProps> = {}) => {
 
 const createPasteEvent = (text: string) =>
 	Object.assign(new Event("paste", { bubbles: true, cancelable: true }), {
-		clipboardData: { getData: () => text },
+		clipboardData: {
+			getData: (type: string) => (type === "text/plain" ? text : ""),
+		},
 	});
 
 const paste = (column: HTMLElement, text: string) => {

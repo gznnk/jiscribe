@@ -97,7 +97,7 @@ test.describe("page: writing", () => {
 				const { commitInfos } = await readHarnessReports(page);
 				expect(commitInfos[0]).toEqual({ undoStepKey: null });
 				expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-					"ne\n\ntwo\n\nth",
+					"ne\ntwo\nth",
 				);
 			}
 		});

@@ -174,7 +174,8 @@ type HarnessAppProps = {
 
 /**
  * Default page mounting a single Canvas on an empty document; ?multi switches to the
- * two-canvas setup, ?pageScroll to the canvas embedded in a scrolling document,
+ * two-canvas setup, which takes of a start its `docText` alone, shown on both canvases,
+ * and reports nothing, ?pageScroll to the canvas embedded in a scrolling document,
  * ?noStencilLibrary keeps the default page but declares no shape library (so the
  * canvas shows its default one), ?emptyStencilLibrary keeps it but declares an
  * empty one, ?libraryOpen keeps it but mounts expanded with
@@ -313,7 +314,11 @@ function HarnessApp({
 
 	const query = new URLSearchParams(window.location.search);
 	if (query.has("multi")) {
-		return <MultiCanvasApp />;
+		return (
+			<MultiCanvasApp
+				doc={start.docText === undefined ? undefined : loadedDoc}
+			/>
+		);
 	}
 	if (query.has("pageScroll")) {
 		return <PageScrollApp isViewOnly={isViewOnly} />;

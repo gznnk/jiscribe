@@ -2,16 +2,12 @@ import type {
 	CanvasDoc,
 	ObjectDoc,
 	PageDoc,
-	PARAGRAPH_TEXT_RUN_KEYS,
 	ParagraphKind,
 } from "@jiscribe/doc";
 import {
 	DEFAULT_PARAGRAPH_KIND,
-	findTextRunStyleProblem,
-	isAutoColor,
 	isParagraphKind,
 	isTextLinkUrl,
-	MAX_LIST_LEVEL,
 	PARAGRAPH_LOOKS,
 } from "@jiscribe/doc";
 import { Schema } from "prosemirror-model";
@@ -27,8 +23,13 @@ import {
 import {
 	LIST_LEVEL_ATTRIBUTE,
 	PARAGRAPH_KIND_ATTRIBUTE,
+	RUN_STYLE_ATTRIBUTE,
+	RUN_VALUE_ATTRIBUTE,
 	UNKNOWN_TYPE_ATTRIBUTE,
 } from "../pageDomAttributes";
+import { isPageMarkValue } from "./isPageMarkValue";
+import type { PageMarkName } from "./PageMarkName";
+import { toListLevel } from "./toListLevel";
 
 /** The kinds a `paragraph` node may have: a block of code is a node of its own. */
 type TextParagraphKind = Exclude<ParagraphKind, "code">;
@@ -52,13 +53,10 @@ const PARAGRAPH_TAG_NAMES: Record<TextParagraphKind, string> = {
  */
 const readParagraphAttrs = (element: HTMLElement): Attrs => {
 	const kind = element.getAttribute(PARAGRAPH_KIND_ATTRIBUTE);
-	const listLevel = Number(element.getAttribute(LIST_LEVEL_ATTRIBUTE));
 	return {
 		kind:
 			isParagraphKind(kind) && kind !== "code" ? kind : DEFAULT_PARAGRAPH_KIND,
-		listLevel: Number.isInteger(listLevel)
-			? Math.min(Math.max(listLevel, 0), MAX_LIST_LEVEL)
-			: 0,
+		listLevel: toListLevel(element.getAttribute(LIST_LEVEL_ATTRIBUTE)),
 	};
 };
 
@@ -156,29 +154,6 @@ const nodes = {
 	},
 } satisfies Record<string, NodeSpec>;
 
-/** The fields a run may be styled by here (PARAGRAPH_TEXT_RUN_KEYS), each a mark of its own. */
-export type PageMarkName = Exclude<
-	(typeof PARAGRAPH_TEXT_RUN_KEYS)[number],
-	"text"
->;
-
-/** Which mark a run's `<span>` stands for, and the value it was drawn with. */
-const MARK_NAME_ATTRIBUTE = "data-run-style";
-const MARK_VALUE_ATTRIBUTE = "data-run-value";
-
-/** The marks whose value has to be a color to the browser as well as to the parser. */
-const COLOR_MARK_NAMES: ReadonlySet<PageMarkName> = new Set<PageMarkName>([
-	"fontColor",
-	"highlight",
-]);
-
-/** Whether a value read off an element may be written to a file as the mark's. */
-const isMarkValue = (markName: PageMarkName, value: unknown): boolean =>
-	// To findTextRunStyleProblem a null is a mark taken off, which is no problem.
-	value !== null &&
-	findTextRunStyleProblem({ [markName]: value }) === null &&
-	(!COLOR_MARK_NAMES.has(markName) || isAutoColor(value) || isCssColor(value));
-
 type StyleMarkOptions = {
 	/** Gives the value an attribute stands for, to be checked; the attribute itself when omitted. */
 	readValue?: (attributeValue: string | null) => unknown;
@@ -194,8 +169,8 @@ const createStyleMarkSpec = (
 	attrs: { value: {} },
 	toDOM: ({ attrs }) => {
 		const span = document.createElement("span");
-		span.setAttribute(MARK_NAME_ATTRIBUTE, markName);
-		span.setAttribute(MARK_VALUE_ATTRIBUTE, String(attrs.value));
+		span.setAttribute(RUN_STYLE_ATTRIBUTE, markName);
+		span.setAttribute(RUN_VALUE_ATTRIBUTE, String(attrs.value));
 		applyTextRunCss(span, {
 			...resolveTextRunCss({ [markName]: attrs.value }),
 			...css,
@@ -204,10 +179,10 @@ const createStyleMarkSpec = (
 	},
 	parseDOM: [
 		{
-			tag: `span[${MARK_NAME_ATTRIBUTE}="${markName}"]`,
+			tag: `span[${RUN_STYLE_ATTRIBUTE}="${markName}"]`,
 			getAttrs: (element) => {
-				const value = readValue(element.getAttribute(MARK_VALUE_ATTRIBUTE));
-				return isMarkValue(markName, value) ? { value } : false;
+				const value = readValue(element.getAttribute(RUN_VALUE_ATTRIBUTE));
+				return isPageMarkValue(markName, value, isCssColor) ? { value } : false;
 			},
 		},
 	],
@@ -250,7 +225,7 @@ const marks = {
 				tag: "a[href]",
 				getAttrs: (element) => {
 					const value = element.getAttribute("href");
-					return isMarkValue("link", value) ? { value } : false;
+					return isPageMarkValue("link", value, isCssColor) ? { value } : false;
 				},
 			},
 		],

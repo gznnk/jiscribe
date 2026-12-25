@@ -10,7 +10,6 @@ import {
 	createSymbolTransaction,
 	isTextPutAtCaret,
 } from "./commands/convertTypedSymbol";
-import { createInsertedTextTransaction } from "./commands/insertText";
 import { createLinkSelectionTransaction } from "./commands/selectLink";
 import { createParagraphKindTransaction } from "./commands/setParagraphKind";
 import {
@@ -345,20 +344,22 @@ export const createPageEditor = ({
 	 * there is one: changed under it, the browser would lose the word or write it elsewhere.
 	 * It is made then even where the page is only read by that time, as the word is taken.
 	 */
-	const edit = (
-		createTransaction: (state: EditorState) => Transaction | null,
-	): void => {
+	const editWhenReady = (makeEdit: () => void): void => {
 		if (isViewOnlyWanted) {
 			return;
 		}
-		const makeEdit = (): void => {
-			dispatchIfAny(createTransaction(view.state));
-		};
 		if (composition.isComposing()) {
 			heldEdits.push(makeEdit);
 		} else {
 			makeEdit();
 		}
+	};
+	const edit = (
+		createTransaction: (state: EditorState) => Transaction | null,
+	): void => {
+		editWhenReady(() => {
+			dispatchIfAny(createTransaction(view.state));
+		});
 	};
 
 	const applyViewOnly = (): void => {
@@ -445,9 +446,7 @@ export const createPageEditor = ({
 		...createInputProps({
 			composition,
 			onCompositionStart: reportSummary,
-			onPaste: (text) => {
-				edit((state) => createInsertedTextTransaction(state, text));
-			},
+			onPaste: editWhenReady,
 			onHistoryRequest: requestHistoryStep,
 			onHighlightRequest: () => {
 				edit((state) =>

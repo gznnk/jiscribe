@@ -56,7 +56,7 @@ test.describe("page: selecting and copying", () => {
 		await page.mouse.move(to.x, to.y, { steps: 6 });
 		await page.mouse.up();
 
-		expect(await copySelection(page)).toBe("Scope\n\nfirst\n\nsecond");
+		expect(await copySelection(page)).toBe("Scope\nfirst\nsecond");
 	});
 
 	test("copies a selection that reaches into the text of the host", async ({
