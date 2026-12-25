@@ -427,22 +427,31 @@ type ListedJog = {
 };
 
 /**
- * Remove the jogs of `routes` (see measureJog) where a move is allowed (see
- * straightenJog). Each walk lists every jog and takes them by length, then route,
- * then lower x and lower y, each one still standing removed at once; the walks repeat
- * until one removes none. Of the segments either side of a jog, the shorter moves
+ * Remove the jogs of `routes` (see measureJog) but the drawn ones, where a move is
+ * allowed (see straightenJog). Each walk lists every jog and takes them by length, then
+ * route, then lower x and lower y, each one still standing removed at once; the walks
+ * repeat until one removes none. Of the segments either side of a jog, the shorter moves
  * first, the one with the lower coordinate on equal lengths, and the other when that
  * move is not allowed. The arrowheads are walls where `context` has them, also one
- * whose stub a move has since taken along.
+ * whose stub a move has since taken along. Past `limits.straighteningSegments` the jogs
+ * still to come stay.
  */
 export const straightenJogs = (context: NudgeContext): void => {
-	const { routes } = context;
+	const { routes, limits } = context;
+	const segmentCount = routes.reduce(
+		(count, { path }) => count + path.length - 1,
+		0,
+	);
+	let segmentsLeft = limits.straighteningSegments;
 	const stretchCache = createStretchCache();
 	let hasRemoved: boolean;
 	do {
 		hasRemoved = false;
 		const jogs: ListedJog[] = [];
-		routes.forEach(({ path }, routeIndex) => {
+		routes.forEach(({ path, isDrawn }, routeIndex) => {
+			if (isDrawn === true) {
+				return;
+			}
 			for (let index = 1; index < path.length - 2; index += 1) {
 				const length = measureJog(path, index);
 				if (length !== undefined) {
@@ -475,6 +484,10 @@ export const straightenJogs = (context: NudgeContext): void => {
 			);
 			if (jogIndex === -1) {
 				continue;
+			}
+			segmentsLeft -= segmentCount;
+			if (segmentsLeft < 0) {
+				return;
 			}
 			const isVertical = isSameCoordinate(
 				path[jogIndex - 1].x,

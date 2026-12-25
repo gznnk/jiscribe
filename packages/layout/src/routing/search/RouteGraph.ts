@@ -261,14 +261,19 @@ export const buildRouteGraph = (
 	const columnCounts = new Int32Array(nx);
 	for (let yi = 0; yi < ny; yi += 1) {
 		rowStart[yi] = nodeXis.length;
+		let isLeftCovered = false;
 		for (let xi = 0; xi < nx; xi += 1) {
-			const onH =
-				(xi > 0 && isCovered(stepsH[yi * (nx - 1) + xi - 1])) ||
-				(xi < nx - 1 && isCovered(stepsH[yi * (nx - 1) + xi]));
-			const onV =
-				(yi > 0 && isCovered(stepsV[xi * (ny - 1) + yi - 1])) ||
-				(yi < ny - 1 && isCovered(stepsV[xi * (ny - 1) + yi]));
-			if (isOrigin[yi * nx + xi] !== 1 && !(onH && onV)) {
+			const isRightCovered =
+				xi < nx - 1 && isCovered(stepsH[yi * (nx - 1) + xi]);
+			const onH = isLeftCovered || isRightCovered;
+			isLeftCovered = isRightCovered;
+			// Asked of the points on a row's line alone: a column's steps lie a whole
+			// column apart in memory from the next one's.
+			const isCrossing =
+				onH &&
+				((yi > 0 && isCovered(stepsV[xi * (ny - 1) + yi - 1])) ||
+					(yi < ny - 1 && isCovered(stepsV[xi * (ny - 1) + yi])));
+			if (isOrigin[yi * nx + xi] !== 1 && !isCrossing) {
 				continue;
 			}
 			fullNodeCount += 1;

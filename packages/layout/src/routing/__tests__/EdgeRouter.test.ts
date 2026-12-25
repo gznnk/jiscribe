@@ -1,5 +1,5 @@
 import { convertRectToBoundingBox, doRectsOverlap } from "@jiscribe/geometry";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { LayoutEndTie } from "../../shared/types";
 import { EDGE_ROUTE_MARGIN } from "../edgeRoutingCosts";
@@ -9,6 +9,9 @@ import {
 	type Obstacle,
 	type PreparedEdge,
 } from "../search/EdgeRouter";
+import type * as recentlyUsed from "../search/RecentlyUsed";
+import type * as routeGraph from "../search/RouteGraph";
+import { buildRouteGraph } from "../search/RouteGraph";
 import { createRouteLines, toGridLines } from "../search/RouteGrid";
 import { collectOrigins } from "../search/routeOrigins";
 import type {
@@ -17,6 +20,30 @@ import type {
 	RoutableNode,
 	RoutedEdge,
 } from "../types";
+
+/** How many states a router's graphs may have to be kept, in place of what it sets, where set. */
+const kept = vi.hoisted((): { stateLimit?: number } => ({}));
+
+vi.mock("../search/RecentlyUsed", async (importOriginal) => {
+	const { RecentlyUsed } = await importOriginal<typeof recentlyUsed>();
+	return {
+		RecentlyUsed: class<Value> extends RecentlyUsed<Value> {
+			constructor(sizeLimit: number) {
+				super(kept.stateLimit ?? sizeLimit);
+			}
+		},
+	};
+});
+
+vi.mock("../search/RouteGraph", async (importOriginal) => {
+	const original = await importOriginal<typeof routeGraph>();
+	return {
+		...original,
+		buildRouteGraph: vi.fn<typeof original.buildRouteGraph>(
+			original.buildRouteGraph,
+		),
+	};
+});
 
 const box = (id: string, x: number, y: number, width = 60, height = 40) => ({
 	id,
@@ -46,8 +73,14 @@ const prepareScene = (
 	drawnPaths: readonly DrawnPath[] = [],
 ): {
 	prepared: Map<string, PreparedEdge>;
-	/** @param known - The edges it is told of; all of them by default */
-	createRouter: (known?: readonly PreparedEdge[]) => EdgeRouter;
+	/**
+	 * @param known - The edges it is told of; all of them by default
+	 * @param buildWorkLimit - None by default
+	 */
+	createRouter: (
+		known?: readonly PreparedEdge[],
+		buildWorkLimit?: number,
+	) => EdgeRouter;
 } => {
 	const nodeById = new Map(nodes.map((node) => [node.id, node]));
 	const obstacles: Obstacle[] = nodes.map((node, index) => ({
@@ -108,7 +141,7 @@ const prepareScene = (
 	);
 	return {
 		prepared,
-		createRouter: (known = [...prepared.values()]) =>
+		createRouter: (known = [...prepared.values()], buildWorkLimit = Infinity) =>
 			new EdgeRouter(
 				createRouteLines(
 					toGridLines(xs),
@@ -119,6 +152,7 @@ const prepareScene = (
 				obstacles,
 				origins,
 				known,
+				buildWorkLimit,
 			),
 	};
 };
@@ -202,6 +236,103 @@ describe("EdgeRouter", () => {
 
 		expect(onItsLines.route(toRoute)).toEqual(onAllLines.route(toRoute));
 		expect(onItsLines.workCount).toBe(onAllLines.workCount);
+	});
+
+	describe("with more graphs than it may keep", () => {
+		afterEach(() => {
+			kept.stateLimit = undefined;
+		});
+
+		it("keeps as many as fit by the lines each reaches over, and counts the work as if each reached over all", () => {
+			// Two pairs far apart both ways, so either graph reaches over a quarter of the
+			// whole; the box over c is an obstacle to "near" alone.
+			const { prepared, createRouter } = prepareScene(
+				[
+					box("a", 0, 0),
+					box("b", 200, 0),
+					box("c", 3000, 3000),
+					box("over c", 3020, 3010, 20, 20),
+					box("d", 3200, 3000),
+				],
+				[edge("near", "a", "b"), edge("far", "c", "d")],
+			);
+			const near = prepared.get("near") as PreparedEdge;
+			const far = prepared.get("far") as PreparedEdge;
+			const countBuilt = (router: EdgeRouter): number =>
+				router.workCount - router.searchedStateCount;
+			const roomy = createRouter();
+			roomy.route(near);
+			const nearCount = countBuilt(roomy);
+			roomy.route(far);
+			const farCount = countBuilt(roomy) - nearCount;
+
+			kept.stateLimit = Math.max(nearCount, farCount);
+			const tight = createRouter();
+			vi.mocked(buildRouteGraph).mockClear();
+			tight.route(near);
+			tight.route(far);
+			tight.reroute(near);
+
+			expect(buildRouteGraph).toHaveBeenCalledTimes(2);
+			expect(countBuilt(tight)).toBe(nearCount + farCount + nearCount);
+		});
+	});
+
+	describe("once building its graphs has come to the limit", () => {
+		// "around" goes round m above or below, across the way of "down" when above; the
+		// box over m is an obstacle to "around" alone.
+		const { prepared, createRouter } = prepareScene(
+			[
+				box("a", 0, 0),
+				box("b", 300, 0),
+				box("u", 150, -180),
+				box("m", 150, 0),
+				box("over m", 170, 10, 20, 20),
+				box("p", -150, 0),
+			],
+			[
+				edge("around", "a", "b"),
+				edge("down", "u", "m"),
+				edge("detour", "p", "m"),
+			],
+		);
+		const around = prepared.get("around") as PreparedEdge;
+		const down = prepared.get("down") as PreparedEdge;
+		const detour = prepared.get("detour") as PreparedEdge;
+
+		afterEach(() => {
+			kept.stateLimit = undefined;
+		});
+
+		it("routes the edges whose graph is at hand, and none that needs another", () => {
+			const limited = createRouter(undefined, 1);
+			const unlimited = createRouter();
+
+			expect(limited.route(down)).toEqual(unlimited.route(down));
+			expect(limited.route(around)).toBeUndefined();
+			expect(limited.route(detour)).toEqual(unlimited.route(detour));
+		});
+
+		it("leaves an edge the route it has where its graph is no longer at hand", () => {
+			// Each graph is dropped for the next one.
+			kept.stateLimit = 1;
+			const routeBoth = (buildWorkLimit: number) => {
+				const router = createRouter(undefined, buildWorkLimit);
+				return { router, routed: [router.route(around), router.route(down)] };
+			};
+			// Just enough for the two graphs.
+			let buildWorkLimit = 1;
+			while (routeBoth(buildWorkLimit).routed[1] === undefined) {
+				buildWorkLimit += 100;
+			}
+			const { router: limited, routed } = routeBoth(buildWorkLimit);
+			const { router: unlimited } = routeBoth(Infinity);
+
+			expect(routeBoth(Infinity).router.reroute(around)).not.toEqual(routed[0]);
+			expect(limited.reroute(around)).toBeUndefined();
+			// It is still drawn where it was, in the way of "detour".
+			expect(limited.route(detour)).toEqual(unlimited.route(detour));
+		});
 	});
 
 	describe("reroute", () => {

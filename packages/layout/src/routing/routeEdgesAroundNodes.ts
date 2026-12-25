@@ -326,7 +326,9 @@ const listExcludedObstacles = (
  * either side of it can move onto the other's line, the two merging into one (see
  * nudgeRoutes). An end that moves gets its `t` rewritten, and one that does not
  * keeps it exactly. Spreading and straightening may bring a run nearer a box, caption
- * or border than {@link EDGE_ROUTE_MARGIN} (see nudgeRoutes).
+ * or border than {@link EDGE_ROUTE_MARGIN} (see nudgeRoutes). With hundreds of edges side
+ * by side both stop after a certain amount of work (see NudgingLimits), and routes may then
+ * stay on one another, or keep a jog, though there is room.
  *
  * Last, the label of each edge given one is placed on its finished route, the edges
  * taken in the order given, where its box covers as little of the nodes, their
@@ -393,29 +395,38 @@ export const routeEdgesAroundNodes = (
 		nodes,
 		edges,
 		options,
-		Infinity,
+		{ searchedStates: Infinity, buildWork: Infinity },
 	);
 	return { edges: routed, unroutedEdgeIds };
 };
 
-/** What a routing comes to, the edges its search limit left among `unroutedEdgeIds`. */
+/** Where a routing stops, for a drawing too large to wait for; what it has begun is finished. */
+export type RoutingLimits = {
+	/**
+	 * Once this many states are searched (EdgeRouter.searchedStateCount), the edges still to
+	 * come are left without a route and none is routed again.
+	 */
+	searchedStates: number;
+	/**
+	 * Once building the graphs to search has come to this (see EdgeRouter.buildWork), no
+	 * other is built: the edges that would need one are left without a route, or with the one
+	 * they have, and those whose graph is at hand are still routed.
+	 */
+	buildWork: number;
+};
+
+/** What a routing comes to, the edges its limits left among `unroutedEdgeIds`. */
 export type CountedEdgeRouting = EdgeRoutingResult & {
 	/** The work it took; see EdgeRouter.workCount. */
 	workCount: number;
 };
 
-/**
- * routeEdgesAroundNodes, for a caller that weighs the work it takes.
- *
- * @param searchLimit - Once this many states are searched (EdgeRouter.searchedStateCount),
- *   the edges still to come are left without a route and none is routed again; the search
- *   it is reached in is finished
- */
+/** routeEdgesAroundNodes, for a caller that weighs the work it takes. */
 export const routeEdgesCountingWork = (
 	nodes: readonly RoutableNode[],
 	edges: readonly RoutableEdge[],
 	options: EdgeRoutingOptions,
-	searchLimit: number,
+	limits: RoutingLimits,
 ): CountedEdgeRouting => {
 	const nodeById = new Map<string, RoutableNode>();
 	for (const node of nodes) {
@@ -534,6 +545,7 @@ export const routeEdgesCountingWork = (
 			obstacles,
 			origins,
 			prepared,
+			limits.buildWork,
 		);
 		for (const { points } of drawnPaths) {
 			router.drawPath(points);
@@ -550,7 +562,7 @@ export const routeEdgesCountingWork = (
 		const routedByEdge = new Map<PreparedEdge, RoutedEdge>();
 		for (const edgeToRoute of prepared) {
 			const routed =
-				router.searchedStateCount < searchLimit
+				router.searchedStateCount < limits.searchedStates
 					? router.route(edgeToRoute)
 					: undefined;
 			if (routed === undefined) {
@@ -567,7 +579,7 @@ export const routeEdgesCountingWork = (
 			for (const [edgeToRoute, routed] of routedByEdge) {
 				if (
 					router.workCount >= rerouteWorkLimit ||
-					router.searchedStateCount >= searchLimit
+					router.searchedStateCount >= limits.searchedStates
 				) {
 					break;
 				}

@@ -1,8 +1,20 @@
 import type { BoundingBox, Point } from "@jiscribe/geometry";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { nudgeRoutes } from "../nudgeRoutes";
-import type { RouteEnd, RouteToNudge } from "../routeSegments";
+import type { NudgingLimits, RouteEnd, RouteToNudge } from "../routeSegments";
+import type * as straightening from "../straightenJogs";
+import { straightenJogs } from "../straightenJogs";
+
+vi.mock("../straightenJogs", async (importOriginal) => {
+	const original = await importOriginal<typeof straightening>();
+	return {
+		...original,
+		straightenJogs: vi.fn<typeof original.straightenJogs>(
+			original.straightenJogs,
+		),
+	};
+});
 
 let endCount = 0;
 
@@ -500,6 +512,62 @@ describe("nudgeRoutes", () => {
 
 		expect(stuck.path[1].y).toBe(49);
 		expect(spread.path[1].y).toBe(66);
+	});
+
+	it("still parts a conflict its group has the room for, once giving up another has left less of it", () => {
+		// A box on their left and `drawn` on 106 leave the runs at 101, 102 and 103 no room to
+		// move, so the conflicts of those 1px apart are given up, and that of the run at 103 with
+		// `aside`, 3px apart. The runs at 101 and 103 are left the 2px between them: the least
+		// spacing, so their conflict is not given up, and `aside` keeps no more from `drawn`.
+		const boxUpTo = (right: number): BoundingBox[] => [
+			{ left: 50, top: 150, right, bottom: 250 },
+		];
+		const aside = route(
+			[
+				[0, 0],
+				[106, 0],
+				[106, 400],
+				[300, 400],
+			],
+			boxUpTo(94),
+		);
+		const drawn = {
+			...route([
+				[300, 40],
+				[106, 40],
+				[106, 400],
+				[0, 400],
+			]),
+			isDrawn: true as const,
+		};
+		const others = [
+			route([
+				[0, 0],
+				[103, 0],
+				[103, 400],
+				[300, 400],
+			]),
+			route([
+				[300, 0],
+				[102, 0],
+				[102, 400],
+				[300, 400],
+			]),
+			route(
+				[
+					[300, 0],
+					[101, 0],
+					[101, 400],
+					[0, 400],
+				],
+				boxUpTo(93),
+			),
+		];
+
+		nudgeRoutes([aside, ...others, drawn], []);
+
+		expect(others.map(({ path }) => path[1].x)).toEqual([103, 102, 101]);
+		expect(aside.path[1].x).toBe(108);
 	});
 
 	it("moves no run toward a box it already runs nearer than half the spacing", () => {
@@ -2299,5 +2367,156 @@ describe("nudgeRoutes", () => {
 
 		expect(toPairs(drawn.path)).toEqual(drawnPoints);
 		expect(Math.abs(beside.path[1].x - 100)).toBe(16);
+	});
+
+	describe("within limits", () => {
+		/** No limit but the ones given. */
+		const limitedBy = (limits: Partial<NudgingLimits>): NudgingLimits => ({
+			remadeOrderPairs: Infinity,
+			solverConstraints: Infinity,
+			straighteningSegments: Infinity,
+			...limits,
+		});
+
+		it("goes through ten million pairs, fifty million constraints and a billion segments unless told otherwise", () => {
+			nudgeRoutes([], []);
+
+			expect(vi.mocked(straightenJogs).mock.lastCall?.[0].limits).toEqual({
+				remadeOrderPairs: 10_000_000,
+				solverConstraints: 50_000_000,
+				straighteningSegments: 1_000_000_000,
+			});
+		});
+
+		it.each([
+			[
+				"turns a pair round while its group may go through its pairs again",
+				1,
+				116,
+			],
+			["keeps the pair as it stands once the group may not", 0, 100],
+		])("%s", (_, remadeOrderPairs, x) => {
+			// `run` turns off to the left at both ends, where a box leaves it no room, and lies
+			// on `drawn`, which it can pass on the right alone.
+			const run = route(
+				[
+					[0, 50],
+					[100, 50],
+					[100, 150],
+					[0, 150],
+				],
+				[{ left: 60, top: 60, right: 92, bottom: 140 }],
+			);
+			const drawn = {
+				...route([
+					[300, 0],
+					[100, 0],
+					[100, 200],
+					[300, 200],
+				]),
+				isDrawn: true as const,
+			};
+
+			nudgeRoutes([run, drawn], [], limitedBy({ remadeOrderPairs }));
+
+			expect(run.path[1].x).toBe(x);
+		});
+
+		it("sets the rest of the group in the order decided for them all the same", () => {
+			// `stuck` stays on the line of the two drawn paths; `loop` turns off to the left at
+			// both ends, so it belongs on their left, though it comes last on that line.
+			const drawnDown = {
+				...route([
+					[200, 120],
+					[100, 120],
+					[100, 280],
+					[0, 280],
+				]),
+				isDrawn: true as const,
+			};
+			const stuck = route([
+				[0, 40],
+				[100, 40],
+				[100, 240],
+				[200, 240],
+			]);
+			const drawnLoop = {
+				...route([
+					[0, 40],
+					[100, 40],
+					[100, 320],
+					[0, 320],
+				]),
+				isDrawn: true as const,
+			};
+			const loop = route([
+				[0, 120],
+				[100, 120],
+				[100, 280],
+				[0, 280],
+			]);
+			const routes = [drawnDown, stuck, drawnLoop, loop];
+
+			nudgeRoutes(routes, [], limitedBy({ remadeOrderPairs: 0 }));
+
+			expect(stuck.path[1].x).toBe(100);
+			expect(loop.path[1].x).toBe(84);
+			expect(countCrossings(routes)).toBe(0);
+		});
+
+		it.each([
+			["around where they ran", Infinity, [34, 50, 66]],
+			["from there on once the solver may look at no more", 0, [50, 66, 82]],
+		])(
+			"spreads runs in full and in one order, %s",
+			(_, solverConstraints, ys) => {
+				// The first turns down furthest right, so it runs above the others.
+				const runs = [0, 1, 2].map((index) =>
+					route([
+						[-20 * index, 0],
+						[-20 * index, 50],
+						[200 - 20 * index, 50],
+						[200 - 20 * index, 200],
+					]),
+				);
+
+				nudgeRoutes(runs, [], limitedBy({ solverConstraints }));
+
+				expect(runs.map(({ path }) => path[1].y)).toEqual(ys);
+			},
+		);
+
+		/** Three segments, a jog of `length` in the middle. */
+		const jogged = (y: number, length: number): RouteToNudge =>
+			route(
+				[
+					[0, y],
+					[100, y],
+					[100, y + length],
+					[200, y + length],
+				],
+				[],
+				{ source: { slide: { min: y, max: y + length } } },
+			);
+
+		it.each([
+			["straightens every jog it has the segments for", 12, [2, 2]],
+			["leaves the longer jog once they are used up", 11, [4, 2]],
+		])("%s", (_, straighteningSegments, pointCounts) => {
+			const routes = [jogged(0, 5), jogged(200, 3)];
+
+			nudgeRoutes(routes, [], limitedBy({ straighteningSegments }));
+
+			expect(routes.map(({ path }) => path.length)).toEqual(pointCounts);
+		});
+
+		it("uses none of them up on the jogs of drawn paths, which stay", () => {
+			const drawn = { ...jogged(0, 1), isDrawn: true as const };
+			const run = jogged(200, 3);
+
+			nudgeRoutes([drawn, run], [], limitedBy({ straighteningSegments: 6 }));
+
+			expect([drawn, run].map(({ path }) => path.length)).toEqual([4, 2]);
+		});
 	});
 });

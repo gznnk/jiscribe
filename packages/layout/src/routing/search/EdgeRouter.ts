@@ -6,6 +6,7 @@ import {
 } from "@jiscribe/geometry";
 
 import { type LinePoint, cutStubLoops } from "./cutStubLoops";
+import { RecentlyUsed } from "./RecentlyUsed";
 import {
 	type RouteGraph,
 	buildRouteGraph,
@@ -99,12 +100,14 @@ const SEARCH_WINDOW_GROWTH = 2;
 
 /**
  * How many states (node × 4 + direction) the route graphs the router keeps may hold in
- * all, at some 23 bytes each: about 160 MB. Each counts as if it reached over every line
- * (see RouteGraph.fullNodeCount). A graph that would take the total past it drops the
- * graphs used longest ago until it fits; the graph in use is kept even when it alone is
+ * all, at some 23 bytes each: about 160 MB. A graph that would take the total past it drops
+ * the graphs used longest ago until it fits; the graph in use is kept even when it alone is
  * past it.
  */
 const MAX_KEPT_GRAPH_STATES = 7_000_000;
+
+/** How many points of the lines are looked at, building a graph, in the time each state it has takes. */
+const BUILD_WORK_PER_STATE = 12;
 
 /**
  * The target ends one search may finish at, each list in the order of the candidates, and
@@ -275,15 +278,20 @@ export class EdgeRouter {
 	private readonly obstacles: readonly Obstacle[];
 	/** The points of interest every graph runs its lines from; see buildRouteGraph. */
 	private readonly origins: Int32Array;
+	/** See RoutingLimits.buildWork. */
+	private readonly buildWorkLimit: number;
+	/** One graph per set of obstacles edges leave out, by toGraphKey. */
+	private readonly graphs = new RecentlyUsed<RouteGraph>(MAX_KEPT_GRAPH_STATES);
 	/**
-	 * One graph per set of obstacles edges leave out, by toGraphKey, the one used longest
-	 * ago first; see MAX_KEPT_GRAPH_STATES.
+	 * The graphs that `builtStateCount` counts as kept, each as large as if it reached over
+	 * every line; `graphs` keeps more. Which edges are routed again hangs on that count (see
+	 * `workCount`), so it follows from the drawing alone and not from how far graphs are built.
 	 */
-	private readonly graphs = new Map<string, RouteGraph>();
+	private readonly countedGraphs = new RecentlyUsed<true>(
+		MAX_KEPT_GRAPH_STATES,
+	);
 	/** The lines the first searches of all of a graph's edges reach over, by toGraphKey. */
 	private readonly firstSpans = new Map<string, GridSpan>();
-	/** How many states the graphs in `graphs` count as in all. */
-	private keptStateCount = 0;
 	/** How many stubs of each end run along each unit step, by end and then step. */
 	private readonly stubStepsByEnd = new Map<string, Map<number, number>>();
 	/**
@@ -301,11 +309,15 @@ export class EdgeRouter {
 	 */
 	searchedStateCount = 0;
 	/**
-	 * How many states the graphs built so far have in all, each graph counted once and at
-	 * the size it has over every line: how far one is built then makes no difference to
-	 * `workCount`, nor to which edges are routed again.
+	 * How many states the graphs searched so far have in all: each graph at the size it has
+	 * over every line, and again whenever `countedGraphs` has dropped it.
 	 */
 	private builtStateCount = 0;
+	/**
+	 * What building the graphs came to so far, about as long as it takes: for each, the
+	 * points of the lines and BUILD_WORK_PER_STATE for every state it has.
+	 */
+	private buildWork = 0;
 	/** What reroute took back of the edge it is routing again; undefined otherwise. */
 	private routeTakenBack: DrawnRoute | undefined;
 	/** The edges a route drawn after theirs runs along or crosses; see isOvertaken. */
@@ -338,15 +350,18 @@ export class EdgeRouter {
 	 *   candidate's anchor and tip among them
 	 * @param edges - The edges to be routed: a graph is built only as far as their first
 	 *   searches reach, and over every line when one has to look further
+	 * @param buildWorkLimit - See RoutingLimits.buildWork
 	 */
 	constructor(
 		lines: RouteLines,
 		obstacles: readonly Obstacle[],
 		origins: readonly Point[],
 		edges: readonly PreparedEdge[],
+		buildWorkLimit: number,
 	) {
 		this.lines = lines;
 		this.obstacles = obstacles;
+		this.buildWorkLimit = buildWorkLimit;
 		this.origins = Int32Array.from(
 			origins.flatMap(({ x, y }) => [
 				indexOfGridLine(lines.xs, x),
@@ -367,8 +382,8 @@ export class EdgeRouter {
 	}
 
 	/**
-	 * The work done so far in states, those searched and those of the graphs built for it: a
-	 * state built counts as one searched.
+	 * The work done so far in states: those searched, and those of the graphs searched, each
+	 * counted again only when it has been dropped in between (see `builtStateCount`).
 	 */
 	get workCount(): number {
 		return this.searchedStateCount + this.builtStateCount;
@@ -390,15 +405,20 @@ export class EdgeRouter {
 		];
 	}
 
-	/** The graph of every obstacle but `excluded`, reaching at least over the lines of `window`. */
+	/**
+	 * The graph of every obstacle but `excluded`, reaching at least over the lines of
+	 * `window`; undefined when it is not at hand and the building has come to its limit.
+	 */
 	private graphFor(
 		excluded: readonly Obstacle[],
 		window: GridSpan,
-	): RouteGraph {
+	): RouteGraph | undefined {
 		const key = toGraphKey(excluded);
-		const kept = this.graphs.get(key);
-		let graph = kept;
+		let graph = this.graphs.use(key);
 		if (graph === undefined || !isSpanInside(window, graph.span)) {
+			if (this.buildWork >= this.buildWorkLimit) {
+				return undefined;
+			}
 			const excludedSet = new Set(excluded);
 			const firstSpan = this.firstSpans.get(key);
 			graph = buildRouteGraph(
@@ -417,27 +437,21 @@ export class EdgeRouter {
 						},
 			);
 			const stateCount = graph.nodeXi.length * 4;
+			this.graphs.keep(key, graph, stateCount);
+			this.buildWork +=
+				this.lines.xs.length * this.lines.ys.length +
+				stateCount * BUILD_WORK_PER_STATE;
 			if (stateCount > this.bestCost.length) {
 				this.bestCost = new Float64Array(stateCount).fill(Infinity);
 				this.cameFrom = new Int32Array(stateCount);
 				this.remainingEstimate = new Float64Array(stateCount);
 			}
 		}
-		if (kept === undefined) {
-			const stateCount = graph.fullNodeCount * 4;
-			this.builtStateCount += stateCount;
-			for (const [keptKey, keptGraph] of this.graphs) {
-				if (this.keptStateCount + stateCount <= MAX_KEPT_GRAPH_STATES) {
-					break;
-				}
-				this.graphs.delete(keptKey);
-				this.keptStateCount -= keptGraph.fullNodeCount * 4;
-			}
-			this.keptStateCount += stateCount;
-		} else {
-			this.graphs.delete(key);
+		if (this.countedGraphs.use(key) === undefined) {
+			const fullStateCount = graph.fullNodeCount * 4;
+			this.builtStateCount += fullStateCount;
+			this.countedGraphs.keep(key, true, fullStateCount);
 		}
-		this.graphs.set(key, graph);
 		this.applyDrawnSteps(graph);
 		return graph;
 	}
@@ -1041,74 +1055,94 @@ export class EdgeRouter {
 	}
 
 	/**
+	 * The windows an edge is looked for a route in, one after the other until one has it:
+	 * they grow out from its two boxes until one covers every line. For an edge with a
+	 * `sharedBorder` those come last, after as many inside that border as it takes to cover
+	 * it.
+	 */
+	private listSearchWindows({
+		sourceBox,
+		targetBox,
+		sharedBorder,
+	}: PreparedEdge): BoundingBox[] {
+		const around = unionBoundingBoxes([sourceBox, targetBox]) as BoundingBox;
+		const growUntilCovering = (whole: BoundingBox): BoundingBox[] => {
+			const windows: BoundingBox[] = [];
+			for (let reach = SEARCH_WINDOW_REACH; ; reach *= SEARCH_WINDOW_GROWTH) {
+				const window = growBox(around, reach);
+				windows.push(window);
+				if (
+					window.left <= whole.left &&
+					window.top <= whole.top &&
+					window.right >= whole.right &&
+					window.bottom >= whole.bottom
+				) {
+					return windows;
+				}
+			}
+		};
+		const { xs, ys } = this.lines;
+		const anywhere = growUntilCovering({
+			left: xs[0],
+			top: ys[0],
+			right: xs[xs.length - 1],
+			bottom: ys[ys.length - 1],
+		});
+		if (sharedBorder === undefined) {
+			return anywhere;
+		}
+		// Strictly inside, since the nudging lets a run lying on a border's side off it
+		// either way.
+		const inside = {
+			left: snapToGridResolution(sharedBorder.left) + GRID_STEP,
+			top: snapToGridResolution(sharedBorder.top) + GRID_STEP,
+			right: snapToGridResolution(sharedBorder.right) - GRID_STEP,
+			bottom: snapToGridResolution(sharedBorder.bottom) - GRID_STEP,
+		};
+		return [
+			...growUntilCovering(sharedBorder).map((window) => ({
+				left: Math.max(window.left, inside.left),
+				top: Math.max(window.top, inside.top),
+				right: Math.min(window.right, inside.right),
+				bottom: Math.min(window.bottom, inside.bottom),
+			})),
+			...anywhere,
+		];
+	}
+
+	/**
 	 * The cheapest route for one edge: an A* search over (node, direction) from every
 	 * source stub tip to a virtual finish reached from every target stub tip. An edge
 	 * with a `sharedBorder` is searched strictly inside that border first, and anywhere
 	 * only when no route is found there, so its route is the cheapest inside the
 	 * border though a cheaper one runs outside.
 	 *
-	 * @returns The route, or undefined when no target can be reached
+	 * @returns The route; undefined when no target can be reached, or when the search comes
+	 *   to a window whose graph the build limit leaves unbuilt
 	 */
 	route(prepared: PreparedEdge): RoutedEdge | undefined {
-		const around = unionBoundingBoxes([
-			prepared.sourceBox,
-			prepared.targetBox,
-		]) as BoundingBox;
-		const { xs, ys } = this.lines;
-		const { sharedBorder } = prepared;
-		if (sharedBorder !== undefined) {
-			// Inside the border both ends share first, wider and wider up to all of it;
-			// strictly inside, since the nudging lets a run lying on a border's side off
-			// it either way.
-			const inside = {
-				left: snapToGridResolution(sharedBorder.left) + GRID_STEP,
-				top: snapToGridResolution(sharedBorder.top) + GRID_STEP,
-				right: snapToGridResolution(sharedBorder.right) - GRID_STEP,
-				bottom: snapToGridResolution(sharedBorder.bottom) - GRID_STEP,
-			};
-			for (let reach = SEARCH_WINDOW_REACH; ; reach *= SEARCH_WINDOW_GROWTH) {
-				const window = growBox(around, reach);
-				const coversBorder =
-					window.left <= sharedBorder.left &&
-					window.top <= sharedBorder.top &&
-					window.right >= sharedBorder.right &&
-					window.bottom >= sharedBorder.bottom;
-				const routed = this.searchWithin(prepared, {
-					left: Math.max(window.left, inside.left),
-					top: Math.max(window.top, inside.top),
-					right: Math.min(window.right, inside.right),
-					bottom: Math.min(window.bottom, inside.bottom),
-				});
-				if (routed !== undefined) {
-					return routed;
-				}
-				if (coversBorder) {
-					break;
-				}
+		for (const window of this.listSearchWindows(prepared)) {
+			const linesWithin = toLinesWithin(this.lines, window);
+			const graph = this.graphFor(prepared.excluded, linesWithin);
+			if (graph === undefined) {
+				// Going on could take it out of its border though there may be a way inside.
+				return undefined;
 			}
-		}
-		for (let reach = SEARCH_WINDOW_REACH; ; reach *= SEARCH_WINDOW_GROWTH) {
-			const window = growBox(around, reach);
-			const coversAll =
-				window.left <= xs[0] &&
-				window.top <= ys[0] &&
-				window.right >= xs[xs.length - 1] &&
-				window.bottom >= ys[ys.length - 1];
-			const routed = this.searchWithin(prepared, window);
-			if (routed !== undefined || coversAll) {
+			const routed = this.searchWithin(prepared, graph, linesWithin);
+			if (routed !== undefined) {
 				return routed;
 			}
 		}
+		return undefined;
 	}
 
 	private searchWithin(
 		prepared: PreparedEdge,
-		window: BoundingBox,
+		graph: RouteGraph,
+		window: GridSpan,
 	): RoutedEdge | undefined {
-		const linesWithin = toLinesWithin(this.lines, window);
-		const graph = this.graphFor(prepared.excluded, linesWithin);
 		try {
-			return this.search(prepared, graph, linesWithin);
+			return this.search(prepared, graph, window);
 		} finally {
 			for (const state of this.reached) {
 				this.bestCost[state] = Infinity;

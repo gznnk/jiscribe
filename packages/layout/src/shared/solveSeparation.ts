@@ -43,22 +43,41 @@ type SolverVariable = {
 	/** Where it stands from its block's position. */
 	offset: number;
 	block: SolverBlock;
+	/** The constraints that hold it past another, in the order they were made. */
 	ins: SolverConstraint[];
+	/** Those that hold another past it, in the same order. */
 	outs: SolverConstraint[];
+	/** Those of `ins` held tight inside its block, in the same order. */
+	activeIns: SolverConstraint[];
+	/** Those of `outs` held tight inside its block, in the same order. */
+	activeOuts: SolverConstraint[];
 };
 
+/** Active once held tight inside a block: one edge of the block's spanning tree. */
 type SolverConstraint = {
+	/** Its place in the order they were made. */
+	order: number;
 	left: SolverVariable;
 	right: SolverVariable;
 	gap: number;
-	/** Held tight inside a block: one edge of the block's spanning tree. */
-	isActive: boolean;
 	multiplier: number;
 };
+
+/** How many constraints the solver may still look at, one looked at again counting again. */
+type SolverBudget = { constraintsLeft: number };
 
 /** Variables that move together, each at its offset from the block's position. */
 type SolverBlock = {
 	variables: SolverVariable[];
+	/**
+	 * The constraints from another block to one of its variables, in the variables'
+	 * order, once listed; some may have come to lie within the block since.
+	 */
+	crossingIns: SolverConstraint[] | undefined;
+	/** The same from one of its variables to another block. */
+	crossingOuts: SolverConstraint[] | undefined;
+	/** Looked through as it stands, and found to hold no constraint to split at. */
+	isSettled: boolean;
 	freeCount: number;
 	/** The sum of each free variable's desired position less its offset. */
 	desiredSum: number;
@@ -79,6 +98,9 @@ const slackOf = (constraint: SolverConstraint): number =>
 
 const createBlock = (): SolverBlock => ({
 	variables: [],
+	crossingIns: undefined,
+	crossingOuts: undefined,
+	isSettled: false,
 	freeCount: 0,
 	desiredSum: 0,
 	fixed: undefined,
@@ -95,6 +117,52 @@ const addToBlock = (block: SolverBlock, variable: SolverVariable): void => {
 	}
 };
 
+/** Put a constraint that turns active into `active`, which keeps the order they were made in. */
+const addActive = (
+	active: SolverConstraint[],
+	constraint: SolverConstraint,
+): void => {
+	let index = active.length;
+	while (index > 0 && active[index - 1].order > constraint.order) {
+		index -= 1;
+	}
+	active.splice(index, 0, constraint);
+};
+
+/** The block's `crossingIns` when `isLeftward`, its `crossingOuts` otherwise, listed now unless they were. */
+const listCrossing = (
+	block: SolverBlock,
+	isLeftward: boolean,
+	budget: SolverBudget,
+): SolverConstraint[] => {
+	const listed = isLeftward ? block.crossingIns : block.crossingOuts;
+	if (listed !== undefined) {
+		return listed;
+	}
+	const crossing: SolverConstraint[] = [];
+	for (const variable of block.variables) {
+		const constraints = isLeftward ? variable.ins : variable.outs;
+		budget.constraintsLeft -= constraints.length;
+		for (const constraint of constraints) {
+			const other = isLeftward ? constraint.left : constraint.right;
+			if (other.block !== block) {
+				crossing.push(constraint);
+			}
+		}
+	}
+	return crossing;
+};
+
+/** Keep `crossing` as the block's only list: the other side's is listed anew when needed. */
+const setCrossing = (
+	block: SolverBlock,
+	isLeftward: boolean,
+	crossing: SolverConstraint[],
+): void => {
+	block.crossingIns = isLeftward ? crossing : undefined;
+	block.crossingOuts = isLeftward ? undefined : crossing;
+};
+
 /** Move every variable of `from` into `into` along `constraint`, which turns active. */
 const mergeBlocks = (
 	into: SolverBlock,
@@ -102,7 +170,9 @@ const mergeBlocks = (
 	constraint: SolverConstraint,
 	shift: number,
 ): void => {
-	constraint.isActive = true;
+	addActive(constraint.left.activeOuts, constraint);
+	addActive(constraint.right.activeIns, constraint);
+	into.isSettled = false;
 	for (const variable of from.variables) {
 		variable.offset += shift;
 		addToBlock(into, variable);
@@ -111,26 +181,33 @@ const mergeBlocks = (
 
 /**
  * Merge the block with the block on the far end of its most violated constraint, on
- * the left side or the right, until none is violated.
+ * the left side or the right, until none is violated or the budget is spent.
  */
-const mergeAcross = (start: SolverBlock, isLeftward: boolean): void => {
+const mergeAcross = (
+	start: SolverBlock,
+	isLeftward: boolean,
+	budget: SolverBudget,
+): void => {
 	let block = start;
-	for (;;) {
+	while (budget.constraintsLeft > 0) {
 		let worst: SolverConstraint | undefined;
 		let worstSlack = 0;
-		for (const variable of block.variables) {
-			for (const constraint of isLeftward ? variable.ins : variable.outs) {
-				const other = isLeftward ? constraint.left : constraint.right;
-				if (other.block === block) {
-					continue;
-				}
-				const slack = slackOf(constraint);
-				if (slack < worstSlack && !isSameCoordinate(slack, 0)) {
-					worst = constraint;
-					worstSlack = slack;
-				}
+		const crossing: SolverConstraint[] = [];
+		const listed = listCrossing(block, isLeftward, budget);
+		budget.constraintsLeft -= listed.length;
+		for (const constraint of listed) {
+			const other = isLeftward ? constraint.left : constraint.right;
+			if (other.block === block) {
+				continue;
+			}
+			crossing.push(constraint);
+			const slack = slackOf(constraint);
+			if (slack < worstSlack && !isSameCoordinate(slack, 0)) {
+				worst = constraint;
+				worstSlack = slack;
 			}
 		}
+		setCrossing(block, isLeftward, crossing);
 		if (worst === undefined) {
 			return;
 		}
@@ -138,13 +215,16 @@ const mergeAcross = (start: SolverBlock, isLeftward: boolean): void => {
 		const rightBlock = worst.right.block;
 		// What puts the right block's variables in the left block's terms.
 		const shift = worst.left.offset + worst.gap - worst.right.offset;
-		if (leftBlock.variables.length >= rightBlock.variables.length) {
-			mergeBlocks(leftBlock, rightBlock, worst, shift);
-			block = leftBlock;
-		} else {
-			mergeBlocks(rightBlock, leftBlock, worst, -shift);
-			block = rightBlock;
-		}
+		const isIntoLeft =
+			leftBlock.variables.length >= rightBlock.variables.length;
+		const [into, from] = isIntoLeft
+			? [leftBlock, rightBlock]
+			: [rightBlock, leftBlock];
+		const intoCrossing = listCrossing(into, isLeftward, budget);
+		const fromCrossing = listCrossing(from, isLeftward, budget);
+		mergeBlocks(into, from, worst, isIntoLeft ? shift : -shift);
+		setCrossing(into, isLeftward, intoCrossing.concat(fromCrossing));
+		block = into;
 	}
 };
 
@@ -157,14 +237,14 @@ type TreeStep = {
 
 /** The steps on from one, away from where it was reached: along the variable's `outs`. */
 const listStepsRight = ({ variable, via }: TreeStep): TreeStep[] =>
-	variable.outs
-		.filter((constraint) => constraint.isActive && constraint !== via)
+	variable.activeOuts
+		.filter((constraint) => constraint !== via)
 		.map((constraint) => ({ variable: constraint.right, via: constraint }));
 
 /** The same along the variable's `ins`. */
 const listStepsLeft = ({ variable, via }: TreeStep): TreeStep[] =>
-	variable.ins
-		.filter((constraint) => constraint.isActive && constraint !== via)
+	variable.activeIns
+		.filter((constraint) => constraint !== via)
 		.map((constraint) => ({ variable: constraint.left, via: constraint }));
 
 /**
@@ -240,11 +320,14 @@ const populateBlock = (block: SolverBlock, start: SolverVariable): void => {
  * broken. Either way the caller checks.
  *
  * @param variables - In an order that puts every constraint's left before its right
+ * @param workLimit - How many constraints it may look at, one looked at again counting
+ *   again, before it settles for what it has, any of them then left broken; none by default
  * @returns The position in px of each variable, in the order of `variables`
  */
 export const solveSeparation = (
 	variables: readonly SeparationVariable[],
 	constraints: readonly SeparationConstraint[],
+	workLimit = Infinity,
 ): number[] => {
 	const createVariable = (
 		desired: number,
@@ -258,22 +341,26 @@ export const solveSeparation = (
 			block,
 			ins: [],
 			outs: [],
+			activeIns: [],
+			activeOuts: [],
 		};
 		addToBlock(block, variable);
 		return variable;
 	};
+	let constraintCount = 0;
 	const constrain = (
 		left: SolverVariable,
 		right: SolverVariable,
 		gap: number,
 	): void => {
 		const constraint: SolverConstraint = {
+			order: constraintCount,
 			left,
 			right,
 			gap,
-			isActive: false,
 			multiplier: 0,
 		};
+		constraintCount += 1;
 		left.outs.push(constraint);
 		right.ins.push(constraint);
 	};
@@ -301,18 +388,24 @@ export const solveSeparation = (
 		constrain(solverVariables[left], solverVariables[right], gap);
 	}
 	const everyVariable = [...lowBounds, ...solverVariables, ...highBounds];
+	const budget: SolverBudget = { constraintsLeft: workLimit };
 	for (const variable of everyVariable) {
-		mergeAcross(variable.block, true);
+		mergeAcross(variable.block, true, budget);
 	}
-	for (let split = 0; split < MAX_SOLVER_SPLITS; split += 1) {
+	for (
+		let split = 0;
+		split < MAX_SOLVER_SPLITS && budget.constraintsLeft > 0;
+		split += 1
+	) {
 		let splitAt: SolverConstraint | undefined;
-		const blocks = new Set(everyVariable.map(({ block }) => block));
-		for (const block of blocks) {
+		for (const { block } of everyVariable) {
+			if (block.isSettled) {
+				continue;
+			}
 			calcMultipliers(block.fixed ?? block.variables[0]);
 			for (const variable of block.variables) {
-				for (const constraint of variable.outs) {
+				for (const constraint of variable.activeOuts) {
 					if (
-						constraint.isActive &&
 						constraint.multiplier < SPLIT_MULTIPLIER &&
 						(splitAt === undefined ||
 							constraint.multiplier < splitAt.multiplier)
@@ -324,15 +417,18 @@ export const solveSeparation = (
 			if (splitAt !== undefined) {
 				break;
 			}
+			block.isSettled = true;
 		}
 		if (splitAt === undefined) {
 			break;
 		}
-		splitAt.isActive = false;
-		populateBlock(createBlock(), splitAt.left);
-		populateBlock(createBlock(), splitAt.right);
-		mergeAcross(splitAt.left.block, true);
-		mergeAcross(splitAt.right.block, false);
+		const { left, right } = splitAt;
+		left.activeOuts.splice(left.activeOuts.indexOf(splitAt), 1);
+		right.activeIns.splice(right.activeIns.indexOf(splitAt), 1);
+		populateBlock(createBlock(), left);
+		populateBlock(createBlock(), right);
+		mergeAcross(left.block, true, budget);
+		mergeAcross(right.block, false, budget);
 	}
 	return solverVariables.map(positionOf);
 };

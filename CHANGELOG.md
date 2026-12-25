@@ -375,8 +375,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   hundred connectors among a hundred shapes route in roughly 15 to 20% less
   time. The graph the search runs on now covers only the part of the diagram
   the connectors look at first, and the whole of it only when one has to look
-  further: a hundred connectors between nearby icons in nine overlapping zones
-  route in less than a quarter of the time. The routes are unchanged.
+  further, and it is built again less often where connectors need many
+  different ones: between nearby icons in overlapping zones, a hundred
+  connectors in nine zones route in roughly 30% less time, and 256 in 25 zones
+  in under half the time. Setting connectors apart stops after a certain amount
+  of work: 600 between 300 shapes, running all across the diagram, route in
+  about 15 seconds instead of two minutes. The routes are unchanged, except in a
+  diagram as large as that last one, where a connector may keep a jog it used to
+  lose or stay on another.
 - **Routing a connector as it is drawn is faster (`@jiscribe/canvas`).** An
   orthogonal connector without vertices is routed again in every frame that
   moves one of its ends, by comparing about a dozen candidate lines. Two of them

@@ -10,18 +10,23 @@ import type {
 import { readVisualMargin } from "./visualMargin";
 import {
 	type CountedEdgeRouting,
+	type RoutingLimits,
 	routeEdgesCountingWork,
 } from "../routing/routeEdgesAroundNodes";
 import type { DrawnPath, RoutableNode } from "../routing/types";
 
 /**
- * How many states the routing may search (see EdgeRouter.searchedStateCount), for a
- * drawing too large to wait for: 300 boxes with four edges to every three can take almost
- * that many, in some thirteen seconds; past it the last edges are left without a route.
- * The states of the graph searched are not counted: that of 1,300 boxes has as many, but is
- * built within a few seconds, however few edges are routed on it.
+ * For a drawing too large to wait for: past either, some of the last edges are left without
+ * a route. Some fifteen seconds' worth of each. What searches the most states is many
+ * edges: 300 boxes with 400 of them can take more than this. What builds the most is many
+ * sets of obstacles to leave out, hundreds of boxes in dozens of titled frames with next to
+ * no gaps, as most ends then have a title or a label over their box; the one graph that
+ * edges with nothing over their boxes share takes under a third of this at 1,300 boxes.
  */
-const ROUTING_SEARCH_LIMIT = 20_000_000;
+const ROUTING_LIMITS: RoutingLimits = {
+	searchedStates: 20_000_000,
+	buildWork: 1_000_000_000,
+};
 
 /** The caption hung below a box, as its visual margin tells it; undefined for none. */
 const calcCaptionBounds = (
@@ -63,8 +68,8 @@ const listTitleBands = (
  * other edges' labels. The gaps are not widened for them here (see calcLackingRooms).
  *
  * @param edges - The edges to route; a self loop among them comes back unrouted, the
- *   arrowheads of its tied ends kept clear, and so do those the routing comes to only once it
- *   has searched ROUTING_SEARCH_LIMIT states
+ *   arrowheads of its tied ends kept clear, and so do those the routing leaves past
+ *   ROUTING_LIMITS
  * @param laidOut - The boxes and the containers where they stand in the end
  * @param nodeById - The nodes as given, for their captions and anchor ranges
  * @param containers - The containers as given, for the heights of their titles and
@@ -109,6 +114,6 @@ export const routeTiedEdges = (
 				.map(({ bounds }) => bounds),
 			drawnPaths: drawn.paths,
 		},
-		ROUTING_SEARCH_LIMIT,
+		ROUTING_LIMITS,
 	);
 };

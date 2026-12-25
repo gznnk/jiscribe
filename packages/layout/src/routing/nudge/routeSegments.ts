@@ -89,6 +89,26 @@ export type RouteToNudge = {
 	isDrawn?: true;
 };
 
+/**
+ * How much the nudging goes through before it settles for what it has, for a drawing with
+ * too many lines side by side to wait for.
+ */
+export type NudgingLimits = {
+	/**
+	 * How many pairs one group may go through to make its decided order again, all it has
+	 * each time; past it the group gives conflicts up by its current order alone (see
+	 * spreadGroup).
+	 */
+	remadeOrderPairs: number;
+	/** How many constraints the solver may look at to place one group; see solveSeparation. */
+	solverConstraints: number;
+	/**
+	 * How many segments the straightening may go through, all there are for each jog it
+	 * tries; past it the jogs still to come stay.
+	 */
+	straighteningSegments: number;
+};
+
 /** What every step of the nudging reads, whichever axis it works on. */
 export type NudgeContext = {
 	routes: readonly RouteToNudge[];
@@ -98,6 +118,7 @@ export type NudgeContext = {
 	endGaps: ReadonlyMap<string, number>;
 	/** The arrowheads of the ends as the routes stand when the step begins (see collectArrowheads). */
 	arrowheads: readonly Arrowhead[];
+	limits: NudgingLimits;
 };
 
 /** One spreading pass: the segments running along one axis. */
