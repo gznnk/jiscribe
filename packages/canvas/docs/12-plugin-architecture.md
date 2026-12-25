@@ -116,8 +116,8 @@ const result = parser.parse(text);
 
 `presetDefinitions` defaults to `builtinObjectDocDefinitions`, the record of every
 built-in type. To replace a built-in with your own, pass a `presetDefinitions` with
-that type filtered out and add yours through `plugins` — except the group and the
-page, whose `features` declare what a plugin's may not (below). Calling `createCanvasParser()`
+that type filtered out and add yours through `plugins` — except a type whose
+`features` declare what a plugin's may not (below), such as the group. Calling `createCanvasParser()`
 with no config gives the default configuration: every built-in type and nothing else.
 
 ## Lifecycle and conflict rules

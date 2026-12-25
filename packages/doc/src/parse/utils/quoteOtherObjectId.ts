@@ -3,9 +3,8 @@ const MAX_QUOTED_ID_LENGTH = 100;
 
 /**
  * An object's id, quoted for the message of another object, or null when it is too
- * long to repeat there. An object's own id costs a message what the file spent on
- * it; one of another object is written once for every message naming it, and a file
- * may hold thousands of those.
+ * long to repeat there: every object naming it writes it once more, and a file may
+ * hold thousands of those.
  *
  * @param id - The id as the file wrote it, of any length
  */
