@@ -31,6 +31,7 @@ import type { CanvasHandle } from "./handles/CanvasHandle";
 import { useCanvasHandle } from "./handles/useCanvasHandle";
 import { useBlockBrowserZoom } from "./hooks/useBlockBrowserZoom";
 import { useCanvasFocusScope } from "./hooks/useCanvasFocusScope";
+import { useCanvasNotices } from "./hooks/useCanvasNotices";
 import { useCanvasReducer } from "./hooks/useCanvasReducer";
 import { useCanvasWheel } from "./hooks/useCanvasWheel";
 import { useCanvasZoomStore } from "./hooks/useCanvasZoomStore";
@@ -45,7 +46,7 @@ import { useDocFonts } from "./hooks/useDocFonts";
 import type { ResolveImage } from "./hooks/useDocImages";
 import { useDocImages } from "./hooks/useDocImages";
 import { useDragCursorLock } from "./hooks/useDragCursorLock";
-import { useErrorNotification } from "./hooks/useErrorNotification";
+import { useDrawFailureNotice } from "./hooks/useDrawFailureNotice";
 import { useExitPreviewOnEscape } from "./hooks/useExitPreviewOnEscape";
 import type { CanvasExportImagePayload } from "./hooks/useExportDialog";
 import { useExportDialog } from "./hooks/useExportDialog";
@@ -80,7 +81,7 @@ import { EXPORT_FIT_PADDING } from "./hooks/utils/resolveExportOptions";
 import { CanvasControlLayers } from "./ui/controls/CanvasControlLayers";
 import { TextEditorLayer } from "./ui/editors/TextEditorLayer";
 import { BusyIndicator } from "./ui/feedback/BusyIndicator";
-import { ErrorToast } from "./ui/feedback/ErrorToast";
+import { NoticeStack } from "./ui/feedback/NoticeStack";
 import { ContextMenu } from "./ui/menu/ContextMenu";
 import { ObjectMenu } from "./ui/menu/ObjectMenu";
 import type {
@@ -258,7 +259,7 @@ type CanvasProps = {
 	locale?: string;
 	/**
 	 * Partial overrides on top of the locale-resolved dictionary (tooltips,
-	 * menus, toasts). Tweaks individual strings; `locale` picks the language.
+	 * menus, notices). Tweaks individual strings; `locale` picks the language.
 	 * They outrank a contributed command's own label as well as the built-ins,
 	 * named by command id under `commandLabels`.
 	 */
@@ -393,8 +394,9 @@ type CanvasProps = {
 	/**
 	 * Receives the imperative handle ({@link CanvasHandle}), grouped by
 	 * subsystem: `viewport` to move pan/zoom, `selection` to select objects,
-	 * `export` to get the exported image, and `measure` / `history` /
-	 * `interaction` to read back how the canvas drew what it was given.
+	 * `export` to get the exported image, `notices` to tell the user something
+	 * over the drawing, and `measure` / `history` / `interaction` to read back how
+	 * the canvas drew what it was given.
 	 */
 	ref?: React.Ref<CanvasHandle>;
 };
@@ -496,8 +498,7 @@ const CanvasComponent = ({
 		resolveImage,
 	);
 
-	// Single toast slot shared by every error source (clipboard, export).
-	const { errorNotification, notifyError } = useErrorNotification();
+	const { noticeEntries, dispatchNotices, notifyError } = useCanvasNotices();
 
 	useClipboardWrite(state.internalClipboard, notifyError);
 
@@ -728,6 +729,12 @@ const CanvasComponent = ({
 
 	const movePreview =
 		state.drag?.kind === "move" ? state.drag.movePreview : undefined;
+	const reportDrawFailure = useDrawFailureNotice({
+		objects: draftObjects,
+		movePreview,
+		textEditObjectId,
+		dispatchNotices,
+	});
 	const drawingPresetId =
 		state.mode.kind === "draw" ? state.mode.preset.id : null;
 	// Only objects intersecting the visible world rect are rendered (#212). Export clones
@@ -765,6 +772,7 @@ const CanvasComponent = ({
 
 	const canvasHandle = useCanvasHandle({
 		dispatch,
+		dispatchNotices,
 		canvasState: state,
 		registries,
 		svgRef,
@@ -895,6 +903,7 @@ const CanvasComponent = ({
 								isLinkPressable={isPreviewing}
 								renderedObjectIds={renderedObjectIds}
 								movePreview={movePreview}
+								onDrawFailure={reportDrawFailure}
 								showGrid={grid?.show}
 								gridSize={grid?.size}
 								background={state.background}
@@ -937,8 +946,8 @@ const CanvasComponent = ({
 						</Container>
 						{/* When it shows: see the `stencilBar` prop. Inside the
 						    viewport, so it covers the canvas rather than shrinking it;
-						    before the overlay, so the context menu and the toast draw over
-						    it. The popover is the bar's sibling, not its child, and
+						    before the overlay, so the context menu and the notices draw
+						    over it. The popover is the bar's sibling, not its child, and
 						    follows it */}
 						{stencilBarPresets !== null && isStencilBarShown(state) && (
 							<StencilBarDock>
@@ -974,7 +983,10 @@ const CanvasComponent = ({
 								}
 								isFullWidthToolbarShown={isFullWidthToolbarShown}
 							/>
-							<ErrorToast notification={errorNotification} />
+							<NoticeStack
+								entries={noticeEntries}
+								dispatchNotices={dispatchNotices}
+							/>
 							<ContextMenu
 								position={state.contextMenuPosition}
 								canvasState={state}

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { builtinObjectDocDefinitions } from "../../definitions/builtin/builtinObjectDocDefinitions";
+import { isLostOnSave } from "../../model/types/SemanticDiagnostic";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import { OVER_ARGUMENT_LIMIT } from "../../ops/__tests__/support/overArgumentLimit";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
@@ -370,6 +371,36 @@ describe("parse: the staged pipeline", () => {
 				expect(result.warnings[0].message).toBe(
 					'Object type "rectangle" is not a type this build knows: the object is kept as it is but not drawn.',
 				);
+			}
+		});
+
+		it("tells the warnings a save loses content for from the one about an object it keeps", () => {
+			const result = parse(
+				text(
+					validDoc([
+						rect("r1", { zzUnknown: 1, strokeDashType: "wavy" }),
+						{ id: "u", type: "rectangle" },
+						{ type: "rectangle" },
+					]),
+				),
+			);
+			expect(result.kind).toBe("ok");
+			if (result.kind === "ok") {
+				expect(
+					result.warnings
+						.filter(isLostOnSave)
+						.map((warning) => warning.path)
+						.sort(),
+				).toEqual([
+					"root[0].strokeDashType",
+					"root[0].zzUnknown",
+					"root[2].type",
+				]);
+				expect(
+					result.warnings
+						.filter((warning) => !isLostOnSave(warning))
+						.map((warning) => warning.path),
+				).toEqual(["root[1].type"]);
 			}
 		});
 

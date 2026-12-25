@@ -73,7 +73,8 @@ this file is the invariants behind it and why they hold.
   own idle close, which leaves it up while an image is on display).
   `closeHeadlessWindows` does not wait for a person's save of an image on
   display: the drawer is put up cold again for the next one, and a save
-  drawing at that moment fails into the viewer's error bar (a known gap). A session ends on DELETE, or once the
+  drawing at that moment fails, which a notice in the viewer says (a known
+  gap). A session ends on DELETE, or once the
   GET event stream its client holds has been gone for 30 s
   (`abandonedSessionGraceMs` in `mcpHttpServer.ts`): neither the SDK client's
   `close()` nor Claude Code exiting sends a DELETE. The main window is the
