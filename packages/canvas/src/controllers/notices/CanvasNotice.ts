@@ -81,7 +81,7 @@ export type EngineNotice = {
 	id: string;
 	/** The message drawn, looked up in the current dictionary each time it is drawn. */
 	messageKey: keyof CanvasMessageStrings;
-	/** Number put in place of the message's `{count}` (formatCountMessage). */
+	/** Number put in place of the message's `{count}` (fillNoticeCount). */
 	count?: number;
 } & NoticeLifetimeProps;
 
