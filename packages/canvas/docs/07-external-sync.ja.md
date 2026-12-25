@@ -91,7 +91,7 @@ undo のスタックを持つホスト（`onUndo` / `onRedo` を渡す VSCode）
 コミットで履歴を記録するとき（`recordHistoryIfNeeded`）と、undo / redo などで履歴を復元するとき
 （`controllers/history/restoreHistorySnapshot.ts`）に、state の `saveRequest` が進む（`version` を 1 つ上げ、
 新しい `nonce` を振る）。`useNotifySaveRequest`（`controllers/hooks/useNotifySaveRequest.ts`）はこれを受けて
-親へ `onCommit(doc, saveNonce)` を通知する。
+親へ `onCommit(doc, saveNonce, commitInfo)` を通知する。`commitInfo.undoStepKey` はここでは常に null（`CanvasCommitInfo`）。
 
 - **effect は `saveRequest.version` に依存する**。1 回の増加が 1 件の保存要求になる。
 - **送る内容は、送る時点の最新の state から読む**。layout effect で更新する `stateRef` から読み、
@@ -123,4 +123,4 @@ undo のスタックを持つホスト（`onUndo` / `onRedo` を渡す VSCode）
 
 単一値ではなくセットで持つのがポイント。保存が重なって折り返しが前後した場合
 （例: リモート FS）、単一値だと後発コミットの nonce で上書きされ、先発の折り返しが
-外部変更と誤判定される。直近 ≤64 件を保持することで順序の入れ替わりに頑健になる。
+外部変更と誤判定される。直近 ≤1024 件（文章の文書は 1 文字ごとに保存するので、多くが途中にありうる）を保持することで順序の入れ替わりに頑健になる。

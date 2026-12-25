@@ -2,6 +2,7 @@ import type * as CanvasModule from "@jiscribe/canvas";
 import type { Locator, Page } from "@playwright/test";
 
 import { buildLongPageText } from "./buildPageText";
+import { pageScroller, pageText } from "./pageDriver";
 import { expect, test } from "../../fixtures";
 import { openHarness } from "../../support/openHarness";
 import { selectors } from "../../support/selectors";
@@ -33,8 +34,6 @@ const openPageWithNotice = async (
 	return page.locator(selectors.notice({ id: NOTICE.id }));
 };
 
-const pageRegion = (page: Page) => page.getByRole("region");
-
 const readScrollTop = (locator: Locator) =>
 	locator.evaluate((element) => element.scrollTop);
 
@@ -61,7 +60,9 @@ test.describe("page: the notices over it", () => {
 		// Over its text, which lets the pointer through to the page.
 		await page.mouse.move(box.x + 60, box.y + box.height / 2);
 		await page.mouse.wheel(0, 300);
-		await expect.poll(() => readScrollTop(pageRegion(page))).toBeGreaterThan(0);
+		await expect
+			.poll(() => readScrollTop(pageScroller(page)))
+			.toBeGreaterThan(0);
 		expect(await notice.boundingBox()).toEqual(box);
 	});
 
@@ -86,7 +87,7 @@ test.describe("page: the notices over it", () => {
 				(await page.evaluate(() => navigator.clipboard.readText())).trim(),
 			)
 			.toBe("root[59]: unknown key");
-		expect(await readScrollTop(pageRegion(page))).toBe(0);
+		expect(await readScrollTop(pageScroller(page))).toBe(0);
 	});
 
 	test("give the keyboard back to the page once closed", async ({ page }) => {
@@ -95,8 +96,10 @@ test.describe("page: the notices over it", () => {
 		await page.keyboard.press("Enter");
 		await expect(notice).toHaveCount(0);
 
-		await expect(pageRegion(page)).toBeFocused();
+		await expect(pageText(page)).toBeFocused();
 		await page.keyboard.press("PageDown");
-		await expect.poll(() => readScrollTop(pageRegion(page))).toBeGreaterThan(0);
+		await expect
+			.poll(() => readScrollTop(pageScroller(page)))
+			.toBeGreaterThan(0);
 	});
 });

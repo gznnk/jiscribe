@@ -6,6 +6,7 @@ import type {
 } from "@jiscribe/doc";
 import {
 	DEFAULT_PARAGRAPH_KIND,
+	normalizeRichText,
 	ParagraphFeatures,
 	richTextToPlain,
 } from "@jiscribe/doc";
@@ -70,4 +71,40 @@ export const convertBlockToNode = (block: ObjectDoc): Node => {
 		{ id, meta, kind, listLevel },
 		createInlineNodes(text),
 	);
+};
+
+/** The body a node of text holds, in canonical form (normalizeRichText). */
+const readRichText = (block: Node): RichText =>
+	normalizeRichText(
+		block.children.map((inline) => ({
+			text: inline.isText ? inline.text! : "\n",
+			...Object.fromEntries(
+				inline.marks.map(({ type, attrs }) => [type.name, attrs.value]),
+			),
+		})),
+	);
+
+/**
+ * Builds the block a node of a page is in the document, the way back from
+ * convertBlockToNode. A field at its default is left out.
+ *
+ * @param node - A block of the page; one of text has to have an id
+ */
+export const convertNodeToBlock = (node: Node): ObjectDoc => {
+	if (node.type === pageSchema.nodes.unknownBlock) {
+		return node.attrs.object as ObjectDoc;
+	}
+	const { id, meta, kind = "code", listLevel = 0 } = node.attrs;
+	if (id === null) {
+		throw new Error("a paragraph of the page has no id");
+	}
+	const text = readRichText(node);
+	return {
+		id,
+		type: ParagraphFeatures.type,
+		...(meta !== null && { meta }),
+		...(kind !== DEFAULT_PARAGRAPH_KIND && { kind }),
+		...(listLevel !== 0 && { listLevel }),
+		...(text !== "" && { text }),
+	} as ParagraphDoc;
 };

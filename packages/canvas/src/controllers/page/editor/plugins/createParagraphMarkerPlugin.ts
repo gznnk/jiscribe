@@ -1,11 +1,12 @@
 import type { ParagraphDoc } from "@jiscribe/doc";
 import { calcParagraphMarkers } from "@jiscribe/doc";
 import type { Node } from "prosemirror-model";
-import { DOMSerializer } from "prosemirror-model";
 import { Plugin } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 
 import { MARKER_ATTRIBUTE } from "../../pageDomAttributes";
+import { createTextBlockView } from "../createTextBlockView";
+import { findChangedRun } from "../findChangedRun";
 import { pageSchema } from "../pageSchema";
 
 /** What a block's marker is counted by; null for one of a type the page does not know. */
@@ -44,20 +45,28 @@ const writeMarkers = ({ dom, state }: EditorView): void => {
 	}
 };
 
-/**
- * Draws a paragraph as the schema does. It takes a view of its own to have ProseMirror
- * pass over the marker written on it, which it would else read the paragraph back for and
- * draw it anew.
- */
-const createParagraphView = (paragraph: Node): NodeView => ({
-	...DOMSerializer.renderSpec(
-		document,
-		pageSchema.nodes.paragraph.spec.toDOM!(paragraph),
-	),
-	ignoreMutation: (mutation) =>
-		mutation.type === "attributes" &&
-		mutation.attributeName === MARKER_ATTRIBUTE,
-});
+/** Whether a change of the page can have left every block the marker it has. */
+const areMarkersKept = (previousPageNode: Node, pageNode: Node): boolean => {
+	if (
+		previousPageNode.childCount !== pageNode.childCount ||
+		previousPageNode.attrs.headingNumbers !== pageNode.attrs.headingNumbers
+	) {
+		return false;
+	}
+	const { start, nextEnd } = findChangedRun(previousPageNode, pageNode);
+	for (let index = start; index < nextEnd; index++) {
+		const previousBlock = previousPageNode.child(index);
+		const block = pageNode.child(index);
+		if (
+			previousBlock.type !== block.type ||
+			previousBlock.attrs.kind !== block.attrs.kind ||
+			previousBlock.attrs.listLevel !== block.attrs.listLevel
+		) {
+			return false;
+		}
+	}
+	return true;
+};
 
 /**
  * Makes the plugin that writes each block's mark or number onto its element
@@ -73,20 +82,25 @@ export const createParagraphMarkerPlugin = (): Plugin => {
 		writeMarkers(view);
 		hasNewElement = false;
 	};
+	const createView = (block: Node): NodeView => {
+		hasNewElement = true;
+		return createTextBlockView(block);
+	};
 	return new Plugin({
 		props: {
 			nodeViews: {
-				paragraph: (paragraph) => {
-					hasNewElement = true;
-					return createParagraphView(paragraph);
-				},
+				paragraph: createView,
+				codeBlock: createView,
 			},
 		},
 		view: (createdView) => {
 			updateMarkers(createdView);
 			return {
 				update: (view, previousState) => {
-					if (hasNewElement || view.state.doc !== previousState.doc) {
+					if (
+						hasNewElement ||
+						!areMarkersKept(previousState.doc, view.state.doc)
+					) {
 						updateMarkers(view);
 					}
 				},

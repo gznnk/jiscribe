@@ -34,7 +34,7 @@ export type CanvasHistoryMark = {
  * coalesce, and a no-op edit records nothing).
  */
 export type CanvasHistoryHandle = {
-	/** Whether there is an entry to undo, and the canvas is in a state to accept it (no drag, no open text editor, no path being placed vertex by vertex, not in preview). */
+	/** Whether there is an entry to undo, and the canvas is in a state to accept it (no drag, no open text editor, no path being placed vertex by vertex, not in preview; on a page document, no word being composed). */
 	canUndo(): boolean;
 	/** Whether there is an entry to redo, under the same conditions as {@link canUndo}. */
 	canRedo(): boolean;

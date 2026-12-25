@@ -1,62 +1,127 @@
-import type { PageDoc } from "@jiscribe/doc";
-import { type RefObject, useLayoutEffect, useRef } from "react";
+import type { CanvasDoc } from "@jiscribe/doc";
+import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 
-import { useLatestRef } from "../../../foundation/hooks/useLatestRef";
+import type { CanvasProps } from "../../CanvasProps";
 import { useSelfSaveNonceTracker } from "../../hooks/useSelfSaveNonceTracker";
 import { classifyHostDoc } from "../../hooks/utils/classifyHostDoc";
-import type { PageEditor } from "../editor/createPageEditor";
+import type { PageEditor, PageSummary } from "../editor/createPageEditor";
 import { createPageEditor } from "../editor/createPageEditor";
 
-type UsePageEditorParams = {
+type UsePageEditorParams = Pick<
+	CanvasProps,
+	"docLoadId" | "syncNonce" | "onCommit" | "onUndo" | "onRedo"
+> & {
 	/** The element the page is put in; React renders nothing else into it. */
 	containerRef: RefObject<HTMLElement | null>;
-	/** The page of the document the host passes. */
-	page: PageDoc;
-	/** The host's `docLoadId`. */
-	docLoadId: string | undefined;
-	/** The host's `syncNonce`. */
-	syncNonce: string | undefined;
+	/** The page document the host passes. */
+	doc: CanvasDoc;
+	/** The host's `viewOnly`. */
+	isViewOnly: boolean;
+	/** What the text is called to a screen reader. */
+	label: string;
 	/** Called once another document has taken the place of the one on screen. */
 	onLoad: () => void;
+	/** The last word composed was given up for a version from outside. */
+	onInputLost: () => void;
+	/** The person asks to leave the text (Escape). */
+	onLeave: () => void;
+};
+
+type UsePageEditorResult = {
+	/** The page on screen; null before the first layout effects have run and once the screen is gone. */
+	editorRef: RefObject<PageEditor | null>;
+	/** What of the page is drawn or told outside of it. */
+	summary: PageSummary;
 };
 
 /**
- * Keeps the page on screen in step with the one the host passes, for as long as the
- * screen is mounted. The page's own state is ProseMirror's, not React's: a render brings
- * a document in, and draws none of it.
+ * Keeps the page on screen in step with the one the host passes, and the host with what
+ * is written there, for as long as the screen is mounted. The page's own state is
+ * ProseMirror's, not React's: a render brings a document in, and draws none of it.
  *
  * Documents are taken in ahead of the paint and of the person's next key, in a layout
- * effect, where a canvas takes them in a passive one (useSyncExternalDoc).
- *
- * @returns The page on screen; null before the first layout effects have run and once
- *   the screen is gone
+ * effect, where a canvas takes them in a passive one (useSyncExternalDoc). With a host
+ * that hands every commit back, a letter typed before a passive effect ran would be lost
+ * to the document of the letter before it.
  */
 export const usePageEditor = ({
 	containerRef,
-	page,
+	doc,
 	docLoadId,
 	syncNonce,
+	isViewOnly,
+	label,
+	onCommit,
+	onUndo,
+	onRedo,
 	onLoad,
-}: UsePageEditorParams): RefObject<PageEditor | null> => {
+	onInputLost,
+	onLeave,
+}: UsePageEditorParams): UsePageEditorResult => {
 	const editorRef = useRef<PageEditor | null>(null);
+	const [summary, setSummary] = useState<PageSummary>(() => ({
+		selectedIds: [],
+		background: doc.background ?? null,
+	}));
 	const previousLoadRef = useRef<{ docLoadId: string | undefined } | null>(
 		null,
 	);
 	const selfSaveNonceTracker = useSelfSaveNonceTracker();
-	const pageRef = useLatestRef(page);
+	const latest = {
+		doc,
+		isViewOnly,
+		label,
+		onCommit,
+		onUndo,
+		onRedo,
+		onInputLost,
+		onLeave,
+	};
+	// Written in a layout effect, and before the ones below: a letter typed ahead of the
+	// passive effects useLatestRef writes in would be handed to the callback of the
+	// document before this one.
+	const latestRef = useRef(latest);
+	useLayoutEffect(() => {
+		latestRef.current = latest;
+	});
 
 	useLayoutEffect(() => {
 		const container = containerRef.current;
 		if (container === null) {
 			return;
 		}
-		const editor = createPageEditor(container, pageRef.current);
+		const editor = createPageEditor({
+			container,
+			file: latestRef.current.doc,
+			isViewOnly: latestRef.current.isViewOnly,
+			label: latestRef.current.label,
+			onCommit: (file, undoStepKey) => {
+				const nonce = crypto.randomUUID();
+				selfSaveNonceTracker.register(nonce);
+				latestRef.current.onCommit?.(file, nonce, { undoStepKey });
+			},
+			onSummaryChange: setSummary,
+			onInputLost: () => {
+				latestRef.current.onInputLost();
+			},
+			onHistoryRequest: (direction) => {
+				const requestFromHost =
+					direction === "undo"
+						? latestRef.current.onUndo
+						: latestRef.current.onRedo;
+				requestFromHost?.();
+				return requestFromHost !== undefined;
+			},
+			onLeave: () => {
+				latestRef.current.onLeave();
+			},
+		});
 		editorRef.current = editor;
 		return () => {
 			editorRef.current = null;
 			editor.destroy();
 		};
-	}, [containerRef, pageRef]);
+	}, [containerRef, selfSaveNonceTracker]);
 
 	useLayoutEffect(() => {
 		const hostDocKind = classifyHostDoc({
@@ -67,12 +132,22 @@ export const usePageEditor = ({
 		});
 		previousLoadRef.current = { docLoadId };
 		if (hostDocKind === "load") {
-			editorRef.current?.load(page);
+			editorRef.current?.load(doc);
 			onLoad();
 		} else if (hostDocKind === "externalEdit") {
-			editorRef.current?.update(page);
+			editorRef.current?.update(doc);
+		} else if (hostDocKind === "selfSave") {
+			editorRef.current?.acknowledge(doc);
 		}
-	}, [page, docLoadId, syncNonce, selfSaveNonceTracker, onLoad]);
+	}, [doc, docLoadId, syncNonce, selfSaveNonceTracker, onLoad]);
 
-	return editorRef;
+	useLayoutEffect(() => {
+		editorRef.current?.setViewOnly(isViewOnly);
+	}, [isViewOnly]);
+
+	useLayoutEffect(() => {
+		editorRef.current?.setLabel(label);
+	}, [label]);
+
+	return { editorRef, summary };
 };

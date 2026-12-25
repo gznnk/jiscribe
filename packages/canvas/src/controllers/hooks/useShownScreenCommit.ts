@@ -30,9 +30,9 @@ export const useShownScreenCommit = (
 
 	return (
 		onCommit &&
-		((doc, saveNonce) => {
+		((doc, saveNonce, commitInfo) => {
 			if (shownKindRef.current === kind) {
-				onCommit(doc, saveNonce);
+				onCommit(doc, saveNonce, commitInfo);
 			}
 		})
 	);

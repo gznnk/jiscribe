@@ -31,7 +31,8 @@ import type { CanvasViewportHandle } from "./useViewportHandle";
  *
  * A page document is not a canvas, and its handle answers for what it has: `viewport`
  * scrolls it (px from the page's top left corner, zoom 1, no `fitTo*`), nothing is ever
- * selected or measured, `export` gives null, and `history` has nothing to undo. `notices`
+ * measured, and `export` gives null. `selection` is of blocks, `history` is the page's own
+ * and `interaction` tells of a word being composed and no more; each says so. `notices`
  * are drawn over it as over a canvas, and stay up when the document changes from a drawing
  * to a page or back.
  */

@@ -24,11 +24,11 @@
  */
 
 /**
- * Upper bound on retained undelivered nonces. Far above the handful of saves
- * that can realistically be in flight at once; only reached if the host stops
- * echoing.
+ * Upper bound on retained undelivered nonces. A page document delivers a save for
+ * every letter, so a host that takes seconds to echo one has dozens in flight; this is
+ * minutes of typing, and only reached if the host stops echoing.
  */
-const MAX_PENDING_NONCES = 64;
+const MAX_PENDING_NONCES = 1024;
 
 export const createSelfSaveNonceTracker = (): {
 	register: (nonce: string) => void;

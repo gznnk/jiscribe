@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stubCssColorSupport } from "../../../../foundation/color/__tests__/support/stubCssColorSupport";
 import {
-	createPageDoc,
+	createFileOfBlocks,
 	createParagraph,
 } from "../../__tests__/support/createPageDoc";
 import { createPageNode } from "../createPageNode";
@@ -43,7 +43,7 @@ describe("pageSchema: reading an element back", () => {
 		const paragraph = (fields: Parameters<typeof createParagraph>[1]) =>
 			createParagraph(null as never, fields);
 		const page = createPageNode(
-			createPageDoc([
+			createFileOfBlocks([
 				paragraph({ kind: "title", text: "Title" }),
 				paragraph({ kind: "heading2", text: "Heading" }),
 				paragraph({ kind: "bullet", listLevel: 3, text: "item" }),
@@ -66,7 +66,7 @@ describe("pageSchema: reading an element back", () => {
 		expect(
 			DOMParser.fromSchema(pageSchema)
 				.parse(container, { preserveWhitespace: "full" })
-				.eq(page),
+				.content.eq(page.content),
 		).toBe(true);
 	});
 

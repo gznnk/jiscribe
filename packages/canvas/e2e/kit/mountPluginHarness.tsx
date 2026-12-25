@@ -100,20 +100,36 @@ const parseHarnessDoc = (parser: CanvasParser, docText: string): CanvasDoc => {
 
 type ReportingCallbacks = Pick<
 	React.ComponentProps<typeof Canvas>,
-	"onCommit" | "onSelectionChange" | "onSidebarsChange" | "onViewportChange"
+	| "onUndo"
+	| "onRedo"
+	| "onCommit"
+	| "onSelectionChange"
+	| "onSidebarsChange"
+	| "onViewportChange"
 >;
 
 /** The callbacks of a host that keeps all it is handed, for readHarnessReports to read. */
-const createReportingCallbacks = (): ReportingCallbacks => {
+const createReportingCallbacks = ({
+	hasOwnHistory,
+}: HarnessStart): ReportingCallbacks => {
 	const reports: HarnessReports = {
 		commits: [],
+		commitInfos: [],
+		historyRequests: [],
 		selections: [],
 		viewports: [],
 		sidebars: [],
 	};
 	(window as HarnessStartWindow).__harnessReports = reports;
 	return {
-		onCommit: (doc) => reports.commits.push(doc),
+		onCommit: (doc, _saveNonce, commitInfo) => {
+			reports.commits.push(doc);
+			reports.commitInfos.push(commitInfo);
+		},
+		...(hasOwnHistory && {
+			onUndo: () => reports.historyRequests.push("undo"),
+			onRedo: () => reports.historyRequests.push("redo"),
+		}),
 		onSelectionChange: (selectedIds) => reports.selections.push(selectedIds),
 		onViewportChange: (camera) => reports.viewports.push(camera),
 		onSidebarsChange: (sidebars) => reports.sidebars.push(sidebars),
@@ -165,6 +181,7 @@ function HarnessApp({
 			: parseHarnessDoc(parser, start.docText),
 	);
 	const [docLoadId, setDocLoadId] = useState<string>();
+	const [syncNonce, setSyncNonce] = useState<string>();
 	const [isViewOnly, setIsViewOnly] = useState(() =>
 		new URLSearchParams(window.location.search).has("viewOnly"),
 	);
@@ -180,6 +197,7 @@ function HarnessApp({
 			}
 		).__setHarnessDoc = (docText, nextDocLoadId) => {
 			setLoadedDoc(parseHarnessDoc(parser, docText));
+			setSyncNonce(undefined);
 			setDocLoadId(nextDocLoadId);
 		};
 	}, [parser]);
@@ -297,7 +315,15 @@ function HarnessApp({
 				ref={canvasHandleRef}
 				doc={loadedDoc}
 				docLoadId={docLoadId}
+				syncNonce={syncNonce}
 				{...reportingCallbacks}
+				{...(start.isEchoing && {
+					onCommit: (doc, saveNonce, commitInfo) => {
+						reportingCallbacks.onCommit?.(doc, saveNonce, commitInfo);
+						setLoadedDoc(structuredClone(doc));
+						setSyncNonce(saveNonce);
+					},
+				})}
 				autoFocus={start.autoFocus}
 				theme={theme}
 				initialConfig={initialConfig}
@@ -359,7 +385,7 @@ export function mountPluginHarness(params: PluginHarnessParams): void {
 				resolveImage={params.resolveImage}
 				parser={parser}
 				start={start ?? {}}
-				reportingCallbacks={start ? createReportingCallbacks() : {}}
+				reportingCallbacks={start ? createReportingCallbacks(start) : {}}
 			/>
 		</React.StrictMode>,
 	);

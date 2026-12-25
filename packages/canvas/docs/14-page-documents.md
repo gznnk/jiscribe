@@ -5,8 +5,8 @@
 A `.jis` whose `root` holds one `page` is a document of text rather than a drawing. What
 the file holds, and what is refused in it, is in
 [Data Model and Persistence](./03-data-model-and-persistence.md); this document is about
-how `<Canvas>` shows one. It is shown to be read: the text can be selected, copied and
-scrolled, its links open, and nothing can be edited, whatever `viewOnly` says.
+how `<Canvas>` shows one and has it written. Under `viewOnly` it is there to be read: the
+text can be selected, copied and scrolled, and its links open.
 
 ## A screen of its own
 
@@ -55,7 +55,8 @@ packages/canvas/src/controllers/page/
 ├── createPageHandle.ts     # what the imperative handle answers for a page
 ├── pageDomAttributes.ts    # the data attributes the blocks carry
 ├── resolveParagraphFace.ts # the font face of a kind
-├── editor/                 # all that knows ProseMirror: schema, paragraph → node, the marker plugin
+├── editor/                 # all that knows ProseMirror: schema, paragraph ↔ node, plugins, input
+│   └── commands/           # what the keys, a paste and a drop change, each as one transaction
 └── hooks/                  # the page kept in step with the host's document, scrolling
 ```
 
@@ -70,17 +71,55 @@ Two boundaries are held by ESLint (`pageScreenFences` in `eslint.config.js`):
 
 ProseMirror holds the text and draws it; React renders the frame around it and no
 paragraph. A paragraph becomes one node (`convertBlockToNode`), kept per paragraph object
-(`readCachedBlockNode`), so that a new version of the file costs what changed in it.
+(`readCachedBlockNode`), so that a new version of the file costs what changed in it. The way
+back is kept too (`readCachedNodeBlock`): a paragraph nobody touched is handed over as the
+very object it came as, whatever defaults its file spells out.
 
 Documents come in through `usePageEditor`, told apart by the same `classifyHostDoc` as on
 a canvas ([External Sync](./07-external-sync.md)). Another document (`docLoadId`) replaces
-the page and shows it from the top. An edit from outside replaces the one run of blocks the
-two versions differ in (`applyPageDoc`), so the scroll position, and a selection elsewhere,
-stay.
+the page and shows it from the top, with an empty history. An edit from outside replaces the
+one run of blocks the two versions differ in (`applyPageDoc`) and is one undo step. The
+scroll position stays, and what is selected is found again by the ids of its paragraphs and,
+inside one, by the letters that did not change (`followSelection`), so that what is typed
+next goes into the words the person had the caret in.
 
 What the file leaves out is filled in for the screen and not written to it: a paragraph
 without a `kind` is a body paragraph (`DEFAULT_PARAGRAPH_KIND`), and a page without
 children shows one empty paragraph.
+
+## Writing
+
+Every change goes through the view's one `dispatchTransaction`, which applies it and then
+hands the document over (`deliver` in `createPageEditor`): at once, one commit a letter. A
+host cannot lose what it already has. What the last hand-over left, and what came in last, is
+the version the page is compared with; a page equal to it is not handed over again.
+
+**A word composed with an IME** is held back until it ends, and everything else waits with
+it: a document from outside, a paste, `viewOnly` being turned on. `createCompositionOwner`
+says when it ends, by the events of the text alone: two microtasks after `compositionend`,
+ProseMirror reading the screen in the first; or after `blur`, WebKit sending no
+`compositionend` for a focus taken away; or at a key that is no part of one.
+`view.composing` stays true too long to be asked, and a timer would always end inside the
+next word. At the end the document held back is taken in first, since handing the word over
+before would overwrite it. It is merged block by block (`mergePageBlocks`): what changed on
+one side only is kept, and where both changed the same paragraph the word gives way, which
+the person is told (`pageInputLost`).
+
+**The history** is ProseMirror's. One function answers Ctrl+Z, the browser's own menu
+(`beforeinput`) and, but for asking the host's `onUndo` first, the handle. Letters typed in a
+row are one step, paragraphs begun and joined between them included; a paste, a cut, a drop
+and a change of a paragraph's kind or level are each one by itself (`markOwnStep`).
+`undoStepKey` tells a host the same (`createUndoStepKeys`).
+
+**Keys and pastes** are handled here where ProseMirror's defaults would do something else.
+Enter, Backspace and Delete are functions from a state to a transaction (`commands/`). What
+is pasted or dropped comes in as plain text, a paragraph a line; shapes copied on a canvas
+and files are not taken. Selected text dragged elsewhere on the page is moved whole, with the
+ids and `meta` of its paragraphs. A plugin gives new paragraphs their ids and tells doubles
+apart (`createParagraphRepairPlugin`).
+
+**The focus.** The Tab key stops at the frame around the page and goes past the text, in
+which it is a key like any other. Enter on the frame goes into the text, Escape out of it.
 
 ## What the screen promises
 
@@ -89,12 +128,14 @@ children shows one empty paragraph.
   (`resolveTextRunCss`). The CSS restates none of them.
 - **Marks and numbers are no text.** `calcParagraphMarkers` works them out from the order,
   a plugin writes them to the block's element, and `::before` draws them, so they are
-  neither selected nor copied. The plugin writes the attribute itself after each change
-  (`createParagraphMarkerPlugin`), no decorations, whose cost grows with the square of
-  the blocks that have one.
+  neither selected nor copied. The plugin writes the attribute itself after a change that
+  can move one (`createParagraphMarkerPlugin`), no decorations, whose cost grows with the
+  square of the blocks that have one. The outline of blocks a program selected is written
+  the same way (`createSelectionMarkPlugin`), and `createTextBlockView` has ProseMirror
+  pass over both.
 - **The elements are real ones**: `h1` for a title, `h2` to `h4` for the headings, `pre`
-  for code, `p` for the rest. The element that scrolls is a named region that takes the
-  focus, and the browser's own keys scroll it.
+  for code, `p` for the rest. The text is a named `textbox`; under `viewOnly` the element
+  that scrolls is a named region that takes the focus, and the browser's own keys scroll it.
 - **Nothing inside the text has a `position`, an `opacity` or a `transform`.** WebKit draws
   such text in the wrong place inside an SVG's `foreignObject`, and a page is to be shown in
   a drawing one day.
@@ -103,11 +144,13 @@ children shows one empty paragraph.
 - **The paper** is the document's `background`, or the theme's canvas color. The ink is the
   theme's either way, so a `background` chosen for one theme can be hard to read in the
   other, as on a canvas.
-- **A block of an unknown type** is a box with the name of its type.
+- **A block of an unknown type** is a box with the name of its type. It can be selected and
+  deleted, and nothing in it changed: what is typed while it is selected is refused, a word
+  composed over it included (`createSelectedBlockPlugin`).
 - **The handle answers for what a page has.** The camera is the scroll position at zoom 1,
-  in px from the page's top left corner; there is no selection, measurement, image or undo,
-  and `isBusy` is always false (`CanvasHandle` in `controllers/handles/CanvasHandle.ts`
-  has the details).
+  in px from the page's top left corner; the selection is of blocks; there is no
+  measurement or image, and `isBusy` is always false (`CanvasHandle` in
+  `controllers/handles/CanvasHandle.ts` and the namespaces it names have the details).
 - **The host's notices are drawn over it** as over a canvas, outside the element that
   scrolls (`PageOverlay`). The toolbar and its host `slot`s are not drawn: what a host
   keeps there it has to show beside `<Canvas>`.

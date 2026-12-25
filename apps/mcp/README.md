@@ -82,8 +82,8 @@ order, with no coordinates, instead of a drawing. The tools that read a document
 and those that change texts, their styles, a paragraph's kind, metadata, order
 and the background work on it by the paragraphs' ids, as do `delete_objects`,
 `undo` and `get_changes`; a tool that places, sizes, connects, groups or adds
-shapes refuses it and says why. The viewer shows one as a page of text to read,
-which nothing can be written in yet. It cannot be drawn as a picture:
+shapes refuses it and says why. The viewer shows one as a page of text, which
+can be typed on. It cannot be drawn as a picture:
 `capture_canvas` and `export_image` refuse it, and a `.jis.png` / `.jis.svg`
 carrying one is read by the tools but neither changed nor shown.
 

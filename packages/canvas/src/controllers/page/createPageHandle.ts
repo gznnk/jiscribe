@@ -3,13 +3,14 @@ import type { Point } from "@jiscribe/geometry";
 import type { Viewport } from "../../rendering/Viewport";
 import type { CanvasHandle } from "../handles/CanvasHandle";
 import type { CanvasNoticesHandle } from "../handles/useNoticesHandle";
+import type { PageEditor } from "./editor/createPageEditor";
 import type { PageScroll } from "./hooks/utils/createPageScroll";
 import { calcVisibleWorldRect } from "../utils/camera/calcVisibleWorldRect";
 
 type CreatePageHandleParams = {
 	pageScroll: PageScroll;
-	/** What the page says now, for telling whether it still does (PageEditor). */
-	readVersion: () => object;
+	/** Gives the page on screen. */
+	readEditor: () => PageEditor;
 	/** The host's `viewOnly`. */
 	isViewOnly: boolean;
 	/** The notices of the file, which are the same on a page as on a canvas (useNoticesHandle). */
@@ -19,12 +20,12 @@ type CreatePageHandleParams = {
 /**
  * The public handle of a page of text. A coordinate is px from the page's top left
  * corner, and the camera is how far the page is scrolled: it moves down and up alone,
- * at a zoom of 1. A page is read and nothing more: there is nothing to select or to undo
- * on it, and no image or measurement of it is made.
+ * at a zoom of 1. The history and the selection are the page's own (PageEditor). No image
+ * or measurement of a page is made.
  */
 export const createPageHandle = ({
 	pageScroll,
-	readVersion,
+	readEditor,
 	isViewOnly,
 	notices,
 }: CreatePageHandleParams): CanvasHandle => {
@@ -78,8 +79,12 @@ export const createPageHandle = ({
 			},
 		},
 		selection: {
-			getSelectedIds: () => [],
-			select: (ids) => ({ selectedIds: [], ignoredIds: [...new Set(ids)] }),
+			getSelectedIds: () => readEditor().readSelectedIds(),
+			select: (ids) => {
+				const editor = readEditor();
+				const ignoredIds = editor.select(ids);
+				return { selectedIds: editor.readSelectedIds(), ignoredIds };
+			},
 		},
 		export: {
 			toSvgString: () => Promise.resolve(null),
@@ -93,19 +98,19 @@ export const createPageHandle = ({
 			hitTest: () => [],
 		},
 		history: {
-			canUndo: () => false,
-			canRedo: () => false,
-			undo: () => false,
-			redo: () => false,
-			mark: () => ({ entry: readVersion() }),
-			revertTo: (mark) => mark.entry === readVersion(),
+			canUndo: () => readEditor().canStepHistory("undo"),
+			canRedo: () => readEditor().canStepHistory("redo"),
+			undo: () => readEditor().stepHistory("undo"),
+			redo: () => readEditor().stepHistory("redo"),
+			mark: () => ({ entry: readEditor().readVersion() }),
+			revertTo: (mark) => readEditor().revertTo(mark.entry),
 		},
 		interaction: {
 			getStatus: () => ({
 				drag: null,
 				openCanvasId: null,
 				isInertialScrolling: false,
-				editingTextId: null,
+				editingTextId: readEditor().readComposedId(),
 				drawingShapeType: null,
 				isDrawingPath: false,
 				modal: null,

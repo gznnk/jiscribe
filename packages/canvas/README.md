@@ -1,6 +1,6 @@
 # @jiscribe/canvas
 
-jiscribe の SVG キャンバス実装です。`<Canvas>` は、図面ではなく文章のファイル（`root` が `page` 1 つ）を渡すと、読むためのページとして表示します。
+jiscribe の SVG キャンバス実装です。`<Canvas>` は、図面ではなく文章のファイル（`root` が `page` 1 つ）を渡すと、文章を書くページとして表示します。
 
 ## 使い方
 

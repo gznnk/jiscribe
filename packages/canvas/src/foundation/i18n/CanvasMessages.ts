@@ -95,6 +95,8 @@ export const defaultCanvasMessages: CanvasMessages = {
 	propertyPanelFieldRotation: "Rotation",
 
 	pageDocumentLabel: "Document",
+	pageInputLost:
+		"Your last input was taken back because a change from outside came in.",
 
 	exportDialogTitle: "Export Image",
 	exportDialogScope: "Scope",

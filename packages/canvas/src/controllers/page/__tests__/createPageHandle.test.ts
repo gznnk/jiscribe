@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createPageHandle } from "../createPageHandle";
+import type { PageEditor } from "../editor/createPageEditor";
 import { createPageScroll } from "../hooks/utils/createPageScroll";
 
 const FRAME = { left: 100, top: 50, clientWidth: 800, clientHeight: 600 };
@@ -23,19 +24,27 @@ const createScroller = (): HTMLElement => {
 
 const createHandle = ({ isViewOnly = false } = {}) => {
 	const scroller = createScroller();
-	let version = {};
+	const version = {};
+	const editor = {
+		readSelectedIds: vi.fn(() => ["p1"]),
+		select: vi.fn(() => ["gone"]),
+		readComposedId: vi.fn(() => "p2"),
+		readVersion: () => version,
+		canStepHistory: vi.fn((direction: string) => direction === "undo"),
+		stepHistory: vi.fn((direction: string) => direction === "redo"),
+		revertTo: vi.fn(() => true),
+	};
 	const notices = { show: () => {}, clear: () => {} };
 	return {
 		scroller,
 		handle: createPageHandle({
 			pageScroll: createPageScroll(() => scroller, 0),
-			readVersion: () => version,
+			readEditor: () => editor as unknown as PageEditor,
 			isViewOnly,
 			notices,
 		}),
-		changePage: () => {
-			version = {};
-		},
+		editor,
+		version,
 	};
 };
 
@@ -107,13 +116,14 @@ describe("createPageHandle: viewport", () => {
 });
 
 describe("createPageHandle: the rest", () => {
-	it("selects nothing and says so of every id asked for", () => {
-		const { selection } = createHandle().handle;
-		expect(selection.select(["p1", "p2", "p1"])).toEqual({
-			selectedIds: [],
-			ignoredIds: ["p1", "p2"],
+	it("answers a selection with what the page has selected then, and what it does not know", () => {
+		const { handle, editor } = createHandle();
+		expect(handle.selection.select(["p1", "gone"])).toEqual({
+			selectedIds: ["p1"],
+			ignoredIds: ["gone"],
 		});
-		expect(selection.getSelectedIds()).toEqual([]);
+		expect(editor.select).toHaveBeenCalledWith(["p1", "gone"]);
+		expect(handle.selection.getSelectedIds()).toEqual(["p1"]);
 	});
 
 	it("draws and measures nothing", async () => {
@@ -127,29 +137,25 @@ describe("createPageHandle: the rest", () => {
 		expect(measure.hitTest({ x: 0, y: 0 })).toEqual([]);
 	});
 
-	it("has nothing to undo, and reaches a mark only while the page is still at it", () => {
-		const { handle, changePage } = createHandle();
+	it("moves the page's own history, by the steps and by a mark", () => {
+		const { handle, editor, version } = createHandle();
 		const { history } = handle;
-		expect(history.canUndo()).toBe(false);
-		expect(history.canRedo()).toBe(false);
-		expect(history.undo()).toBe(false);
-		expect(history.redo()).toBe(false);
+		expect([history.canUndo(), history.canRedo()]).toEqual([true, false]);
+		expect([history.undo(), history.redo()]).toEqual([false, true]);
 
-		const mark = history.mark();
-		expect(history.revertTo(mark)).toBe(true);
-		changePage();
-		expect(history.revertTo(mark)).toBe(false);
+		expect(history.revertTo(history.mark())).toBe(true);
+		expect(editor.revertTo).toHaveBeenCalledWith(version);
 	});
 
 	it.each([true, false])(
-		"reports viewOnly=%s as isPreviewing, and nothing else going on",
+		"reports viewOnly=%s as isPreviewing, and the paragraph composed in alone beside it",
 		(isViewOnly) => {
 			const { interaction } = createHandle({ isViewOnly }).handle;
 			expect(interaction.getStatus()).toEqual({
 				drag: null,
 				openCanvasId: null,
 				isInertialScrolling: false,
-				editingTextId: null,
+				editingTextId: "p2",
 				drawingShapeType: null,
 				isDrawingPath: false,
 				modal: null,

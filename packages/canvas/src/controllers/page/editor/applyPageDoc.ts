@@ -1,15 +1,18 @@
 import type { Node } from "prosemirror-model";
 import type { EditorState } from "prosemirror-state";
 
+import { followSelection, readBlockId } from "./followSelection";
+import { applyPageTransaction, markIncoming } from "./pageTransactions";
+
 const sumNodeSizes = (nodes: readonly Node[]): number =>
 	nodes.reduce((sum, { nodeSize }) => sum + nodeSize, 0);
 
 /**
- * Takes in another version of the page on screen. The run of blocks the two differ in is
- * replaced in one change and nothing around it, so what is selected there stays selected
- * and the elements stay where they are. Only a change of
- * `headingNumbers`, an attribute of the page itself, has ProseMirror make every element
- * anew.
+ * Takes in another version of the page on screen, as one undo step. The run of blocks the
+ * two differ in is replaced in one change and nothing around it, so the elements there
+ * stay where they are; what is selected stays on the same letters (followSelection). Only
+ * a change of an attribute of the page itself, as `headingNumbers`, has ProseMirror make
+ * every element anew.
  *
  * @param state - The state holding the page on screen
  * @param nextPageNode - The version to take in (createPageNode)
@@ -21,9 +24,15 @@ export const applyPageDoc = (
 	nextPageNode: Node,
 ): EditorState => {
 	const { doc, tr: transaction } = state;
-	const { headingNumbers } = nextPageNode.attrs;
-	if (doc.attrs.headingNumbers !== headingNumbers) {
-		transaction.setDocAttribute("headingNumbers", headingNumbers);
+	if (doc.eq(nextPageNode)) {
+		return state;
+	}
+	if (!doc.sameMarkup(nextPageNode)) {
+		for (const [name, value] of Object.entries(nextPageNode.attrs)) {
+			if (doc.attrs[name] !== value) {
+				transaction.setDocAttribute(name, value);
+			}
+		}
 	}
 
 	const blocks = doc.children;
@@ -45,10 +54,36 @@ export const applyPageDoc = (
 	) {
 		sharedAtEnd++;
 	}
-	transaction.replaceWith(
-		sumNodeSizes(blocks.slice(0, sharedAtStart)),
-		sumNodeSizes(blocks.slice(0, blocks.length - sharedAtEnd)),
-		nextBlocks.slice(sharedAtStart, nextBlocks.length - sharedAtEnd),
+	const changedStart = sumNodeSizes(blocks.slice(0, sharedAtStart));
+	const shownBlocksById = new Map(
+		blocks
+			.slice(sharedAtStart, blocks.length - sharedAtEnd)
+			.map((block) => [readBlockId(block), block]),
 	);
-	return transaction.docChanged ? state.apply(transaction) : state;
+	// The run between two changes far apart is most of the page: the history would hold a
+	// copy of it for each version taken in.
+	const changedBlocks = nextBlocks
+		.slice(sharedAtStart, nextBlocks.length - sharedAtEnd)
+		.map((nextBlock) => {
+			const shownBlock = shownBlocksById.get(readBlockId(nextBlock));
+			return shownBlock?.eq(nextBlock) ? shownBlock : nextBlock;
+		});
+	if (sharedAtStart < Math.max(blocks.length, nextBlocks.length)) {
+		transaction.replaceWith(
+			changedStart,
+			sumNodeSizes(blocks.slice(0, blocks.length - sharedAtEnd)),
+			changedBlocks,
+		);
+	}
+	transaction.setSelection(
+		followSelection({
+			state,
+			nextPageNode: transaction.doc,
+			changedRun: {
+				start: changedStart,
+				end: changedStart + sumNodeSizes(changedBlocks),
+			},
+		}),
+	);
+	return applyPageTransaction(state, markIncoming(transaction));
 };

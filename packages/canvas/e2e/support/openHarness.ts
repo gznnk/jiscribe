@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import type {
 	Camera,
+	CanvasCommitInfo,
 	CanvasConfig,
 	CanvasDoc,
 	CanvasSidebarsState,
@@ -14,11 +15,22 @@ export type HarnessStart = {
 	/** Laid over the config the page gives its canvas. */
 	initialConfig?: Pick<CanvasConfig, "objectTypes" | "sidebars" | "viewport">;
 	autoFocus?: boolean;
+	/**
+	 * Has the host hand every commit back at once, as a copy under the commit's nonce: what
+	 * one does that keeps the document in another process.
+	 */
+	isEchoing?: boolean;
+	/** Has the host take undo and redo over (`onUndo` / `onRedo`); it changes nothing by them. */
+	hasOwnHistory?: boolean;
 };
 
 /** Everything the canvas has handed its host, in order. */
 export type HarnessReports = {
 	commits: CanvasDoc[];
+	/** What came with each of the commits. */
+	commitInfos: CanvasCommitInfo[];
+	/** The steps asked of a host with a history of its own ({@link HarnessStart}). */
+	historyRequests: ("undo" | "redo")[];
 	selections: string[][];
 	viewports: Camera[];
 	sidebars: CanvasSidebarsState[];

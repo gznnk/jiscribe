@@ -2,11 +2,12 @@
 
 import { EditorState } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-	createPageDoc,
+	createFileOfBlocks,
 	createParagraph,
+	createUnknownBlock,
 } from "../../../__tests__/support/createPageDoc";
 import { applyPageDoc } from "../../applyPageDoc";
 import { createPageNode } from "../../createPageNode";
@@ -31,7 +32,7 @@ const numbered = (id: string) =>
 const showWritablePage = (...ids: string[]) => {
 	const view = new EditorView(document.body, {
 		state: EditorState.create({
-			doc: createPageNode(createPageDoc(ids.map(numbered))),
+			doc: createPageNode(createFileOfBlocks(ids.map(numbered))),
 			plugins: [createParagraphMarkerPlugin()],
 		}),
 	});
@@ -60,7 +61,7 @@ describe("createParagraphMarkerPlugin", () => {
 		view.updateState(
 			applyPageDoc(
 				view.state,
-				createPageNode(createPageDoc(["new", "a", "b"].map(numbered))),
+				createPageNode(createFileOfBlocks(["new", "a", "b"].map(numbered))),
 			),
 		);
 		const { state } = view;
@@ -81,17 +82,44 @@ describe("createParagraphMarkerPlugin", () => {
 		expect(readMarkers()).toEqual(["1.", "2."]);
 	});
 
+	it("reads and writes none for a letter", () => {
+		const { view, readMarkers } = showWritablePage("a", "b");
+		const read = vi.spyOn(Element.prototype, "getAttribute");
+		view.dispatch(view.state.tr.insertText("x", 1));
+		const readNames = read.mock.calls.map(([name]) => name);
+		read.mockRestore();
+		expect(readNames).not.toContain("data-marker");
+		expect(readMarkers()).toEqual(["1.", "2."]);
+	});
+
+	it("counts anew behind a paragraph that a block without text took the place of", () => {
+		const { view, readMarkers } = showWritablePage("a", "b", "c");
+		view.updateState(
+			applyPageDoc(
+				view.state,
+				createPageNode(
+					createFileOfBlocks([
+						numbered("a"),
+						createUnknownBlock("x", "chart"),
+						numbered("c"),
+					]),
+				),
+			),
+		);
+		expect(readMarkers()).toEqual(["1.", null, "1."]);
+	});
+
 	it("takes a marker off a paragraph that is to have none", () => {
 		const body = createParagraph("p", { text: "p" });
 		const { view, readElements, readMarkers } = showWritablePage("a");
 		view.updateState(
-			applyPageDoc(view.state, createPageNode(createPageDoc([body]))),
+			applyPageDoc(view.state, createPageNode(createFileOfBlocks([body]))),
 		);
 		readElements()[0].setAttribute("data-marker", "1.");
 		view.updateState(
 			applyPageDoc(
 				view.state,
-				createPageNode(createPageDoc([body, numbered("b")])),
+				createPageNode(createFileOfBlocks([body, numbered("b")])),
 			),
 		);
 		expect(readMarkers()).toEqual([null, "1."]);

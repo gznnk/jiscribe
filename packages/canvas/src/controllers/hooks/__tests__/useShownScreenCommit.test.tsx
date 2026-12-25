@@ -15,13 +15,15 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const doc: CanvasDoc = { version: 1, root: [] };
 
+const commitInfo = { undoStepKey: "step" };
+
 type ScreenProps = Pick<CanvasProps, "onCommit"> & { kind: FileScreenKind };
 
 /** Saves when told to by a click, and once more from the cleanup of a passive effect. */
 const SavingScreen = ({ kind, onCommit }: ScreenProps) => {
 	useEffect(
 		() => () => {
-			onCommit?.(doc, `${kind} leaving`);
+			onCommit?.(doc, `${kind} leaving`, commitInfo);
 		},
 		[kind, onCommit],
 	);
@@ -29,7 +31,7 @@ const SavingScreen = ({ kind, onCommit }: ScreenProps) => {
 		<button
 			type="button"
 			onClick={() => {
-				onCommit?.(doc, `${kind} saved`);
+				onCommit?.(doc, `${kind} saved`, commitInfo);
 			}}
 		/>
 	);
@@ -87,7 +89,11 @@ describe("useShownScreenCommit", () => {
 	it("lets the last save through when the canvas itself is unmounted", () => {
 		const onCommit = vi.fn<NonNullable<CanvasProps["onCommit"]>>();
 		renderHook(onCommit).unmount();
-		expect(onCommit).toHaveBeenCalledExactlyOnceWith(doc, "canvas leaving");
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith(
+			doc,
+			"canvas leaving",
+			commitInfo,
+		);
 	});
 
 	it("passes none where the host passes none", () => {

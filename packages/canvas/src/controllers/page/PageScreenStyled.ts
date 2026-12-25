@@ -13,6 +13,7 @@ import {
 	LIST_LEVEL_ATTRIBUTE,
 	MARKER_ATTRIBUTE,
 	PARAGRAPH_KIND_ATTRIBUTE,
+	SELECTED_ATTRIBUTE,
 	UNKNOWN_TYPE_ATTRIBUTE,
 } from "./pageDomAttributes";
 import { resolveParagraphFace } from "./resolveParagraphFace";
@@ -28,7 +29,7 @@ const SIDE_MARGIN = 20;
 const TOP_MARGIN = 72;
 
 /** Room under the last line, in shares of the frame's height, so that it can be read off the bottom edge. */
-const BOTTOM_MARGIN = "40%";
+const BOTTOM_MARGIN = "40cqh";
 
 /** Width of the line beside a quote, inside the room its `indent` leaves. */
 const QUOTE_LINE_WIDTH = 3;
@@ -106,6 +107,7 @@ export const PageFrame = styled.div`
 	width: 100%;
 	height: 100%;
 	overflow: hidden;
+	outline: none;
 	color: ${theme.objectInk};
 `;
 
@@ -123,24 +125,22 @@ export const PageOverlay = styled.div`
 `;
 
 /**
- * What the page scrolls in. It takes the focus, so that the browser's own keys scroll
- * it; the ring is left out as it is on the canvas (CanvasRoot).
+ * What the page scrolls in. It takes the focus while nothing can be written, so that the
+ * browser's own keys scroll it; the ring is left out, here, on the frame and on the text,
+ * as it is on the canvas (CanvasRoot).
  */
 export const PageScroller = styled.div`
 	height: 100%;
 	overflow: hidden auto;
 	outline: none;
 	${scrollbarStyles}
-
-	&::after {
-		content: "";
-		display: block;
-		height: ${BOTTOM_MARGIN};
-	}
+	/* The text's bottom margin is a share of its height. */
+	container-type: size;
 `;
 
 /**
- * The column of text, holding the page the editor draws.
+ * What the editor draws the page in: a column of text in the middle. The margins around it
+ * are the text's own, so that a press in one of them reaches the nearest line.
  *
  * Nothing in here has a `position`, an `opacity` or a `transform`: inside an SVG's
  * `foreignObject` WebKit draws text with one of them somewhere else, and a page is to be
@@ -148,10 +148,6 @@ export const PageScroller = styled.div`
  * negative margin. (The column's own opacity is there only until the fonts have come.)
  */
 export const PageColumn = styled.div`
-	box-sizing: border-box;
-	max-width: ${TEXT_MAX_WIDTH + 2 * SIDE_MARGIN}px;
-	margin: 0 auto;
-	padding: ${TOP_MARGIN}px ${SIDE_MARGIN}px 0;
 	/* A host that centers what is around the canvas would center the text with it. */
 	text-align: start;
 	/* As the text of a shape wraps and is synthesized (TextContent, CanvasRoot). */
@@ -202,5 +198,34 @@ export const PageColumn = styled.div`
 	}
 	& [${UNKNOWN_TYPE_ATTRIBUTE}]::before {
 		content: attr(${UNKNOWN_TYPE_ATTRIBUTE});
+	}
+
+	/* The text as ProseMirror has it edited, which its own stylesheet would say. */
+	& .ProseMirror {
+		box-sizing: border-box;
+		min-height: 100cqh;
+		padding: ${TOP_MARGIN}px
+			max(${SIDE_MARGIN}px, calc((100% - ${TEXT_MAX_WIDTH}px) / 2))
+			${BOTTOM_MARGIN};
+		outline: none;
+		font-variant-ligatures: none;
+	}
+	& .ProseMirror-hideselection {
+		caret-color: transparent;
+	}
+	& .ProseMirror-hideselection *::selection {
+		background: transparent;
+	}
+	& img.ProseMirror-separator {
+		display: inline !important;
+		border: none !important;
+		margin: 0 !important;
+	}
+
+	/* A block selected by itself, by a click or by a program. */
+	& .ProseMirror[contenteditable="true"] > .ProseMirror-selectednode,
+	& [${SELECTED_ATTRIBUTE}] {
+		outline: 2px solid ${theme.accent};
+		outline-offset: 2px;
 	}
 `;

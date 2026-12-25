@@ -1,18 +1,18 @@
-import type { ObjectDoc, PageDoc } from "@jiscribe/doc";
+import type { ObjectDoc, CanvasDoc } from "@jiscribe/doc";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { describe, expect, it } from "vitest";
 
 import {
-	createPageDoc,
+	createFileOfBlocks,
 	createParagraph,
 } from "../../__tests__/support/createPageDoc";
 import { applyPageDoc } from "../applyPageDoc";
 import { createPageNode } from "../createPageNode";
 
-const createState = (page: PageDoc) =>
+const createState = (page: CanvasDoc) =>
 	EditorState.create({ doc: createPageNode(page) });
 
-const takeIn = (state: EditorState, page: PageDoc) =>
+const takeIn = (state: EditorState, page: CanvasDoc) =>
 	applyPageDoc(state, createPageNode(page));
 
 /** Paragraphs whose ids and texts are the words given. */
@@ -44,9 +44,9 @@ const selectedText = ({ doc, selection }: EditorState) =>
 describe("applyPageDoc", () => {
 	it("changes nothing for a version that says the same in other words", () => {
 		const state = createState(
-			createPageDoc([createParagraph("p1", { text: "one" })]),
+			createFileOfBlocks([createParagraph("p1", { text: "one" })]),
 		);
-		const respelled = createPageDoc(
+		const respelled = createFileOfBlocks(
 			[createParagraph("p1", { kind: "body", listLevel: 0, text: "one" })],
 			{ headingNumbers: false },
 		);
@@ -62,8 +62,8 @@ describe("applyPageDoc", () => {
 		["one more of the same", ["a", "a"], ["a", "a", "a"]],
 		["one less of the same", ["a", "a", "a"], ["a", "a"]],
 	])("takes in %s", (_change, words, nextWords) => {
-		const state = createState(createPageDoc(paragraphs(...words)));
-		const page = createPageDoc(paragraphs(...nextWords));
+		const state = createState(createFileOfBlocks(paragraphs(...words)));
+		const page = createFileOfBlocks(paragraphs(...nextWords));
 		const nextState = takeIn(state, page);
 		expect(wordsOf(nextState)).toEqual(nextWords);
 		expect(nextState.doc.eq(createPageNode(page))).toBe(true);
@@ -76,28 +76,48 @@ describe("applyPageDoc", () => {
 		"keeps what is selected when the page changes %s it",
 		(_side, nextWords) => {
 			const state = selectWord(
-				createState(createPageDoc(paragraphs("before", "selected", "after"))),
+				createState(
+					createFileOfBlocks(paragraphs("before", "selected", "after")),
+				),
 				"selected",
 			);
-			const nextState = takeIn(state, createPageDoc(paragraphs(...nextWords)));
+			const nextState = takeIn(
+				state,
+				createFileOfBlocks(paragraphs(...nextWords)),
+			);
 			expect(wordsOf(nextState)).toEqual(nextWords);
 			expect(selectedText(nextState)).toBe("selected");
 		},
 	);
 
+	it("goes on with the nodes on screen of what is the same between two changes", () => {
+		const state = createState(
+			createFileOfBlocks(paragraphs("a", "b", "c", "d", "e")),
+		);
+		const nextState = takeIn(
+			state,
+			createFileOfBlocks(paragraphs("x", "c", "new", "b", "d", "y")),
+		);
+		expect(wordsOf(nextState)).toEqual(["x", "c", "new", "b", "d", "y"]);
+		const [, b, c, d] = state.doc.children;
+		expect(nextState.doc.child(1)).toBe(c);
+		expect(nextState.doc.child(3)).toBe(b);
+		expect(nextState.doc.child(4)).toBe(d);
+	});
+
 	it("takes in headingNumbers, alone and with a change of the blocks", () => {
 		const state = selectWord(
-			createState(createPageDoc(paragraphs("a", "b"))),
+			createState(createFileOfBlocks(paragraphs("a", "b"))),
 			"b",
 		);
 		const numbered = takeIn(
 			state,
-			createPageDoc(paragraphs("a", "b"), { headingNumbers: true }),
+			createFileOfBlocks(paragraphs("a", "b"), { headingNumbers: true }),
 		);
 		expect(numbered.doc.attrs.headingNumbers).toBe(true);
 		expect(selectedText(numbered)).toBe("b");
 
-		const edited = takeIn(numbered, createPageDoc(paragraphs("a", "c")));
+		const edited = takeIn(numbered, createFileOfBlocks(paragraphs("a", "c")));
 		expect(edited.doc.attrs.headingNumbers).toBe(false);
 		expect(wordsOf(edited)).toEqual(["a", "c"]);
 	});

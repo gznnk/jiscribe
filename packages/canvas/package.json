@@ -48,8 +48,10 @@
 		"@jiscribe/layout": "workspace:*",
 		"@jiscribe/utility-types": "workspace:*",
 		"dompurify": "catalog:",
+		"prosemirror-history": "catalog:",
 		"prosemirror-model": "catalog:",
 		"prosemirror-state": "catalog:",
+		"prosemirror-transform": "catalog:",
 		"prosemirror-view": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:"

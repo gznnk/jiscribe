@@ -155,9 +155,11 @@ describe("Canvas: a file changing its kind", () => {
 
 		canvas.show(page);
 		expect(canvas.readHandle()).toBe(handle);
-		expect(selection.select(["p1"])).toEqual({
-			selectedIds: [],
-			ignoredIds: ["p1"],
+		act(() => {
+			expect(selection.select(["p1", "box"])).toEqual({
+				selectedIds: ["p1"],
+				ignoredIds: ["box"],
+			});
 		});
 		expect(history.revertTo(drawingMark)).toBe(false);
 		expect(history.revertTo(history.mark())).toBe(true);
@@ -177,7 +179,7 @@ describe("Canvas: a file changing its kind", () => {
 		});
 
 		canvas.show(page);
-		expect(document.activeElement?.getAttribute("role")).toBe("region");
+		expect(document.activeElement?.getAttribute("role")).toBe("textbox");
 		expect(canvas.screen("page")!.contains(document.activeElement)).toBe(true);
 
 		canvas.show(drawing);

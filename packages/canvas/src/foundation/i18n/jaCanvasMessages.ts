@@ -91,6 +91,7 @@ export const jaCanvasMessages: CanvasMessages = {
 	propertyPanelFieldRotation: "回転",
 
 	pageDocumentLabel: "文書",
+	pageInputLost: "外からの変更を取り込んだので、直前の入力を取り消しました。",
 
 	exportDialogTitle: "画像をエクスポート",
 	exportDialogScope: "範囲",
