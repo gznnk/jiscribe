@@ -172,6 +172,12 @@ test.describe("page: the menu over the text is there", () => {
 		await expect(pageTextMenu(page)).toHaveCount(0);
 		await page.mouse.up();
 		await expect(pageTextMenu(page)).toBeVisible();
+		// Another button opens the browser's own menu, over the selection as it is.
+		await page.mouse.move(x + 30, y + height / 2);
+		await page.mouse.down({ button: "right" });
+		await flushFrames(page);
+		await expect(pageTextMenu(page)).toBeVisible();
+		await page.mouse.up({ button: "right" });
 	});
 
 	test("not for a caret, code, a line break or an unknown block, nor while a word is composed", async ({

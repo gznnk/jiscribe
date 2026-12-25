@@ -2,7 +2,7 @@
 
 import { act, type ComponentProps, createRef, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
 	createPageDoc,
@@ -95,13 +95,14 @@ const mountPage = (props: Partial<PageScreenProps> = {}) => {
 	};
 };
 
+const createPasteEvent = (text: string) =>
+	Object.assign(new Event("paste", { bubbles: true, cancelable: true }), {
+		clipboardData: { getData: () => text },
+	});
+
 const paste = (column: HTMLElement, text: string) => {
-	const event = Object.assign(
-		new Event("paste", { bubbles: true, cancelable: true }),
-		{ clipboardData: { getData: () => text } },
-	);
 	act(() => {
-		column.firstElementChild!.dispatchEvent(event);
+		column.firstElementChild!.dispatchEvent(createPasteEvent(text));
 	});
 };
 
@@ -330,6 +331,39 @@ describe("PageScreen: the pills", () => {
 			),
 		});
 		expect(onPillsRender).toHaveBeenCalled();
+	});
+
+	describe("as React draws them outside of a test", () => {
+		beforeEach(() => {
+			Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: false });
+		});
+		afterEach(() => {
+			Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+		});
+		const findButton = (frame: HTMLElement, commandId: string) =>
+			frame.querySelector<HTMLButtonElement>(
+				`[data-action="command:${commandId}"]`,
+			)!;
+
+		it("offer the undo of the first letter behind the letter", async () => {
+			const page = mountPage();
+			page.column.firstElementChild!.dispatchEvent(createPasteEvent("a"));
+			await Promise.resolve();
+			expect(page.column.textContent).toBe("aone");
+			expect(findButton(page.frame, "undo").disabled).toBe(true);
+			await vi.waitFor(() => {
+				expect(findButton(page.frame, "undo").disabled).toBe(false);
+			});
+		});
+
+		it("say anything else at once", async () => {
+			const { frame } = mountPage();
+			const button = findButton(frame, "toggleHeadingNumbers");
+			button.click();
+			await Promise.resolve();
+			expect(button.getAttribute("aria-pressed")).toBe("true");
+			expect(findButton(frame, "undo").disabled).toBe(false);
+		});
 	});
 
 	it.each([

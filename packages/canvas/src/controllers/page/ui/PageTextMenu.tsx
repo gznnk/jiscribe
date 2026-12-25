@@ -82,7 +82,7 @@ type PageTextMenuProps = {
 
 /** The small menu over the selected text of a page, which styles it. */
 const PageTextMenuComponent: React.FC<PageTextMenuProps> = ({
-	selectedText: { styles, selectionKey, revision },
+	selectedText: { styles, revision },
 	openMenuId,
 	isLinkFieldFocusRequested,
 	placeMenu,
@@ -114,7 +114,8 @@ const PageTextMenuComponent: React.FC<PageTextMenuProps> = ({
 				/>
 				<TextFormatButtons />
 				<LinkMenu
-					selectionKey={selectionKey}
+					// It goes once the text is not the one it was opened for (PageControls).
+					selectionKey="page"
 					openSectionId={openMenuId}
 					isLinkFieldFocusRequested={isLinkFieldFocusRequested}
 					onStyleIntent={onStyleIntent}

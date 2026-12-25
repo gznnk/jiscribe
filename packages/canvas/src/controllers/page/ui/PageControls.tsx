@@ -12,14 +12,13 @@ import { PagePills } from "./PagePills";
 import { PageShortcutHelp } from "./PageShortcutHelp";
 import { PageTextMenu } from "./PageTextMenu";
 import { placeTextMenu } from "./utils/placeTextMenu";
-import type { CanvasProps } from "../../CanvasProps";
 import { LINK_SECTION_ID } from "../../commands/text/EditLinkCommand";
 import { useCanvasFocusScope } from "../../hooks/useCanvasFocusScope";
 import type { StyleIntent } from "../../style/StyleIntent";
+import type { ToolbarSection } from "../../ui/menu/Toolbar/toolbarSections";
 import type { PageEditor } from "../editor/createPageEditor";
 import type { PageSummary } from "../editor/pageSummary";
 import { useCloseOnOutsidePress } from "../hooks/useCloseOnOutsidePress";
-import { useIsTextInUse } from "../hooks/useIsTextInUse";
 import type { PageMenusActions, PageMenusState } from "../hooks/usePageMenus";
 
 type PageControlsProps = {
@@ -27,13 +26,13 @@ type PageControlsProps = {
 	frameRef: RefObject<HTMLElement | null>;
 	/** What the page scrolls in; the menu over the text is put in there, to move with it. */
 	scrollerRef: RefObject<HTMLElement | null>;
-	/** The element around the text. */
-	columnRef: RefObject<HTMLElement | null>;
 	editorRef: RefObject<PageEditor | null>;
 	summary: PageSummary;
 	menus: PageMenusState & PageMenusActions;
-	toolbar: CanvasProps["toolbar"];
-	isViewOnly: boolean;
+	/** False on a page only read and under `toolbar.show: false`: nothing is drawn. */
+	areControlsShown: boolean;
+	/** The host's `toolbar.sections`. */
+	toolbarSections: ToolbarSection[] | undefined;
 	/** Whether undo and redo are the host's to do; whether it has a step is not known here. */
 	hasHostUndo: boolean;
 	hasHostRedo: boolean;
@@ -44,40 +43,34 @@ type PageControlsProps = {
 
 /**
  * What floats over a page: the pills, the menu over the selected text and the shortcut
- * help. Nothing of it is drawn on a page only read and under `toolbar.show: false`; the
- * component is there all the same, because it keeps the focus in the page.
+ * help. The component is there also where none of it is drawn, because it keeps the focus in
+ * the page.
  */
 export const PageControls: React.FC<PageControlsProps> = ({
 	frameRef,
 	scrollerRef,
-	columnRef,
 	editorRef,
 	summary: { paragraphKind, hasHeadingNumbers, canUndo, canRedo, selectedText },
 	menus: {
 		openMenuId,
-		linkSelectionKey,
 		isLinkFieldFocusRequested,
 		isHelpOpen,
 		settleLinkFieldFocus,
 		close,
 	},
-	toolbar,
-	isViewOnly,
+	areControlsShown,
+	toolbarSections,
 	hasHostUndo,
 	hasHostRedo,
 	autoFocus,
 	focusText,
 }) => {
-	const areControlsShown = !isViewOnly && toolbar?.show !== false;
-	const isTextInUse = useIsTextInUse(scrollerRef, columnRef);
-	const styledText = areControlsShown && isTextInUse ? selectedText : null;
-
 	const isMenuOffered =
-		openMenuId === PARAGRAPH_KIND_MENU_ID
-			? areControlsShown && paragraphKind.kind !== "none"
-			: styledText !== null &&
-				(openMenuId !== LINK_SECTION_ID ||
-					linkSelectionKey === styledText.selectionKey);
+		areControlsShown &&
+		(openMenuId === PARAGRAPH_KIND_MENU_ID
+			? paragraphKind.kind !== "none"
+			: selectedText !== null &&
+				(openMenuId !== LINK_SECTION_ID || selectedText.isLinkTarget));
 	const shownMenuId = isMenuOffered ? openMenuId : null;
 	const isLinkFieldShown = shownMenuId === LINK_SECTION_ID;
 
@@ -96,6 +89,17 @@ export const PageControls: React.FC<PageControlsProps> = ({
 		[frameRef, focusText],
 	);
 	useCanvasFocusScope(frameRef, readFrame, readFocusTarget, autoFocus);
+	useLayoutEffect(() => {
+		// The last step undone by the keyboard disables the button it was asked by, which the
+		// browser takes the focus off later on, and tells nobody.
+		const { activeElement } = document;
+		if (
+			activeElement?.matches("[data-action]:disabled") === true &&
+			frameRef.current?.contains(activeElement) === true
+		) {
+			focusText();
+		}
+	});
 	// After the focus, which is put elsewhere for a link field that is lost.
 	const isAnyLost =
 		(openMenuId !== null && shownMenuId === null) ||
@@ -106,7 +110,7 @@ export const PageControls: React.FC<PageControlsProps> = ({
 		}
 	}, [isAnyLost, close]);
 
-	useCloseOnOutsidePress(shownMenuId, close);
+	useCloseOnOutsidePress(shownMenuId, close, focusText);
 	useLayoutEffect(() => {
 		editorRef.current?.showLinkStretch(isLinkFieldShown);
 	}, [editorRef, isLinkFieldShown]);
@@ -146,18 +150,18 @@ export const PageControls: React.FC<PageControlsProps> = ({
 	return (
 		<>
 			<PagePills
-				sections={toolbar?.sections}
+				sections={toolbarSections}
 				paragraphKind={paragraphKind}
 				hasHeadingNumbers={hasHeadingNumbers}
 				isKindMenuOpen={shownMenuId === PARAGRAPH_KIND_MENU_ID}
 				isUndoOffered={hasHostUndo || canUndo}
 				isRedoOffered={hasHostRedo || canRedo}
 			/>
-			{styledText !== null &&
+			{selectedText !== null &&
 				scrollerRef.current !== null &&
 				createPortal(
 					<PageTextMenu
-						selectedText={styledText}
+						selectedText={selectedText}
 						openMenuId={shownMenuId}
 						isLinkFieldFocusRequested={isLinkFieldFocusRequested}
 						placeMenu={placeMenu}

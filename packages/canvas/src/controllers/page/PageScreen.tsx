@@ -13,6 +13,8 @@ import {
 import { createPageHandle } from "./createPageHandle";
 import type { CanvasProps } from "../CanvasProps";
 import type { FileScreenHandle } from "../FileScreenHandle";
+import { useHeldKeyGuard } from "./hooks/useHeldKeyGuard";
+import { useIsTextInUse } from "./hooks/useIsTextInUse";
 import { usePageEditor } from "./hooks/usePageEditor";
 import { usePageMenus } from "./hooks/usePageMenus";
 import { useShownPageScroll } from "./hooks/useShownPageScroll";
@@ -130,6 +132,8 @@ export const PageScreen = ({
 	const pageScroll = useConstant(() =>
 		createPageScroll(readScroller, initialConfig?.viewport?.minY ?? 0),
 	);
+	const areControlsShown = !viewOnly && toolbar?.show !== false;
+	const isTextInUse = useIsTextInUse(scrollerRef, columnRef);
 	const menus = usePageMenus();
 	const { openMenuId, openLinkField, close: closeMenus, isHelpOpen } = menus;
 	const showFromTop = useCallback(() => {
@@ -151,6 +155,7 @@ export const PageScreen = ({
 		syncNonce,
 		isViewOnly: viewOnly,
 		label: mergedMessages.pageDocumentLabel,
+		isTextMenuOffered: areControlsShown && isTextInUse,
 		onCommit,
 		onUndo,
 		onRedo,
@@ -213,6 +218,7 @@ export const PageScreen = ({
 		[pageScroll, editorRef, viewOnly, isHelpOpen, noticesHandle],
 	);
 
+	const guardHeldKey = useHeldKeyGuard(columnRef);
 	const handleFrameKeyDown = (event: KeyboardEvent): void => {
 		const isOnFrame = event.target === event.currentTarget;
 		if (viewOnly || event.nativeEvent.isComposing) {
@@ -249,6 +255,7 @@ export const PageScreen = ({
 					summary.background ?? undefined,
 				),
 			}}
+			onKeyDownCapture={guardHeldKey}
 			onKeyDown={handleFrameKeyDown}
 			{...createPagePresses(editorRef, menus)}
 			onDragOver={refuseFiles}
@@ -285,12 +292,11 @@ export const PageScreen = ({
 							<PageControls
 								frameRef={frameRef}
 								scrollerRef={scrollerRef}
-								columnRef={columnRef}
 								editorRef={editorRef}
 								summary={summary}
 								menus={menus}
-								toolbar={toolbar}
-								isViewOnly={viewOnly}
+								areControlsShown={areControlsShown}
+								toolbarSections={toolbar?.sections}
 								hasHostUndo={onUndo !== undefined}
 								hasHostRedo={onRedo !== undefined}
 								autoFocus={autoFocus}

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { ParagraphKind } from "@jiscribe/doc";
 import { EditorState } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -70,6 +71,42 @@ describe("createParagraphMarkerPlugin", () => {
 		expect(readElements()[1]).toBe(elementOfA);
 		expect(readElements()[2]).toBe(elementOfB);
 		expect(view.state).toBe(state);
+	});
+
+	it("keeps the element of a paragraph given another level, or a kind of the same tag", async () => {
+		const { view, readElements, readMarkers } = showWritablePage("a", "b", "c");
+		await waitForMutationObserver();
+		const elements = readElements();
+		const show = (kind: ParagraphKind, listLevel?: number) => {
+			view.updateState(
+				applyPageDoc(
+					view.state,
+					createPageNode(
+						createFileOfBlocks([
+							numbered("a"),
+							createParagraph("b", { kind, listLevel, text: "b" }),
+							numbered("c"),
+						]),
+					),
+				),
+			);
+		};
+		show("numbered", 1);
+		expect(elements[1].getAttribute("data-list-level")).toBe("1");
+		expect(readMarkers()).toEqual(["1.", "a.", "2."]);
+		show("quote");
+		expect(elements[1].getAttribute("data-paragraph-kind")).toBe("quote");
+		expect(elements[1].hasAttribute("data-list-level")).toBe(false);
+		expect(readMarkers()).toEqual(["1.", null, "1."]);
+		const { state } = view;
+		await waitForMutationObserver();
+		expect(view.state).toBe(state);
+		expect(readElements()).toEqual(elements);
+		expect(readElements()[1]).toBe(elements[1]);
+		show("heading1");
+		expect(readElements()[1]).not.toBe(elements[1]);
+		expect(readElements()[1].tagName).toBe("H2");
+		expect(readElements()[2]).toBe(elements[2]);
 	});
 
 	it("marks an element made anew while the page says the same", async () => {

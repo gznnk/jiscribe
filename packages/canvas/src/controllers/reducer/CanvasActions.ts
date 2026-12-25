@@ -417,7 +417,7 @@ export type CloseContextMenuAction = {
 
 /**
  * Close modal action - clears the open modal (export dialog / shortcut help).
- * An action rather than a command because ShortcutHelpModal lists the command
+ * An action rather than a command because CommandShortcutHelp lists the command
  * registry: a "close the modal" command would show up in that list.
  */
 export type CloseModalAction = {

@@ -356,9 +356,10 @@ function HarnessApp({
 				resolveImage={resolveImage}
 				onOpenReference={handleOpenReference}
 				viewOnly={isViewOnly}
-				toolbar={
-					pageToolbarSections ? { sections: pageToolbarSections } : undefined
-				}
+				toolbar={{
+					sections: pageToolbarSections,
+					show: start.isToolbarHidden !== true,
+				}}
 				stencilBar={stencilBar}
 				stencilLibrary={
 					pageStencilLibrarySections

@@ -48,6 +48,7 @@ const open = (blocks: ObjectDoc[], isViewOnly = false): CanvasDoc => {
 		onLinkRequest,
 		onLeave,
 	});
+	editor.setTextMenuOffered(true);
 	return file;
 };
 
@@ -640,21 +641,24 @@ describe("createPageEditor: what is told of the page", () => {
 		expect(lastSummary().selectedText).toBeNull();
 	});
 
-	it("keeps the key of the selected letters over changes around them alone", () => {
+	it("says whether the selected letters are those the link was asked for, whatever changes around them", () => {
 		open([paragraph("a", "one two"), paragraph("b")]);
 		editor.focus();
 		getSelection()!.setBaseAndExtent(textOf(0), 4, textOf(0), 7);
 		document.dispatchEvent(new Event("selectionchange"));
-		const { selectionKey, revision } = lastSummary().selectedText!;
+		expect(lastSummary().selectedText!.isLinkTarget).toBe(false);
+		editor.requestLink();
+		const { isLinkTarget, revision } = lastSummary().selectedText!;
+		expect(isLinkTarget).toBe(true);
 		editor.update(
 			createFileOfBlocks([paragraph("a", "zero one two"), paragraph("c")]),
 		);
-		expect(lastSummary().selectedText!.selectionKey).toBe(selectionKey);
+		expect(lastSummary().selectedText!.isLinkTarget).toBe(true);
 		expect(lastSummary().selectedText!.revision).toBeGreaterThan(revision);
 		editor.update(
 			createFileOfBlocks([paragraph("a", "zero one tw"), paragraph("c")]),
 		);
-		expect(lastSummary().selectedText?.selectionKey).not.toBe(selectionKey);
+		expect(lastSummary().selectedText?.isLinkTarget).toBe(false);
 	});
 });
 
@@ -711,6 +715,26 @@ describe("createPageEditor: formatting", () => {
 		expect(lastSummary().paragraphKind).toMatchObject({ value: "quote" });
 	});
 
+	it("takes in what was asked for while a word was composed, the page only read by its end, and nothing asked for since", async () => {
+		open([paragraph("a", "")]);
+		compose("compositionstart");
+		await write(0, "ab");
+		paste("c");
+		editor.setParagraphKind("quote");
+		editor.toggleHeadingNumbers();
+		editor.setViewOnly(true);
+		paste("d");
+		editor.setParagraphKind("title");
+		await waitForTimers();
+		expect(wordsOf(onCommit.mock.lastCall![0])).toEqual(["abc"]);
+		expect(shownWords()).toEqual(["abc"]);
+		expect(lastSummary()).toMatchObject({
+			paragraphKind: { value: "quote" },
+			hasHeadingNumbers: true,
+		});
+		expect(surface().getAttribute("contenteditable")).toBe("false");
+	});
+
 	it("changes nothing on a page only read", () => {
 		open([paragraph("a")], true);
 		editor.setParagraphKind("quote");
@@ -741,9 +765,50 @@ describe("createPageEditor: formatting", () => {
 		expect(onLinkRequest).not.toHaveBeenCalled();
 		selectAll();
 		press("k", { code: "KeyK", ctrlKey: true });
-		expect(onLinkRequest).toHaveBeenCalledExactlyOnceWith(
-			lastSummary().selectedText!.selectionKey,
-		);
+		expect(onLinkRequest).toHaveBeenCalledOnce();
+		expect(lastSummary().selectedText!.isLinkTarget).toBe(true);
+	});
+
+	it("reads the selected letters whole for the link alone, while its field is open", () => {
+		const readText = vi.spyOn(Node.prototype, "textBetween");
+		open([paragraph("a", "one"), paragraph("b")]);
+		selectAll();
+		press("ArrowLeft", { shiftKey: true });
+		expect(readText).not.toHaveBeenCalled();
+		editor.requestLink();
+		editor.showLinkStretch(true);
+		readText.mockClear();
+		editor.update(createFileOfBlocks([paragraph("a", "one"), paragraph("c")]));
+		expect(readText).toHaveBeenCalled();
+		editor.showLinkStretch(false);
+		readText.mockClear();
+		editor.update(createFileOfBlocks([paragraph("a", "one"), paragraph("d")]));
+		expect(readText).not.toHaveBeenCalled();
+	});
+
+	it("tells of no selected letters and selects no link while no menu could be shown", () => {
+		const link = "https://example.com/";
+		open([
+			createParagraph("a", { text: [{ text: "one", link }] }),
+			createParagraph("b", { text: [{ text: "\n", link }] }),
+		]);
+		editor.setTextMenuOffered(false);
+		editor.focus();
+		press("k", { code: "KeyK", ctrlKey: true });
+		expect(editor.readSelectedIds()).toEqual([]);
+		selectAll();
+		expect(lastSummary()).toMatchObject({
+			selectedIds: ["a", "b"],
+			selectedText: null,
+		});
+		editor.setTextMenuOffered(true);
+		expect(lastSummary().selectedText).not.toBeNull();
+		// A link on a line break alone has no letters to style.
+		getSelection()!.collapse(surface().children[1], 0);
+		document.dispatchEvent(new Event("selectionchange"));
+		press("k", { code: "KeyK", ctrlKey: true });
+		expect(editor.readSelectedIds()).toEqual([]);
+		expect(onLinkRequest).not.toHaveBeenCalled();
 	});
 
 	it("draws the selected text as selected while asked to, without a change of the page", () => {

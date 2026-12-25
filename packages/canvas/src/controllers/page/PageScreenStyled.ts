@@ -110,6 +110,8 @@ export const PageFrame = styled.div`
 	overflow: hidden;
 	outline: none;
 	color: ${theme.objectInk};
+	/* The list of kinds is no longer than this is high (KindList). */
+	container-type: size;
 `;
 
 /**

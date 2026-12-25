@@ -6,8 +6,6 @@ import { LINK_SECTION_ID } from "../../commands/text/EditLinkCommand";
 export type PageMenusState = {
 	/** The one menu that is open, named as in its `toggle:{id}`; null for none. */
 	openMenuId: string | null;
-	/** The selected text the link field was opened for (SelectedText); null while it is not open. */
-	linkSelectionKey: string | null;
 	/** Whether the link field is still to take the focus. */
 	isLinkFieldFocusRequested: boolean;
 	isHelpOpen: boolean;
@@ -17,8 +15,8 @@ export type PageMenusState = {
 export type PageMenusActions = {
 	/** Opens a menu in place of the one that is open, or closes it where it is that one. */
 	toggleMenu: (menuId: string) => void;
-	/** Opens the link field for a selected text and has it take the focus. */
-	openLinkField: (selectionKey: string) => void;
+	/** Opens the link field for the selected text and has it take the focus. */
+	openLinkField: () => void;
 	/** The link field has taken the focus. */
 	settleLinkFieldFocus: () => void;
 	/** Closes the help or the menu, whichever is open. */
@@ -29,7 +27,6 @@ export type PageMenusActions = {
 
 const NOTHING_OPEN: PageMenusState = {
 	openMenuId: null,
-	linkSelectionKey: null,
 	isLinkFieldFocusRequested: false,
 	isHelpOpen: false,
 };
@@ -45,10 +42,9 @@ export const usePageMenus = (): PageMenusState & PageMenusActions => {
 					openMenuId: openMenuId === menuId ? null : menuId,
 				}));
 			},
-			openLinkField: (selectionKey) => {
+			openLinkField: () => {
 				setState({
 					openMenuId: LINK_SECTION_ID,
-					linkSelectionKey: selectionKey,
 					isLinkFieldFocusRequested: true,
 					isHelpOpen: false,
 				});

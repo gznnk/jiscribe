@@ -54,7 +54,7 @@ type PagePillsProps = {
 /**
  * The two pills over the top corners of a page: what is left of the host's toolbar
  * (filterPageToolbar), and on the left the kind of the paragraphs and the numbers of the
- * headings after it. What a button does is read off its `data-action` (usePageControls).
+ * headings after it. What a button does is read off its `data-action` (createPagePresses).
  */
 const PagePillsComponent: React.FC<PagePillsProps> = ({
 	sections,

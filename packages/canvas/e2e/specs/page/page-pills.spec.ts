@@ -66,6 +66,63 @@ test.describe("page: the pills", () => {
 		expect(await readShownTexts(page)).toEqual(["xyone"]);
 	});
 
+	test("leave the focus in the text when their last step is taken by the keyboard", async ({
+		page,
+	}) => {
+		await openPage(page, [{ text: "one" }]);
+		await page.keyboard.type("x");
+		await undoButton(page).focus();
+		await page.keyboard.press("Enter");
+		await expect(undoButton(page)).toBeDisabled();
+		await flushFrames(page);
+		await expect(pageText(page)).toBeFocused();
+		expect(await readShownTexts(page)).toEqual(["one"]);
+		const redoButton = page.locator('[data-action="command:redo"]');
+		await redoButton.focus();
+		await page.keyboard.press("Space");
+		await expect(redoButton).toBeDisabled();
+		await flushFrames(page);
+		await expect(pageText(page)).toBeFocused();
+		await page.keyboard.type("y");
+		expect(await readShownTexts(page)).toEqual(["xyone"]);
+	});
+
+	test("write nothing in the text by a key still held after the last step", async ({
+		page,
+	}) => {
+		await openPage(page, [{ text: "one" }]);
+		await page.keyboard.type("x");
+		await undoButton(page).focus();
+		await page.keyboard.down("Enter");
+		await expect(pageText(page)).toBeFocused();
+		await page.keyboard.down("Enter");
+		await page.keyboard.up("Enter");
+		await flushFrames(page);
+		expect(await readShownTexts(page)).toEqual(["one"]);
+		await page.keyboard.press("Enter");
+		expect(await readShownTexts(page)).toEqual(["", "one"]);
+	});
+
+	test("show every kind in a low frame, the list scrolled", async ({
+		page,
+	}) => {
+		await openPage(page, [{ text: "one" }]);
+		await page.addStyleTag({ content: ".app { height: 260px !important; }" });
+		await pageKindPicker(page).click();
+		const panel = (await page.locator('[data-action="panel"]').boundingBox())!;
+		const frame = (await pageFrame(page).boundingBox())!;
+		expect(panel.y + panel.height).toBeLessThanOrEqual(
+			frame.y + frame.height - 8,
+		);
+		const code = page.getByRole("button", { name: "Code" });
+		await expect(code).not.toBeInViewport();
+		await page.mouse.move(panel.x + 20, panel.y + 60);
+		await page.mouse.wheel(0, 1000);
+		await expect(code).toBeInViewport({ ratio: 1 });
+		await code.click();
+		await expect(pageKindPicker(page)).toHaveText("Code");
+	});
+
 	test("say the kinds of what is selected, and mark the current one in the list", async ({
 		page,
 	}) => {

@@ -1,5 +1,11 @@
 import type { CanvasDoc } from "@jiscribe/doc";
-import { type RefObject, useLayoutEffect, useRef, useState } from "react";
+import {
+	type RefObject,
+	startTransition,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 
 import type { CanvasProps } from "../../CanvasProps";
 import { useSelfSaveNonceTracker } from "../../hooks/useSelfSaveNonceTracker";
@@ -21,12 +27,14 @@ type UsePageEditorParams = Pick<
 	isViewOnly: boolean;
 	/** What the text is called to a screen reader. */
 	label: string;
+	/** See PageEditor.setTextMenuOffered. */
+	isTextMenuOffered: boolean;
 	/** Called once another document has taken the place of the one on screen. */
 	onLoad: () => void;
 	/** The last word composed was given up for a version from outside. */
 	onInputLost: () => void;
 	/** See createPageEditor. */
-	onLinkRequest: (selectionKey: string) => void;
+	onLinkRequest: () => void;
 	/** The person asks to leave the text (Escape). */
 	onLeave: () => void;
 };
@@ -37,6 +45,15 @@ type UsePageEditorResult = {
 	/** What of the page is drawn or told outside of it. */
 	summary: PageSummary;
 };
+
+/** Whether two summaries differ in nothing but the steps there are to undo and redo. */
+const isSameButForHistory = (
+	previousSummary: PageSummary,
+	{ canUndo: _canUndo, canRedo: _canRedo, ...otherFields }: PageSummary,
+): boolean =>
+	Object.entries(otherFields).every(
+		([field, value]) => previousSummary[field as keyof PageSummary] === value,
+	);
 
 /**
  * Keeps the page on screen in step with the one the host passes, and the host with what
@@ -55,6 +72,7 @@ export const usePageEditor = ({
 	syncNonce,
 	isViewOnly,
 	label,
+	isTextMenuOffered,
 	onCommit,
 	onUndo,
 	onRedo,
@@ -65,6 +83,7 @@ export const usePageEditor = ({
 }: UsePageEditorParams): UsePageEditorResult => {
 	const editorRef = useRef<PageEditor | null>(null);
 	const [summary, setSummary] = useState(() => createPageSummary(doc));
+	const reportedSummaryRef = useRef(summary);
 	const previousLoadRef = useRef<{ docLoadId: string | undefined } | null>(
 		null,
 	);
@@ -103,7 +122,18 @@ export const usePageEditor = ({
 				selfSaveNonceTracker.register(nonce);
 				latestRef.current.onCommit?.(file, nonce, { undoStepKey });
 			},
-			onSummaryChange: setSummary,
+			onSummaryChange: (nextSummary) => {
+				const reportedSummary = reportedSummaryRef.current;
+				reportedSummaryRef.current = nextSummary;
+				if (isSameButForHistory(reportedSummary, nextSummary)) {
+					// The first letter typed gives a step to undo, and is not to wait for the pills.
+					startTransition(() => {
+						setSummary(nextSummary);
+					});
+				} else {
+					setSummary(nextSummary);
+				}
+			},
 			onInputLost: () => {
 				latestRef.current.onInputLost();
 			},
@@ -115,8 +145,8 @@ export const usePageEditor = ({
 				requestFromHost?.();
 				return requestFromHost !== undefined;
 			},
-			onLinkRequest: (selectionKey) => {
-				latestRef.current.onLinkRequest(selectionKey);
+			onLinkRequest: () => {
+				latestRef.current.onLinkRequest();
 			},
 			onLeave: () => {
 				latestRef.current.onLeave();
@@ -154,6 +184,10 @@ export const usePageEditor = ({
 	useLayoutEffect(() => {
 		editorRef.current?.setLabel(label);
 	}, [label]);
+
+	useLayoutEffect(() => {
+		editorRef.current?.setTextMenuOffered(isTextMenuOffered);
+	}, [isTextMenuOffered]);
 
 	return { editorRef, summary };
 };

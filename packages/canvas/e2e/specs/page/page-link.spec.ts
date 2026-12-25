@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { buildPageText } from "./buildPageText";
 import {
 	pageFrame,
+	pageKindPicker,
 	pageText,
 	pageTextMenu,
 	readCommittedParagraphs,
@@ -120,6 +121,83 @@ test.describe("page: a link", () => {
 		await expect(field(page)).toHaveCount(0);
 		await expect(pageText(page)).toBeFocused();
 	});
+});
+
+test.describe("page: a link typed and left by a press outside", () => {
+	const linkedRun = { text: "two", link: URL };
+
+	test("on the text is given, and the caret goes there", async ({ page }) => {
+		await openFieldForTwo(page);
+		await page.keyboard.type("example.com/");
+		await pageText(page).locator("> *").nth(1).click();
+		await expect(field(page)).toHaveCount(0);
+		expect((await readCommittedParagraphs(page))[0]).toEqual({
+			text: [{ text: "one " }, linkedRun, { text: " three" }],
+		});
+		await expect(pageText(page)).toBeFocused();
+		expect(await readSelectedText(page)).toBe("");
+	});
+
+	for (const [control, press] of [
+		["the kinds", (page: Page) => pageKindPicker(page).click()],
+		[
+			"the highlights",
+			(page: Page) =>
+				pageTextMenu(page).getByTitle("Highlight").first().click(),
+		],
+	] as const) {
+		test(`on ${control} is given, and they open`, async ({ page }) => {
+			await openFieldForTwo(page);
+			await page.keyboard.type("example.com/");
+			await press(page);
+			await expect(field(page)).toHaveCount(0);
+			await expect(page.locator('[data-action="panel"]')).toBeVisible();
+			expect((await readCommittedParagraphs(page))[0]).toEqual({
+				text: [{ text: "one " }, linkedRun, { text: " three" }],
+			});
+			await expect(pageText(page)).toBeFocused();
+			expect(await readSelectedText(page)).toBe("two");
+		});
+	}
+
+	test("on Bold is given along with the bold", async ({ page }) => {
+		await openFieldForTwo(page);
+		await page.keyboard.type("example.com/");
+		await pageTextMenu(page).getByTitle("Bold").first().click();
+		expect((await readCommittedParagraphs(page))[0]).toEqual({
+			text: [
+				{ text: "one " },
+				{ ...linkedRun, fontWeight: "bold" },
+				{ text: " three" },
+			],
+		});
+	});
+
+	test("is dropped where it makes no address", async ({ page }) => {
+		await openFieldForTwo(page);
+		await page.keyboard.type("no address");
+		await pageText(page).locator("> *").nth(1).click();
+		await expect(field(page)).toHaveCount(0);
+		expect(await readCommittedTexts(page)).toEqual([]);
+	});
+});
+
+test("page: the key for a link changes nothing under a hidden toolbar", async ({
+	page,
+}) => {
+	await openHarness(page, {
+		docText: buildPageText([
+			{ text: [{ text: "one " }, { text: "two", link: URL }] },
+		]),
+		isToolbarHidden: true,
+	});
+	await expect(pageText(page)).toBeFocused();
+	await selectText(page, [0, 5]);
+	await page.keyboard.press("Control+k");
+	await flushFrames(page);
+	expect(await readSelectedText(page)).toBe("");
+	await page.keyboard.type("x");
+	expect(await readShownTexts(page)).toEqual(["one txwo"]);
 });
 
 test.describe("page: a link being typed while the file changes elsewhere", () => {

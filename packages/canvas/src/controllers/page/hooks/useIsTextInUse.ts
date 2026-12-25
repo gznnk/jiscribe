@@ -5,7 +5,7 @@ const RELEASE_EVENTS = ["pointerup", "drop", "dragend"] as const;
 
 /**
  * Tells whether the menu over the selected text is one to show: while the text has the
- * focus, or the menu itself, and no pointer pressed in the text is still down or dragging it.
+ * focus, or the menu itself, and nothing is being selected or dragged by a pointer pressed in the text.
  *
  * @param scrollerRef - The element around the text and the menu
  * @param textRef - The element around the text alone
@@ -47,8 +47,11 @@ export const useIsTextInUse = (
 			return;
 		}
 		let isDragging = false;
-		const handlePress = (): void => {
-			setIsPressed(true);
+		const handlePress = ({ button }: PointerEvent): void => {
+			// The release of another button may go to the browser's own menu.
+			if (button === 0) {
+				setIsPressed(true);
+			}
 		};
 		const handleRelease = (): void => {
 			isDragging = false;

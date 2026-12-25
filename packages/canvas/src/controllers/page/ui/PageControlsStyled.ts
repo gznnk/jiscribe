@@ -1,7 +1,11 @@
 import styled from "@emotion/styled";
 
+import { scrollbarStyles } from "../../../foundation/theme/themeScrollbarStyles";
 import { theme } from "../../../foundation/theme/themeTokens";
-import { TOOLBAR_BUTTON_SIZE } from "../../ui/menu/floatingBarLayout";
+import {
+	TOOLBAR_BUTTON_SIZE,
+	TOOLBAR_PILL_BOTTOM,
+} from "../../ui/menu/floatingBarLayout";
 import { ObjectMenuContainer } from "../../ui/menu/ObjectMenu/ObjectMenuStyled";
 import { ToolbarIconButton } from "../../ui/menu/Toolbar/ToolbarStyled";
 
@@ -19,14 +23,23 @@ export const KindPickerButton = styled(ToolbarIconButton)`
 	color: ${theme.foreground};
 `;
 
+/** From the bottom of the pill to where its panel starts, and from there to the end of the frame, at least. */
+const KIND_LIST_MARGIN = 16;
+
+/** As high as fits under the pill in the frame (PageFrame), and scrolled where that is too little. */
 export const KindList = styled.div`
+	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
+	max-height: calc(100cqh - ${TOOLBAR_PILL_BOTTOM + KIND_LIST_MARGIN}px);
 	padding: 6px;
+	overflow-y: auto;
+	${scrollbarStyles}
 `;
 
 export const KindOption = styled.button<{ isCurrent: boolean }>`
+	flex: none;
 	min-width: 148px;
 	padding: 6px 10px;
 	border: 1px solid

@@ -4,6 +4,7 @@ import type { ObjectDoc } from "@jiscribe/doc";
 import { calcParagraphMarkers, ParagraphKinds } from "@jiscribe/doc";
 import { redo, undo } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
+import { DOMSerializer } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 import { Selection, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
@@ -16,6 +17,11 @@ import {
 	createFileOfBlocks,
 	createUnknownBlock,
 } from "../../__tests__/support/createPageDoc";
+import {
+	LIST_LEVEL_ATTRIBUTE,
+	PARAGRAPH_KIND_ATTRIBUTE,
+	UNKNOWN_TYPE_ATTRIBUTE,
+} from "../../pageDomAttributes";
 import { applyPageDoc } from "../applyPageDoc";
 import { createListLevelTransaction } from "../commands/changeListLevel";
 import {
@@ -238,6 +244,16 @@ const calcMarkers = ({ children, attrs }: Node): (string | null)[] =>
 		attrs.headingNumbers,
 	);
 
+/** What a block's element says of it, by which it is drawn and read back. */
+const readElementSpec = (element: Element) => [
+	element.tagName,
+	...[
+		PARAGRAPH_KIND_ATTRIBUTE,
+		LIST_LEVEL_ATTRIBUTE,
+		UNKNOWN_TYPE_ATTRIBUTE,
+	].map((name) => element.getAttribute(name)),
+];
+
 let view: EditorView | null = null;
 
 afterEach(() => {
@@ -257,6 +273,7 @@ describe("the page after any changes", () => {
 				plugins: [createParagraphMarkerPlugin()],
 			});
 			view = shownView;
+			const serializer = DOMSerializer.fromSchema(pageSchema);
 			const names = Object.keys(EDITS);
 			for (let i = 0; i < EDITS_PER_RUN; i++) {
 				const { state } = shownView;
@@ -292,6 +309,11 @@ describe("the page after any changes", () => {
 				expect(
 					elements.map((element) => element.getAttribute("data-marker")),
 				).toEqual(calcMarkers(doc));
+				expect(elements.map(readElementSpec)).toEqual(
+					doc.children.map((block) =>
+						readElementSpec(serializer.serializeNode(block) as Element),
+					),
+				);
 				const markedIds = readMarkedIds(shownView.state);
 				expect(
 					elements.map((element) => element.hasAttribute("data-selected")),

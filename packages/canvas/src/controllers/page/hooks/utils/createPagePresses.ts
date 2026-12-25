@@ -98,11 +98,13 @@ export const createPagePresses = (
 ): PagePressHandlers => {
 	const handleClick = (event: MouseEvent): void => {
 		const editor = editorRef.current;
-		const pressed = closestTo(event, `${OWN_PRESSES_SELECTOR}, [data-action]`);
+		const pressed = closestTo(event, "[data-action]");
+		// Asked first: what a host puts in its slot may have a `data-action` of its own.
+		const ownPresses = closestTo(event, OWN_PRESSES_SELECTOR);
 		if (
 			editor === null ||
 			!(pressed instanceof HTMLElement) ||
-			pressed.matches(OWN_PRESSES_SELECTOR)
+			(ownPresses !== null && event.currentTarget.contains(ownPresses))
 		) {
 			return;
 		}

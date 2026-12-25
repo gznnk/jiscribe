@@ -31,6 +31,7 @@ import { measureSelectedLines } from "./measureSelectedLines";
 import { mergePageBlocks } from "./mergePageBlocks";
 import type { PageSummary } from "./pageSummary";
 import { createPageSummary, readPageSummary } from "./pageSummary";
+import { readSelectedLetters } from "./pageTextStyles";
 import { applyPageTransaction, isOwnStep } from "./pageTransactions";
 import {
 	createLinkStretchPlugin,
@@ -45,6 +46,7 @@ import {
 	readMarkedIds,
 	setSelectionMarks,
 } from "./plugins/createSelectionMarkPlugin";
+import { readSelectionKey } from "./readSelectionKey";
 import type { StyleIntent } from "../../style/StyleIntent";
 import type { TextFormat } from "../../style/TextFormat";
 
@@ -78,13 +80,8 @@ type CreatePageEditorParams = {
 	onInputLost: () => void;
 	/** The person asks to undo or redo; answers whether that was seen to elsewhere. */
 	onHistoryRequest: (direction: HistoryDirection) => boolean;
-	/**
-	 * The person asks for the link of the selected text to be typed.
-	 *
-	 * @param selectionKey - Of the text it is for (SelectedText); the summary may not have
-	 *   been drawn by yet
-	 */
-	onLinkRequest: (selectionKey: string) => void;
+	/** The person asks for the link of the selected text to be typed (SelectedText.isLinkTarget). */
+	onLinkRequest: () => void;
 	/** The person asks to leave the text (Escape). */
 	onLeave: () => void;
 };
@@ -108,6 +105,11 @@ export type PageEditor = {
 	/** Stops the page being written in or allows it again; a word being composed is handed over first. */
 	setViewOnly: (isViewOnly: boolean) => void;
 	setLabel: (label: string) => void;
+	/**
+	 * Tells whether the menu over the selected text could be shown now. While it could not,
+	 * as at first, no selected text is told of and no link asked for.
+	 */
+	setTextMenuOffered: (isOffered: boolean) => void;
 	/**
 	 * Puts the focus in the text, without scrolling to it.
 	 *
@@ -162,7 +164,7 @@ export type PageEditor = {
 	/** Styles the selected text (createStyleTransaction). */
 	applyStyleIntent: (intent: StyleIntent) => void;
 	toggleTextFormat: (format: TextFormat) => void;
-	/** Asks for the link of the selected text to be typed (onLinkRequest); of the link the caret is in, which is selected first. */
+	/** Asks for the link of the selected text to be typed (onLinkRequest); of the link the caret is in, which is selected first. Nothing where the menu it is typed in could not be shown. */
 	requestLink: () => void;
 	/** Draws the selected text as selected although the focus is elsewhere, or stops to. */
 	showLinkStretch: (isShown: boolean) => void;
@@ -215,6 +217,9 @@ export const createPageEditor = ({
 	/** What the host asked for last; the end of a composition is waited for. */
 	let isViewOnlyWanted = isViewOnly;
 	let isEditable = !isViewOnly;
+	let isTextMenuOffered = false;
+	/** The text the link field is open for, by readSelectionKey; null while it is not. */
+	let linkSelectionKey: string | null = null;
 	/** The last version handed over or taken in: what the host is taken to hold. */
 	let hostVersion = createHostVersion(firstFile);
 	/** The last version that came while a word was being composed; null once taken in. */
@@ -263,7 +268,10 @@ export const createPageEditor = ({
 		summedUpState = state;
 		const nextSummary = readPageSummary(summary, state, {
 			selectedIds: readSelectedIds(),
-			canStyleText: !isViewOnlyWanted && !composition.isComposing(),
+			canStyleText: isTextMenuOffered && !isChangeBlocked(),
+			isLinkTarget:
+				linkSelectionKey !== null &&
+				readSelectionKey(state) === linkSelectionKey,
 			revision,
 		});
 		if (nextSummary !== summary) {
@@ -335,16 +343,21 @@ export const createPageEditor = ({
 	/**
 	 * Makes a change the person asks for beside typing, at the end of the composition while
 	 * there is one: changed under it, the browser would lose the word or write it elsewhere.
+	 * It is made then even where the page is only read by that time, as the word is taken.
 	 */
 	const edit = (
 		createTransaction: (state: EditorState) => Transaction | null,
 	): void => {
-		if (composition.isComposing()) {
-			heldEdits.push(() => {
-				edit(createTransaction);
-			});
-		} else if (!isViewOnlyWanted) {
+		if (isViewOnlyWanted) {
+			return;
+		}
+		const makeEdit = (): void => {
 			dispatchIfAny(createTransaction(view.state));
+		};
+		if (composition.isComposing()) {
+			heldEdits.push(makeEdit);
+		} else {
+			makeEdit();
 		}
 	};
 
@@ -396,14 +409,20 @@ export const createPageEditor = ({
 	};
 
 	const requestLink = (): void => {
-		if (isChangeBlocked()) {
+		if (isChangeBlocked() || !isTextMenuOffered) {
 			return;
 		}
-		dispatchIfAny(createLinkSelectionTransaction(view.state));
-		const { selectedText } = summary;
-		if (selectedText !== null) {
-			onLinkRequest(selectedText.selectionKey);
+		const transaction = createLinkSelectionTransaction(view.state);
+		const linkState =
+			transaction === null ? view.state : view.state.apply(transaction);
+		// None of its letters could be styled, as in a link on a line break alone.
+		if (readSelectedLetters(linkState).length === 0) {
+			return;
 		}
+		linkSelectionKey = readSelectionKey(linkState);
+		dispatchIfAny(transaction);
+		reportSummary();
+		onLinkRequest();
 	};
 
 	const view: EditorView = new EditorView(container, {
@@ -499,6 +518,12 @@ export const createPageEditor = ({
 		setLabel: (nextLabel) => {
 			label = nextLabel;
 			view.setProps({});
+		},
+		setTextMenuOffered: (isOffered) => {
+			if (isOffered !== isTextMenuOffered) {
+				isTextMenuOffered = isOffered;
+				reportSummary();
+			}
 		},
 		focus: () => {
 			if (isViewOnlyWanted) {
@@ -607,6 +632,9 @@ export const createPageEditor = ({
 		},
 		requestLink,
 		showLinkStretch: (isShown) => {
+			if (!isShown) {
+				linkSelectionKey = null;
+			}
 			if (isLinkStretchShown(view.state) !== isShown) {
 				view.updateState(
 					view.state.apply(setLinkStretchShown(view.state.tr, isShown)),

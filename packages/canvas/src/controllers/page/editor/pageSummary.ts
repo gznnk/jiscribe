@@ -3,7 +3,6 @@ import { isSameJsonValue } from "@jiscribe/doc";
 import { redoDepth, undoDepth } from "prosemirror-history";
 import type { EditorState } from "prosemirror-state";
 
-import { readBlockId } from "./followSelection";
 import type { PageTextStyles } from "./pageTextStyles";
 import { readSelectedLetters, readTextStyles } from "./pageTextStyles";
 import { readBlockKind } from "./readBlockKind";
@@ -14,10 +13,10 @@ import { combineSelectionValues } from "../../style/SelectionValue";
 export type SelectedText = {
 	styles: PageTextStyles;
 	/**
-	 * Tells one selection from another: the ids of the paragraphs at both ends and the
-	 * letters, wherever on the page they are.
+	 * Whether they are the ones the link was last asked for (PageEditor.requestLink), while
+	 * the field for it is open.
 	 */
-	selectionKey: string;
+	isLinkTarget: boolean;
 	/** Another number after every change of the page or the selection: the letters may be drawn elsewhere. */
 	revision: number;
 };
@@ -37,7 +36,7 @@ export type PageSummary = {
 	/** Whether the page's own history has a step to go to, a composition left aside. */
 	canUndo: boolean;
 	canRedo: boolean;
-	/** Null with a caret, while a word is being composed and on a page only read. */
+	/** Null with a caret, while a word is being composed and while no menu could be shown for it (PageEditor.setTextMenuOffered). */
 	selectedText: SelectedText | null;
 };
 
@@ -69,27 +68,16 @@ const readParagraphKind = ({
 
 const readSelectedText = (
 	state: EditorState,
-	revision: number,
+	{ isLinkTarget, revision }: Pick<SelectedText, "isLinkTarget" | "revision">,
 ): SelectedText | null => {
 	const letters = readSelectedLetters(state);
-	if (letters.length === 0) {
-		return null;
-	}
-	const { $from, $to, from, to } = state.selection;
-	return {
-		styles: readTextStyles(letters),
-		selectionKey: JSON.stringify([
-			...[$from, $to].map((end) =>
-				end.depth === 0 ? null : readBlockId(end.parent),
-			),
-			state.doc.textBetween(from, to, "\n", "\n"),
-		]),
-		revision,
-	};
+	return letters.length === 0
+		? null
+		: { styles: readTextStyles(letters), isLinkTarget, revision };
 };
 
 type ReadPageSummaryParams = Pick<PageSummary, "selectedIds"> &
-	Pick<SelectedText, "revision"> & {
+	Pick<SelectedText, "isLinkTarget" | "revision"> & {
 		/** Whether the selected text is one to style now. */
 		canStyleText: boolean;
 	};
@@ -103,7 +91,7 @@ type ReadPageSummaryParams = Pick<PageSummary, "selectedIds"> &
 export const readPageSummary = (
 	previousSummary: PageSummary,
 	state: EditorState,
-	{ selectedIds, canStyleText, revision }: ReadPageSummaryParams,
+	{ selectedIds, canStyleText, isLinkTarget, revision }: ReadPageSummaryParams,
 ): PageSummary => {
 	const { background, headingNumbers } = state.doc.attrs;
 	const summary: PageSummary = {
@@ -113,7 +101,9 @@ export const readPageSummary = (
 		hasHeadingNumbers: headingNumbers,
 		canUndo: undoDepth(state) > 0,
 		canRedo: redoDepth(state) > 0,
-		selectedText: canStyleText ? readSelectedText(state, revision) : null,
+		selectedText: canStyleText
+			? readSelectedText(state, { isLinkTarget, revision })
+			: null,
 	};
 	const keptFields = Object.entries(previousSummary).filter(([field, value]) =>
 		isSameJsonValue(value, summary[field as keyof PageSummary]),

@@ -105,7 +105,9 @@ ProseMirror reading the screen in the first; or after `blur`, WebKit sending no
 next word. At the end the document held back is taken in first, since handing the word over
 before would overwrite it. It is merged block by block (`mergePageBlocks`): what changed on
 one side only is kept, and where both changed the same paragraph the word gives way, which
-the person is told (`pageInputLost`).
+the person is told (`pageInputLost`). Then go in the pastes, kinds and formats asked for
+during the word, in order. A page that turned view-only meanwhile takes in what was asked for
+before it did, as it does the word, and nothing asked for since.
 
 **The history** is ProseMirror's. One function answers Ctrl+Z, the browser's own menu
 (`beforeinput`) and, but for asking the host's `onUndo` first, the handle. Letters typed in a
@@ -124,7 +126,8 @@ apart (`createParagraphRepairPlugin`).
 moves list items in and out, to the pills, and then out of the canvas. Enter on the frame goes
 into the text; Escape closes the menu that is open, else goes out of the text.
 `useCanvasFocusScope` is called in `PageControls`, so that a button that vanishes under the
-focus gives it back to the text.
+focus gives it back to the text; so does one its own press disables, as the last undo does. A
+key held down on a control writes nothing in the text the focus goes to (`useHeldKeyGuard`).
 
 ## Formatting
 
@@ -143,7 +146,10 @@ letters typed next.
 
 **What React draws** comes from a small value, the summary of the state (`pageSummary.ts`):
 which kind, whether there is a step to undo, the styles of the selected text. A letter that
-changes none of it draws nothing anew.
+changes none of it draws nothing anew. A change of the undo and redo steps alone is drawn in a
+transition, behind the frame of the letter that made it. The selected text is told of only
+while its menu could be shown (`setTextMenuOffered`), so that selecting a long text by a
+pointer does not read it at every move.
 
 - **The pills** (`PagePills`) stand over the top corners: of the host's `toolbar.sections` the
   `slot`s and the commands for undo, redo and the help (`filterPageToolbar`), and on the left the
@@ -163,7 +169,8 @@ changes none of it draws nothing anew.
 A press on any of them is read off its `data-action` by one handler on the frame
 (`createPagePresses`), which also keeps the focus and the selection in the text; a host's `slot`
 and the link field see to their own (`data-gesture="none"`). `toolbar.show: false` and
-`viewOnly` draw neither pills nor menu; the keys still format under the first, but for the link.
+`viewOnly` draw neither pills nor menu; the keys still format under the first, but for the
+link, whose key does nothing.
 
 ## What the screen promises
 
@@ -176,7 +183,8 @@ and the link field see to their own (`data-gesture="none"`). `toolbar.show: fals
   can move one (`createParagraphMarkerPlugin`), no decorations, whose cost grows with the
   square of the blocks that have one. The outline of blocks a program selected is written
   the same way (`createSelectionMarkPlugin`), and `createTextBlockView` has ProseMirror
-  pass over both.
+  pass over both. It keeps a block's element for as long as its tag is the same, writing a
+  new kind or level on it, since a change can be of thousands of paragraphs.
 - **The elements are real ones**: `h1` for a title, `h2` to `h4` for the headings, `pre`
   for code, `p` for the rest. The text is a named `textbox`; under `viewOnly` the element
   that scrolls is a named region that takes the focus, and the browser's own keys scroll it.
