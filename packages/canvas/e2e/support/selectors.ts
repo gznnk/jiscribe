@@ -1,3 +1,8 @@
+import type {
+	NoticeSource,
+	SourcedNotice,
+} from "../../src/controllers/notices/CanvasNotice";
+
 /**
  * Selector constants built on the canvas DOM contract (data-kind / data-id / data-action /
  * data-part, with data-testid for test-only hooks). See "DOM structure and selectors" in e2e/README.md.
@@ -63,6 +68,29 @@ const OBJECT_MENU = 'div[data-kind="menu"][data-id="object-menu"]';
  * and data-action as the pinned one.
  */
 const TOOLBAR = '[data-kind="menu"][data-id="toolbar"]';
+
+/** Which notices `selectors.notice` matches; what is left out is not narrowed by. */
+export type NoticeFilter = {
+	/** Whether the host showed it (`CanvasHandle.notices`) or the canvas did */
+	source?: NoticeSource;
+	/** The id it was shown under; the canvas's own are ids of its choosing */
+	id?: string;
+	lifetime?: SourcedNotice["lifetime"];
+	/** `status` for one saying nothing is wrong (a timed `info`), `alert` for every other */
+	role?: "status" | "alert";
+};
+
+/**
+ * Writes text as a CSS string. Quotes and backslashes are escaped, and so are the
+ * line breaks, which would end the string: \n, \r and \f, each as its code point.
+ */
+const toCssString = (text: string): string =>
+	`"${text
+		.replace(/["\\]/g, "\\$&")
+		.replace(
+			/[\n\r\f]/g,
+			(lineBreak) => `\\${lineBreak.charCodeAt(0).toString(16)} `,
+		)}"`;
 
 /** Shared by the stencil-bar-scoped selectors below, scoped for the same reason. */
 const STENCIL_BAR = '[data-kind="menu"][data-id="stencil-bar"]';
@@ -432,6 +460,43 @@ export const selectors = {
 	 */
 	objectMenuColorInput: (sectionId: string) =>
 		`div:has(> [data-action="toggle:${sectionId}"]) ${CSS_COLOR_INPUT}`,
+
+	/** The mark standing in the drawing for the object of that id, which could not be drawn. */
+	undrawnObjectMark: (id: string) =>
+		`[data-undrawn-object]:has([data-id=${toCssString(id)}])`,
+
+	/**
+	 * A notice at the bottom centre of the canvas. A minimized or closed one is not
+	 * in the DOM, so a count of 0 tells neither from one never shown.
+	 */
+	notice: ({ source, id, lifetime, role }: NoticeFilter = {}) =>
+		[
+			'[data-testid="canvas-notice"]',
+			source !== undefined && `[data-notice-source="${source}"]`,
+			id !== undefined && `[data-notice-id=${toCssString(id)}]`,
+			lifetime !== undefined && `[data-notice-lifetime="${lifetime}"]`,
+			role !== undefined && `[role="${role}"]`,
+		]
+			.filter((part) => part !== false)
+			.join(""),
+
+	/** A notice's text alone, without its buttons and details; scope it to one notice. */
+	noticeMessage: '[data-testid="canvas-notice-message"]',
+
+	/** The button that opens and closes a notice's details; scope it to one notice. */
+	noticeDetailsToggle: '[data-testid="canvas-notice-details-toggle"]',
+
+	/** A notice's details, in the DOM only while open; scope it to one notice. */
+	noticeDetails: '[data-testid="canvas-notice-details"]',
+
+	/**
+	 * A notice's ×: minimizes an `untilCleared` one, closes an `untilDismissed` one;
+	 * a `timed` one has none. Scope it to one notice.
+	 */
+	noticeClose: '[data-testid="canvas-notice-close"]',
+
+	/** The mark standing for every minimized notice; pressing it brings them back. */
+	minimizedNotices: '[data-testid="canvas-notices-minimized"]',
 
 	/** The editor shown while editing text; the surface typed into is the contenteditable div inside it. */
 	textEditor: '[data-testid="text-editor"]',

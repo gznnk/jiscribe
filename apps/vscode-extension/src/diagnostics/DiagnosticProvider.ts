@@ -47,6 +47,10 @@ const FALLBACK_DIAGNOSTIC_RANGE = new vscode.Range(0, 0, 0, 10);
  *     with beyondSchema). Without these the file would be unopenable yet show
  *     no error.
  *
+ * The parser's warnings (content the canvas drops or rewrites) are not reported
+ * either: the schema already warns at what causes each, and what an edit does to that
+ * content is said on the canvas (webview/lossyContent.ts).
+ *
  * Runs when a file is opened, when its text changes, when it is saved, and for
  * files already open at activation; a file's diagnostics are removed when it
  * closes. Changes are what most of this extension's edits look like — an agent
@@ -147,6 +151,7 @@ export class DiagnosticProvider {
 		const result = canvasParser.parse(text);
 		switch (result.kind) {
 			case "ok":
+				// Its warnings are left to the JSON schema and the canvas (see class doc).
 				return;
 
 			case "syntax-error":

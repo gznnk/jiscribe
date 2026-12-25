@@ -152,7 +152,7 @@ export type CanvasProps = {
 	locale?: string;
 	/**
 	 * Partial overrides on top of the locale-resolved dictionary (tooltips,
-	 * menus, toasts). Tweaks individual strings; `locale` picks the language.
+	 * menus, notices). Tweaks individual strings; `locale` picks the language.
 	 * They outrank a contributed command's own label as well as the built-ins,
 	 * named by command id under `commandLabels`.
 	 */
@@ -291,8 +291,9 @@ export type CanvasProps = {
 	/**
 	 * Receives the imperative handle ({@link CanvasHandle}), grouped by
 	 * subsystem: `viewport` to move pan/zoom, `selection` to select objects,
-	 * `export` to get the exported image, and `measure` / `history` /
-	 * `interaction` to read back how the canvas drew what it was given.
+	 * `export` to get the exported image, `notices` to tell the user something
+	 * over the drawing, and `measure` / `history` / `interaction` to read back how
+	 * the canvas drew what it was given.
 	 */
 	ref?: React.Ref<CanvasHandle>;
 };

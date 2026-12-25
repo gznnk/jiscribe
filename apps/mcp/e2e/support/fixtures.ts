@@ -10,7 +10,11 @@
 
 import { basename } from "node:path";
 
-import { CanvasDriver } from "@jiscribe/canvas/testing";
+import {
+	CanvasDriver,
+	selectors,
+	TIMED_NOTICE_DURATIONS_MS,
+} from "@jiscribe/canvas/testing";
 import {
 	test as base,
 	expect,
@@ -23,7 +27,6 @@ import {
 	createTempCanvasWorkspace,
 	type TempCanvasWorkspace,
 } from "../../src/__tests__/tempCanvasWorkspace";
-import { noticeDurationsMs } from "../../src/viewer/noticeDurations";
 
 /**
  * The URL `open_canvas` reports, which is the page to navigate to. It closes the
@@ -55,7 +58,9 @@ export async function expectFileOnDisplay(
 }
 
 /**
- * Asserts the viewer is showing no error bar and no warning notice. Worth stating
+ * Asserts the viewer is telling of nothing wrong: the canvas has not thrown, and
+ * no state of the file, no warning and nothing an edit would lose from the file is
+ * up, minimized or not. Worth stating
  * wherever a test drives an edit through the page: a write that was refused, or
  * an edit that went nowhere, leaves the canvas looking right and says so only
  * there.
@@ -63,22 +68,87 @@ export async function expectFileOnDisplay(
  * @param page The viewer page
  */
 export async function expectNoViewerError(page: Page): Promise<void> {
-	await expect(page.locator(".viewer-error")).toHaveCount(0);
+	await expect(canvasFailureBar(page)).toHaveCount(0);
+	await expectNoFileState(page);
 	await expect(warningNotice(page)).toHaveCount(0);
+	await expect(lossyContentNotice(page)).toHaveCount(0);
+}
+
+/**
+ * Asserts nothing is said to be wrong with the file on display. A minimized notice
+ * is not in the DOM, so the mark standing for it is looked for too.
+ *
+ * @param page The viewer page
+ */
+export async function expectNoFileState(page: Page): Promise<void> {
+	await expect(fileStateNotice(page)).toHaveCount(0);
+	await expect(page.locator(selectors.minimizedNotices)).toHaveCount(0);
+}
+
+/**
+ * The bar standing in place of the canvas once it has thrown, which is the only
+ * time there is one.
+ *
+ * @param page The viewer page
+ */
+export function canvasFailureBar(page: Page): Locator {
+	return page.locator(".viewer-error");
+}
+
+/**
+ * The start of what the viewer says of a write that did not land
+ * (src/viewer/useDocSync.ts). Spelled out rather than imported, since it belongs to
+ * the module the page is built from
+ */
+export const SAVE_FAILED_PREFIX = "保存に失敗しました";
+
+/**
+ * The notice of what is wrong with the file on display (a broken or missing file, a
+ * write that failed), which stays up until it is resolved.
+ *
+ * @param page The viewer page
+ */
+export function fileStateNotice(page: Page): Locator {
+	return page.locator(
+		selectors.notice({ source: "host", lifetime: "untilCleared" }),
+	);
+}
+
+/**
+ * The notice of what an edit would drop from the file on display or rewrite in it,
+ * which stays up until the person closes it.
+ *
+ * @param page The viewer page
+ */
+export function lossyContentNotice(page: Page): Locator {
+	return page.locator(
+		selectors.notice({ source: "host", lifetime: "untilDismissed" }),
+	);
 }
 
 /** How long a notice saying edits did not reach the file stays up */
-export const LOST_EDITS_NOTICE_DURATION_MS = noticeDurationsMs.warning;
+export const LOST_EDITS_NOTICE_DURATION_MS = TIMED_NOTICE_DURATIONS_MS.warning;
+
+/**
+ * Matches the viewer's warning notices, for a script running in the page; a test
+ * takes {@link warningNotice}
+ */
+export const WARNING_NOTICE_SELECTOR = selectors.notice({
+	source: "host",
+	lifetime: "timed",
+	role: "alert",
+});
 
 /**
  * The viewer's warning notices: edits of the person's that did not reach the
- * file, and a host action the host refused. They are alerts, where the Ctrl+S
- * notice is a status, and unlike the error bar they go on their own.
+ * file, content a save lost from it, and a host action the host refused. They are
+ * alerts, where the Ctrl+S
+ * notice is a status, and unlike a file's state they go on their own.
  *
  * @param page The viewer page
  */
 export function warningNotice(page: Page): Locator {
-	return page.locator(".viewer-notice[role=alert]");
+	return page.locator(WARNING_NOTICE_SELECTOR);
 }
 
 /**
