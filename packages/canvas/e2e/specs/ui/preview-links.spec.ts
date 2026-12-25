@@ -384,7 +384,7 @@ test.describe("a touch on a link in preview", () => {
  */
 test.describe("a link in the document a `canvas` object holds", () => {
 	const FRAME_ID = "frame";
-	const INNER_DOC_TEXT = JSON.stringify({
+	const FILE_DOC_TEXT = JSON.stringify({
 		version: 1,
 		root: [
 			{
@@ -415,7 +415,7 @@ test.describe("a link in the document a `canvas` object holds", () => {
 		page.locator('[data-canvas-screen="opened"]');
 
 	test.beforeEach(async ({ canvas }) => {
-		await loadHarnessDoc(canvas.page, INNER_DOC_TEXT);
+		await loadHarnessDoc(canvas.page, FILE_DOC_TEXT);
 		await expect(linkTo(canvas.page, LINK)).toBeVisible();
 	});
 
