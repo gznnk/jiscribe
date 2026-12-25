@@ -13,9 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is one `page` of paragraphs instead of a drawing: the JSON schema completes
   and checks what each may hold, and a page that is not alone in the file is
   marked, naming the objects to remove by id. The editor shows
-  such a file as a page of text to type on. Undo takes back a stretch of typing
+  such a file as a page of text to write on. A paragraph's kind is picked from a
+  list at the top or typed as a symbol and a space at the start of a line (`#`,
+  `-`, `1.`, `>`, ` ``` `), Tab and Shift+Tab move a list item in and out, and a
+  menu over the selected text styles it, as the canvas's own keys do; the help
+  button lists the keys. Undo takes back a stretch of typing
   at a time, a pause ending one, and the first letter typed into a saved file by
-  itself. The kind of a paragraph is changed in the JSON for now. In a
+  itself. In a
   `.jis.png` / `.jis.svg` such a document can be read but not edited, since it
   cannot be drawn as a picture yet; a notice says so.
 - **Part of a text can carry a link, a highlight or inline code.** Write
