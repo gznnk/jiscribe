@@ -306,6 +306,15 @@ describe("useDrawFailureNotice", () => {
 		expect(readNotice()).toBeUndefined();
 	});
 
+	it("leaves the notice of the screen in sight alone when a covered one fails to draw", () => {
+		const openedObjects = { c: makeRect("c", "z") };
+		draw({ objects: { a: makeRect("a") }, isHidden: true, openedObjects });
+
+		draw({ objects: { a: makeRect("a", "x") }, isHidden: true, openedObjects });
+
+		expect(readNotice().notice).toMatchObject({ details: ["rect c: z"] });
+	});
+
 	it("goes down with the screen it speaks of", () => {
 		const objects = { a: makeRect("a") };
 		draw({
