@@ -1,5 +1,11 @@
-import type { CanvasDoc } from "@jiscribe/canvas";
-import type { CanvasParseResult } from "@jiscribe/doc";
+import { MAX_NOTICE_DETAIL_LINES, type CanvasDoc } from "@jiscribe/canvas";
+import {
+	collectLossyContent,
+	type CanvasParseResult,
+	type LossyContent,
+} from "@jiscribe/doc";
+
+import { isSameLossyContent, noLossyContent } from "./lossyContent";
 
 /**
  * Why the text currently in the editor cannot be shown as a canvas.
@@ -28,11 +34,20 @@ export type DocViewState = {
 	doc: CanvasDoc | null;
 	/** Error of the latest text, or null when it parsed clean. */
 	error: DocViewError | null;
+	/**
+	 * What an edit on the canvas would lose of the text `doc` came from. The same
+	 * object for as long as the content is the same, broken text in between included,
+	 * so that a notice the person closed is not shown again. A commit leaves it alone,
+	 * an undo still bringing the content back. None for a read-only document, which
+	 * cannot be edited.
+	 */
+	lossyContent: LossyContent;
 };
 
 export const initialDocViewState: DocViewState = {
 	doc: null,
 	error: null,
+	lossyContent: noLossyContent,
 };
 
 const isSameError = (
@@ -59,14 +74,27 @@ const withError = (prev: DocViewState, error: DocViewError): DocViewState =>
  * @param prev State before this update; its `doc` is carried over unchanged for
  *   every failing result, which is what keeps the canvas mounted.
  * @param result Outcome of `canvasParser.parse` for the text just received.
+ * @param isReadOnlyDocument Whether the document is shown view-only, so that no edit
+ *   can lose anything of it.
  */
 export const applyParseResult = (
 	prev: DocViewState,
 	result: CanvasParseResult,
+	isReadOnlyDocument: boolean,
 ): DocViewState => {
 	switch (result.kind) {
-		case "ok":
-			return { doc: result.doc, error: null };
+		case "ok": {
+			const lossyContent = isReadOnlyDocument
+				? noLossyContent
+				: collectLossyContent(result.warnings, MAX_NOTICE_DETAIL_LINES);
+			return {
+				doc: result.doc,
+				error: null,
+				lossyContent: isSameLossyContent(prev.lossyContent, lossyContent)
+					? prev.lossyContent
+					: lossyContent,
+			};
+		}
 
 		case "structure-error":
 		case "semantic-error":

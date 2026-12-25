@@ -1254,6 +1254,26 @@ describe("a person's save of an image on display", () => {
 		expect(framesOf(viewer, "docChanged")).toHaveLength(1);
 	});
 
+	it("draws nothing for the text the image carries already, leaving it", async () => {
+		const { imagePath, viewer, origin } = await openImageInViewer();
+		const opened = latestDocFrame(viewer);
+		const before = await readFile(imagePath);
+
+		const saved = await saveAsViewer(
+			origin,
+			"fig.jis.png",
+			opened?.docText ?? "",
+			opened?.revision ?? "",
+		);
+
+		expect(saved).toEqual({
+			status: 200,
+			body: { ok: true, revision: opened?.revision },
+		});
+		expect((await readFile(imagePath)).equals(before)).toBe(true);
+		expect(framesOf(viewer, "docChanged")).toHaveLength(0);
+	});
+
 	it("is refused over a revision the image no longer carries, leaving it", async () => {
 		const { imagePath, viewer, origin } = await openImageInViewer();
 		const openedRevision = latestDocFrame(viewer)?.revision ?? "";

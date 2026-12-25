@@ -17,6 +17,7 @@ import { isGestureOptedOut } from "./gestures/recognizer/targeting/isGestureOpte
 import type { CanvasHandle } from "./handles/CanvasHandle";
 import { useCanvasHandle } from "./handles/useCanvasHandle";
 import { useBlockBrowserZoom } from "./hooks/useBlockBrowserZoom";
+import type { NotifyError } from "./hooks/useCanvasNotices";
 import { useCanvasWheel } from "./hooks/useCanvasWheel";
 import { useCanvasZoomStore } from "./hooks/useCanvasZoomStore";
 import { useClipboardPaste } from "./hooks/useClipboardPaste";
@@ -26,11 +27,8 @@ import { useContainerResize } from "./hooks/useContainerResize";
 import { useCooperativeTouchClaim } from "./hooks/useCooperativeTouchClaim";
 import { useDevicePixelSnappedViewport } from "./hooks/useDevicePixelSnappedViewport";
 import { useDragCursorLock } from "./hooks/useDragCursorLock";
+import { useDrawFailureNotice } from "./hooks/useDrawFailureNotice";
 import { useDrawnState } from "./hooks/useDrawnState";
-import type {
-	ErrorNotification,
-	NotifyError,
-} from "./hooks/useErrorNotification";
 import { useExitPreviewOnEscape } from "./hooks/useExitPreviewOnEscape";
 import { useExportDialog } from "./hooks/useExportDialog";
 import { useGestureRecognizer } from "./hooks/useGestureRecognizer";
@@ -44,6 +42,7 @@ import { useRunPendingCommand } from "./hooks/useRunPendingCommand";
 import { useSnapshotRenderScope } from "./hooks/useSnapshotRenderScope";
 import { useTextEditSession } from "./hooks/useTextEditSession";
 import { useVisibleObjectIds } from "./hooks/useVisibleObjectIds";
+import type { NoticeEntry, NoticesAction } from "./notices/noticesReducer";
 import type { CanvasAction } from "./reducer/CanvasActions";
 import { useLatestRef } from "../foundation/hooks/useLatestRef";
 import type { CanvasMessages } from "../foundation/i18n/CanvasMessagesTypes";
@@ -55,7 +54,7 @@ import type { ResolveImageBlob } from "../rendering/export";
 import { CanvasControlLayers } from "./ui/controls/CanvasControlLayers";
 import { TextEditorLayer } from "./ui/editors/TextEditorLayer";
 import { BusyIndicator } from "./ui/feedback/BusyIndicator";
-import { ErrorToast } from "./ui/feedback/ErrorToast";
+import { NoticeStack } from "./ui/feedback/NoticeStack";
 import { CloseCanvasButton } from "./ui/menu/CloseCanvasButton";
 import { ContextMenu } from "./ui/menu/ContextMenu";
 import { ObjectMenu } from "./ui/menu/ObjectMenu";
@@ -144,9 +143,11 @@ type CanvasScreenProps = CanvasScreenHostProps & {
 	lookupResolvedImage: ResolvedImageLookup;
 	/** The bytes an exported image carries, from `useDocImages`. */
 	resolveImageBlob: ResolveImageBlob;
-	/** The error the toast shows; null before the first one. */
-	errorNotification: ErrorNotification | null;
-	/** Shows an error in that toast. */
+	/** The canvas's notices, from `useCanvasNotices`. */
+	noticeEntries: readonly NoticeEntry[];
+	/** The dispatch of those notices; referentially stable. */
+	dispatchNotices: Dispatch<NoticesAction>;
+	/** Shows an error as one of them. */
 	notifyError: NotifyError;
 	ref?: Ref<CanvasScreenHandle>;
 };
@@ -182,7 +183,8 @@ const CanvasScreenComponent = ({
 	isContentHidden,
 	lookupResolvedImage,
 	resolveImageBlob,
-	errorNotification,
+	noticeEntries,
+	dispatchNotices,
 	notifyError,
 	onUndo,
 	onRedo,
@@ -415,6 +417,13 @@ const CanvasScreenComponent = ({
 
 	const movePreview =
 		drawnState.drag?.kind === "move" ? drawnState.drag.movePreview : undefined;
+	const reportDrawFailure = useDrawFailureNotice({
+		objects: draftObjects,
+		movePreview,
+		textEditObjectId,
+		isHidden,
+		dispatchNotices,
+	});
 	const drawingPresetId =
 		state.mode.kind === "draw" ? state.mode.preset.id : null;
 	// Only objects intersecting the visible world rect are rendered (#212). Export clones
@@ -447,6 +456,7 @@ const CanvasScreenComponent = ({
 
 	const canvasHandle = useCanvasHandle({
 		dispatch,
+		dispatchNotices,
 		canvasState: state,
 		openCanvasId,
 		registries,
@@ -595,6 +605,7 @@ const CanvasScreenComponent = ({
 								isContentPointerInert={drawingPresetId !== null || isPreviewing}
 								renderedObjectIds={renderedObjectIds}
 								movePreview={movePreview}
+								onDrawFailure={reportDrawFailure}
 								showGrid={grid?.show}
 								gridSize={grid?.size}
 								background={state.background ?? backgroundBelow}
@@ -635,8 +646,8 @@ const CanvasScreenComponent = ({
 						</Container>
 						{/* When it shows: see the `stencilBar` prop. Inside the
 						    viewport, so it covers the canvas rather than shrinking it;
-						    before the overlay, so the context menu and the toast draw over
-						    it. The popover is the bar's sibling, not its child, and
+						    before the overlay, so the context menu and the notices draw
+						    over it. The popover is the bar's sibling, not its child, and
 						    follows it */}
 						{stencilBarPresets !== null && isStencilBarShown(state) && (
 							<StencilBarDock>
@@ -675,7 +686,15 @@ const CanvasScreenComponent = ({
 								}
 								isFullWidthToolbarShown={isFullWidthToolbarShown}
 							/>
-							<ErrorToast notification={errorNotification} />
+							{/* The notices are the whole canvas's, and the screen in sight
+							    alone shows them: each would read them out and count them
+							    down */}
+							{!isHidden && (
+								<NoticeStack
+									entries={noticeEntries}
+									dispatchNotices={dispatchNotices}
+								/>
+							)}
 							<ContextMenu
 								position={state.contextMenuPosition}
 								canvasState={state}

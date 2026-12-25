@@ -3,13 +3,17 @@
 //
 // The file is the source of truth, so nothing here owns the doc. Keeping the two in
 // step is ./useDocSync, and holding the connection is ./useCanvasHostSocket; what is
-// left here is the page itself — the canvas, the error bar, the notices — and the
-// wiring between the two.
+// left here is the page itself — the canvas and the notices over it — and the wiring
+// between the two.
 //
-// The error bar holds a state until it is resolved (a broken or missing file, a
-// failed write, a canvas that threw). A notice says that something happened — a
-// save that needed no keystroke, edits that did not make it into the file — and
-// goes on its own, since there is nothing about it left to resolve.
+// What the person is told is drawn by the canvas (CanvasHandle.notices), in one of
+// three ways. A state of the file (a broken or missing one, a failed write) stays up
+// until it is resolved (./fileState). What an edit would lose from the file stays up
+// until the person closes it (./lossyContent). Something that happened — a save that
+// needed no keystroke, edits that did not make it into the file — goes on its own,
+// since there is nothing about it left to resolve. Once the canvas has thrown there is
+// nothing to draw any of them on, and a bar in its place says the first and the last
+// (./canvasFailure); with no canvas there are no more edits to lose anything by.
 //
 // Its other job is answering the queries only the drawn result can answer (capture,
 // camera, selection, measurement, export_image's file). Reading the file does not
@@ -34,6 +38,7 @@ import {
 } from "@jiscribe/ai-tools/client";
 import type {
 	CanvasHandle,
+	CanvasNotice,
 	CanvasPngExportOptions,
 	OpenReferencePayload,
 } from "@jiscribe/canvas";
@@ -41,13 +46,29 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 
 import { CanvasErrorBoundary } from "./CanvasErrorBoundary";
+import {
+	addFailureWarning,
+	createCanvasFailure,
+	formatCanvasFailure,
+	keepShownWarning,
+	type CanvasFailure,
+	type ShownWarning,
+} from "./canvasFailure";
 import { CanvasSurface } from "./CanvasSurface";
 import { DRAG_RELEASE_WAIT_MS } from "./dragReleaseWait";
 import { drawDocOffScreen } from "./drawDocOffScreen";
 import { exportCanvasImage } from "./exportCanvasImage";
 import { requestHostAction } from "./files";
+import { showFileState, type FileState } from "./fileState";
 import { isDocEditingDrag } from "./isDocEditingDrag";
-import { noticeDurationsMs, type NoticeKind } from "./noticeDurations";
+import {
+	formatLostContentMessage,
+	isSameDocLossyContent,
+	LOSSY_CONTENT_GONE_MESSAGE,
+	noLossyContent,
+	showLossyContent,
+	type DocLossyContent,
+} from "./lossyContent";
 import { calcDocLoadId } from "./ownEcho";
 import { createDocImageResolver } from "./resolveDocImage";
 import { useCanvasCommitWait } from "./useCanvasCommitWait";
@@ -56,7 +77,7 @@ import {
 	type SendEditsDropped,
 	type ViewerOpOutcome,
 } from "./useCanvasHostSocket";
-import { useDocSync, type WorkInHand } from "./useDocSync";
+import { useDocSync, type DocSyncOptions, type WorkInHand } from "./useDocSync";
 import { viewerTheme } from "./viewerTheme";
 import { createViewOnlySwitch } from "./viewOnlySwitch";
 import {
@@ -70,8 +91,8 @@ import type { HostActionName } from "../shared/hostActionsRoute";
 /**
  * The chrome sits outside the Canvas root, where the theme's `--jiscribe-*` do
  * not reach, so its colors are read from the same theme the canvas is drawn with.
- * The root's own ground is what shows once the canvas is gone (an error bar on
- * its own, a canvas that threw)
+ * The root's own ground is what shows under the error bar once the canvas has
+ * thrown
  */
 const rootStyle: CSSProperties = {
 	colorScheme: viewerTheme.colorScheme,
@@ -85,27 +106,12 @@ const errorStyle: CSSProperties = {
 	borderBottomColor: viewerTheme.tokens.borderSubtle,
 };
 
-const noticeStyles: Record<NoticeKind, CSSProperties> = {
-	info: {
-		background: viewerTheme.tokens.surface,
-		color: viewerTheme.tokens.foreground,
-		borderColor: viewerTheme.tokens.border,
-		borderRadius: viewerTheme.tokens.radius,
-		boxShadow: viewerTheme.tokens.shadow,
-		animationDuration: `${noticeDurationsMs.info}ms`,
-	},
-	warning: {
-		background: viewerTheme.tokens.surface,
-		color: viewerTheme.tokens.errorFg,
-		borderColor: viewerTheme.tokens.border,
-		borderRadius: viewerTheme.tokens.radius,
-		boxShadow: viewerTheme.tokens.shadow,
-		animationDuration: `${noticeDurationsMs.warning}ms`,
-	},
-};
-
-/** One notice on screen. The id remounts the element when the same text is said again */
-type Notice = { id: number; kind: NoticeKind; message: string };
+/**
+ * What a notice that goes on its own says: that all is well (`info`), or that
+ * something of the person's went somewhere other than they meant (`warning`: edits
+ * not saved, a reference the viewer cannot open)
+ */
+type NoticeSeverity = Extract<CanvasNotice, { lifetime: "timed" }>["severity"];
 
 /** How often that wait looks, the canvas having nothing to call when a drag ends */
 const DRAG_RELEASE_POLL_MS = 50;
@@ -138,23 +144,25 @@ const isDrawerWindow = isDrawerViewerSearch(window.location.search);
 const EXTERNAL_URL_PATTERN = /^https?:\/\//i;
 
 export function App() {
-	const [errorMessage, setErrorMessage] = useState<string | null>(null);
-	// Held apart from the rest: the canvas is not mounted again, so this message
-	// outlives the next incoming frame, which clears the ordinary one
-	const [canvasErrorMessage, setCanvasErrorMessage] = useState<string | null>(
+	const [fileState, setFileState] = useState<FileState | null>(null);
+	// Never cleared: the canvas is not mounted again
+	const [canvasFailure, setCanvasFailure] = useState<CanvasFailure | null>(
 		null,
 	);
-	// Stacked, so that a warning is not pushed out by the next Ctrl+S before it has
-	// been read
-	const [notices, setNotices] = useState<Notice[]>([]);
 	// What the host last asked for once it is on the canvas; see ./viewOnlySwitch
 	// for when that is
 	const [isViewOnly, setIsViewOnly] = useState(false);
 	const [viewOnlySwitch] = useState(createViewOnlySwitch);
+	// The same, as soon as the host asks. Goes for the notice of what an edit would
+	// lose, there being no edits while view-only: the host asks along with the
+	// document, and isViewOnly would leave the notice up until it is put on
+	const [isViewOnlyAsked, setIsViewOnlyAsked] = useState(false);
+	// Replaced only by something different, so that a notice the person closed is not
+	// put up again by a frame that changes nothing about it
+	const [docLossyContent, setDocLossyContent] =
+		useState<DocLossyContent | null>(null);
 
-	// Each notice's own timer, by its id
-	const noticeTimersRef = useRef(new Map<number, number>());
-	const noticeCountRef = useRef(0);
+	const shownWarningsRef = useRef<readonly ShownWarning[]>([]);
 	const canvasHandleRef = useRef<CanvasHandle | null>(null);
 
 	const isPersonInteracting = useCallback(
@@ -194,32 +202,62 @@ export function App() {
 	}, []);
 
 	/**
-	 * Shows a notice for its kind's duration. The same text said again while it is
-	 * up replaces it, replaying the animation, rather than stacking a copy; the
-	 * replaced one's timer then finds nothing left to take down
+	 * Shows a notice that goes on its own. The text is its id, so the same one said
+	 * again while it is up starts over rather than stacking a copy. A warning is kept
+	 * at hand as well, for the bar that takes the canvas's place once it has thrown
+	 * (./canvasFailure); an info is dropped then
 	 */
-	const showNotice = useCallback((message: string, kind: NoticeKind): void => {
-		noticeCountRef.current += 1;
-		const id = noticeCountRef.current;
-		const noticeTimers = noticeTimersRef.current;
-		setNotices((previous) => [
-			...previous.filter((shown) => shown.message !== message),
-			{ id, kind, message },
-		]);
-		noticeTimers.set(
-			id,
-			window.setTimeout(() => {
-				noticeTimers.delete(id);
-				setNotices((previous) => previous.filter((shown) => shown.id !== id));
-			}, noticeDurationsMs[kind]),
-		);
-	}, []);
+	const showNotice = useCallback(
+		(message: string, severity: NoticeSeverity): void => {
+			if (severity === "warning") {
+				shownWarningsRef.current = keepShownWarning(
+					shownWarningsRef.current,
+					message,
+					performance.now(),
+				);
+				setCanvasFailure((failure) =>
+					failure === null ? null : addFailureWarning(failure, message),
+				);
+			}
+			canvasHandleRef.current?.notices.show({
+				id: message,
+				lifetime: "timed",
+				severity,
+				message,
+			});
+		},
+		[],
+	);
 
 	const reportLostEdits = useCallback(
 		(message: string): void => {
 			showNotice(message, "warning");
 		},
 		[showNotice],
+	);
+
+	const reportLossyContent = useCallback<DocSyncOptions["reportLossyContent"]>(
+		(identity, lossyContent, goneContent) => {
+			const reported: DocLossyContent = { identity, lossyContent };
+			setDocLossyContent((previous) =>
+				previous !== null && isSameDocLossyContent(previous, reported)
+					? previous
+					: reported,
+			);
+			if (goneContent === null) {
+				return;
+			}
+			if (goneContent.isLostByOwnWrite) {
+				showNotice(
+					formatLostContentMessage(identity.relPath, goneContent.count),
+					"warning",
+				);
+			} else if (!isViewOnlyAsked) {
+				// Said for the notice that goes with it; hidden, there was none
+				showNotice(LOSSY_CONTENT_GONE_MESSAGE, "info");
+			}
+		},
+		[isViewOnlyAsked, showNotice],
 	);
 
 	// The socket's sender, which useCanvasHostSocket gives back only after
@@ -242,8 +280,9 @@ export function App() {
 		readRevisionStatus,
 		readDocHandOverCount,
 	} = useDocSync({
-		reportError: setErrorMessage,
+		reportFileState: setFileState,
 		reportLostEdits,
+		reportLossyContent,
 		isPersonInteracting,
 		readWorkInHand,
 		reportEditsDropped,
@@ -263,6 +302,26 @@ export function App() {
 		() => (openPath === null ? undefined : createDocImageResolver(openPath)),
 		[openPath],
 	);
+
+	// Runs after CanvasSurface's own effect has registered the handle, a child's
+	// effects running first
+	useEffect(() => {
+		const notices = canvasHandleRef.current?.notices;
+		if (notices !== undefined) {
+			showFileState(notices, fileState);
+		}
+	}, [fileState]);
+	useEffect(() => {
+		const notices = canvasHandleRef.current?.notices;
+		if (notices !== undefined) {
+			showLossyContent(
+				notices,
+				isViewOnlyAsked || docLossyContent === null
+					? noLossyContent
+					: docLossyContent.lossyContent,
+			);
+		}
+	}, [docLossyContent, isViewOnlyAsked]);
 
 	const registerCanvas = useCallback((handle: CanvasHandle | null) => {
 		canvasHandleRef.current = handle;
@@ -399,7 +458,9 @@ export function App() {
 	 * to draw and nobody to notice, so it goes rather than sitting there orphaned
 	 */
 	const handleCanvasError = useCallback((message: string): void => {
-		setCanvasErrorMessage(`キャンバスの描画に失敗しました: ${message}`);
+		setCanvasFailure(
+			createCanvasFailure(message, shownWarningsRef.current, performance.now()),
+		);
 		if (isHeadlessWindow) {
 			window.close();
 		}
@@ -425,8 +486,9 @@ export function App() {
 	 * committed; one held past the wait is cancelled, and said so in a notice
 	 */
 	const handleViewOnly = useCallback(
-		(isViewOnlyAsked: boolean): void => {
-			const step = viewOnlySwitch.receive(isViewOnlyAsked);
+		(isViewOnlyReceived: boolean): void => {
+			setIsViewOnlyAsked(isViewOnlyReceived);
+			const step = viewOnlySwitch.receive(isViewOnlyReceived);
 			if (step.kind === "turn-off") {
 				setIsViewOnly(false);
 				return;
@@ -508,7 +570,7 @@ export function App() {
 			}
 			event.preventDefault();
 			void flushPendingSave().then((isSaved) => {
-				// A write that did not land shows up in the error bar, with no file open
+				// A write that did not land has a notice of its own, with no file open
 				// there is nothing to say, and edits waiting for a gesture to end are
 				// saved once it has; saying it is saved on top of any of them would be
 				// the opposite of the truth
@@ -523,15 +585,6 @@ export function App() {
 		};
 	}, [flushPendingSave, isCanvasViewOnly, showNotice]);
 
-	useEffect(() => {
-		const noticeTimers = noticeTimersRef.current;
-		return () => {
-			for (const timer of noticeTimers.values()) {
-				window.clearTimeout(timer);
-			}
-		};
-	}, []);
-
 	// Write out the buffered edits before the tab closes. It is a write from a page
 	// on its way out, so there is no guarantee it arrives; catching what was waiting
 	// on the debounce is treated as the best that can be hoped for
@@ -545,15 +598,11 @@ export function App() {
 		};
 	}, [flushPendingSave]);
 
-	// A canvas that threw is the page's whole state, so it is shown over anything
-	// the file itself has to say
-	const bannerMessage = canvasErrorMessage ?? errorMessage;
-
 	return (
 		<div className="viewer-root" style={rootStyle}>
-			{bannerMessage !== null && (
+			{canvasFailure !== null && (
 				<div className="viewer-error" style={errorStyle}>
-					{bannerMessage}
+					{formatCanvasFailure(canvasFailure, fileState)}
 				</div>
 			)}
 			<CanvasErrorBoundary onError={handleCanvasError}>
@@ -571,20 +620,6 @@ export function App() {
 					onRegisterCanvas={registerCanvas}
 				/>
 			</CanvasErrorBoundary>
-			{notices.length > 0 && (
-				<div className="viewer-notices">
-					{notices.map((notice) => (
-						<div
-							key={notice.id}
-							className="viewer-notice"
-							role={notice.kind === "warning" ? "alert" : "status"}
-							style={noticeStyles[notice.kind]}
-						>
-							{notice.message}
-						</div>
-					))}
-				</div>
-			)}
 		</div>
 	);
 }

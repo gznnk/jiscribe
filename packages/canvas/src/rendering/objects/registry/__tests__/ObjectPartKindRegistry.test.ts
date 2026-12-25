@@ -1,5 +1,5 @@
 import type { Rect } from "@jiscribe/geometry";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type {
@@ -14,6 +14,10 @@ import {
 const partOf = (kind: string): ObjectPartKindDefinition => ({
 	kind,
 	has: () => true,
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
 });
 
 describe("ObjectPartKindRegistry", () => {
@@ -185,6 +189,28 @@ describe("ObjectPartKindRegistry.resolvePlacement", () => {
 		expect(
 			registryOf(regionKind).resolvePlacement(rect, "cell", "gone", objects),
 		).toBeNull();
+	});
+
+	it("places nowhere a part whose place or region throws, warning once per state", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const failing = () => {
+			throw new Error("no layout");
+		};
+		const registry = registryOf(
+			{ ...partOf("cell"), region: failing },
+			{ ...partOf("tip"), place: failing },
+		);
+
+		expect(registry.resolvePlacement(rect, "cell", "a", objects)).toBeNull();
+		expect(registry.resolvePlacement(rect, "cell", "b", objects)).toBeNull();
+		expect(registry.resolvePlacement(rect, "tip", "a", objects)).toBeNull();
+		expect(warn).toHaveBeenCalledTimes(1);
+		expect(warn).toHaveBeenCalledWith(
+			`[Canvas] the "cell" part "a" of rect ${rect.id} could not be placed: no layout`,
+		);
+
+		registry.resolvePlacement({ ...rect }, "cell", "a", objects);
+		expect(warn).toHaveBeenCalledTimes(2);
 	});
 
 	it("throws for a region-only kind on an owner with no transformed box, naming the kind and the type", () => {
