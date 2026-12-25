@@ -89,9 +89,9 @@ covers that.
   from the other lines and clear of their crow's feet where there is room.
   `layout_objects` used to leave such an end on the side it was written with,
   and `route_connectors` left the whole line as it was. A line on a brace's tip
-  is still left as it is. A line `layout_objects` finds no way for, or, in a
-  diagram of hundreds of entities, one of the last of more lines than it takes on,
-  is named in its answer.
+  is still left as it is. A line `layout_objects` finds no way for, or one of
+  the last in a diagram of hundreds of entities that is too large to route them
+  all, is named in its answer.
 - **`layout_objects` draws a flow's main line straight.** The shapes along the
   longest way through the flow stand on one line with the branches beside them,
   where the line used to step aside at every branch, and flows no line joins

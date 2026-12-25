@@ -550,7 +550,7 @@ const applyDocChange = (
 			const unrouted =
 				unroutedConnectorIds.length === 0
 					? ""
-					: `; left to the default route: ${quoteIds(unroutedConnectorIds)} (${KEPT_CONNECTOR_REASON_TEXTS.unroutable}, or too many connectors to route them all)`;
+					: `; left to the default route: ${quoteIds(unroutedConnectorIds)} (${KEPT_CONNECTOR_REASON_TEXTS.unroutable}, or the diagram is too large to route them all)`;
 			const restacked =
 				restackedConnectorIds.length === 0
 					? ""

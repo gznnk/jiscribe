@@ -91,8 +91,8 @@ export type LayoutObjectsResult = {
 	/**
 	 * Ids of the connectors on places of their ends' owners
 	 * (`ObjectDocDefinition.layoutConnectPlaces`) that were given no route: there was no way
-	 * between the boxes, or, in a drawing of hundreds of boxes, too many of them to route
-	 * them all. Both ends are where they were, and the route is left to the engine.
+	 * between the boxes, or the drawing, of hundreds of boxes, is too large to route them
+	 * all. Both ends are where they were, and the route is left to the engine.
 	 */
 	unroutedConnectorIds: string[];
 	/**

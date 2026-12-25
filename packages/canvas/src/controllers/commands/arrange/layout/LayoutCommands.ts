@@ -46,7 +46,7 @@ const executeLayout = (
 		applyLayoutResult(state, graphs, direction, placesOf, registries);
 	if (unroutedIds.length > 0) {
 		console.warn(
-			`Command ${LAYOUT_COMMAND_IDS[direction]} left connectors to the default route, with no way around the shapes between or too many to route them all: ${unroutedIds.join(", ")}`,
+			`Command ${LAYOUT_COMMAND_IDS[direction]} left connectors to the default route, with no way around the shapes between or the diagram too large to route them all: ${unroutedIds.join(", ")}`,
 		);
 	}
 	// Compared after the vertex pass the reducer runs on every commit

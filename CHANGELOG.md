@@ -278,8 +278,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   line on a point in no place (a brace's tip), and `layoutObjects` lists a line on
   such a place it gave no route in the new
   `LayoutObjectsResult.unroutedConnectorIds`: one there is no way for between the
-  shapes, or one of the last in a diagram of hundreds of entities with more
-  lines than it takes on. An ER diagram takes longer to lay out top to bottom,
+  shapes, or one of the last in a diagram of hundreds of entities that is too
+  large to route them all. An ER diagram takes longer to lay out top to bottom,
   about a third of a second at 30 entities and a second at 60, so the two auto
   layout commands now show a busy label (`Arranging…`) while they run. A line
   they give no route is named in a `console.warn`.
@@ -378,11 +378,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   further, and it is built again less often where connectors need many
   different ones: between nearby icons in overlapping zones, a hundred
   connectors in nine zones route in roughly 30% less time, and 256 in 25 zones
-  in under half the time. Setting connectors apart stops after a certain amount
-  of work: 600 between 300 shapes, running all across the diagram, route in
-  about 15 seconds instead of two minutes. The routes are unchanged, except in a
-  diagram as large as that last one, where a connector may keep a jog it used to
-  lose or stay on another.
+  in under half the time. Setting the routed connectors apart stops after a
+  certain amount of work, while `routeConnectors` still searches for as long as
+  it takes: 600 connectors running all across a grid of 300 shapes route in
+  roughly a tenth of the time, and shapes in no grid, which take far longer to search,
+  gain less. The routes are unchanged, except in a diagram as large as those,
+  where a connector may keep a jog it used to lose or stay on another.
 - **Routing a connector as it is drawn is faster (`@jiscribe/canvas`).** An
   orthogonal connector without vertices is routed again in every frame that
   moves one of its ends, by comparing about a dozen candidate lines. Two of them

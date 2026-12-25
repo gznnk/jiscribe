@@ -186,7 +186,7 @@ export type LayeredLayoutResult = {
 	/**
 	 * Ids of the edges left without a route, in the order given: the self loops, which the
 	 * layout does not draw, and the edges with a tie that no way was found for between the
-	 * boxes as placed, or that a drawing of hundreds of boxes has too many of to route them all.
+	 * boxes as placed, or that a drawing of hundreds of boxes is too large to route all of.
 	 */
 	unroutedEdgeIds: string[];
 	/** Every container given, sized and placed around its members. */

@@ -13,7 +13,7 @@ import { ARROWHEAD_CLEARANCE } from "../../shared/edgeSpacing";
 
 /**
  * About a second's worth of the first for one group, two of the second, and some four
- * seconds' of the last. A hundred and fifty lines ending on one box pass the first, three
+ * seconds' of the last. A hundred and fifty lines ending on one box can pass the first, three
  * hundred the other two; 200 boxes placed by hand with 400 edges take over half of the last.
  */
 const NUDGING_LIMITS: NudgingLimits = {
