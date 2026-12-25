@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { buildLongPageText } from "./buildPageText";
+import { pageScroller, pageText } from "./pageDriver";
 import { expect, test } from "../../fixtures";
 import { loadHarnessDoc } from "../../support/loadHarnessDoc";
 import { openHarness, readHarnessReports } from "../../support/openHarness";
@@ -20,8 +21,6 @@ const DRAWING_TEXT = JSON.stringify({
 const canvasScreen = (page: Page) =>
 	page.locator('[data-canvas-screen="file"]');
 const pageScreen = (page: Page) => page.locator('[data-canvas-screen="page"]');
-const pageScroller = (page: Page) =>
-	page.getByRole("region", { name: "Document" });
 
 const selectBox = async (page: Page): Promise<void> => {
 	await page.locator('[data-id="box"]').first().click();
@@ -38,8 +37,8 @@ test.describe("page: a file changing its kind", () => {
 		await loadHarnessDoc(page, PAGE_TEXT);
 		await expect(pageScreen(page)).toBeVisible();
 		await expect(canvasScreen(page)).toHaveCount(0);
-		await expect(pageScroller(page)).toBeFocused();
-		await page.keyboard.press("End");
+		await expect(pageText(page)).toBeFocused();
+		await page.keyboard.press("Control+End");
 		await expect
 			.poll(() => pageScroller(page).evaluate(({ scrollTop }) => scrollTop))
 			.toBeGreaterThan(500);

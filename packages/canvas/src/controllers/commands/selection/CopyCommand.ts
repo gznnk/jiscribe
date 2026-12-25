@@ -5,6 +5,7 @@ import type { ClipboardData } from "./ClipboardData";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { collectSelectionSubset } from "../../selection/readers/collectSelectionSubset";
 import { getSelectedConnectorId } from "../../selection/readers/getSelectedConnectorId";
+import { CANVAS_CLIPBOARD_TYPE } from "../../utils/canvasClipboardMark";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /** The selection's center for ClipboardData's `center`: the multiSelectGroup's, else the first object's frame's, else the origin. */
@@ -57,7 +58,7 @@ export const CopyCommand: ExecutableCommand = {
 		}
 
 		const data: ClipboardData = {
-			__type: "jiscribe-canvas-clipboard",
+			__type: CANVAS_CLIPBOARD_TYPE,
 			version: 1,
 			objects,
 			// Back to front: on paste the elements are stacked to the front in this

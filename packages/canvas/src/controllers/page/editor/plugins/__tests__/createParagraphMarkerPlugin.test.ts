@@ -5,7 +5,7 @@ import { EditorView } from "prosemirror-view";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-	createPageDoc,
+	createFileOfBlocks,
 	createParagraph,
 } from "../../../__tests__/support/createPageDoc";
 import { applyPageDoc } from "../../applyPageDoc";
@@ -31,7 +31,7 @@ const numbered = (id: string) =>
 const showWritablePage = (...ids: string[]) => {
 	const view = new EditorView(document.body, {
 		state: EditorState.create({
-			doc: createPageNode(createPageDoc(ids.map(numbered))),
+			doc: createPageNode(createFileOfBlocks(ids.map(numbered))),
 			plugins: [createParagraphMarkerPlugin()],
 		}),
 	});
@@ -60,7 +60,7 @@ describe("createParagraphMarkerPlugin", () => {
 		view.updateState(
 			applyPageDoc(
 				view.state,
-				createPageNode(createPageDoc(["new", "a", "b"].map(numbered))),
+				createPageNode(createFileOfBlocks(["new", "a", "b"].map(numbered))),
 			),
 		);
 		const { state } = view;
@@ -85,13 +85,13 @@ describe("createParagraphMarkerPlugin", () => {
 		const body = createParagraph("p", { text: "p" });
 		const { view, readElements, readMarkers } = showWritablePage("a");
 		view.updateState(
-			applyPageDoc(view.state, createPageNode(createPageDoc([body]))),
+			applyPageDoc(view.state, createPageNode(createFileOfBlocks([body]))),
 		);
 		readElements()[0].setAttribute("data-marker", "1.");
 		view.updateState(
 			applyPageDoc(
 				view.state,
-				createPageNode(createPageDoc([body, numbered("b")])),
+				createPageNode(createFileOfBlocks([body, numbered("b")])),
 			),
 		);
 		expect(readMarkers()).toEqual([null, "1."]);

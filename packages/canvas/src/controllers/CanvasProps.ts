@@ -13,6 +13,21 @@ import type { StencilBarOptions } from "./ui/menu/StencilBar";
 import type { ToolbarSection } from "./ui/menu/Toolbar";
 import type { StencilCategory } from "./ui/objects/StencilCategory";
 
+/** What a host is told of a commit beside the document (`onCommit`). */
+export type CanvasCommitInfo = {
+	/**
+	 * Names the undo step the change is in: commits of the same key are undone together, a
+	 * word typed on a page document being one commit a letter. Null for a change that is a
+	 * step by itself, as every one on a canvas is and, on a page, one other than typing
+	 * and deleting: a paste, say, or an undo.
+	 *
+	 * A host that leaves undo to the canvas has no use for it. One that writes each commit
+	 * into a history of its own (`onUndo`) writes those of one key as one step there. A key
+	 * is never given again once another, or null, has come after it.
+	 */
+	undoStepKey: string | null;
+};
+
 /** The props of the public `<Canvas>`. */
 export type CanvasProps = {
 	// ── Document ──
@@ -44,9 +59,14 @@ export type CanvasProps = {
 	 * persist and a save nonce the host echoes back through `syncNonce`. The doc
 	 * is read-only: its object nodes are shared with other docs the canvas
 	 * builds, so a write to one shows up in those too. Copy it
-	 * (`structuredClone`) before editing.
+	 * (`structuredClone`) before editing. On a page document every letter typed is a
+	 * call, and every word composed with an IME.
 	 */
-	onCommit?: (doc: CanvasDoc, saveNonce: string) => void;
+	onCommit?: (
+		doc: CanvasDoc,
+		saveNonce: string,
+		commitInfo: CanvasCommitInfo,
+	) => void;
 
 	// ── Read-outs ──
 	/**
@@ -54,8 +74,8 @@ export type CanvasProps = {
 	 * when nothing is selected). Shapes and the connector are mutually exclusive
 	 * and reported through the same list. It is the selection on screen: with a
 	 * `canvas` object opened, the ids are of objects in it
-	 * (`ref.current.interaction.getStatus().openCanvasId` names it). Always empty
-	 * on a page document.
+	 * (`ref.current.interaction.getStatus().openCanvasId` names it). On a page
+	 * document it is the blocks `ref.current.selection.getSelectedIds` gives.
 	 */
 	onSelectionChange?: (selectedIds: string[]) => void;
 	/**
@@ -246,10 +266,9 @@ export type CanvasProps = {
 	// ── Interaction with the host page ──
 	/**
 	 * Focus the canvas on mount so keyboard shortcuts work immediately (default
-	 * `true`), and a page document scrolls by its keys. Shortcuts are scoped to the
-	 * focused canvas; set `false` when
-	 * embedding several canvases, or when the host manages focus, so mounting
-	 * does not steal it.
+	 * `true`), and a page document can be typed on. Shortcuts are scoped to the
+	 * focused canvas; set `false` when embedding several canvases, or when the
+	 * host manages focus, so mounting does not steal it.
 	 */
 	autoFocus?: boolean;
 	/**
@@ -273,7 +292,8 @@ export type CanvasProps = {
 	 * drag, commits an open text edit and leaves an opened `canvas` object;
 	 * turning it off returns to editing,
 	 * without restoring a preview the user had toggled before. Not persisted (`onSidebarsChange`
-	 * does not report it). A page document is read-only either way.
+	 * does not report it). On a page document a word being composed is committed
+	 * first; the text can still be selected and copied.
 	 */
 	viewOnly?: boolean;
 

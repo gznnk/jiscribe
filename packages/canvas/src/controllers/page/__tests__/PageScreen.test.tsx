@@ -54,6 +54,7 @@ const mountPage = (props: Partial<PageScreenProps> = {}) => {
 		ref,
 		noticeEntries: [],
 		dispatchNotices: () => {},
+		notifyError: () => {},
 		...props,
 	};
 	const render = (nextProps: Partial<PageScreenProps> = {}) => {
@@ -68,7 +69,7 @@ const mountPage = (props: Partial<PageScreenProps> = {}) => {
 	};
 	render();
 	const frame = container.querySelector<HTMLElement>("[data-canvas-screen]")!;
-	const scroller = frame.querySelector<HTMLElement>('[role="region"]')!;
+	const scroller = frame.firstElementChild as HTMLElement;
 	return {
 		render,
 		frame,
@@ -99,6 +100,66 @@ describe("PageScreen: the documents the host passes", () => {
 		page.render({ doc: pageSaying("other"), docLoadId: "b" });
 		expect(page.column.textContent).toBe("other");
 		expect(page.scroller.scrollTop).toBe(0);
+	});
+});
+
+describe("PageScreen: a file dropped", () => {
+	it.each([false, true])(
+		"is kept from the browser and heard by the host, viewOnly %s",
+		(viewOnly) => {
+			const { frame } = mountPage({ viewOnly });
+			const hostListener = vi.fn();
+			document.body.addEventListener("drop", hostListener, { once: true });
+			const drop = (types: string[]) => {
+				const event = Object.assign(
+					new Event("drop", { bubbles: true, cancelable: true }),
+					{ dataTransfer: { types } },
+				);
+				act(() => {
+					frame.dispatchEvent(event);
+				});
+				return event.defaultPrevented;
+			};
+			expect(drop(["Files"])).toBe(true);
+			expect(hostListener).toHaveBeenCalledOnce();
+			expect(drop(["text/plain"])).toBe(false);
+		},
+	);
+});
+
+describe("PageScreen: what is written", () => {
+	const paste = (column: HTMLElement, text: string) => {
+		const event = Object.assign(
+			new Event("paste", { bubbles: true, cancelable: true }),
+			{ clipboardData: { getData: () => text } },
+		);
+		act(() => {
+			column.firstElementChild!.dispatchEvent(event);
+		});
+	};
+
+	it("is not undone by the host handing back a commit before the last", () => {
+		const onCommit = vi.fn<NonNullable<CanvasProps["onCommit"]>>();
+		const page = mountPage({ doc: pageSaying(""), onCommit });
+		paste(page.column, "one");
+		paste(page.column, "two");
+		expect(page.column.textContent).toBe("onetwo");
+		const [firstDoc, firstNonce, commitInfo] = onCommit.mock.calls[0];
+		expect(commitInfo).toEqual({ undoStepKey: null });
+		page.render({ doc: structuredClone(firstDoc), syncNonce: firstNonce });
+		expect(page.column.textContent).toBe("onetwo");
+		// Someone else's change to the same.
+		page.render({ doc: structuredClone(firstDoc), syncNonce: "another" });
+		expect(page.column.textContent).toBe("one");
+	});
+
+	it("goes to the host's own callbacks as they are now", () => {
+		const [firstOnCommit, onCommit] = [vi.fn(), vi.fn()];
+		const page = mountPage({ onCommit: firstOnCommit });
+		page.render({ onCommit });
+		paste(page.column, "x");
+		expect(firstOnCommit).not.toHaveBeenCalled();
+		expect(onCommit).toHaveBeenCalledOnce();
 	});
 });
 
@@ -170,14 +231,25 @@ describe("PageScreen: where the page stands", () => {
 });
 
 describe("PageScreen: the props that follow the host", () => {
-	it("names the region in the host's locale and messages", () => {
-		const page = mountPage();
-		expect(page.scroller.getAttribute("aria-label")).toBe("Document");
-		page.render({ locale: "ja" });
-		expect(page.scroller.getAttribute("aria-label")).toBe("文書");
-		page.render({ messages: { pageDocumentLabel: "Notes" } });
-		expect(page.scroller.getAttribute("aria-label")).toBe("Notes");
-	});
+	it.each([
+		["the text and the frame", false, '[role="textbox"], [role="group"]', 2],
+		["the region to scroll", true, '[role="region"]', 1],
+	])(
+		"names %s in the host's locale and messages",
+		(_what, viewOnly, selector, count) => {
+			const page = mountPage({ viewOnly });
+			const readNames = () =>
+				[...page.frame.parentElement!.querySelectorAll(selector)].map(
+					(element) => element.getAttribute("aria-label"),
+				);
+			const named = (name: string) => new Array(count).fill(name);
+			expect(readNames()).toEqual(named("Document"));
+			page.render({ locale: "ja" });
+			expect(readNames()).toEqual(named("文書"));
+			page.render({ messages: { pageDocumentLabel: "Notes" } });
+			expect(readNames()).toEqual(named("Notes"));
+		},
+	);
 
 	it("wears the host's theme", () => {
 		const page = mountPage();
@@ -198,10 +270,20 @@ describe("PageScreen: the props that follow the host", () => {
 		expect(isPreviewing()).toBe(true);
 	});
 
-	it("can be scrolled by the keyboard, the page holding the focus", () => {
+	it("has the text hold the focus, and what scrolls once it is only read", () => {
 		vi.spyOn(document, "hasFocus").mockReturnValue(true);
 		const page = mountPage();
+		const text = page.column.firstElementChild;
+		expect(document.activeElement).toBe(text);
+		// As by a press on the scroll bar.
+		act(() => {
+			page.scroller.focus();
+		});
+		expect(document.activeElement).toBe(text);
+		page.render({ viewOnly: true });
 		expect(document.activeElement).toBe(page.scroller);
 		expect(page.scroller.tabIndex).toBe(0);
+		page.render({ viewOnly: false });
+		expect(document.activeElement).toBe(text);
 	});
 });

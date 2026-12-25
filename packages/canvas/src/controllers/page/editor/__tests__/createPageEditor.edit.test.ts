@@ -1,0 +1,550 @@
+// @vitest-environment jsdom
+
+import type { CanvasDoc, ObjectDoc } from "@jiscribe/doc";
+import { readPage } from "@jiscribe/doc";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+	createFileOfBlocks,
+	createParagraph,
+	createUnknownBlock,
+} from "../../__tests__/support/createPageDoc";
+import type { PageEditor } from "../createPageEditor";
+import { createPageEditor } from "../createPageEditor";
+
+/**
+ * What is handed over, taken in and undone, by the events jsdom can stand in for: keys the
+ * page handles, pastes and the events of a composition. Letters a browser writes are the
+ * e2e's (e2e/specs/page).
+ */
+
+let container: HTMLElement;
+let editor: PageEditor;
+const onCommit = vi.fn<(file: CanvasDoc, key: string | null) => void>();
+const onSummaryChange = vi.fn();
+const onInputLost = vi.fn();
+const onHistoryRequest = vi.fn(() => false);
+const onLeave = vi.fn();
+
+const paragraph = (id: string, text = id) => createParagraph(id, { text });
+
+const open = (blocks: ObjectDoc[], isViewOnly = false): CanvasDoc => {
+	const file = createFileOfBlocks(blocks);
+	editor = createPageEditor({
+		container,
+		file,
+		isViewOnly,
+		label: "Document",
+		onCommit,
+		onSummaryChange,
+		onInputLost,
+		onHistoryRequest,
+		onLeave,
+	});
+	return file;
+};
+
+const surface = () => container.querySelector<HTMLElement>(".ProseMirror")!;
+const send = <E extends Event>(event: E): E => {
+	surface().dispatchEvent(event);
+	return event;
+};
+const press = (key: string, init: KeyboardEventInit = {}) =>
+	send(
+		new KeyboardEvent("keydown", {
+			key,
+			bubbles: true,
+			cancelable: true,
+			...init,
+		}),
+	);
+const paste = (text: string) =>
+	send(
+		Object.assign(new Event("paste", { bubbles: true, cancelable: true }), {
+			clipboardData: {
+				getData: (type: string) => (type === "text/plain" ? text : ""),
+			},
+		}),
+	);
+const compose = (type: "compositionstart" | "compositionend") =>
+	send(new CompositionEvent(type, { bubbles: true }));
+const waitForTimers = () =>
+	new Promise((resolve) => {
+		setTimeout(resolve);
+	});
+const endComposition = async () => {
+	compose("compositionend");
+	await waitForTimers();
+};
+
+/** Writes a text into a paragraph as an input method does: onto the screen, not by a key. */
+const writeComposed = async (index: number, text: string) => {
+	const element = surface().children[index];
+	const node = document.createTextNode(text);
+	element.replaceChildren(node);
+	getSelection()!.collapse(node, text.length);
+	await waitForTimers();
+};
+
+const wordsOf = (file: CanvasDoc) =>
+	readPage(file)!.children.map(
+		(block) => (block as { text?: string }).text ?? "",
+	);
+const committedWords = () => onCommit.mock.calls.map(([file]) => wordsOf(file));
+const shownWords = () =>
+	[...surface().children].map((element) => element.textContent);
+
+beforeEach(() => {
+	container = document.createElement("div");
+	document.body.append(container);
+	// jsdom lays nothing out, and has no such methods for ProseMirror to scroll by.
+	Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+	Range.prototype.getBoundingClientRect = () => new DOMRect();
+	vi.clearAllMocks();
+});
+
+afterEach(() => {
+	editor.destroy();
+	document.body.replaceChildren();
+});
+
+describe("createPageEditor: handing over", () => {
+	it("hands over every change at once, and nothing for a caret moved", () => {
+		open([paragraph("a")]);
+		press("a", { code: "KeyA", ctrlKey: true });
+		expect(onCommit).not.toHaveBeenCalled();
+		paste("one");
+		press("Enter");
+		expect(committedWords()).toEqual([["one"], ["one", ""]]);
+		expect(onCommit.mock.calls.map(([, key]) => key === null)).toEqual([
+			true,
+			false,
+		]);
+	});
+
+	it("hands over nothing that came from outside", () => {
+		open([paragraph("a")]);
+		editor.update(createFileOfBlocks([paragraph("a"), paragraph("b")]));
+		editor.load(createFileOfBlocks([paragraph("c")]));
+		expect(shownWords()).toEqual(["c"]);
+		expect(onCommit).not.toHaveBeenCalled();
+	});
+
+	it("makes a version from outside an undo step, whose undoing is handed over", () => {
+		open([paragraph("a")]);
+		editor.update(createFileOfBlocks([paragraph("a"), paragraph("b")]));
+		expect(editor.stepHistory("undo")).toBe(true);
+		expect(committedWords()).toEqual([["a"]]);
+	});
+
+	it("holds everything back while a word is composed, and hands over at its end", async () => {
+		open([paragraph("a")]);
+		compose("compositionstart");
+		await writeComposed(0, "ab");
+		await writeComposed(0, "abc");
+		expect(onCommit).not.toHaveBeenCalled();
+		await endComposition();
+		expect(committedWords()).toEqual([["abc"]]);
+	});
+
+	it("hands over nothing at the end of a composition that left nothing", async () => {
+		open([paragraph("a")]);
+		compose("compositionstart");
+		await endComposition();
+		expect(onCommit).not.toHaveBeenCalled();
+	});
+});
+
+describe("createPageEditor: a version that comes while a word is composed", () => {
+	const startWriting = async () => {
+		open([paragraph("a"), paragraph("b")]);
+		compose("compositionstart");
+		await writeComposed(0, "mine");
+	};
+
+	it("waits for the end, and what was written goes into it", async () => {
+		await startWriting();
+		editor.update(createFileOfBlocks([paragraph("a"), paragraph("b", "they")]));
+		expect(shownWords()).toEqual(["mine", "b"]);
+		await endComposition();
+		expect(shownWords()).toEqual(["mine", "they"]);
+		expect(committedWords()).toEqual([["mine", "they"]]);
+		expect(onInputLost).not.toHaveBeenCalled();
+	});
+
+	it("takes the place of what was written over it, and says so", async () => {
+		await startWriting();
+		editor.update(createFileOfBlocks([paragraph("a", "they"), paragraph("b")]));
+		await endComposition();
+		expect(shownWords()).toEqual(["they", "b"]);
+		expect(onCommit).not.toHaveBeenCalled();
+		expect(onInputLost).toHaveBeenCalledOnce();
+	});
+
+	it("is taken in when nothing was written, for the next letter not to undo it", async () => {
+		open([paragraph("a")]);
+		compose("compositionstart");
+		editor.update(createFileOfBlocks([paragraph("a", "they")]));
+		await endComposition();
+		expect(shownWords()).toEqual(["they"]);
+		expect(onCommit).not.toHaveBeenCalled();
+		expect(onInputLost).not.toHaveBeenCalled();
+	});
+
+	it("gives way to the last one, and is dropped for the one the page handed over", async () => {
+		const file = open([paragraph("a")]);
+		const they = createFileOfBlocks([paragraph("a", "they")]);
+		const last = createFileOfBlocks([paragraph("a", "last")]);
+		compose("compositionstart");
+		editor.update(they);
+		editor.update(last);
+		await endComposition();
+		expect(shownWords()).toEqual(["last"]);
+
+		compose("compositionstart");
+		editor.update(they);
+		editor.update(last);
+		await endComposition();
+		expect(shownWords()).toEqual(["last"]);
+
+		compose("compositionstart");
+		editor.update(file);
+		// A copy, as a host sends one that keeps it in another process.
+		editor.acknowledge(structuredClone(last));
+		await endComposition();
+		expect(shownWords()).toEqual(["last"]);
+	});
+});
+
+describe("createPageEditor: what waits for the end of a composition", () => {
+	it("puts in what was pasted, in order, whether or not a word came of it", async () => {
+		open([paragraph("a", "")]);
+		compose("compositionstart");
+		expect(paste("one ").defaultPrevented).toBe(true);
+		paste("two");
+		expect(shownWords()).toEqual([""]);
+		await endComposition();
+		expect(shownWords()).toEqual(["one two"]);
+		expect(committedWords()).toEqual([["one "], ["one two"]]);
+	});
+
+	it("stops the writing once the word is handed over", async () => {
+		open([paragraph("a", "")]);
+		editor.focus();
+		compose("compositionstart");
+		await writeComposed(0, "one");
+		editor.setViewOnly(true);
+		expect(surface().getAttribute("contenteditable")).toBe("true");
+		await endComposition();
+		expect(committedWords()).toEqual([["one"]]);
+		expect(surface().getAttribute("contenteditable")).toBe("false");
+	});
+
+	it("refuses to undo, and names the paragraph it is in", async () => {
+		open([paragraph("a", "")]);
+		press("Enter");
+		const version = editor.readVersion();
+		paste("one");
+		compose("compositionstart");
+		expect(editor.canStepHistory("undo")).toBe(false);
+		expect(editor.stepHistory("undo")).toBe(false);
+		expect(editor.revertTo(version)).toBe(false);
+		send(
+			new InputEvent("beforeinput", {
+				inputType: "historyUndo",
+				cancelable: true,
+				isComposing: true,
+			}),
+		);
+		expect(onHistoryRequest).not.toHaveBeenCalled();
+		const composedId = readPage(onCommit.mock.lastCall![0])!.children[1].id;
+		expect(editor.readComposedId()).toBe(composedId);
+		await endComposition();
+		expect(editor.canStepHistory("undo")).toBe(true);
+		expect(editor.readComposedId()).toBeNull();
+	});
+
+	// WebKit sends no `compositionend` for a focus a script takes away.
+	it.each([
+		["the focus gone", () => surface().blur(), "true"],
+		["the page made to be only read", () => editor.setViewOnly(true), "false"],
+	])(
+		"takes %s for the end of the word",
+		async (_what, interrupt, editableAfter) => {
+			open([paragraph("a", "")]);
+			editor.focus();
+			compose("compositionstart");
+			await writeComposed(0, "one");
+			interrupt();
+			await waitForTimers();
+			expect(committedWords()).toEqual([["one"]]);
+			expect(surface().getAttribute("contenteditable")).toBe(editableAfter);
+		},
+	);
+
+	it("forgets it all when another page is loaded", async () => {
+		open([paragraph("a")]);
+		editor.focus();
+		compose("compositionstart");
+		paste("one");
+		// What ends the composition in the browser, which would go on in the next page.
+		const onBlur = vi.fn();
+		surface().addEventListener("blur", onBlur);
+		editor.update(createFileOfBlocks([paragraph("a", "they")]));
+		editor.load(createFileOfBlocks([paragraph("b")]));
+		await endComposition();
+		expect(shownWords()).toEqual(["b"]);
+		expect(onCommit).not.toHaveBeenCalled();
+		expect(editor.canStepHistory("undo")).toBe(false);
+		expect(onBlur).toHaveBeenCalledOnce();
+		expect(document.activeElement).toBe(surface());
+	});
+});
+
+describe("createPageEditor: the history", () => {
+	it("takes back letters by the stretch, which ends with a second's pause", () => {
+		const now = vi.spyOn(Date, "now").mockReturnValue(10_000);
+		open([paragraph("a")]);
+		press("Enter", { shiftKey: true });
+		now.mockReturnValue(10_900);
+		press("Enter", { shiftKey: true });
+		now.mockReturnValue(12_000);
+		press("Enter", { shiftKey: true });
+		now.mockRestore();
+		const [first, second, third] = onCommit.mock.calls.map(([, key]) => key);
+		expect(second).toBe(first);
+		expect(third).not.toBe(first);
+		const words = committedWords();
+		editor.stepHistory("undo");
+		expect(committedWords().at(-1)).toEqual(words[1]);
+		editor.stepHistory("undo");
+		expect(committedWords().at(-1)).toEqual(["a"]);
+	});
+
+	it("goes 500 steps back", () => {
+		open([paragraph("a")]);
+		for (let step = 0; step < 600; step++) {
+			paste("x");
+		}
+		let undoneCount = 0;
+		while (editor.stepHistory("undo")) {
+			undoneCount++;
+		}
+		// ProseMirror lets go of the oldest a few at a time.
+		expect(undoneCount).toBeGreaterThanOrEqual(500);
+		expect(undoneCount).toBeLessThanOrEqual(520);
+	});
+
+	it("goes back to a version as one change, and only where it can be reached", () => {
+		open([paragraph("a", "")]);
+		const version = editor.readVersion();
+		expect(editor.revertTo(version)).toBe(true);
+		paste("one");
+		paste("two");
+		const later = editor.readVersion();
+		onCommit.mockClear();
+		expect(editor.revertTo(version)).toBe(true);
+		expect(committedWords()).toEqual([[""]]);
+		expect(onCommit.mock.lastCall![1]).toBeNull();
+
+		// Undone past, and on another branch.
+		expect(editor.revertTo(later)).toBe(false);
+		expect(shownWords()).toEqual([""]);
+		expect(onCommit).toHaveBeenCalledOnce();
+		expect([editor.stepHistory("redo"), editor.stepHistory("redo")]).toEqual([
+			true,
+			true,
+		]);
+		expect(shownWords()).toEqual(["onetwo"]);
+
+		editor.stepHistory("undo");
+		paste("other");
+		onCommit.mockClear();
+		expect(editor.revertTo(later)).toBe(false);
+		expect(shownWords()).toEqual(["oneother"]);
+		expect(onCommit).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["the key", () => press("z", { code: "KeyZ", ctrlKey: true })],
+		[
+			"the browser's own menu",
+			() =>
+				send(
+					new InputEvent("beforeinput", {
+						inputType: "historyUndo",
+						cancelable: true,
+					}),
+				),
+		],
+	])(
+		"asks the host first for %s, and undoes by itself without one",
+		(_way, undo) => {
+			open([paragraph("a", "")]);
+			paste("one");
+			onHistoryRequest.mockReturnValueOnce(true);
+			expect(undo().defaultPrevented).toBe(true);
+			expect(onHistoryRequest).toHaveBeenCalledExactlyOnceWith("undo");
+			expect(shownWords()).toEqual(["one"]);
+			undo();
+			expect(shownWords()).toEqual([""]);
+		},
+	);
+
+	it("is out of reach on a page only read", () => {
+		open([paragraph("a", "")]);
+		paste("one");
+		editor.setViewOnly(true);
+		expect(editor.canStepHistory("undo")).toBe(false);
+		expect(editor.stepHistory("undo")).toBe(false);
+	});
+});
+
+describe("createPageEditor: selecting blocks", () => {
+	const open3 = () =>
+		open([paragraph("a"), createUnknownBlock("x", "chart"), paragraph("b")]);
+	const markedElements = () =>
+		[...surface().children].map((element) =>
+			element.hasAttribute("data-selected"),
+		);
+
+	it("marks them, and leaves the caret and the document alone", () => {
+		open3();
+		expect(editor.select(["b", "gone", "b", "x", "page"])).toEqual([
+			"gone",
+			"page",
+		]);
+		expect(editor.readSelectedIds()).toEqual(["x", "b"]);
+		expect(markedElements()).toEqual([false, true, true]);
+		press("Enter");
+		expect(shownWords()).toEqual(["", "a", "", "b"]);
+		expect(editor.readSelectedIds()).toEqual([]);
+		expect(markedElements()).toEqual([false, false, false, false]);
+	});
+
+	it("makes a selection of text a caret, but not for the blocks it is in already", () => {
+		open3();
+		press("a", { code: "KeyA", ctrlKey: true });
+		expect(editor.readSelectedIds()).toEqual(["a", "x", "b"]);
+		editor.select(["x", "b", "a"]);
+		expect(markedElements()).toEqual([false, false, false]);
+		editor.select(["a"]);
+		editor.select([]);
+		expect(editor.readSelectedIds()).toEqual([]);
+	});
+
+	it("keeps the marks over a change from outside, but for a block gone", () => {
+		open3();
+		editor.select(["a", "b"]);
+		editor.update(createFileOfBlocks([paragraph("z"), paragraph("b", "they")]));
+		expect(editor.readSelectedIds()).toEqual(["b"]);
+		expect(markedElements()).toEqual([false, true]);
+	});
+
+	it("selects nothing on a page only read, and drops what was", () => {
+		open3();
+		editor.select(["a"]);
+		editor.setViewOnly(true);
+		expect(editor.readSelectedIds()).toEqual([]);
+		expect(markedElements()).toEqual([false, false, false]);
+		expect(editor.select(["a", "a"])).toEqual(["a"]);
+		editor.setViewOnly(false);
+		expect(editor.readSelectedIds()).toEqual([]);
+	});
+
+	it("tells of a change of the selected blocks and of the paper, and of nothing else", () => {
+		const file = open([paragraph("a", "")]);
+		paste("one");
+		expect(onSummaryChange).not.toHaveBeenCalled();
+		editor.select(["a"]);
+		expect(onSummaryChange).toHaveBeenLastCalledWith({
+			selectedIds: ["a"],
+			background: null,
+		});
+		editor.update({ ...file, background: "#fef3c7" });
+		expect(onSummaryChange).toHaveBeenLastCalledWith({
+			selectedIds: ["a"],
+			background: "#fef3c7",
+		});
+		editor.stepHistory("undo");
+		expect(onSummaryChange).toHaveBeenLastCalledWith({
+			selectedIds: [],
+			background: null,
+		});
+		expect(onSummaryChange).toHaveBeenCalledTimes(3);
+	});
+});
+
+describe("createPageEditor: what is brought in", () => {
+	it("leaves the page and what is selected alone for shapes of a canvas and for no text", () => {
+		open([paragraph("a")]);
+		press("a", { code: "KeyA", ctrlKey: true });
+		const version = editor.readVersion();
+		for (const text of [
+			"",
+			JSON.stringify({ __type: "jiscribe-canvas-clipboard", version: 1 }),
+		]) {
+			expect(paste(text).defaultPrevented).toBe(true);
+			expect(editor.readVersion()).toBe(version);
+			expect(editor.readSelectedIds()).toEqual(["a"]);
+		}
+		// Text that only speaks of one.
+		paste('"jiscribe-canvas-clipboard"');
+		expect(shownWords()).toEqual(['"jiscribe-canvas-clipboard"']);
+	});
+
+	it("takes nothing on a page only read", () => {
+		open([paragraph("a")], true);
+		expect(paste("one").defaultPrevented).toBe(false);
+		expect(shownWords()).toEqual(["a"]);
+	});
+});
+
+describe("createPageEditor: keys", () => {
+	it.each([
+		["Tab", {}],
+		["Tab", { shiftKey: true }],
+		["b", { code: "KeyB", ctrlKey: true }],
+		["i", { code: "KeyI", ctrlKey: true }],
+		["u", { code: "KeyU", ctrlKey: true }],
+	])(
+		"takes %s %o, which does nothing yet, from the browser and the host",
+		(key, init) => {
+			open([paragraph("a")]);
+			const hostListener = vi.fn();
+			container.addEventListener("keydown", hostListener);
+			expect(press(key, init).defaultPrevented).toBe(true);
+			expect(hostListener).not.toHaveBeenCalled();
+			expect(onCommit).not.toHaveBeenCalled();
+		},
+	);
+
+	it("leaves the others to them", () => {
+		open([paragraph("a")]);
+		const hostListener = vi.fn();
+		container.addEventListener("keydown", hostListener);
+		expect(press("s", { code: "KeyS", ctrlKey: true }).defaultPrevented).toBe(
+			false,
+		);
+		expect(press("Tab", { ctrlKey: true }).defaultPrevented).toBe(false);
+		expect(hostListener).toHaveBeenCalledTimes(2);
+	});
+
+	it("keeps the browser from formatting by a menu of its own", () => {
+		open([paragraph("a")]);
+		expect(
+			send(
+				new InputEvent("beforeinput", {
+					inputType: "formatBold",
+					cancelable: true,
+				}),
+			).defaultPrevented,
+		).toBe(true);
+	});
+
+	it("leaves the text by Escape", () => {
+		open([paragraph("a")]);
+		press("Escape");
+		expect(onLeave).toHaveBeenCalledOnce();
+	});
+});

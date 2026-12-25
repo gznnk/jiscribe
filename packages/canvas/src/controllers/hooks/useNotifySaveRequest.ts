@@ -1,14 +1,17 @@
-import type { CanvasDoc } from "@jiscribe/doc";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { useConstant } from "../../foundation/hooks/useConstant";
 import { useLatestRef } from "../../foundation/hooks/useLatestRef";
+import type { CanvasCommitInfo, CanvasProps } from "../CanvasProps";
 import type { CanvasControllerState } from "../CanvasTypes";
 import { readCachedSnapshotDoc } from "../history/readCachedSnapshotDoc";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 import { createNonceDeliveryGuard } from "./utils/createNonceDeliveryGuard";
 import { createSaveRequestScheduler } from "./utils/createSaveRequestScheduler";
 import type { createSelfSaveNonceTracker } from "./utils/createSelfSaveNonceTracker";
+
+/** Told of every commit of a canvas: a host writes each as a step of its own. */
+const CANVAS_COMMIT_INFO: CanvasCommitInfo = { undoStepKey: null };
 
 /**
  * Custom hook that notifies the parent component when a save is required
@@ -21,7 +24,8 @@ import type { createSelfSaveNonceTracker } from "./utils/createSelfSaveNonceTrac
  * keyup / window blur / unmount — everything else notifies immediately.
  *
  * @param state - The current Canvas state
- * @param onCommit - Callback invoked on save, receiving the CanvasDoc and saveNonce
+ * @param onCommit - Callback invoked on save, with the CanvasDoc, the saveNonce and
+ *   CANVAS_COMMIT_INFO
  * @param selfSaveNonceTracker - Shared tracker; each delivered nonce is registered
  *   so useSyncExternalDoc can recognize its fold-back as a self-save
  * @param registries - Passed in explicitly (not read via context) because
@@ -30,7 +34,7 @@ import type { createSelfSaveNonceTracker } from "./utils/createSelfSaveNonceTrac
  */
 export const useNotifySaveRequest = (
 	state: CanvasControllerState,
-	onCommit: ((doc: CanvasDoc, saveNonce: string) => void) | undefined,
+	onCommit: CanvasProps["onCommit"],
 	selfSaveNonceTracker: ReturnType<typeof createSelfSaveNonceTracker>,
 	registries: CanvasRegistries,
 ): void => {
@@ -81,6 +85,7 @@ export const useNotifySaveRequest = (
 					"file",
 				),
 				latestState.saveRequest.nonce,
+				CANVAS_COMMIT_INFO,
 			);
 		});
 		// eslint-disable-next-line react-hooks/exhaustive-deps

@@ -14,11 +14,15 @@ import type { CanvasProps } from "../../CanvasProps";
  *
  * Call it after the hook that puts the page on screen, whose length is how far this
  * can scroll.
+ *
+ * @param onShown - Called once the page stands where it is first seen, before the paint;
+ *   the same function between renders
  */
 export const useShownPageScroll = (
 	pageScroll: PageScroll,
 	isContentHidden: boolean,
 	onViewportChange: CanvasProps["onViewportChange"],
+	onShown: () => void,
 ): void => {
 	const onViewportChangeRef = useLatestRef(onViewportChange);
 
@@ -28,6 +32,7 @@ export const useShownPageScroll = (
 		if (isContentHidden || element === null) {
 			return;
 		}
+		onShown();
 		let notifiedTop = element.scrollTop;
 		const handleScroll = (): void => {
 			const { scrollTop } = element;
@@ -42,5 +47,5 @@ export const useShownPageScroll = (
 		return () => {
 			element.removeEventListener("scroll", handleScroll);
 		};
-	}, [pageScroll, isContentHidden, onViewportChangeRef]);
+	}, [pageScroll, isContentHidden, onViewportChangeRef, onShown]);
 };

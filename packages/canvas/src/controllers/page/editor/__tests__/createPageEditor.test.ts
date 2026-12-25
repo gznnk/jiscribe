@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 
-import type { PageDoc, ParagraphDoc } from "@jiscribe/doc";
+import type { CanvasDoc, ParagraphDoc } from "@jiscribe/doc";
 import { ParagraphKinds } from "@jiscribe/doc";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-	createPageDoc,
+	createFileOfBlocks,
 	createParagraph,
 	createUnknownBlock,
 } from "../../__tests__/support/createPageDoc";
@@ -17,8 +17,18 @@ import { createPageEditor } from "../createPageEditor";
 let container: HTMLElement;
 let editor: PageEditor | null = null;
 
-const showPage = (page: PageDoc): PageEditor => {
-	editor = createPageEditor(container, page);
+const showPage = (file: CanvasDoc, isViewOnly = false): PageEditor => {
+	editor = createPageEditor({
+		container,
+		file,
+		isViewOnly,
+		label: "Document",
+		onCommit: () => {},
+		onSummaryChange: () => {},
+		onInputLost: () => {},
+		onHistoryRequest: () => false,
+		onLeave: () => {},
+	});
 	return editor;
 };
 
@@ -44,7 +54,7 @@ const markers = () =>
 describe("createPageEditor: the elements", () => {
 	it("draws each kind as the heading, paragraph or preformatted text it is", () => {
 		showPage(
-			createPageDoc(
+			createFileOfBlocks(
 				ParagraphKinds.map((kind) => createParagraph(kind, { kind })),
 			),
 		);
@@ -68,7 +78,7 @@ describe("createPageEditor: the elements", () => {
 
 	it("writes the level on a list item alone", () => {
 		showPage(
-			createPageDoc([
+			createFileOfBlocks([
 				createParagraph("p1", { kind: "bullet", listLevel: 2 }),
 				createParagraph("p2", { kind: "numbered" }),
 				createParagraph("p3", { kind: "quote", listLevel: 2 }),
@@ -80,14 +90,14 @@ describe("createPageEditor: the elements", () => {
 	});
 
 	it("names the type of a block it does not know, in no text of the page", () => {
-		showPage(createPageDoc([createUnknownBlock("x1", "futureChart")]));
+		showPage(createFileOfBlocks([createUnknownBlock("x1", "futureChart")]));
 		const [box] = blockElements();
 		expect(box.getAttribute("data-unknown-type")).toBe("futureChart");
 		expect(box.textContent).toBe("");
 	});
 
 	it("shows one empty paragraph where the page has none", () => {
-		showPage(createPageDoc([]));
+		showPage(createFileOfBlocks([]));
 		expect(
 			blockElements().map((element) =>
 				element.getAttribute("data-paragraph-kind"),
@@ -99,14 +109,14 @@ describe("createPageEditor: the elements", () => {
 		vi.spyOn(crypto, "randomUUID").mockImplementation(() => {
 			throw new Error("crypto.randomUUID is not a function");
 		});
-		const page = showPage(createPageDoc([]));
+		const page = showPage(createFileOfBlocks([]));
 		expect(blockElements()).toHaveLength(1);
-		page.update(createPageDoc([createParagraph("p1", { text: "one" })]));
+		page.update(createFileOfBlocks([createParagraph("p1", { text: "one" })]));
 		expect(blockElements()[0].textContent).toBe("one");
 	});
 
-	it("cannot be written in", () => {
-		showPage(createPageDoc([createParagraph("p1")]));
+	it("cannot be written in while it is only to be read", () => {
+		showPage(createFileOfBlocks([createParagraph("p1")]), true);
 		expect(
 			container.querySelector(".ProseMirror")!.getAttribute("contenteditable"),
 		).toBe("false");
@@ -115,7 +125,7 @@ describe("createPageEditor: the elements", () => {
 
 describe("createPageEditor: the runs", () => {
 	const showRuns = (text: ParagraphDoc["text"]) => {
-		showPage(createPageDoc([createParagraph("p1", { text })]));
+		showPage(createFileOfBlocks([createParagraph("p1", { text })]));
 		return blockElements()[0];
 	};
 
@@ -158,7 +168,7 @@ describe("createPageEditor: the runs", () => {
 describe("createPageEditor: the markers", () => {
 	it("writes marks and numbers on the elements, where no text of the page is", () => {
 		showPage(
-			createPageDoc(
+			createFileOfBlocks(
 				[
 					createParagraph("h1", { kind: "heading1", text: "Scope" }),
 					createParagraph("h2", { kind: "heading2", text: "Goals" }),
@@ -187,7 +197,7 @@ describe("createPageEditor: the markers", () => {
 
 	it("starts a list over behind a block it does not know and behind code", () => {
 		showPage(
-			createPageDoc([
+			createFileOfBlocks([
 				createParagraph("n1", { kind: "numbered" }),
 				createUnknownBlock("x1", "futureChart"),
 				createParagraph("n2", { kind: "numbered" }),
@@ -202,15 +212,15 @@ describe("createPageEditor: the markers", () => {
 		const first = createParagraph("h1", { kind: "heading1" });
 		const second = createParagraph("h2", { kind: "heading1" });
 		const page = showPage(
-			createPageDoc([first, second], { headingNumbers: true }),
+			createFileOfBlocks([first, second], { headingNumbers: true }),
 		);
-		page.update(createPageDoc([second], { headingNumbers: true }));
+		page.update(createFileOfBlocks([second], { headingNumbers: true }));
 		expect(markers()).toEqual(["1."]);
 
-		page.update(createPageDoc([first, second], { headingNumbers: true }));
+		page.update(createFileOfBlocks([first, second], { headingNumbers: true }));
 		expect(markers()).toEqual(["1.", "2."]);
 
-		page.update(createPageDoc([first, second]));
+		page.update(createFileOfBlocks([first, second]));
 		expect(markers()).toEqual([null, null]);
 	});
 });
@@ -219,11 +229,11 @@ describe("createPageEditor: another version of the page", () => {
 	it("leaves the elements of what did not change on screen", () => {
 		const kept = createParagraph("p1", { text: "kept" });
 		const page = showPage(
-			createPageDoc([kept, createParagraph("p2", { text: "old" })]),
+			createFileOfBlocks([kept, createParagraph("p2", { text: "old" })]),
 		);
 		const [keptElement] = blockElements();
 		page.update(
-			createPageDoc([
+			createFileOfBlocks([
 				createParagraph("p0", { text: "added" }),
 				kept,
 				createParagraph("p2", { text: "new" }),
@@ -238,17 +248,17 @@ describe("createPageEditor: another version of the page", () => {
 	});
 
 	it("answers readVersion with the same object until the page says something else", () => {
-		const page = showPage(createPageDoc([]));
+		const page = showPage(createFileOfBlocks([]));
 		const version = page.readVersion();
-		page.update(createPageDoc([]));
+		page.update(createFileOfBlocks([]));
 		expect(page.readVersion()).toBe(version);
 
-		page.update(createPageDoc([createParagraph("p1", { text: "one" })]));
+		page.update(createFileOfBlocks([createParagraph("p1", { text: "one" })]));
 		expect(page.readVersion()).not.toBe(version);
 	});
 
 	it("takes the page off the screen", () => {
-		showPage(createPageDoc([createParagraph("p1")])).destroy();
+		showPage(createFileOfBlocks([createParagraph("p1")])).destroy();
 		editor = null;
 		expect(container.childElementCount).toBe(0);
 	});

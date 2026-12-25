@@ -72,6 +72,10 @@ const CanvasComponent = ({ ref, ...hostProps }: CanvasProps) => {
 				doc={doc}
 				docLoadId={hostProps.docLoadId}
 				syncNonce={hostProps.syncNonce}
+				onCommit={commitFromShownScreen}
+				onUndo={hostProps.onUndo}
+				onRedo={hostProps.onRedo}
+				onSelectionChange={reportSelection}
 				onViewportChange={hostProps.onViewportChange}
 				theme={hostProps.theme}
 				locale={hostProps.locale}
@@ -81,6 +85,7 @@ const CanvasComponent = ({ ref, ...hostProps }: CanvasProps) => {
 				initialConfig={screen.initialConfig}
 				noticeEntries={notices.noticeEntries}
 				dispatchNotices={notices.dispatchNotices}
+				notifyError={notices.notifyError}
 			/>
 		);
 	}

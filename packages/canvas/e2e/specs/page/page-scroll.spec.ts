@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { buildLongPageText } from "./buildPageText";
+import { pageScroller } from "./pageDriver";
 import type { CanvasHandle } from "../../../src";
 import { expect, test } from "../../fixtures";
 import { openHarness, readHarnessReports } from "../../support/openHarness";
@@ -13,14 +14,11 @@ import { openHarness, readHarnessReports } from "../../support/openHarness";
 /** The global mountPluginHarness publishes the default page's handle on. */
 type HarnessWindow = { __canvasHandle?: CanvasHandle | null };
 
-const scrollerOf = (page: Page) =>
-	page.getByRole("region", { name: "Document" });
-
 const readScrollTop = (page: Page) =>
-	scrollerOf(page).evaluate((scroller) => scroller.scrollTop);
+	pageScroller(page).evaluate((scroller) => scroller.scrollTop);
 
 const readMaxScrollTop = (page: Page) =>
-	scrollerOf(page).evaluate(
+	pageScroller(page).evaluate(
 		(scroller) => scroller.scrollHeight - scroller.clientHeight,
 	);
 
@@ -29,7 +27,7 @@ const readMaxScrollTop = (page: Page) =>
  * drops a key pressed in the last instants of the scroll before it.
  */
 const pressScrollKey = async (page: Page, key: string): Promise<void> => {
-	const scroller = await scrollerOf(page).elementHandle();
+	const scroller = await pageScroller(page).elementHandle();
 	const scrollEnd = await scroller!.evaluateHandle((element) => ({
 		over: new Promise((resolve) => {
 			element.addEventListener("scrollend", resolve, { once: true });
@@ -43,7 +41,7 @@ const pressScrollKey = async (page: Page, key: string): Promise<void> => {
 
 /** How far the text ends above the bottom of the frame, scrolled all the way down. */
 const readRoomBelowText = (page: Page) =>
-	scrollerOf(page).evaluate((scroller) => {
+	pageScroller(page).evaluate((scroller) => {
 		const lastBlock = [
 			...scroller.querySelectorAll("[data-paragraph-kind]"),
 		].at(-1)!;
@@ -55,11 +53,11 @@ const readRoomBelowText = (page: Page) =>
 	});
 
 test.describe("page: scrolling", () => {
-	test("follows the browser's keys from the start, with nothing clicked", async ({
+	test("follows the browser's keys while it is only read, with nothing clicked", async ({
 		page,
 	}) => {
-		await openHarness(page, { docText: buildLongPageText() });
-		await expect(scrollerOf(page)).toBeFocused();
+		await openHarness(page, { docText: buildLongPageText() }, "?viewOnly");
+		await expect(page.getByRole("region", { name: "Document" })).toBeFocused();
 
 		await pressScrollKey(page, "ArrowDown");
 		expect(await readScrollTop(page)).toBeGreaterThan(0);

@@ -36,7 +36,7 @@ const readBlocks = (page: Page) =>
 					/** From the edge of the column to the first character. */
 					textLeft: Math.round(
 						textRange.getClientRects()[0].left -
-							element.parentElement!.getBoundingClientRect().left,
+							element.getBoundingClientRect().left,
 					),
 				};
 			}),

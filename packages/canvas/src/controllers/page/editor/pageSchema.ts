@@ -1,5 +1,7 @@
 import type {
+	CanvasDoc,
 	ObjectDoc,
+	PageDoc,
 	PARAGRAPH_TEXT_RUN_KEYS,
 	ParagraphKind,
 } from "@jiscribe/doc";
@@ -60,14 +62,35 @@ const readParagraphAttrs = (element: HTMLElement): Attrs => {
 	};
 };
 
+/** The attributes of `doc`: what a page document says beside its blocks. */
+export type FileAttrs = {
+	headingNumbers: boolean;
+	pageId: PageDoc["id"] | null;
+	pageMeta: PageDoc["meta"] | null;
+	fileMeta: CanvasDoc["meta"] | null;
+	background: string | null;
+	view: CanvasDoc["view"] | null;
+};
+
 const nodes = {
 	doc: {
 		content: "block+",
-		attrs: { headingNumbers: { default: false } },
+		// What the page and its file say beside the blocks, each null where the file says
+		// nothing (FileAttrs).
+		attrs: {
+			headingNumbers: { default: false },
+			pageId: { default: null },
+			pageMeta: { default: null },
+			fileMeta: { default: null },
+			background: { default: null },
+			view: { default: null },
+		},
 	},
 	paragraph: {
 		group: "block",
 		content: "inline*",
+		// A click with Ctrl or Cmd held would select it whole.
+		selectable: false,
 		attrs: {
 			// Null on no paragraph the document has: ProseMirror wants a block it could
 			// make itself, all of whose attributes have a default.
@@ -99,6 +122,7 @@ const nodes = {
 		content: "text*",
 		marks: "",
 		code: true,
+		selectable: false,
 		attrs: { id: { default: null }, meta: { default: null } },
 		toDOM: () => [
 			"pre",
@@ -112,9 +136,6 @@ const nodes = {
 	unknownBlock: {
 		group: "block",
 		atom: true,
-		// Selecting it is of no use while nothing can be done to it, and ProseMirror would
-		// keep the click from the browser to do so.
-		selectable: false,
 		attrs: { object: {} },
 		toDOM: ({ attrs }) => [
 			"div",
@@ -127,6 +148,8 @@ const nodes = {
 		group: "inline",
 		inline: true,
 		selectable: false,
+		// What joining code onto a paragraph turns its "\n" into, and the other way round.
+		linebreakReplacement: true,
 		leafText: () => "\n",
 		toDOM: () => ["br"],
 		parseDOM: [{ tag: "br" }],
@@ -236,8 +259,8 @@ const marks = {
 
 /**
  * What a page is while it is on screen: its blocks, the text in them and the marks its
- * runs carry. The page's own fields are attributes of `doc`, so that a change of one is
- * a change of the document like any other.
+ * runs carry. What the page and its file say beside those are attributes of `doc`, so that
+ * a change of one is a change of the document like any other, undone like any other.
  *
  * The rules reading an element back check every value they take: they are how whatever a
  * browser leaves in the page would get into the file, where the parser refuses it.

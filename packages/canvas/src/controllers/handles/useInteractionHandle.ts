@@ -29,7 +29,11 @@ export type CanvasInteractionStatus = {
 	openCanvasId: string | null;
 	/** Whether the view is still coasting from a released pan (inertial scrolling). */
 	isInertialScrolling: boolean;
-	/** Id of the object whose text is open in the in-place editor, or null when none is. */
+	/**
+	 * Id of the object whose text is open in the in-place editor, or null when none is. On a
+	 * page document, whose text is always open, the paragraph a word is being composed in
+	 * with an IME, and null while none is.
+	 */
 	editingTextId: string | null;
 	/**
 	 * Object type the drawing tool is set to create, or null when the pointer
@@ -90,8 +94,9 @@ export type CanvasInteractionStatus = {
 	 * cannot harm it (see {@link modal} and `isPreviewing`) — so waiting
 	 * on this always terminates.
 	 *
-	 * Always false on a page document, nothing an external write could destroy being
-	 * under way there.
+	 * Always false on a page document, even while a word is being composed there
+	 * ({@link editingTextId} is set then, and undo refused): a document that comes in
+	 * meanwhile waits for the word's end.
 	 */
 	isBusy: boolean;
 };

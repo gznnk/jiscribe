@@ -102,7 +102,7 @@ else, rather than as somebody's edit, which does not.
 When a commit records history (`recordHistoryIfNeeded`), and when undo / redo and the like restore history
 (`controllers/history/restoreHistorySnapshot.ts`), the state's `saveRequest` advances (its `version` goes up by one and
 a fresh `nonce` is issued). `useNotifySaveRequest` (`controllers/hooks/useNotifySaveRequest.ts`) responds by notifying
-the parent via `onCommit(doc, saveNonce)`.
+the parent via `onCommit(doc, saveNonce, commitInfo)`; `commitInfo.undoStepKey` is always null here (`CanvasCommitInfo`).
 
 - **The effect depends on `saveRequest.version`.** Each bump is one save request.
 - **What is sent is read from the latest state at the time of sending**: from `stateRef`, which a layout effect keeps
@@ -137,4 +137,4 @@ held by `useSelfSaveNonceTracker` (`controllers/hooks/utils/createSelfSaveNonceT
 Holding a set rather than a single value is the point. When saves overlap and their fold-backs
 return out of order (e.g. a remote FS), a single last-nonce field would already be overwritten by a
 later commit's nonce, so the earlier fold-back would be misclassified as external. Retaining the last
-≤64 nonces makes classification robust to reordering.
+≤1024 nonces (a page document saves on every letter, so many can be in flight) makes classification robust to reordering.

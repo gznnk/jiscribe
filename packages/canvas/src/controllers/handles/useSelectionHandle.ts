@@ -19,10 +19,15 @@ import { isPreviewing } from "../utils/uiState/previewState";
  * Reads flow out through `onSelectionChange`.
  */
 export type CanvasSelectionHandle = {
-	/** Ids selected right now: the shapes plus the selected connector, if any. */
+	/**
+	 * Ids selected right now: the shapes plus the selected connector, if any. On a page
+	 * document the blocks a stretch of selected text touches, or those `select` marked;
+	 * none while there is only a caret.
+	 */
 	getSelectedIds(): string[];
 	/**
-	 * Replace the selection.
+	 * Replace the selection. On a page document the blocks are outlined until the person's
+	 * next change; the caret stays where it is.
 	 *
 	 * @param ids - Ids to select; an empty list clears the selection. A connector
 	 *   can only be selected on its own, so one asked for together with anything

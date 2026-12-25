@@ -24,6 +24,7 @@ import { isToggleHighlightShortcut } from "../../../commands/text/ToggleHighligh
 import { findTextFormatByShortcut } from "../../../commands/text/ToggleTextFormatCommands";
 import { NOTICE_DETAILS_SELECTOR } from "../../../notices/noticeDetailsElement";
 import type { TextFormat } from "../../../style/TextFormat";
+import { suppressLinkClick } from "../../../utils/suppressLinkClick";
 import { useCaretReporter } from "../hooks/useCaretReporter";
 import type { TextEditLineBreaks } from "../ObjectTextEditLineBreaksTypes";
 import type { TextEditOverflow } from "../ObjectTextEditOverflowTypes";
@@ -59,19 +60,6 @@ type TextSelection = { start: number; end: number };
  * anything else there leaves it on the editor.
  */
 const FOCUS_TAKING_SELECTOR = `input, textarea, select, ${NOTICE_DETAILS_SELECTOR}`;
-
-/**
- * Keeps a press on a link in the edited text from opening it. The browser opens
- * none inside an editable element, but a host may on its own (a VSCode webview
- * opens the link under any click its document hears), so the click does not leave
- * the surface.
- */
-const suppressLinkClick = (event: MouseEvent): void => {
-	if (event.target instanceof Element && event.target.closest("a") !== null) {
-		event.preventDefault();
-		event.stopPropagation();
-	}
-};
 
 type TextEditorProps = {
 	objectId: string;

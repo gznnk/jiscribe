@@ -47,17 +47,32 @@ const writeMarkers = ({ dom, state }: EditorView): void => {
 /**
  * Draws a paragraph as the schema does. It takes a view of its own to have ProseMirror
  * pass over the marker written on it, which it would else read the paragraph back for and
- * draw it anew.
+ * draw it anew. It keeps its element when it is given its first id: the first word
+ * composed on an empty page does so, and a new element would end the composition.
  */
-const createParagraphView = (paragraph: Node): NodeView => ({
-	...DOMSerializer.renderSpec(
-		document,
-		pageSchema.nodes.paragraph.spec.toDOM!(paragraph),
-	),
-	ignoreMutation: (mutation) =>
-		mutation.type === "attributes" &&
-		mutation.attributeName === MARKER_ATTRIBUTE,
-});
+const createParagraphView = (paragraph: Node): NodeView => {
+	let shownAttrs = paragraph.attrs;
+	return {
+		update: ({ attrs }) => {
+			if (
+				attrs.kind !== shownAttrs.kind ||
+				attrs.listLevel !== shownAttrs.listLevel ||
+				(shownAttrs.id !== null && attrs.id !== shownAttrs.id)
+			) {
+				return false;
+			}
+			shownAttrs = attrs;
+			return true;
+		},
+		...DOMSerializer.renderSpec(
+			document,
+			pageSchema.nodes.paragraph.spec.toDOM!(paragraph),
+		),
+		ignoreMutation: (mutation) =>
+			mutation.type === "attributes" &&
+			mutation.attributeName === MARKER_ATTRIBUTE,
+	};
+};
 
 /**
  * Makes the plugin that writes each block's mark or number onto its element

@@ -62,7 +62,8 @@ test.describe("page: selecting and copying", () => {
 	test("copies a selection that reaches into the text of the host", async ({
 		page,
 	}) => {
-		await openHarness(page, { docText: DOC_TEXT });
+		// A browser lets no selection out of a text being edited.
+		await openHarness(page, { docText: DOC_TEXT }, "?viewOnly");
 		// One inside the page first, which must not be what is copied.
 		const word = await endOfText(page, "Scope", "left");
 		await page.mouse.dblclick(word.x, word.y);
@@ -84,22 +85,42 @@ test.describe("page: selecting and copying", () => {
 });
 
 test.describe("page: links", () => {
-	test("opens a link once, in a tab of its own, on a plain click", async ({
-		page,
-		context,
-	}) => {
+	/** Opens the page and gives the presses on its link, and the tabs they have opened. */
+	const openLinks = async (page: Page, search: string) => {
 		// Answered from here, so no test reaches the network.
-		await context.route("https://example.com/**", (route) =>
-			route.fulfill({ contentType: "text/html", body: "opened" }),
-		);
-		await openHarness(page, { docText: DOC_TEXT });
-		const pageUrl = page.url();
+		await page
+			.context()
+			.route("https://example.com/**", (route) =>
+				route.fulfill({ contentType: "text/html", body: "opened" }),
+			);
+		await openHarness(page, { docText: DOC_TEXT }, search);
 		const openedPages: Page[] = [];
-		context.on("page", (openedPage) => openedPages.push(openedPage));
+		page.context().on("page", (openedPage) => openedPages.push(openedPage));
+		return async (modifiers: "Control"[] = []): Promise<string[]> => {
+			await page.getByRole("link").click({ modifiers });
+			await page.waitForTimeout(NO_TAB_WAIT_MS);
+			return openedPages.splice(0).map((openedPage) => openedPage.url());
+		};
+	};
 
-		await page.getByRole("link", { name: "the docs" }).click();
-		await page.waitForTimeout(NO_TAB_WAIT_MS);
-		expect(openedPages.map((openedPage) => openedPage.url())).toEqual([LINK]);
+	test("open once, in a tab of their own, on a plain click while the page is only read", async ({
+		page,
+	}) => {
+		const pressLink = await openLinks(page, "?viewOnly");
+		const pageUrl = page.url();
+		expect(await pressLink()).toEqual([LINK]);
+		expect(page.url()).toBe(pageUrl);
+	});
+
+	test("open once on a click with Ctrl while the page is written, and take the caret on a plain one", async ({
+		page,
+	}) => {
+		const pressLink = await openLinks(page, "");
+		const pageUrl = page.url();
+		expect(await pressLink()).toEqual([]);
+		await page.keyboard.type("x");
+		expect(await page.getByRole("link").innerText()).toMatch(/.+x.+/);
+		expect(await pressLink(["Control"])).toEqual([LINK]);
 		expect(page.url()).toBe(pageUrl);
 	});
 });

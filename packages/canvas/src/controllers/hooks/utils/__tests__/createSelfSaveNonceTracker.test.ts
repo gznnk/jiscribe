@@ -38,13 +38,14 @@ describe("createSelfSaveNonceTracker", () => {
 
 	it("evicts the oldest nonce once the pending cap is exceeded", () => {
 		const tracker = createSelfSaveNonceTracker();
-		// Cap is 64; register 65 so the very first is evicted.
-		for (let i = 0; i < 65; i++) {
+		// Cap is 1024; register 1025 so the very first is evicted.
+		for (let i = 0; i < 1025; i++) {
 			tracker.register(`nonce-${i}`);
 		}
-		// The oldest (nonce-0) was dropped; a later one is still tracked.
+		// The oldest (nonce-0) was dropped; those after it are still tracked.
 		expect(tracker.consumeIfSelfSave("nonce-0")).toBe(false);
-		expect(tracker.consumeIfSelfSave("nonce-64")).toBe(true);
+		expect(tracker.consumeIfSelfSave("nonce-1")).toBe(true);
+		expect(tracker.consumeIfSelfSave("nonce-1024")).toBe(true);
 	});
 
 	it("trackers are independent instances", () => {

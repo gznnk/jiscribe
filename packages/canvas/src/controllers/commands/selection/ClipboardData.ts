@@ -16,6 +16,7 @@ import {
 } from "../../../states/objects/primitives/canvas/NestedCanvasState";
 import type { ObjectMapperRegistry } from "../../../states/registry/ObjectMapperRegistry";
 import type { ObjectStateValidatorRegistry } from "../../../states/registry/ObjectStateValidatorRegistry";
+import { CANVAS_CLIPBOARD_TYPE } from "../../utils/canvasClipboardMark";
 import { NESTED_DOC_TREE_DEFINITIONS } from "../../utils/tree/nestedDocTreeDefinitions";
 
 /**
@@ -24,7 +25,7 @@ import { NESTED_DOC_TREE_DEFINITIONS } from "../../utils/tree/nestedDocTreeDefin
  * along with their z-order and the copy-time center.
  */
 export type ClipboardData = {
-	__type: "jiscribe-canvas-clipboard";
+	__type: typeof CANVAS_CLIPBOARD_TYPE;
 	version: 1;
 	objects: Record<string, ObjectState>;
 	/**
@@ -75,7 +76,7 @@ export const isClipboardData = (
 	}
 	const v = value as Record<string, unknown>;
 
-	if (v.__type !== "jiscribe-canvas-clipboard") {
+	if (v.__type !== CANVAS_CLIPBOARD_TYPE) {
 		return false;
 	}
 	if (v.version !== 1) {

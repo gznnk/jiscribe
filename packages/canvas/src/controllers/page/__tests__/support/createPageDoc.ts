@@ -25,3 +25,8 @@ export const createPageFile = (page: PageDoc): CanvasDoc => ({
 	version: 1,
 	root: [page],
 });
+
+/** The file whose page holds the blocks (createPageFile, createPageDoc). */
+export const createFileOfBlocks = (
+	...page: Parameters<typeof createPageDoc>
+): CanvasDoc => createPageFile(createPageDoc(...page));

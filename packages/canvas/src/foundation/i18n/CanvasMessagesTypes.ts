@@ -177,8 +177,10 @@ export type CanvasMessageStrings = {
 	propertyPanelFieldRotation: string;
 
 	// Page document
-	/** aria-label of the region a page of text is read and scrolled in */
+	/** aria-label of a page of text: of the text, and of the frame or region around it */
 	pageDocumentLabel: string;
+	/** Error notice: the last word composed gave way to a change from outside. */
+	pageInputLost: string;
 
 	// Export dialog
 	exportDialogTitle: string;

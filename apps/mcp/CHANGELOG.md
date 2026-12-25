@@ -30,8 +30,8 @@ covers that.
   the others are refused. `list_types` names both types as not creatable,
   `measure_text` says that a paragraph has no box to measure against, and
   `read_drawing_guide` describes the format under `json-format`. The viewer
-  shows such a file as a page of text to read, with the file name and the host
-  menu in a bar above it; nothing can be written there yet.
+  shows such a file as a page of text to type on, with the file name and the host
+  menu in a bar above it.
 - **A document of text is not drawn as a picture yet**, and what would do so
   says it: `capture_canvas`, `export_image`, and a change to a `.jis.png` /
   `.jis.svg` carrying one, which the document tools read. `open_canvas` refuses

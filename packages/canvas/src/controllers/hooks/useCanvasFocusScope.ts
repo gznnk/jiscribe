@@ -33,9 +33,9 @@ import { type RefObject, useEffect, useRef } from "react";
  * @param readShownScreen - Gives the root element of the screen in sight, asked only
  *   whether the focus is inside it; null while none is mounted. Read at call time,
  *   after each commit
- * @param readFocusTarget - Gives the element the focus is put on, whether on mount,
- *   back from body or out of another screen: the screen in sight itself or a
- *   focusable element inside it; null leaves the focus where it is. Read at call
+ * @param readFocusTarget - Gives what the focus is put on, whether on mount, back from
+ *   body or out of another screen: the screen in sight itself, a focusable element
+ *   inside it or what focuses one; null leaves the focus where it is. Read at call
  *   time. Keep the function the same between renders: under `autoFocus`, a new one
  *   takes the focus again
  * @param autoFocus - Take the focus on mount (Canvas prop, default true)
@@ -43,7 +43,7 @@ import { type RefObject, useEffect, useRef } from "react";
 export const useCanvasFocusScope = (
 	containerRef: RefObject<HTMLElement | null>,
 	readShownScreen: () => HTMLElement | null,
-	readFocusTarget: () => HTMLElement | null,
+	readFocusTarget: () => Pick<HTMLElement, "focus"> | null,
 	autoFocus: boolean,
 ): void => {
 	// Focus-ownership flag. Declared BEFORE the autoFocus effect: mount effects

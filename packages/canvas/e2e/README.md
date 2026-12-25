@@ -31,7 +31,7 @@ packages/canvas/
 │   │   ├── selectors.ts   # data-kind / data-id selector constants
 │   │   ├── CanvasDriver.ts # operation API (drawing, selection, text, color, connectors, the saved document)
 │   │   ├── loadHarnessDoc.ts # hands the mounted canvas another document, as a host would
-│   │   ├── openHarness.ts # opens the harness on a document or config of the spec's, and reads back what the canvas handed its host
+│   │   ├── openHarness.ts # opens the harness on a document or config of the spec's, acts as a host that echoes its commits or keeps the undo history where asked, and reads back what the canvas handed its host
 │   │   └── pixelAlignment.ts # finds button icons drawn off whole pixels (blurred)
 │   └── specs/             # the tests themselves (run by test:e2e)
 ```

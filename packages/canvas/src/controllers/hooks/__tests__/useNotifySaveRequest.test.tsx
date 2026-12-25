@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
 import { createTestSnapshot } from "../../__tests__/support/createTestSnapshot";
+import type { CanvasProps } from "../../CanvasProps";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { createInitialControllerState } from "../../reducer/createInitialControllerState";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
@@ -49,12 +50,12 @@ const committedState = (
  * on every render, as a host that does not memoize its own would.
  */
 const renderHook = () => {
-	const onCommit = vi.fn<(doc: CanvasDoc, saveNonce: string) => void>();
+	const onCommit = vi.fn<NonNullable<CanvasProps["onCommit"]>>();
 	const selfSaveNonceTracker = createSelfSaveNonceTracker();
 	const Probe = ({ state }: { state: CanvasControllerState }) => {
 		useNotifySaveRequest(
 			state,
-			(doc, saveNonce) => onCommit(doc, saveNonce),
+			(...commit) => onCommit(...commit),
 			selfSaveNonceTracker,
 			registries,
 		);
@@ -89,7 +90,9 @@ describe("useNotifySaveRequest", () => {
 		const { onCommit, selfSaveNonceTracker, rerender, unmount } = renderHook();
 		const doc = emptyDoc();
 		rerender(committedState(1, doc, false));
-		expect(onCommit.mock.calls).toEqual([[doc, "nonce-1"]]);
+		expect(onCommit.mock.calls).toEqual([
+			[doc, "nonce-1", { undoStepKey: null }],
+		]);
 		expect(selfSaveNonceTracker.consumeIfSelfSave("nonce-1")).toBe(true);
 		unmount();
 	});
@@ -102,7 +105,9 @@ describe("useNotifySaveRequest", () => {
 		expect(onCommit).not.toHaveBeenCalled();
 
 		pressAndReleaseKey();
-		expect(onCommit.mock.calls).toEqual([[lastDoc, "nonce-2"]]);
+		expect(onCommit.mock.calls).toEqual([
+			[lastDoc, "nonce-2", { undoStepKey: null }],
+		]);
 
 		pressAndReleaseKey();
 		unmount();
@@ -116,7 +121,9 @@ describe("useNotifySaveRequest", () => {
 		act(() => {
 			window.dispatchEvent(new Event("blur"));
 		});
-		expect(onCommit.mock.calls).toEqual([[doc, "nonce-1"]]);
+		expect(onCommit.mock.calls).toEqual([
+			[doc, "nonce-1", { undoStepKey: null }],
+		]);
 		unmount();
 	});
 
@@ -125,7 +132,9 @@ describe("useNotifySaveRequest", () => {
 		const doc = emptyDoc();
 		rerender(committedState(1, doc, true));
 		unmount();
-		expect(onCommit.mock.calls).toEqual([[doc, "nonce-1"]]);
+		expect(onCommit.mock.calls).toEqual([
+			[doc, "nonce-1", { undoStepKey: null }],
+		]);
 	});
 
 	it("does not resend a save when only the callback identity changes", () => {

@@ -5,6 +5,7 @@ import "./bootstrap/offerRendererTextMeasurement";
 
 export { Canvas } from "./controllers/Canvas";
 export type { CanvasGestureHandling } from "./controllers/CanvasGestureHandling";
+export type { CanvasCommitInfo } from "./controllers/CanvasProps";
 // The imperative handle and its namespaces (controllers/handles): the whole
 // surface a host drives a mounted canvas through.
 export type { CanvasHandle } from "./controllers/handles/CanvasHandle";

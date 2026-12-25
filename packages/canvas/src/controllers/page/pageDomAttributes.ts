@@ -18,3 +18,6 @@ export const MARKER_ATTRIBUTE = "data-marker";
 
 /** The `type` of a block the page does not know, which is all that is shown of it. */
 export const UNKNOWN_TYPE_ATTRIBUTE = "data-unknown-type";
+
+/** On a block a program selected (`CanvasHandle.selection.select`), for as long as it is. */
+export const SELECTED_ATTRIBUTE = "data-selected";
