@@ -58,6 +58,7 @@ const CONTROLLER_LAYERS = [
 	// Just below reducer, the one layer that runs the settling.
 	"settle",
 	"reducer",
+	"notices",
 	"hooks",
 	"handles",
 	"ui",

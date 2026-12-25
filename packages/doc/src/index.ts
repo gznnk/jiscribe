@@ -274,8 +274,12 @@ export {
 	isSemanticError,
 	isSemanticWarning,
 } from "./model/types/SemanticDiagnostic";
-export type { CanvasParser, CanvasParseResult } from "./parse";
-export { createCanvasParser } from "./parse";
+export type { CanvasParser, CanvasParseResult, LossyContent } from "./parse";
+export {
+	collectLossyContent,
+	createCanvasParser,
+	formatDetailLine,
+} from "./parse";
 export { builtinObjectDocDefinitions } from "./definitions/builtin/builtinObjectDocDefinitions";
 export {
 	createDocOps,

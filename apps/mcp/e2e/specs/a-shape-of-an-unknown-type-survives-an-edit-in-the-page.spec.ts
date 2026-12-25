@@ -1,3 +1,5 @@
+import { selectors } from "@jiscribe/canvas/testing";
+
 import { SINGLE_RECT } from "../support/canvasDocs";
 import {
 	expect,
@@ -5,6 +7,7 @@ import {
 	selectObject,
 	test,
 } from "../support/fixtures";
+import { installNoticeLog, readNoticeLog } from "../support/noticeLog";
 
 /** One large nudge, which the canvas moves the selection by */
 const NUDGE_STEP = 10;
@@ -35,6 +38,7 @@ test("keeps a shape of a type the page does not know when a person's edit is sav
 	workspace,
 	openInViewer,
 }) => {
+	await installNoticeLog(page, selectors.notice({ source: "host" }));
 	const filePath = await workspace.writeDoc("drawing.jis.json", {
 		version: 1,
 		root: [
@@ -60,4 +64,6 @@ test("keeps a shape of a type the page does not know when a person's edit is sav
 	expect(saved.root.slice(1)).toEqual([UNKNOWN_OBJECT, CONNECTOR_TO_UNKNOWN]);
 
 	await expectNoViewerError(page);
+	// Nor was it ever said to be lost, neither ahead of the edit nor after it
+	expect(await readNoticeLog(page)).toEqual([]);
 });

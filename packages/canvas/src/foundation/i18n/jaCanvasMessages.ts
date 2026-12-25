@@ -114,6 +114,15 @@ export const jaCanvasMessages: CanvasMessages = {
 	clipboardWriteError:
 		"クリップボードへの書き込みに失敗しました。アプリ内での貼り付けは引き続き利用できます。",
 	exportImageError: "画像のエクスポートに失敗しました。",
+	noticeUndrawnObjects:
+		"描けない図形が {count} 個あります。図形のデータは残っています。",
+
+	noticeShowDetails: "詳細を表示",
+	noticeHideDetails: "詳細を隠す",
+	noticeDismiss: "閉じる",
+	noticeMinimize: "たたむ",
+	noticeRestoreMinimized: "たたんだ通知を表示（{count} 件）",
+	noticeMoreDetails: "ほか {count} 件",
 
 	colorPickerAuto: "自動",
 	colorPickerAutoTitle: "自動（テーマに追従）",

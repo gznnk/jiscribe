@@ -309,7 +309,7 @@ const handleWriteFile = async (
 	}
 	if (outcome.kind === "file-unsettled") {
 		// A 5xx, so the viewer sends the same write again on its backoff and says so
-		// in the error bar (isTransientWriteStatus)
+		// on screen (isTransientWriteStatus)
 		sendJson(response, 503, {
 			error: "the file kept changing while this write waited to land",
 		});
