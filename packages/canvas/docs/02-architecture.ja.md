@@ -39,6 +39,7 @@ packages/canvas/src/
 │   ├── parts/              # 型がパーツについて宣言するもの。kinds/（中核のパーツの kind）+ utils/（範囲・削除）（MODULE.md 参照）
 │   ├── history/            # undo の履歴のエントリ: 作る・Doc として読む・キャンバスを別のエントリへ移す（MODULE.md 参照）
 │   ├── selection/          # 何が選ばれているか。CanvasSelection モデル + readers/ / writers/
+│   ├── notices/            # キャンバスの上に出す通知: モデル・その reducer（キャンバスの reducer とは別）・積む順・表示時間
 │   ├── settle/             # reducer の遷移ごとに通す確定: settleTransition・種別・SettleStepRegistry・中核の段
 │   ├── style/              # スタイルの intent とその行き先。intent のモデル + intent/ / walk/ / tables/ / entries/
 │   ├── textEdit/           # 開いているテキスト編集のセッション: 読み取り・確定・描画用の下書きの仮載せ（MODULE.md 参照）

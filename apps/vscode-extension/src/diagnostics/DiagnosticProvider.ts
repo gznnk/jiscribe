@@ -52,6 +52,10 @@ const FALLBACK_DIAGNOSTIC_RANGE = new vscode.Range(0, 0, 0, 10);
  *   - warnings with the same flag, about content the next save drops without
  *     the schema having marked it
  *
+ * The parser's other warnings (content the canvas drops or rewrites) are not
+ * reported: the schema already warns at what causes each. What an edit does to any
+ * of that content is said on the canvas (webview/lossyContent.ts).
+ *
  * Runs when a file is opened, when its text changes, when it is saved, and for
  * files already open at activation; a file's diagnostics are removed when it
  * closes. Changes are what most of this extension's edits look like — an agent

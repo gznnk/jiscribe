@@ -1,6 +1,6 @@
 /**
  * Flat UI strings owned by the canvas components (tooltips, aria-labels,
- * menu titles, toast messages). Every key has an English default in
+ * menu titles, notices). Every key has an English default in
  * `defaultCanvasMessages`.
  */
 export type CanvasMessageStrings = {
@@ -200,9 +200,31 @@ export type CanvasMessageStrings = {
 	shortcutHelpCategoryArrange: string;
 	shortcutHelpCategoryView: string;
 
-	// Error toasts
+	// Notices the canvas shows itself
 	clipboardWriteError: string;
 	exportImageError: string;
+	/** Up while some shapes cannot be drawn. `{count}` is replaced with how many. */
+	noticeUndrawnObjects: string;
+
+	// Notice buttons and details (the canvas's notices and the host's alike)
+	/** Button opening a notice's details */
+	noticeShowDetails: string;
+	/** The same button while the details are open */
+	noticeHideDetails: string;
+	/** aria-label / title of the × that closes a notice for good */
+	noticeDismiss: string;
+	/** aria-label / title of the × that minimizes a notice about a state still going on */
+	noticeMinimize: string;
+	/**
+	 * aria-label / title of the mark that brings the minimized notices back.
+	 * `{count}` is replaced with how many there are.
+	 */
+	noticeRestoreMinimized: string;
+	/**
+	 * Line under details too long to draw in full. `{count}` is replaced with how
+	 * many lines were left out.
+	 */
+	noticeMoreDetails: string;
 
 	// Color picker
 	colorPickerAuto: string;

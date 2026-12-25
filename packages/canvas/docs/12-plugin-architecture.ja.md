@@ -194,7 +194,8 @@ await canvasRef.current?.export.toSvgString();
 枠の外へ何を描いているか、コネクターがどう通ったか、どの図形が重なっているか、
 ある点に何が描かれているか）、`history`（undo スタック。`mark` / `revertTo` で
 一連の編集をまとめて巻き戻せる）、`interaction`（ユーザーが操作中か＝外から書き
-込むと壊れる状態か）がそれにあたる（正本は
+込むと壊れる状態か）がそれにあたる。ホストが描画の上でユーザーに知らせる口は
+`notices`（`show` / `clear`）（正本は
 `packages/canvas/src/controllers/handles/CanvasHandle.ts`）。doc 自体の編集に canvas は要らないので、そちらは
 headless な `@jiscribe/doc` の `createDocOps` の担当。
 
