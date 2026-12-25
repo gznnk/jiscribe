@@ -13,6 +13,7 @@ import {
 	toBoxSidePosition,
 	listEdgeAnchoredEnds,
 	isLayoutRouteWritten,
+	isSelfLoopConnector,
 	routingAfterReroute,
 	type ConnectorUnderLabelText,
 	calcLabelTextLayoutMargin,
@@ -189,7 +190,7 @@ const unionOf = (boxes: readonly { bounds: Rect }[]): BoundingBox =>
  * @param objects - Written in place
  * @param takenEnds - Gains the ends of every connector written as an edge
  * @param placesOf - Answers the places of the ends' owners, read on `srcObjects`
- * @returns Ids of the objects written, and the connectors whose route runs under the caption of an end's owner
+ * @returns Ids of the objects written, of the connectors other than self loops left without a route, and the connectors whose route runs under the caption of an end's owner
  */
 const layOutGraph = (
 	graph: LayoutScopeGraph,
@@ -199,7 +200,11 @@ const layOutGraph = (
 	takenEnds: TakenEnd[],
 	placesOf: LayoutConnectPlacesReader,
 	registries: ICanvasRegistries,
-): { writtenIds: string[]; underLabelTexts: ConnectorUnderLabelText[] } => {
+): {
+	writtenIds: string[];
+	unroutedIds: string[];
+	underLabelTexts: ConnectorUnderLabelText[];
+} => {
 	const shapeById = new Map(
 		graph.nodes.map(({ id }) => [
 			id,
@@ -367,15 +372,20 @@ const layOutGraph = (
 
 	// A self loop, or a line the layout gave no route, keeps its ends; its stored corners
 	// belong to where the owners were.
+	const unroutedIds: string[] = [];
 	for (const connectorId of laidOut.unroutedEdgeIds) {
 		const connector = srcObjects[connectorId];
 		if (isConnectorState(connector)) {
 			objects[connectorId] = clearRoute(connector);
 			writtenIds.push(connectorId);
+			if (!isSelfLoopConnector(connector)) {
+				unroutedIds.push(connectorId);
+			}
 		}
 	}
 	return {
 		writtenIds,
+		unroutedIds,
 		underLabelTexts: listConnectorsUnderLabelText(
 			laidOut.edges,
 			graph.edges,
@@ -503,7 +513,7 @@ const redrawContainerConnectors = (
  *
  * @param graphs - From resolveLayoutScope; their nodes must not overlap
  * @param placesOf - The reader the graphs were resolved with
- * @returns The new object map and root ids (`state.rootIds` itself when nothing at the root was restacked), the ids of every object written, and the ids of the parents whose children were restacked
+ * @returns The new object map and root ids (`state.rootIds` itself when nothing at the root was restacked), the ids of every object written, those of the connectors other than self loops the layout gave no route, and the ids of the parents whose children were restacked
  */
 export const applyLayoutResult = (
 	state: CanvasControllerState,
@@ -515,6 +525,7 @@ export const applyLayoutResult = (
 	objects: Record<string, ObjectState>;
 	rootIds: string[];
 	writtenIds: string[];
+	unroutedIds: string[];
 	restackedParentIds: string[];
 } => {
 	const objects = { ...state.objects };
@@ -546,5 +557,11 @@ export const applyLayoutResult = (
 		objects,
 		laidOutGraphs.flatMap(({ underLabelTexts }) => underLabelTexts),
 	);
-	return { objects, rootIds, writtenIds, restackedParentIds };
+	return {
+		objects,
+		rootIds,
+		writtenIds,
+		unroutedIds: laidOutGraphs.flatMap(({ unroutedIds }) => unroutedIds),
+		restackedParentIds,
+	};
 };

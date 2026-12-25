@@ -281,7 +281,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   shapes, or one of the last in a diagram of hundreds of entities with more
   lines than it takes on. An ER diagram takes longer to lay out top to bottom,
   about a third of a second at 30 entities and a second at 60, so the two auto
-  layout commands now show a busy label (`Arranging…`) while they run.
+  layout commands now show a busy label (`Arranging…`) while they run. A line
+  they give no route is named in a `console.warn`.
 - **`@jiscribe/layout` takes ends that belong to a place, and arrowheads.** An
   edge names them in `sourceTie` / `targetTie` (how far along each side its end
   may take) and `sourceArrowhead` / `targetArrowhead` (`LayoutEndTie`,

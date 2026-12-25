@@ -29,7 +29,8 @@ const LAYOUT_COMMAND_LABELS: Record<
 /**
  * Arrange what resolveLayoutScope picks, placement and stacking order in one commit, or
  * return `state` itself when that would change neither, so running it twice leaves no
- * empty history entry and asks for no save.
+ * empty history entry and asks for no save. The connectors it can give no route go to
+ * console.warn.
  */
 const executeLayout = (
 	state: CanvasControllerState,
@@ -41,8 +42,13 @@ const executeLayout = (
 	if (graphs.length === 0) {
 		return state;
 	}
-	const { objects, rootIds, writtenIds, restackedParentIds } =
+	const { objects, rootIds, writtenIds, unroutedIds, restackedParentIds } =
 		applyLayoutResult(state, graphs, direction, placesOf, registries);
+	if (unroutedIds.length > 0) {
+		console.warn(
+			`Command ${LAYOUT_COMMAND_IDS[direction]} left connectors to the default route, with no way around the shapes between or too many to route them all: ${unroutedIds.join(", ")}`,
+		);
+	}
 	// Compared after the vertex pass the reducer runs on every commit
 	// (reconcileConnectorVerticesIfCommitted): the corners stored last time are the
 	// drawn ones, not the layout's.
