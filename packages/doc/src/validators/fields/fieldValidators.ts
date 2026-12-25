@@ -123,6 +123,26 @@ export const numberRangeValidator =
 				];
 
 /**
+ * Builds a validator for a whole-number field bounded at both ends.
+ *
+ * @param min - Smallest admissible value, inclusive
+ * @param max - Largest admissible value, inclusive
+ * @returns A validator whose single diagnostic names both ends, a fraction and a non-number failing it like an out-of-range one
+ */
+export const integerRangeValidator =
+	(min: number, max: number): DocFieldValidator =>
+	(value, path) =>
+		isNumber(value) && Number.isInteger(value) && value >= min && value <= max
+			? []
+			: [
+					{
+						path,
+						message: `must be an integer between ${min} and ${max}`,
+						severity: "error",
+					},
+				];
+
+/**
  * Validator for a field written as plain text.
  *
  * @param value - The value written for the field

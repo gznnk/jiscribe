@@ -10,7 +10,13 @@ import {
 	calcLabelTextRegion,
 	calcLabelTextVisualBounds,
 } from "@jiscribe/doc";
-import type { ObjectType, TextSlotStyle, TextType } from "@jiscribe/doc";
+import type {
+	ObjectType,
+	ObjectTypes,
+	PageOnlyObjectTypes,
+	TextSlotStyle,
+	TextType,
+} from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 
 import type { CanvasRegistries } from "./CanvasRegistries";
@@ -177,8 +183,18 @@ const POLY_TRANSFORM_HANDLES: ObjectTransformHandles = {
 };
 
 /**
- * Data-only description of every built-in object type. `createCanvasRegistries`
- * applies a chosen subset of these to a fresh bundle, ahead of the plugins'.
+ * A built-in type the canvas draws: every one but those of a page document, which it
+ * has no state, mapper or component for.
+ */
+export type CanvasObjectType = Exclude<
+	(typeof ObjectTypes)[number],
+	(typeof PageOnlyObjectTypes)[number]
+>;
+
+/**
+ * Data-only description of every built-in object type the canvas draws.
+ * `createCanvasRegistries` applies a chosen subset of these to a fresh bundle, ahead
+ * of the plugins'.
  *
  * Each entry spreads its headless definition, so a built-in's doc `textRegion`
  * comes from `builtinObjectDocDefinitions`. Where the canvas draws the text is
@@ -187,7 +203,7 @@ const POLY_TRANSFORM_HANDLES: ObjectTransformHandles = {
  * which is what an undeclared kind gives.
  */
 export const BUILTIN_OBJECT_DEFINITIONS: Record<
-	ObjectType,
+	CanvasObjectType,
 	ObjectTypeDefinition
 > = {
 	rect: defineObject({

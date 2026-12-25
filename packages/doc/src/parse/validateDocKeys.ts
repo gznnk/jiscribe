@@ -10,7 +10,10 @@ import {
 } from "../model/objects/types/EndpointRef";
 import { isPointsGeometry } from "../model/objects/types/GeometryType";
 import { VERTEX_HANDLE_KEYS } from "../model/objects/types/Poly";
-import { TEXT_RUN_KEYS } from "../model/objects/types/text/RichText";
+import {
+	PARAGRAPH_TEXT_RUN_KEYS,
+	TEXT_RUN_KEYS,
+} from "../model/objects/types/text/RichText";
 import {
 	TEXT_SLOT_KEYS,
 	isIntegerLikeTextSlotId,
@@ -63,14 +66,18 @@ const collectUnknownKeyPaths = (
 				.map((key) => [...containerPath, key])
 		: [];
 
-/** Unknown names inside one body of text: a plain string holds no run to walk into. */
+/**
+ * Unknown names inside one body of text: a plain string holds no run to walk into.
+ * `runKeys` are the names a run of that text may carry.
+ */
 const collectRunKeyPaths = (
 	content: unknown,
 	contentPath: KeyPath,
+	runKeys: readonly string[] = TEXT_RUN_KEYS,
 ): KeyPath[] =>
 	Array.isArray(content)
 		? content.flatMap((run, index) =>
-				collectUnknownKeyPaths(run, TEXT_RUN_KEYS, [...contentPath, index]),
+				collectUnknownKeyPaths(run, runKeys, [...contentPath, index]),
 			)
 		: [];
 
@@ -275,6 +282,9 @@ export const validateDocKeys = (
 			: []),
 		...(features.text === "body" || isCaptionText(features.text)
 			? collectRunKeyPaths(o.text, ["text"])
+			: []),
+		...(features.text === "paragraph"
+			? collectRunKeyPaths(o.text, ["text"], PARAGRAPH_TEXT_RUN_KEYS)
 			: []),
 		...slots.keyPaths,
 		...(features.type === "connector" ? collectConnectorKeyPaths(o) : []),

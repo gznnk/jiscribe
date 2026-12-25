@@ -17,6 +17,7 @@ import {
 import {
 	validateCaptionTextStyleFields,
 	validateLabelTextFields,
+	validateParagraphTextFields,
 	validateSourceTextStyleFields,
 	validateTextStyleFields,
 } from "../validators/fieldGroups/validateTextFields";
@@ -65,6 +66,9 @@ export const createFrameDocValidator = (
 			? validateCaptionTextStyleFields(o, path)
 			: []),
 		...(hasLabelFill(features.text) ? validateLabelTextFields(o, path) : []),
+		...(features.text === "paragraph"
+			? validateParagraphTextFields(o, path)
+			: []),
 		...(features.radius ? validateRadiusStyleFields(o, path) : []),
 		// The mappers pass the arrow group through for any type declaring it
 		// (collectStyleKeys), so it must be validated here too — an unchecked

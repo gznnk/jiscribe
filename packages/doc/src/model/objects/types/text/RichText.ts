@@ -29,6 +29,15 @@ export const TEXT_RUN_KEYS = exhaustiveKeysOf<TextRun>()([
 ] as const);
 
 /**
+ * Field names one run of a paragraph's text (`features.text: "paragraph"`) may
+ * carry: {@link TEXT_RUN_KEYS} without `fontSize` and `fontFamily`, which the
+ * paragraph's `kind` decides for the whole of its text.
+ */
+export const PARAGRAPH_TEXT_RUN_KEYS = Object.freeze(
+	TEXT_RUN_KEYS.filter((key) => key !== "fontSize" && key !== "fontFamily"),
+);
+
+/**
  * One body of text: a plain string when all of it is drawn with the slot's own
  * typography, a list of runs when parts of it are not. Both forms hold the same
  * characters (`richTextToPlain` is the bridge), and the plain string is the

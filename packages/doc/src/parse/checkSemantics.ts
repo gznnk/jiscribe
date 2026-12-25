@@ -1,3 +1,4 @@
+import { quoteOtherObjectId } from "./utils/quoteOtherObjectId";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
@@ -236,10 +237,15 @@ function collectOpaqueInnerIds(obj: ObjectDoc, ids: Set<string>): void {
  * Where an id that is not in a connector's own document sits instead, worded for
  * the message: the canvas holding it, or the file's own document.
  */
-const describeOtherDocument = (holderId: string | null): string =>
-	holderId === null
-		? "the file's own document, outside this canvas"
-		: `the canvas "${holderId}"`;
+const describeOtherDocument = (holderId: string | null): string => {
+	if (holderId === null) {
+		return "the file's own document, outside this canvas";
+	}
+	const quotedHolderId = quoteOtherObjectId(holderId);
+	return quotedHolderId === null
+		? "another canvas"
+		: `the canvas ${quotedHolderId}`;
+};
 
 /**
  * For an owned endpoint (has an owner), validates that the reference target exists in

@@ -5,6 +5,10 @@ import {
 	ConnectorFeatures,
 } from "../../model/objects/connector/ConnectorDoc";
 import { GroupFeatures } from "../../model/objects/primitives/GroupDoc";
+import {
+	PARAGRAPH_EXTRA_KEYS,
+	ParagraphFeatures,
+} from "../../model/objects/primitives/ParagraphDoc";
 import { PolygonFeatures } from "../../model/objects/primitives/PolygonDoc";
 import { RectFeatures } from "../../model/objects/primitives/RectDoc";
 import { TextFeatures } from "../../model/objects/primitives/TextDoc";
@@ -314,6 +318,60 @@ describe("validateDocKeys inside a body of text", () => {
 				),
 			),
 		).toEqual([["text", 1, "zz"]]);
+	});
+});
+
+describe("validateDocKeys inside the text of a paragraph", () => {
+	const paragraphKeyPathsOf = (over: Record<string, unknown>) =>
+		keyPathsOf(
+			validateWith(
+				ParagraphFeatures,
+				{ id: "p1", type: "paragraph", ...over },
+				PARAGRAPH_EXTRA_KEYS,
+			),
+		);
+
+	it("reports a run's size and family, which a run of any other body may carry", () => {
+		const text = [
+			{ text: "a" },
+			{ text: "b", fontSize: 20, fontFamily: "serif", zz: 1 },
+		];
+		expect(paragraphKeyPathsOf({ text })).toEqual([
+			["text", 1, "fontSize"],
+			["text", 1, "fontFamily"],
+			["text", 1, "zz"],
+		]);
+		expect(keyPathsOf(validateWith(RectFeatures, rectWith({ text })))).toEqual([
+			["text", 1, "zz"],
+		]);
+	});
+
+	it("reports nothing for the names a paragraph and its runs hold", () => {
+		expect(
+			paragraphKeyPathsOf({
+				meta: { name: "Intro" },
+				kind: "bullet",
+				listLevel: 1,
+				text: [
+					{
+						text: "a",
+						fontColor: "#000",
+						fontWeight: "bold",
+						fontStyle: "italic",
+						textDecoration: "underline",
+						link: "https://example.com",
+						highlight: "#ffff00",
+						code: true,
+					},
+				],
+			}),
+		).toEqual([]);
+	});
+
+	it("reports a style and a position on the paragraph itself, which holds none", () => {
+		expect(
+			paragraphKeyPathsOf({ textAlign: "center", fontSize: 20, x: 0 }),
+		).toEqual([["textAlign"], ["fontSize"], ["x"]]);
 	});
 });
 

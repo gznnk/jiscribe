@@ -427,6 +427,94 @@ describe("stripUnknownContent", () => {
 		});
 	});
 
+	describe("the kind of a paragraph", () => {
+		const page = (children: unknown[]) => ({
+			id: "body",
+			type: "page",
+			children,
+		});
+		const paragraph = (id: string, over: Record<string, unknown> = {}) => ({
+			id,
+			type: "paragraph",
+			...over,
+		});
+
+		it("drops a name it does not know, leaving the paragraph to read as body text", () => {
+			const result = strip(
+				doc([page([paragraph("p1", { kind: "callout", text: "a" })])]),
+			);
+			expect(result.data).toEqual(
+				doc([page([paragraph("p1", { text: "a" })])]),
+			);
+			expect(result.warnings).toEqual([
+				{
+					path: "root[0].children[0].kind",
+					message:
+						'Unknown kind value "callout": the field was ignored and will be dropped on save.',
+					severity: "warning",
+					id: "p1",
+				},
+			]);
+		});
+
+		it("drops it beside another unknown value of the same paragraph, each with its warning", () => {
+			const result = strip(
+				doc([
+					page([
+						paragraph("p1", {
+							kind: "callout",
+							text: [{ text: "docs", link: "docs/setup.md" }],
+						}),
+					]),
+				]),
+			);
+			expect(result.data).toEqual(
+				doc([page([paragraph("p1", { text: [{ text: "docs" }] })])]),
+			);
+			expect(result.warnings.map(({ path }) => path)).toEqual([
+				"root[0].children[0].kind",
+				"root[0].children[0].text[0].link",
+			]);
+		});
+
+		it("keeps the kinds it knows, the one that is read anyway included, and a value that is no string", () => {
+			const input = doc([
+				page([
+					paragraph("p1", { kind: "code" }),
+					paragraph("p2", { kind: "body" }),
+					paragraph("p3", { kind: 1 }),
+				]),
+			]);
+			const result = strip(input);
+			expect(result.data).toBe(input);
+			expect(result.warnings).toEqual([]);
+		});
+
+		it("leaves the kind of any other type alone, which is that type's own", () => {
+			const registryWithZone = createDocValidatorRegistry({
+				plugins: [
+					{
+						id: "zones",
+						objects: {
+							zone: {
+								features: { type: "zone", geometry: "rect" },
+								validateDoc: () => [],
+								extraKeys: ["kind"],
+							},
+						},
+					},
+				],
+			});
+			const input = doc([
+				{ ...rect("z1", { kind: "availabilityZone" }), type: "zone" },
+				rect("r1", { kind: "availabilityZone" }),
+			]);
+			const result = stripUnknownContent(input, registryWithZone);
+			expect(result.data).toBe(input);
+			expect(result.warnings).toEqual([]);
+		});
+	});
+
 	describe("the link of a run", () => {
 		it("drops a URL this build does not open, keeping the run and naming the object", () => {
 			const result = strip(

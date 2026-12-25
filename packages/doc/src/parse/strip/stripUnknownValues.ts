@@ -1,5 +1,9 @@
 import { isArray, isObject, isString } from "@jiscribe/basic-validators";
 
+import {
+	isParagraphKind,
+	ParagraphFeatures,
+} from "../../model/objects/primitives/ParagraphDoc";
 import { isArrowType } from "../../model/objects/types/ArrowType";
 import { isConnectorRouting } from "../../model/objects/types/ConnectorRouting";
 import { isStrokeDashType } from "../../model/objects/types/StrokeDashType";
@@ -22,7 +26,8 @@ import type { ObjectTreeNode } from "../utils/mapObjectTree";
  * value of another type is corruption rather than an unknown member, and is left in
  * place for the field's own validator to reject. Sanitization checks (isCssSafeValue) and
  * numeric range checks are deliberately NOT here — an unsafe or out-of-range value
- * stays a hard error.
+ * stays a hard error. Nor is a paragraph's `kind`, whose name other types hold
+ * something else under ({@link stripUnknownParagraphKind}).
  */
 const pureEnumFields: ReadonlyMap<string, (value: unknown) => boolean> =
 	new Map<string, (value: unknown) => boolean>([
@@ -114,6 +119,19 @@ const containsUnknownValue = (value: unknown): boolean => {
 	return false;
 };
 
+/** The warning one field holding a string outside its known set is dropped with. */
+const toUnknownValueWarning = (
+	key: string,
+	value: string,
+	path: string,
+	ownerId: string | undefined,
+): SemanticDiagnostic => ({
+	path: `${path}.${key}`,
+	message: `Unknown ${key} value "${value}": the field was ignored and will be dropped on save.`,
+	severity: "warning",
+	...(ownerId !== undefined ? { id: ownerId } : {}),
+});
+
 /**
  * Any value below a node: an array, a nested object, or a leaf that is left alone.
  * Reached only once {@link containsUnknownValue} has found something in the node, and
@@ -169,10 +187,11 @@ const stripRecordFields = (
 ): StripUnknownValuesResult => {
 	const warnings: SemanticDiagnostic[] = [];
 	let changed = false;
-	const stripped: Record<string, unknown> = {};
-	Object.entries(record).forEach(([key, propValue]) => {
+	const keptEntries: [string, unknown][] = [];
+	Object.entries(record).forEach((entry) => {
+		const [key, propValue] = entry;
 		if (passthroughKeys.has(key)) {
-			stripped[key] = propValue;
+			keptEntries.push(entry);
 			return;
 		}
 		const isKnownEnumValue = pureEnumFields.get(key);
@@ -181,12 +200,7 @@ const stripRecordFields = (
 			isString(propValue) &&
 			!isKnownEnumValue(propValue)
 		) {
-			warnings.push({
-				path: `${path}.${key}`,
-				message: `Unknown ${key} value "${propValue}": the field was ignored and will be dropped on save.`,
-				severity: "warning",
-				...(ownerId !== undefined ? { id: ownerId } : {}),
-			});
+			warnings.push(toUnknownValueWarning(key, propValue, path, ownerId));
 			changed = true;
 			return;
 		}
@@ -195,16 +209,48 @@ const stripRecordFields = (
 			warnings.push(warning);
 		}
 		changed = changed || strippedProp.value !== propValue;
-		stripped[key] = strippedProp.value;
+		keptEntries.push([key, strippedProp.value]);
 	});
-	return { node: changed ? stripped : record, warnings };
+	// Not assigned one by one: a file may name a key `__proto__`, which an assignment
+	// takes for the prototype, its fields then read as the record's own past every
+	// check of the keys.
+	return {
+		node: changed ? Object.fromEntries(keptEntries) : record,
+		warnings,
+	};
+};
+
+/**
+ * Drops the `kind` of a paragraph when it is a string this build does not know, the
+ * paragraph then reading as body text. A pure enum like {@link pureEnumFields}, but
+ * asked of a paragraph object alone: an AWS group and a connector's anchor hold a
+ * `kind` of their own.
+ */
+const stripUnknownParagraphKind = (
+	node: ObjectTreeNode,
+	path: string,
+	ownerId: string | undefined,
+): StripUnknownValuesResult => {
+	const { type, kind } = node;
+	if (
+		type !== ParagraphFeatures.type ||
+		!isString(kind) ||
+		isParagraphKind(kind)
+	) {
+		return { node, warnings: noWarnings };
+	}
+	const { kind: _unknownKind, ...withoutKind } = node;
+	return {
+		node: withoutKind,
+		warnings: [toUnknownValueWarning("kind", kind, path, ownerId)],
+	};
 };
 
 /**
  * Removes the values this build does not know at any depth of one object node: a
  * pure-enum field holding a string outside its set (flat fields, the connector label,
- * text slots, …), and the link of a run whose URL is not one it opens
- * (isTextLinkUrl). Structural recursion into group children and into a nested
+ * text slots, …), a paragraph's `kind`, and the link of a run whose URL is not one it
+ * opens (isTextLinkUrl). Structural recursion into group children and into a nested
  * canvas's document is owned by the tree walk, so `children` and `doc` are passed
  * through untouched, and so is the host-owned `meta`.
  *
@@ -220,8 +266,13 @@ export const stripUnknownValues = (
 	path: string,
 	ownerId: string | undefined,
 ): StripUnknownValuesResult => {
-	if (!containsUnknownValue(node)) {
-		return { node, warnings: noWarnings };
+	const kindStripped = stripUnknownParagraphKind(node, path, ownerId);
+	if (!containsUnknownValue(kindStripped.node)) {
+		return kindStripped;
 	}
-	return stripRecordFields(node, path, ownerId);
+	const valuesStripped = stripRecordFields(kindStripped.node, path, ownerId);
+	return {
+		node: valuesStripped.node,
+		warnings: [...kindStripped.warnings, ...valuesStripped.warnings],
+	};
 };

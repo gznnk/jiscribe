@@ -116,8 +116,8 @@ const result = parser.parse(text);
 
 `presetDefinitions` defaults to `builtinObjectDocDefinitions`, the record of every
 built-in type. To replace a built-in with your own, pass a `presetDefinitions` with
-that type filtered out and add yours through `plugins` — except the group, whose
-`features` declare what a plugin's may not (below). Calling `createCanvasParser()`
+that type filtered out and add yours through `plugins` — except a type whose
+`features` declare what a plugin's may not (below), such as the group. Calling `createCanvasParser()`
 with no config gives the default configuration: every built-in type and nothing else.
 
 ## Lifecycle and conflict rules
@@ -130,16 +130,20 @@ with no config gives the default configuration: every built-in type and nothing 
 - **A duplicate type, or a duplicate command id, throws at construction.** Not
   last-wins — an accidental collision between two plugins fails loudly instead of
   silently changing which shape renders or which command a menu entry runs.
-  Deliberate replacement is expressed as removal plus addition.
+  Deliberate replacement is expressed as removal plus addition. `page` and
+  `paragraph` count as taken, though the canvas draws neither: they are the file
+  format's own types, for a document of text.
 - **A plugin's type declaring `features.children` or `geometry: "none"` throws at
   construction**, in the parser and in `<Canvas>` alike. `children` says the type
   holds child objects in a `children` array, which the walks over the object tree
-  descend into; `"none"` says it has no box of its own and takes one from its
-  children. Holding children is open to the built-in types only. So are the
-  field names the core keeps children under: a plugin's type naming `children`
-  or `childIds` in its `extraKeys` throws the same way. Likewise
+  descend into; `"none"` says it has no box of its own: a group takes one from its
+  children, a page and a paragraph have none. Both are open to the built-in types
+  only. So are the field names the core keeps children under: a plugin's type
+  naming `children` or `childIds` in its `extraKeys` throws the same way. Likewise
   `features.nestedDoc`, which says the type holds a whole document under `doc`
   (the built-in `canvas`), and `doc` in `extraKeys`.
+  `features.text: "paragraph"` throws there too: how such a text looks is
+  decided by the `kind` of the built-in paragraph.
 - **A plugin's type declaring `geometry: "poly"` or `"route"` throws at
   construction** too. Both hold the type's coordinates as a `points` array:
   `"poly"` is a shape whose vertices may carry `handleIn` / `handleOut`, bending

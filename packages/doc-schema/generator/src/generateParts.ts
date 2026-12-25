@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import type { ObjectDocDefinition } from "@jiscribe/doc";
 
-import { CANONICAL_TYPE_ORDER, type CanonicalType } from "./manifest";
+import { DRAWING_TYPE_ORDER, type CanonicalType } from "./manifest";
 import { replaceAutogenRegion } from "./markdownRegions";
 import { partsPath } from "./paths";
 import { SPECIAL_TABLE_CELLS, deriveGuideGeometry } from "./tableCells";
@@ -45,7 +45,7 @@ function buildTypeCell(type: CanonicalType): string {
  * "what each type is for" table in 02 and the "required geometry" table in 04.
  *
  * @param manifest every shipped type's doc definition, keyed by type name; the
- *   table rows follow CANONICAL_TYPE_ORDER rather than this map's order.
+ *   table rows are DRAWING_TYPE_ORDER's, in its order rather than this map's.
  * @returns the four parts as strings; nothing is written back to parts/.
  */
 export function loadGuideParts(
@@ -56,14 +56,14 @@ export function loadGuideParts(
 
 	const quickReference = buildTable(
 		"Use",
-		CANONICAL_TYPE_ORDER.map((type) => ({
+		DRAWING_TYPE_ORDER.map((type) => ({
 			typeCell: buildTypeCell(type),
 			valueCell: manifest.get(type)!.summary!,
 		})),
 	);
 	const geometry = buildTable(
 		"Required geometry",
-		CANONICAL_TYPE_ORDER.map((type) => ({
+		DRAWING_TYPE_ORDER.map((type) => ({
 			typeCell: buildTypeCell(type),
 			valueCell:
 				SPECIAL_TABLE_CELLS[type]?.guideGeometry ??

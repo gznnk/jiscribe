@@ -2,6 +2,7 @@ import { isObject, isString } from "@jiscribe/basic-validators";
 
 import type { LABEL_TEXT_KEYS } from "../../model/objects/base/TextStyleDoc";
 import type { InlineTextStyle } from "../../model/objects/types/text/InlineTextStyle";
+import type { PARAGRAPH_TEXT_RUN_KEYS } from "../../model/objects/types/text/RichText";
 import { isTextAlign } from "../../model/objects/types/text/TextAlign";
 import type { TextBaseStyle } from "../../model/objects/types/text/TextBaseStyle";
 import { FONT_SIZE_MIN } from "../../model/objects/types/text/TextBaseStyle";
@@ -104,6 +105,19 @@ const textRunStyleValidators = {
 	...textRunMarkValidators,
 } as const satisfies Record<keyof TextRunStyle, DocFieldValidator>;
 
+/**
+ * The style a run of a paragraph's text accepts (`PARAGRAPH_TEXT_RUN_KEYS`), in the
+ * order of {@link textRunStyleValidators}.
+ */
+const paragraphTextRunStyleValidators = {
+	fontColor: textBaseStyleValidators.fontColor,
+	...textEmphasisStyleValidators,
+	...textRunMarkValidators,
+} as const satisfies Record<
+	Exclude<(typeof PARAGRAPH_TEXT_RUN_KEYS)[number], "text">,
+	DocFieldValidator
+>;
+
 /** The alignment fields, which place the whole block and so have no per-run counterpart. */
 const textBlockStyleValidators = {
 	textAlign: enumValidator(isTextAlign, "must be one of: left, center, right"),
@@ -205,6 +219,19 @@ export function validateRichTextContent(
 	content: unknown,
 	path: string,
 ): SemanticDiagnostic[] {
+	return validateRichTextByRunStyles(content, path, textRunStyleValidators);
+}
+
+/**
+ * The check of {@link validateRichTextContent}, each run's style held against the
+ * table of the text it is in. A style field missing from the table goes unreported
+ * here, as every other field a text cannot hold does.
+ */
+function validateRichTextByRunStyles(
+	content: unknown,
+	path: string,
+	runStyleValidators: Readonly<Record<string, DocFieldValidator>>,
+): SemanticDiagnostic[] {
 	if (isString(content)) {
 		return [];
 	}
@@ -248,7 +275,7 @@ export function validateRichTextContent(
 							severity: "error" as const,
 						},
 					]),
-			...validateTextRunStyleFields(run, runPath),
+			...validateFields(run, runPath, runStyleValidators),
 		];
 	});
 }
@@ -369,4 +396,26 @@ export function validateCaptionTextStyleFields(
 		...("text" in o ? validateRichTextContent(o.text, `${path}.text`) : []),
 		...validateFields(o, path, captionTextStyleValidators),
 	];
+}
+
+/**
+ * Validate the text group of a paragraph (features.text: "paragraph"): `text` as
+ * one body of text, whose runs are checked for the style a paragraph's run holds
+ * (`PARAGRAPH_TEXT_RUN_KEYS`). The object itself holds no style field.
+ *
+ * @param o - The doc to check; a missing `text` is valid (it reads as empty)
+ * @param path - Diagnostic path of `o`, which each field name is appended to
+ * @returns One diagnostic per malformed run or field; empty when the text is valid
+ */
+export function validateParagraphTextFields(
+	o: Record<string, unknown>,
+	path: string,
+): SemanticDiagnostic[] {
+	return "text" in o
+		? validateRichTextByRunStyles(
+				o.text,
+				`${path}.text`,
+				paragraphTextRunStyleValidators,
+			)
+		: [];
 }

@@ -7,9 +7,12 @@ import {
 
 import type { DocumentPlace } from "./utils/documentPlace";
 import { FILE_DOCUMENT_PLACE, joinDocumentPath } from "./utils/documentPlace";
+import { quoteOtherObjectId } from "./utils/quoteOtherObjectId";
 import { validateDocKeys } from "./validateDocKeys";
 import { CANVAS_DOC_KEYS } from "../model/canvas/CanvasDoc";
 import { VIEW_DOC_KEYS, VIEW_PADDING_KEYS } from "../model/canvas/ViewDoc";
+import { PageFeatures } from "../model/objects/primitives/PageDoc";
+import { ParagraphFeatures } from "../model/objects/primitives/ParagraphDoc";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
 import { validateViewDoc } from "../validators/canvas/validateViewDoc";
@@ -60,6 +63,131 @@ export type StructureValidationResult = {
 const NESTED_DOC_IN_NESTED_DOC_MESSAGE =
 	"a canvas inside a canvas is not supported";
 
+/** Opens the error of a page that is not alone in the file's `root`, what has to go for it following. */
+const PAGE_PLACE_RULE =
+	"a page must be the only entry of the file's own 'root'";
+
+/** Opens the error of a paragraph outside a page, where it was found following. */
+const PARAGRAPH_PLACE_RULE = "a paragraph must sit directly in a page";
+
+/** Opens the error of a shape in a page, its type following. */
+const PAGE_CONTENT_RULE = "a page holds paragraphs only";
+
+/** How many root entries an error names before it counts the rest. */
+const MAX_NAMED_ENTRIES = 10;
+
+/** Where an object of the tree sits, which decides whether one of its type may. */
+type ObjectPosition = {
+	/** The document it belongs to. */
+	place: DocumentPlace;
+	/**
+	 * The object it sits directly in: its parent, or for a root entry the canvas
+	 * holding the document. Null for an entry of the file's own `root`, and of that
+	 * of a nested document checked on its own, whose canvas is not at hand.
+	 */
+	holder: Record<string, unknown> | null;
+	/** For a root entry everything the `root` lists, itself included; null for a child. */
+	rootEntries: readonly unknown[] | null;
+};
+
+/** The id a host may find an entry by; null for one that has none to go by. */
+const readUsableId = (entry: unknown): string | null =>
+	isObject(entry) && isString(entry.id) && entry.id !== "" ? entry.id : null;
+
+/** The id of an entry as another's error may name it; null when it has none to be named by. */
+const quoteEntryId = (entry: unknown): string | null => {
+	const id = readUsableId(entry);
+	return id === null ? null : quoteOtherObjectId(id);
+};
+
+/**
+ * The root entries beside `o`, by id or, without one to name it by, by path. The first
+ * {@link MAX_NAMED_ENTRIES} alone are read: every entry of a `root` may be a page
+ * with an error of its own.
+ */
+const nameOtherRootEntries = (
+	o: Record<string, unknown>,
+	rootEntries: readonly unknown[],
+	place: DocumentPlace,
+): string => {
+	const names: string[] = [];
+	for (let i = 0; i < rootEntries.length; i++) {
+		if (names.length === MAX_NAMED_ENTRIES) {
+			break;
+		}
+		if (rootEntries[i] === o) {
+			continue;
+		}
+		names.push(
+			quoteEntryId(rootEntries[i]) ??
+				`${joinDocumentPath(place, "root")}[${i}]`,
+		);
+	}
+	const unnamedCount = rootEntries.length - 1 - names.length;
+	return unnamedCount === 0
+		? names.join(", ")
+		: `${names.join(", ")} and ${unnamedCount} more`;
+};
+
+/** What `o` sits in, as its error names it: `group "g1"`, or `the canvas holding it` when that has no id to be named by. */
+const nameHolder = ({ holder, rootEntries }: ObjectPosition): string => {
+	const type = rootEntries === null ? holder?.type : "canvas";
+	const quotedId = quoteEntryId(holder);
+	return quotedId === null ? `the ${type} holding it` : `${type} ${quotedId}`;
+};
+
+/**
+ * The error of an object sitting where a page document's rules do not let it, which
+ * says what has to go for the file to open; null when it may sit there. An object
+ * breaking several of them gets one error: a page is told where a page sits, not
+ * what a page holds.
+ */
+const findMisplacement = (
+	o: Record<string, unknown>,
+	path: string,
+	position: ObjectPosition,
+): SemanticDiagnostic | null => {
+	const { place, holder, rootEntries } = position;
+	const isInPage = rootEntries === null && holder?.type === PageFeatures.type;
+	const id = readUsableId(o);
+	const toError = (message: string): SemanticDiagnostic => ({
+		path,
+		message,
+		severity: "error",
+		...(id === null ? {} : { id }),
+	});
+
+	if (o.type === PageFeatures.type) {
+		if (rootEntries === null || place.isNested) {
+			return toError(
+				`${PAGE_PLACE_RULE}: take it out of ${nameHolder(position)}`,
+			);
+		}
+		return rootEntries.length === 1
+			? null
+			: {
+					...toError(
+						`${PAGE_PLACE_RULE}: remove ${nameOtherRootEntries(o, rootEntries, place)}`,
+					),
+					// The schema sees that there is an entry too many, not which have to go.
+					beyondSchema: true,
+				};
+	}
+	if (o.type === ParagraphFeatures.type) {
+		if (isInPage) {
+			return null;
+		}
+		return toError(
+			rootEntries === null
+				? `${PARAGRAPH_PLACE_RULE}, not in ${nameHolder(position)}`
+				: `${PARAGRAPH_PLACE_RULE}, not at the top of 'root'`,
+		);
+	}
+	return isInPage
+		? toError(`${PAGE_CONTENT_RULE}: "${o.type}" cannot sit in one`)
+		: null;
+};
+
 /** Checks one entry of the tree and everything it holds, adding to `errors` and `unknownKeyRemovals`. */
 function validateObjectNode(
 	obj: unknown,
@@ -67,7 +195,7 @@ function validateObjectNode(
 	registry: ObjectDocValidatorRegistry,
 	errors: SemanticDiagnostic[],
 	unknownKeyRemovals: UnknownKeyRemoval[],
-	place: DocumentPlace,
+	position: ObjectPosition,
 ): void {
 	if (!isObject(obj)) {
 		errors.push({ path, message: "must be an object", severity: "error" });
@@ -110,13 +238,18 @@ function validateObjectNode(
 
 	// One level only. Reported without looking into it: what it holds is never
 	// walked, so a chain of nested documents costs one level whatever its depth.
-	if (place.isNested && registry.holdsNestedDoc(o.type as string)) {
+	if (position.place.isNested && registry.holdsNestedDoc(o.type as string)) {
 		errors.push({
 			path,
 			message: NESTED_DOC_IN_NESTED_DOC_MESSAGE,
 			severity: "error",
 		});
 		return;
+	}
+
+	const misplacement = findMisplacement(o, path, position);
+	if (misplacement !== null) {
+		errors.push(misplacement);
 	}
 
 	// A field every type carries, so it is checked here rather than by any one of
@@ -158,12 +291,19 @@ function validateObjectNode(
 		} else {
 			// An empty group is not corruption: settleGroupTree drops it with a warning
 			// once the document is known to load.
+			const childPosition: ObjectPosition = {
+				place: position.place,
+				holder: o,
+				rootEntries: null,
+			};
 			(o.children as unknown[]).forEach((child, i) => {
 				const childPath = `${path}.children[${i}]`;
 				// Invariant: connectors live only directly under root; they cannot be any object's child.
+				// One in a page is refused there as every shape is (findMisplacement).
 				if (
 					isObject(child) &&
-					(child as Record<string, unknown>).type === "connector"
+					(child as Record<string, unknown>).type === "connector" &&
+					o.type !== PageFeatures.type
 				) {
 					errors.push({
 						path: childPath,
@@ -178,7 +318,7 @@ function validateObjectNode(
 					registry,
 					errors,
 					unknownKeyRemovals,
-					place,
+					childPosition,
 				);
 			});
 		}
@@ -198,6 +338,7 @@ function validateObjectNode(
 			checkDocumentStructure(
 				o.doc,
 				{ path: `${path}.doc`, isNested: true },
+				o,
 				registry,
 				errors,
 				unknownKeyRemovals,
@@ -209,12 +350,14 @@ function validateObjectNode(
 /**
  * The structural rules of one document, the file's own or a nested canvas's: what
  * {@link checkStructure} describes, its diagnostics named from the document's
- * place and its unknown frame keys removed from the document itself. Adds to
- * `errors` and `unknownKeyRemovals`.
+ * place and its unknown frame keys removed from the document itself. `holder` is
+ * the canvas holding a nested one, null when it is not at hand. Adds to `errors`
+ * and `unknownKeyRemovals`.
  */
 function checkDocumentStructure(
 	doc: unknown,
 	place: DocumentPlace,
+	holder: Record<string, unknown> | null,
 	registry: ObjectDocValidatorRegistry,
 	errors: SemanticDiagnostic[],
 	unknownKeyRemovals: UnknownKeyRemoval[],
@@ -354,6 +497,7 @@ function checkDocumentStructure(
 		// root is a mixed array of objects and connectors. Per-type validation goes
 		// through validateObjectNode → the registry dispatches by type (connector uses
 		// validateConnectorDoc).
+		const position: ObjectPosition = { place, holder, rootEntries: d.root };
 		(d.root as unknown[]).forEach((obj, i) => {
 			validateObjectNode(
 				obj,
@@ -361,7 +505,7 @@ function checkDocumentStructure(
 				registry,
 				errors,
 				unknownKeyRemovals,
-				place,
+				position,
 			);
 		});
 	}
@@ -382,6 +526,11 @@ function checkDocumentStructure(
  * `root` and refused inside its groups as at the top. Inside a nested document,
  * an object of such a type is an error and is not looked into.
  *
+ * A page (PageDoc) is the one entry of the file's own `root`, a paragraph
+ * (ParagraphDoc) sits directly in a page, and nothing else the registry knows does.
+ * An object of a type it does not know may sit in a page as it may anywhere, but
+ * not beside one.
+ *
  * @param doc - The candidate document, already stripped of unknown content; only read here
  * @param registry - Decides which types are known and holds each type's own validator
  * @param place - Where the document sits in the file; omit for the file's own.
@@ -398,6 +547,13 @@ export function checkStructure(
 ): StructureValidationResult {
 	const diagnostics: SemanticDiagnostic[] = [];
 	const unknownKeyRemovals: UnknownKeyRemoval[] = [];
-	checkDocumentStructure(doc, place, registry, diagnostics, unknownKeyRemovals);
+	checkDocumentStructure(
+		doc,
+		place,
+		null,
+		registry,
+		diagnostics,
+		unknownKeyRemovals,
+	);
 	return { diagnostics, unknownKeyRemovals };
 }

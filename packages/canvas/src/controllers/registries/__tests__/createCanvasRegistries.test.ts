@@ -49,6 +49,14 @@ describe("createCanvasRegistries", () => {
 			).toBeDefined();
 		});
 
+		it("registers neither type of a page document, which the canvas does not draw", () => {
+			const registries = createCanvasRegistries();
+			for (const type of ["page", "paragraph"]) {
+				expect(registries.objectMapper.hasType(type)).toBe(false);
+				expect(registries.objectFactory.get(type)).toBeUndefined();
+			}
+		});
+
 		it("registers all commands", () => {
 			const registries = createCanvasRegistries();
 			expect(registries.command.get("undo")).toBeDefined();
@@ -311,6 +319,19 @@ describe("createCanvasRegistries", () => {
 				/rect-plugin.*"rect"/,
 			);
 		});
+
+		it.each(["page", "paragraph"])(
+			'throws when a plugin claims the type "%s", which the canvas does not draw and the file format has',
+			(type) => {
+				const plugin: CanvasPlugin = {
+					id: "text-plugin",
+					objects: { [type]: buildFakeDefinition(type) },
+				};
+				expect(() => createCanvasRegistries({ plugins: [plugin] })).toThrow(
+					`createCanvasRegistries: plugin "text-plugin" object type "${type}" conflicts with a built-in object type`,
+				);
+			},
+		);
 
 		it("throws when a plugin's object type declares what only a built-in may", () => {
 			const fakeDefinition = buildFakeDefinition("column");

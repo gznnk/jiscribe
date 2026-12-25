@@ -3,6 +3,7 @@ import {
 	createObjectFactoryRegistry,
 	createObjectShapeStyleDefaultsRegistry,
 	createObjectTextStyleDefaultsRegistry,
+	PageOnlyObjectTypes,
 } from "@jiscribe/doc";
 
 import {
@@ -104,6 +105,11 @@ export const createCanvasRegistries = (
 
 	for (const type of readEnabledBuiltinObjectTypes(config)) {
 		applyObjectDefinition(registries, type, BUILTIN_OBJECT_DEFINITIONS[type]);
+		typeOrigins.set(type, "a built-in object type");
+	}
+	// Not drawn, and still not a plugin's to claim: the file's parser knows them, and
+	// so does what a pasted document is checked against (createCanvasDocValidatorRegistry).
+	for (const type of PageOnlyObjectTypes) {
 		typeOrigins.set(type, "a built-in object type");
 	}
 

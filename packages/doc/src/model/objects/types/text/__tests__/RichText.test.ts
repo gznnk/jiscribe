@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { isRichText, isTextRun } from "../RichText";
+import {
+	isRichText,
+	isTextRun,
+	PARAGRAPH_TEXT_RUN_KEYS,
+	TEXT_RUN_KEYS,
+} from "../RichText";
 
 describe("isTextRun", () => {
 	it("accepts a run with or without styling", () => {
@@ -45,6 +50,15 @@ describe("isTextRun", () => {
 		expect(isTextRun({ text: 1 })).toBe(false);
 		expect(isTextRun({ text: "x", fontSize: "14" })).toBe(false);
 		expect(isTextRun({ text: "x", fontWeight: 700 })).toBe(false);
+	});
+});
+
+describe("PARAGRAPH_TEXT_RUN_KEYS", () => {
+	it("is what a run holds less the size and the family, which the paragraph's kind decides", () => {
+		expect(PARAGRAPH_TEXT_RUN_KEYS).toEqual(
+			TEXT_RUN_KEYS.filter((key) => key !== "fontSize" && key !== "fontFamily"),
+		);
+		expect(PARAGRAPH_TEXT_RUN_KEYS).toHaveLength(TEXT_RUN_KEYS.length - 2);
 	});
 });
 

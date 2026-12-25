@@ -201,7 +201,22 @@ describe("resolveDocDefinitions: what only a built-in type may declare", () => {
 				],
 			}),
 		).toThrow(
-			'ObjectDocDefinition "column": a plugin\'s type cannot declare geometry "none", a type with no box of its own taking it from the children only a built-in type holds',
+			'ObjectDocDefinition "column": a plugin\'s type cannot declare geometry "none", having no box of its own being open to built-in types only',
+		);
+	});
+
+	it('refuses a plugin\'s type declaring text "paragraph"', () => {
+		expect(() =>
+			resolveDocDefinitions({
+				plugins: [
+					{
+						id: "notes",
+						objects: { memo: shapeDefinition({ text: "paragraph" }) },
+					},
+				],
+			}),
+		).toThrow(
+			'ObjectDocDefinition "memo": a plugin\'s type cannot declare features.text "paragraph", the look of such a text being decided by the kind of the built-in paragraph',
 		);
 	});
 
@@ -267,6 +282,19 @@ describe("resolveDocDefinitions: what only a built-in type may declare", () => {
 
 		expect(canvasDefinition?.features).toMatchObject({ nestedDoc: true });
 		expect(canvasDefinition?.extraKeys).toContain("doc");
+	});
+
+	it("accepts the built-in page and paragraph, which declare children and a paragraph text", () => {
+		const definitions = resolveDocDefinitions(undefined);
+
+		expect(definitions.get("page")?.features).toMatchObject({
+			geometry: "none",
+			children: true,
+		});
+		expect(definitions.get("paragraph")?.features).toMatchObject({
+			geometry: "none",
+			text: "paragraph",
+		});
 	});
 
 	it("accepts the built-in group, which declares all three", () => {

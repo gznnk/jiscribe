@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.13.0+5c81c4ba -->
+<!-- jiscribe guide 0.13.0+7bfc05a9 -->
 
 # Drawing on a Jiscribe canvas
 
@@ -11,6 +11,7 @@ What follows is what the canvas can hold, and how to draw on it well.
 - Coordinate values are arbitrary (**negatives are allowed**) within **±1,000,000 px**, a bound sizes share. The tools refuse an edit that takes a position, a size, a vertex, a connector's corner or free end, or a label's offset past it; a file holding one still opens, and `diagnose_canvas` names the fix. The origin `(0, 0)` is **not** pinned to the top-left of the screen (the view pans and zooms).
 - Objects have a **stacking order** (z-order): one is drawn on top of another, and overlapping is allowed.
 - Nothing is laid out by itself. A diagram whose structure the connectors give (a flow, an architecture, dependencies, states, classes, entities) is arranged by `layout_objects` once its nodes and connectors are in; everything else you place yourself (see "Layout").
+- A file whose `root` is one `page` object is **not a drawing but a document of text**: its `paragraph`s run down the page in order and have no coordinates. Most of what follows does not apply to one, and only some of the tools work on it.
 
 ## Colors, lines, fill and text
 

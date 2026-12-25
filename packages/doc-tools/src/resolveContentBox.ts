@@ -56,8 +56,8 @@ export type ContentBoxResolution =
 			/**
 			 * The type's box does not hold one body of text: its caption is sized
 			 * from its own text (`features.text: "label"` / `"innerLabel"`), its text is keyed slots,
-			 * or it carries no text at all. No width and height can make such a text
-			 * overflow.
+			 * it has no box to begin with (a page's paragraph), or it carries no text at
+			 * all. No width and height can make such a text overflow.
 			 */
 			kind: "outside";
 	  }
@@ -80,7 +80,7 @@ export type ContentBoxResolution =
  * region is the whole box resolves to `{ x: -width / 2 + 6, y: -height / 2 + 2, … }`.
  *
  * @param shape - The object to measure: its `type`, its `width` / `height`, its `textVerticalBasis` if it sets one, and any field its type's region reads (see {@link ContentBoxShape})
- * @returns `{ kind: "region", rect, declaredRegion, isSourceText }` for a `"body"` / `"source"` type, whose box holds its one body; `{ kind: "outside" }` for a `"label"` / `"innerLabel"` type (its caption sized from its own text), a `"slots"` type whose text is not one body, and one with no text at all; and `{ kind: "unknown" }` for a type name outside the shipped set
+ * @returns `{ kind: "region", rect, declaredRegion, isSourceText }` for a `"body"` / `"source"` type, whose box holds its one body; `{ kind: "outside" }` for a `"label"` / `"innerLabel"` type (its caption sized from its own text), a `"slots"` type whose text is not one body, a `"paragraph"` one, which has no box, and one with no text at all; and `{ kind: "unknown" }` for a type name outside the shipped set
  */
 export const resolveContentBox = <TShape extends ContentBoxShape>(
 	shape: TShape,
@@ -98,8 +98,8 @@ export const resolveContentBox = <TShape extends ContentBoxShape>(
 	) {
 		return { kind: "outside" };
 	}
-	// Narrows the type only: a "body" / "source" type always declares one
-	// (resolveDocDefinitions refuses it otherwise), so this is never taken.
+	// A paragraph, whose text is in no box: a "body" / "source" type always declares
+	// a region (resolveDocDefinitions refuses it otherwise).
 	if (definition.textRegion === undefined) {
 		return { kind: "outside" };
 	}

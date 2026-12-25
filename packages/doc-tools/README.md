@@ -188,7 +188,8 @@ report either one usefully:
 - **`{ kind: "outside" }`** — the box does not hold one body of text: the shape's
   text is a caption sized from its own text (`features.text: "label"`: the
   pictograms, the group markers; `"innerLabel"`: an AWS group's title), or its box is divided
-  into slots (`record`, `table`), or it carries no text at all. Nothing about such
+  into slots (`record`, `table`), or it carries no text at all, or the type has no box
+  (the paragraph of a page document). Nothing about such
   a shape's size can make its text overflow, so `diagnoseDoc` does not measure it against the box (only where
   the author's newlines open a line, a label being wrapped by nothing) and
   `jiscribe measure` reports the text's own size with no verdict. A type that stacks its content by a rule of

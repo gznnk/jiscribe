@@ -836,6 +836,17 @@ describe("addObject with a type's own extraProps", () => {
 		).toThrow(/cannot be created programmatically/);
 	});
 
+	it.each(["page", "paragraph"])(
+		"has no creation path for a %s, which has no place on a canvas to be put at",
+		(type) => {
+			const doc = emptyDoc();
+			expect(() => docOps.addObject(doc, type, { x: 0, y: 0 })).toThrow(
+				`object type "${type}" cannot be created programmatically`,
+			);
+			expect(doc.root).toEqual([]);
+		},
+	);
+
 	it("accepts the body placement a type declaring the basis carries, undeclared", () => {
 		const doc = emptyDoc();
 		const id = docOps.addObject(doc, "ellipse", {

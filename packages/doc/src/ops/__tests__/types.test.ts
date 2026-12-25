@@ -34,6 +34,8 @@ describe("listTypes", () => {
 			"svg",
 			"image",
 			"canvas",
+			"page",
+			"paragraph",
 		]);
 	});
 
@@ -84,7 +86,7 @@ describe("listTypes", () => {
 				.listTypes()
 				.filter(({ creatable }) => !creatable)
 				.map(({ type }) => type),
-		).toEqual(["group", "connector", "svg", "image"]);
+		).toEqual(["group", "connector", "svg", "image", "page", "paragraph"]);
 	});
 
 	it("calls a group's geometry none, since it is measured from its children", () => {
@@ -95,6 +97,27 @@ describe("listTypes", () => {
 			creatable: false,
 			connectable: false,
 			text: null,
+			geometry: "none",
+		});
+	});
+
+	it("offers neither type of a page document to create or connect, a paragraph's text being told", () => {
+		const summaries = new Map(
+			docOps.listTypes().map((summary) => [summary.type, summary]),
+		);
+
+		expect(summaries.get("page")).toMatchObject({
+			type: "page",
+			creatable: false,
+			connectable: false,
+			text: null,
+			geometry: "none",
+		});
+		expect(summaries.get("paragraph")).toMatchObject({
+			type: "paragraph",
+			creatable: false,
+			connectable: false,
+			text: "single",
 			geometry: "none",
 		});
 	});

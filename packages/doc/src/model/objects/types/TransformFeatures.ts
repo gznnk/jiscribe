@@ -89,8 +89,8 @@ export const collectTransformKeys = (
  * so that a selection or a group holding it is neither turned nor flipped.
  * Three geometries are left out whatever they declare: a `"poly"` type turns by
  * moving its points, carrying no turn fields; a `"route"` type (the connector)
- * follows what it joins; and a `"none"` type (the group) is turned through what
- * it holds.
+ * follows what it joins; and a `"none"` type has no box of its own to turn, a
+ * group being turned through what it holds.
  *
  * @param features - The type's declaration; `geometry` and `transform` are read
  */
