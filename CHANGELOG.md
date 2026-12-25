@@ -770,6 +770,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **A key named `__proto__` in a file is dropped with a warning, as any key
+  the object's type does not hold is (`@jiscribe/doc`).** On an object that
+  also carried a value the parser strips, such as an unknown `textAlign`, what
+  the key held was read as the object's own fields, without a word.
 - **Canvas: a resize no longer leaves a shape 0 wide or 0 tall.** Dragging a
   handle onto the opposite edge stops the shape at 1px, the floor a group
   already had; the size the property panel states is floored at the same
