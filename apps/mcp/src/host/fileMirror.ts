@@ -236,7 +236,9 @@ export type FileMirror = {
 	 *   with the text embedded, trimmed (drawImage), or nothing when it cannot be
 	 *   drawn
 	 * @param ifMatch The revision this write replaces: of the file's text, or of
-	 *   the document an image carries
+	 *   the document an image carries. With body the very text it names, nothing is
+	 *   written, and the outcome says whether the file has moved on to another text:
+	 *   one that is gone has not
 	 * @returns What became of it. A path leading out of the workspace, or a write
 	 *   that fails, is thrown rather than returned
 	 */
@@ -264,6 +266,21 @@ export type FileMirror = {
 	/** Stops watching, for a host that is being torn down */
 	stopWatching: () => void;
 };
+
+/**
+ * What a look at the file a write is to replace found: that the write may land, with
+ * what the file holds now (null for none), or why it is refused
+ */
+type WriteTargetLook =
+	| {
+			kind: "replaceable";
+			snapshot: FileSnapshot | null;
+			text: string | null;
+	  }
+	| Extract<
+			WriteOpenFileOutcome,
+			{ kind: "image-without-doc" | "image-with-page" | "revision-mismatch" }
+	  >;
 
 /**
  * Creates the mirror between the file on display and the windows showing it.
@@ -660,6 +677,73 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 						relPath,
 					);
 					const imageFormat = imageFormatOnDisplay(relPath);
+					/**
+					 * The text of what a look found: the file's contents, or the
+					 * document an image carries (null when it carries none)
+					 */
+					const readSnapshotText = (snapshot: FileSnapshot): string | null =>
+						imageFormat === null
+							? snapshot.contents.toString("utf8")
+							: readCanvasImageDocText(snapshot.contents, imageFormat);
+					/** Looks at what the write would replace, or refuses it over that */
+					const lookAtFile = async (
+						settleDeadline: number,
+					): Promise<WriteTargetLook> => {
+						// What the file holds is read rather than taken from lastKnownText:
+						// a tool's write is on disk before the watch (which polls) has told
+						// anyone, and comparing against what was last handed out would let
+						// this write land on top of it. Refused over a writer caught half
+						// way through, the window would be sent that half, and nothing
+						// after it when the writer finishes with the text the window
+						// already has
+						const { readNumber, result: snapshot } = await readUntilSettled(
+							async () => await readSnapshotIfExists(resolvedFile),
+							(result) => {
+								if (result === null) {
+									return false;
+								}
+								const text = readSnapshotText(result);
+								return (
+									text === null ||
+									(ifMatch !== calcDocRevision(text) &&
+										isPossiblyHalfWritten(text))
+								);
+							},
+							settleDeadline,
+						);
+						// A file that is gone holds nothing this write could overwrite, so
+						// it is let through rather than refused over a revision there is
+						// none of
+						if (snapshot === null) {
+							return { kind: "replaceable", snapshot, text: null };
+						}
+						const text = readSnapshotText(snapshot);
+						// An image that held no document all the while is not one to
+						// write over, and asking again would only wait the same way
+						if (text === null) {
+							return { kind: "image-without-doc" };
+						}
+						const currentRevision = calcDocRevision(text);
+						if (ifMatch !== currentRevision) {
+							// Not handed out: the watch tells the windows why it is not
+							// shown
+							if (imageFormat !== null && isPageDocText(text)) {
+								return { kind: "image-with-page" };
+							}
+							passOnReadText(relPath, readNumber, text);
+							return { kind: "revision-mismatch", revision: currentRevision };
+						}
+						return { kind: "replaceable", snapshot, text };
+					};
+					// The very text the revision names asks only whether the file has moved
+					// on from it. Written, it would put back a file that is gone and draw
+					// an image over
+					if (calcDocRevision(writtenText) === ifMatch) {
+						const look = await lookAtFile(calcSettleDeadline());
+						return look.kind === "replaceable"
+							? { kind: "written", revision: ifMatch }
+							: look;
+					}
 					// What goes on disk, and the text a read of it gives back: an image
 					// is the drawing with the text sent embedded, drawn once and kept
 					// for every look below
@@ -682,14 +766,6 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 						contents = drawing.image;
 						recordedText = drawing.docText;
 					}
-					/**
-					 * The text of what a look found: the file's contents, or the
-					 * document an image carries (null when it carries none)
-					 */
-					const readSnapshotText = (snapshot: FileSnapshot): string | null =>
-						imageFormat === null
-							? snapshot.contents.toString("utf8")
-							: readCanvasImageDocText(snapshot.contents, imageFormat);
 					// The parent directory has already resolved inside the workspace, so it
 					// is safe to create
 					await mkdir(path.dirname(resolvedFile), { recursive: true });
@@ -702,52 +778,9 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 					try {
 						for (;;) {
 							const isLastLook = Date.now() >= settleDeadline;
-							// What the file holds is read rather than taken from lastKnownText:
-							// a tool's write is on disk before the watch (which polls) has told
-							// anyone, and comparing against what was last handed out would let
-							// this write land on top of it. Refused over a writer caught half
-							// way through, the window would be sent that half, and nothing
-							// after it when the writer finishes with the text the window
-							// already has
-							const { readNumber, result: snapshot } = await readUntilSettled(
-								async () => await readSnapshotIfExists(resolvedFile),
-								(result) => {
-									if (result === null) {
-										return false;
-									}
-									const text = readSnapshotText(result);
-									return (
-										text === null ||
-										(ifMatch !== calcDocRevision(text) &&
-											isPossiblyHalfWritten(text))
-									);
-								},
-								settleDeadline,
-							);
-							// A file that is gone holds nothing this write could overwrite, so
-							// it is let through rather than refused over a revision there is
-							// none of
-							const currentText =
-								snapshot === null ? null : readSnapshotText(snapshot);
-							if (snapshot !== null) {
-								// An image that held no document all the while is not one to
-								// write over, and asking again would only wait the same way
-								if (currentText === null) {
-									return { kind: "image-without-doc" };
-								}
-								const currentRevision = calcDocRevision(currentText);
-								if (ifMatch !== currentRevision) {
-									// Not handed out: the watch tells the windows why it is not
-									// shown
-									if (imageFormat !== null && isPageDocText(currentText)) {
-										return { kind: "image-with-page" };
-									}
-									passOnReadText(relPath, readNumber, currentText);
-									return {
-										kind: "revision-mismatch",
-										revision: currentRevision,
-									};
-								}
+							const look = await lookAtFile(settleDeadline);
+							if (look.kind !== "replaceable") {
+								return look;
 							}
 							// Our lock does not hold back a writer outside this process, which
 							// may have written the file since it was read. That write is kept,
@@ -755,9 +788,11 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 							// all the same (the same bytes written again, an editor saving
 							// unchanged), and then there is nothing to refuse
 							if (
-								await prepared.commitIfUnchanged(snapshot?.identity ?? null)
+								await prepared.commitIfUnchanged(
+									look.snapshot?.identity ?? null,
+								)
 							) {
-								beforeText = currentText;
+								beforeText = look.text;
 								break;
 							}
 							if (isLastLook) {

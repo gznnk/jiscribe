@@ -38,7 +38,7 @@ export type MovePreview = {
  * state: only an object the move translated, and only while its state is not
  * the start state itself.
  */
-export const readShiftedStartState = (
+const readShiftedStartState = (
 	id: string | undefined,
 	movePreview: MovePreview | undefined,
 	objects: Record<string, ObjectState>,
@@ -54,6 +54,33 @@ export const readShiftedStartState = (
 	return startState !== undefined && startState !== objects[id]
 		? startState
 		: null;
+};
+
+/**
+ * The state an object other than a connector is drawn from, which is not always the
+ * current one: one the move translated is drawn from its drag-start state. The object
+ * under text edit is drawn from its current one all the same, no start state holding
+ * its draft.
+ *
+ * @param currentState - The object as it stands, the open text edit's draft grafted
+ *   in. Taken rather than looked up here: this runs for every object drawn on every
+ *   frame of a drag, where a read of `objects` goes through a copy-on-write proxy
+ * @param textEditObjectId - The object the text editor is open on, or null for none
+ */
+export const resolveDrawnState = (
+	currentState: ObjectState,
+	movePreview: MovePreview | undefined,
+	textEditObjectId: string | null | undefined,
+): ObjectState => {
+	const { id } = currentState;
+	if (
+		movePreview === undefined ||
+		id === textEditObjectId ||
+		!movePreview.translatedIds.has(id)
+	) {
+		return currentState;
+	}
+	return movePreview.startObjects[id] ?? currentState;
 };
 
 /**

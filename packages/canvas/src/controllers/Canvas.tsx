@@ -16,10 +16,10 @@ import { CanvasStack } from "./CanvasStyled";
 import { createCanvasFileHandle } from "./handles/createCanvasFileHandle";
 import { useCanvasFileReducer } from "./hooks/useCanvasFileReducer";
 import { useCanvasFocusScope } from "./hooks/useCanvasFocusScope";
+import { useCanvasNotices } from "./hooks/useCanvasNotices";
 import { useClipboardWrite } from "./hooks/useClipboardWrite";
 import { useDocFonts } from "./hooks/useDocFonts";
 import { useDocImages } from "./hooks/useDocImages";
-import { useErrorNotification } from "./hooks/useErrorNotification";
 import { useNotifySaveRequest } from "./hooks/useNotifySaveRequest";
 import { useNotifySelectionChange } from "./hooks/useNotifySelectionChange";
 import { useNotifySidebarsChange } from "./hooks/useNotifySidebarsChange";
@@ -158,8 +158,7 @@ const CanvasComponent = ({
 		nestedCanvasContentReader,
 	);
 
-	// Single toast slot shared by every error source (clipboard, export).
-	const { errorNotification, notifyError } = useErrorNotification();
+	const { noticeEntries, dispatchNotices, notifyError } = useCanvasNotices();
 
 	useClipboardWrite(outer.internalClipboard, notifyError);
 
@@ -288,7 +287,8 @@ const CanvasComponent = ({
 		isContentHidden,
 		lookupResolvedImage,
 		resolveImageBlob,
-		errorNotification,
+		noticeEntries,
+		dispatchNotices,
 		notifyError,
 		onExportImage,
 		onOpenReference,

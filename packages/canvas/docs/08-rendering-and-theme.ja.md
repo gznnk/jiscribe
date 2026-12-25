@@ -114,6 +114,23 @@ run が上書きするものと印の見た目が入る。それを決める場�
 - 前提は `moveByDelta` が描画の純粋な平行移動であること（`MoveByDeltaFunction` 参照）。ドロップは
   最終位置を持つ state と同じ state でプレビューを消すので、確定するフレームは state だけから描かれる。
 
+## 描画が例外を出した図形は印に置き換え、キャンバスは落とさない
+
+図形のデータの不変条件が壊れていると（領域の無いセルなど）、その描画は例外を出す。図形は 1 つずつ
+`ObjectRenderBoundary`（`rendering/layers/content/`）の中で描いているので、境界がその場所に
+`UndrawnObjectMark` を描き、コンソールに警告し、例外を親へ知らせる（`onDrawFailure`）。コネクターには境界が
+無く、例外を出すと今もキャンバスごと落ちる。
+
+- 印は図形の `data-kind` / `data-id` を持つので、選択・移動・削除ができる。描画の一部なので、書き出した
+  画像にも入る。state から箱が読めないときは印も描かない。
+- `useDrawFailureNotice`（`controllers/hooks/`）は、例外を出した state のまま描いている図形がある間、個数と理由の
+  通知を出し続ける。state が替われば描き直すので、編集や元に戻す操作で直れば印も通知も消える。
+- 通知は、いま見えている画面（ファイル自身の文書か、開いた canvas オブジェクト）の分だけを出す。枠の中に描いた
+  図形には、その場所に印だけが付き、通知はそのキャンバスを開いたときに出る。
+- 同じ state で型のコードを呼ぶほかの場所も、例外を外へ出してはならない。`ObjectPartKindRegistry.resolvePlacement` は
+  `place` / `region` が例外を出した部位に null を返し（文字のエディタは開かない）、選択中のコントロールは
+  1 つずつ `SelectionControlBoundary` に入れる。
+
 ## 色は「presentation 属性」か「CSS」かを使い分ける
 
 判断軸は emotion か inline style かではなく、**presentation 属性で足りるか / CSS 関数の解決が要るか**。

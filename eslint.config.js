@@ -60,6 +60,7 @@ const CONTROLLER_LAYERS = [
 	"reducer",
 	// Runs the reducer once per document of a file.
 	"file",
+	"notices",
 	"hooks",
 	"handles",
 	"ui",

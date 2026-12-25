@@ -37,10 +37,12 @@ const toSemanticDiagnostics = (
  * Errors are the reasons the document does not open: a JSON syntax error, a field
  * of the wrong type or missing, a broken value, and the cross-object rules no JSON
  * schema can express (duplicate ids, a connector pointing at nothing). A warning is
- * content the parser leaves out instead: an unknown property, an unknown enum value,
- * a link to a URL the canvas does not open, an object of a type this build does not ship. **The document opens, and the
- * reported field is gone from the file the next time it is saved** — `doc` is
- * already without it.
+ * content this build does not know or no longer writes that way: an unknown property,
+ * an unknown enum value, a link to a URL the canvas does not open, an object of a type
+ * this build does not ship. **The document opens, and the reported field is gone from
+ * the file the next time it is saved** — `doc` is already without it. The one exception
+ * is an object of an unknown type that has an id, which is kept as it is and only not
+ * drawn.
  *
  * The official JSON schema (`@jiscribe/doc-schema/schema`) is not consulted: it is
  * what an editor completes and validates against, and the parser reports everything

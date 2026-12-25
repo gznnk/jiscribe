@@ -2,6 +2,7 @@ import type { CanvasExportHandle } from "./useExportHandle";
 import type { CanvasHistoryHandle } from "./useHistoryHandle";
 import type { CanvasInteractionHandle } from "./useInteractionHandle";
 import type { CanvasMeasureHandle } from "./useMeasureHandle";
+import type { CanvasNoticesHandle } from "./useNoticesHandle";
 import type { CanvasSelectionHandle } from "./useSelectionHandle";
 import type { CanvasViewportHandle } from "./useViewportHandle";
 
@@ -13,8 +14,8 @@ import type { CanvasViewportHandle } from "./useViewportHandle";
  * The namespaces split by what only a mounted canvas can answer. Editing the
  * document needs no canvas at all and belongs to the headless `docOps`; what
  * lives here is the camera, the selection, the rendered image, the measurements
- * that only exist once something has been drawn, the undo stack, and what the
- * user is doing to it right now.
+ * that only exist once something has been drawn, the undo stack, what the user is
+ * doing to it right now, and what the host has to tell them over the drawing.
  *
  * Every namespace is built once and kept for the canvas's lifetime, reading the
  * live state at call time (see useCanvasStateMirror), so a host can hold on to
@@ -39,4 +40,6 @@ export type CanvasHandle = {
 	history: CanvasHistoryHandle;
 	/** What the user is doing to the canvas (see {@link CanvasInteractionHandle}). */
 	interaction: CanvasInteractionHandle;
+	/** Notices shown to the user over the canvas (see {@link CanvasNoticesHandle}). */
+	notices: CanvasNoticesHandle;
 };

@@ -1,7 +1,7 @@
 /**
  * A single semantic validation diagnostic: a JSON path, a human-readable message,
- * how severe it is, and optional flags marking rules the JSON schema cannot detect
- * and content the parser removes.
+ * how severe it is, and optional flags marking rules the JSON schema cannot detect,
+ * content the parser removes, and content it only reports.
  */
 export type SemanticDiagnostic = {
 	path: string;
@@ -38,13 +38,21 @@ export type SemanticDiagnostic = {
 	 * string a file may hold — `"a.b"` and `"x[0]"` included.
 	 */
 	unknownKeyPath?: readonly (string | number)[];
+	/**
+	 * Set on a warning about content that a save writes back as it was: an object
+	 * of a type this build does not know, held in place by its id. Omitted on every
+	 * other warning, whose content a save drops or rewrites
+	 * ({@link collectLossyContent}).
+	 */
+	keptOnSave?: true;
 };
 
 /**
  * Whether a diagnostic is one that stops the document from loading, as opposed to
- * a warning about content that is dropped on save. The single question every
- * boundary that refuses on "any diagnostic" asks, so a warning reaching a list of
- * diagnostics cannot turn into a refusal somewhere that never looked at severity.
+ * a warning about content this build does not know or no longer writes that way. The
+ * single question every boundary that refuses on "any diagnostic" asks, so a warning
+ * reaching a list of diagnostics cannot turn into a refusal somewhere that never
+ * looked at severity.
  *
  * @param diagnostic - Any diagnostic a validator returned
  * @returns True for an error, false for a warning
@@ -53,10 +61,21 @@ export const isSemanticError = (diagnostic: SemanticDiagnostic): boolean =>
 	diagnostic.severity === "error";
 
 /**
- * Whether a diagnostic reports content the parser drops rather than a reason to
- * refuse the document; the complement of {@link isSemanticError}.
+ * Whether a diagnostic reports content this build does not know or no longer
+ * writes that way, rather than a reason to refuse the document; the complement of
+ * {@link isSemanticError}. Not all of that content is lost on save: see
+ * {@link SemanticDiagnostic.keptOnSave}.
  *
  * @param diagnostic - Any diagnostic a validator returned
  */
 export const isSemanticWarning = (diagnostic: SemanticDiagnostic): boolean =>
 	diagnostic.severity === "warning";
+
+/**
+ * Whether saving the document drops or rewrites the content a diagnostic reports.
+ *
+ * @param diagnostic - Any diagnostic a validator returned; an error answers false,
+ *   since a document with one does not open and so is never saved
+ */
+export const isLostOnSave = (diagnostic: SemanticDiagnostic): boolean =>
+	isSemanticWarning(diagnostic) && diagnostic.keptOnSave !== true;
