@@ -45,7 +45,8 @@ type UseDrawFailureNoticeParams = {
  * deleted is forgotten.
  *
  * The canvas has one such notice for all its screens, about the screen in sight: a
- * screen going out of sight or unmounted takes its own down.
+ * screen going out of sight or unmounted takes its own down, and one back in sight
+ * puts it up again, no longer minimized.
  *
  * @returns Takes in a throw (ObjectsRenderer's `onDrawFailure`). Referentially stable
  */
@@ -64,6 +65,9 @@ export const useDrawFailureNotice = ({
 	// Whether the notice is yet to say the failures as they stand. The effect runs on
 	// every frame of a drag, and mostly has nothing new to say.
 	const isNoticeStaleRef = useRef(false);
+	// Another screen's notice has the same address, so only one put up here is
+	// taken down from here.
+	const isNoticeUpRef = useRef(false);
 	const wasHiddenRef = useRef(isHidden);
 	const [reportCount, countReport] = useReducer(
 		(count: number) => count + 1,
@@ -90,6 +94,17 @@ export const useDrawFailureNotice = ({
 		[],
 	);
 
+	const takeNoticeDown = useCallback(() => {
+		if (!isNoticeUpRef.current) {
+			return;
+		}
+		isNoticeUpRef.current = false;
+		dispatchNotices({
+			type: "CLEAR",
+			address: { source: "engine", id: UNDRAWN_OBJECTS_NOTICE_ID },
+		});
+	}, [dispatchNotices]);
+
 	useEffect(() => {
 		const failures = failuresRef.current;
 		for (const [objectId, { objectState }] of failures) {
@@ -112,12 +127,10 @@ export const useDrawFailureNotice = ({
 		}
 		isNoticeStaleRef.current = false;
 		if (failures.size === 0 || isHidden) {
-			dispatchNotices({
-				type: "CLEAR",
-				address: { source: "engine", id: UNDRAWN_OBJECTS_NOTICE_ID },
-			});
+			takeNoticeDown();
 			return;
 		}
+		isNoticeUpRef.current = true;
 		dispatchNotices({
 			type: "SHOW",
 			notice: {
@@ -135,23 +148,18 @@ export const useDrawFailureNotice = ({
 		textEditObjectId,
 		isHidden,
 		dispatchNotices,
+		takeNoticeDown,
 		reportCount,
 	]);
 
-	useEffect(() => {
-		const failures = failuresRef.current;
-		return () => {
-			if (failures.size === 0) {
-				return;
-			}
+	useEffect(
+		() => () => {
 			// For the effect above, which StrictMode runs once more after this.
-			isNoticeStaleRef.current = true;
-			dispatchNotices({
-				type: "CLEAR",
-				address: { source: "engine", id: UNDRAWN_OBJECTS_NOTICE_ID },
-			});
-		};
-	}, [dispatchNotices]);
+			isNoticeStaleRef.current ||= isNoticeUpRef.current;
+			takeNoticeDown();
+		},
+		[takeNoticeDown],
+	);
 
 	return reportDrawFailure;
 };
