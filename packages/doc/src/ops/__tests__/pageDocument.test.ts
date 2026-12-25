@@ -578,7 +578,7 @@ describe("the text of a paragraph", () => {
 					fontFamily: "serif",
 					fontWeight: "bold",
 				}),
-			"item is a paragraph, whose kind decides its fontSize and fontFamily, so no part of it takes another: change the kind with setExtraProps instead",
+			"item is a paragraph, whose kind decides its fontSize and fontFamily, so no part of it takes another: change its kind instead",
 		);
 		expectRefusedUntouched(
 			doc,
@@ -587,7 +587,7 @@ describe("the text of a paragraph", () => {
 					{ id: "intro", match: "First", fontStyle: "italic" },
 					{ id: "item", match: "item", fontSize: 20 },
 				]),
-			"entries[1] (item): item is a paragraph, whose kind decides its fontSize, so no part of it takes another: change the kind with setExtraProps instead — the document was left unchanged",
+			"entries[1] (item): item is a paragraph, whose kind decides its fontSize, so no part of it takes another: change its kind instead — the document was left unchanged",
 		);
 	});
 
@@ -601,7 +601,7 @@ describe("the text of a paragraph", () => {
 					match: "answer",
 					highlight: "yellow",
 				}),
-			'code is a paragraph of kind "code", which shows its text plain, so no part of it can be styled: give it another kind with setExtraProps first',
+			'code is a paragraph of kind "code", which shows its text plain, so no part of it can be styled: give it another kind first',
 		);
 	});
 });

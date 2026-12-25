@@ -423,7 +423,7 @@ const requireShownParagraphStyle = (
 ): void => {
 	if (isCodeParagraph(paragraph)) {
 		throw new DocOperationError(
-			`${id} is a paragraph of kind "code", which shows its text plain, so no part of it can be styled: give it another kind with setExtraProps first`,
+			`${id} is a paragraph of kind "code", which shows its text plain, so no part of it can be styled: give it another kind first`,
 		);
 	}
 	const kindDecidedKeys = TEXT_RUN_STYLE_KEYS.filter(
@@ -433,7 +433,7 @@ const requireShownParagraphStyle = (
 	);
 	if (kindDecidedKeys.length > 0) {
 		throw new DocOperationError(
-			`${id} is a paragraph, whose kind decides its ${kindDecidedKeys.join(" and ")}, so no part of it takes another: change the kind with setExtraProps instead`,
+			`${id} is a paragraph, whose kind decides its ${kindDecidedKeys.join(" and ")}, so no part of it takes another: change its kind instead`,
 		);
 	}
 };
