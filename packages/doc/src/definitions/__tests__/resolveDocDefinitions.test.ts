@@ -201,7 +201,7 @@ describe("resolveDocDefinitions: what only a built-in type may declare", () => {
 				],
 			}),
 		).toThrow(
-			'ObjectDocDefinition "column": a plugin\'s type cannot declare geometry "none", a type with no box of its own taking it from the children only a built-in type holds',
+			'ObjectDocDefinition "column": a plugin\'s type cannot declare geometry "none", having no box of its own being open to built-in types only',
 		);
 	});
 
