@@ -31,6 +31,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `@jiscribe/doc` exports `isPageDocument`, `readPage`, the `PageDoc` and
   `ParagraphDoc` models (`ParagraphKinds`, `DEFAULT_PARAGRAPH_KIND`,
   `isParagraphKind`, `MAX_LIST_LEVEL`, `PARAGRAPH_TEXT_RUN_KEYS`),
+  `isObjectId` (whether a value may be an object's `id`),
   `PARAGRAPH_LOOKS`, `calcParagraphSpaceBefore`, `calcParagraphMarkers` and
   `PageOnlyObjectTypes`, and `TextType` gains `"paragraph"`. A plugin's type may
   neither declare that text type nor be named `page` or `paragraph`.

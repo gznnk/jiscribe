@@ -13,7 +13,7 @@ import {
 	CLIPBOARD_KIND_ATTRIBUTE,
 	WORD_LIST_ATTRIBUTE,
 } from "./clipboardAttributes";
-import { IGNORED_TAG_NAMES } from "./ignoredTagNames";
+import { isUndrawnElement } from "./isUndrawnElement";
 import { readCodeText } from "./readCodeText";
 import type { PastedStyle } from "./readPastedStyle";
 import { readForeignStyle, readOwnStyle } from "./readPastedStyle";
@@ -24,19 +24,22 @@ import {
 import { createRunMarks } from "../createRunMarks";
 import { pageSchema } from "../pageSchema";
 
+/** Of white space as it is written, what is drawn: all of it, its line breaks, or one space for any. */
+type WhiteSpaceDrawing = "kept" | "lineBreaksKept" | "collapsed";
+
 /** What the elements around a text make of it. */
 type TextContext = {
 	kind: ParagraphKind;
 	listLevel: unknown;
-	/** The kind of the list around it, and how many lists that one is in; -1 outside of any. */
+	/** The kind of the list around it; outside of any, that of a list item without one. */
 	listKind: ParagraphKind;
+	/** How many lists the list around it is in; -1 outside of any. */
 	listDepth: number;
 	/** The list item it is in, whose paragraphs are lines of one; null outside of any. */
 	item: object | null;
 	/** Whether a page wrote it: every character counts, and the style is told by attributes. */
 	isOwn: boolean;
-	/** Whether its white space is drawn as it is written. */
-	isSpaceKept: boolean;
+	whiteSpace: WhiteSpaceDrawing;
 	style: PastedStyle;
 };
 
@@ -83,13 +86,17 @@ const readOwnKind = (element: HTMLElement): ParagraphKind | null => {
 	return isParagraphKind(kind) ? kind : null;
 };
 
-/** Whether the CSS of an element has its white space drawn as written; null where it says nothing. */
-const readIsSpaceKept = ({ style }: HTMLElement): boolean | null => {
+/** How the CSS of an element has its white space drawn; null where it says nothing. */
+const readWhiteSpace = ({ style }: HTMLElement): WhiteSpaceDrawing | null => {
 	const whiteSpace =
 		style.whiteSpace || style.getPropertyValue("white-space-collapse");
-	return whiteSpace === "" || whiteSpace === "inherit"
-		? null
-		: /^(pre|break-spaces)/.test(whiteSpace) && whiteSpace !== "pre-line";
+	if (whiteSpace === "" || whiteSpace === "inherit") {
+		return null;
+	}
+	if (/^(pre-line|preserve-breaks)/.test(whiteSpace)) {
+		return "lineBreaksKept";
+	}
+	return /^(pre|break-spaces)/.test(whiteSpace) ? "kept" : "collapsed";
 };
 
 /** What a block other than a page's own makes of the text in it. */
@@ -214,7 +221,17 @@ export const readPastedBlocks = (container: Node): PageNode[] => {
 			}
 			return;
 		}
-		const { isSpaceKept, style } = context;
+		const { whiteSpace, style } = context;
+		if (whiteSpace === "lineBreaksKept" && data.includes("\n")) {
+			data.split("\n").forEach((line, index) => {
+				if (index > 0) {
+					addLineBreak(context);
+				}
+				addText(line, context);
+			});
+			return;
+		}
+		const isSpaceKept = whiteSpace === "kept";
 		let text = isSpaceKept ? data : data.replace(WHITE_SPACE, " ");
 		const isAtLineStart =
 			open === null || open.runs.length === 0 || open.breakCount > 0;
@@ -233,16 +250,16 @@ export const readPastedBlocks = (container: Node): PageNode[] => {
 		open.hasLooseSpace = !isSpaceKept && text.endsWith(" ");
 	};
 
-	const addLineBreak = (element: HTMLElement, { style }: TextContext): void => {
+	const addLineBreak = ({ style }: TextContext): void => {
 		if (open === null) {
 			return;
 		}
-		if (!open.isOwn) {
-			dropLooseSpace(open);
-			open.breakCount++;
-		} else if (!element.classList.contains("ProseMirror-trailingBreak")) {
+		if (open.isOwn) {
 			open.runs.push({ text: "\n", style });
+			return;
 		}
+		dropLooseSpace(open);
+		open.breakCount++;
 	};
 
 	/** Ends the text before a block or after it: a line within the same list item, else a paragraph. */
@@ -282,11 +299,16 @@ export const readPastedBlocks = (container: Node): PageNode[] => {
 
 	const readElement = (element: HTMLElement, context: TextContext): void => {
 		const { localName: tagName } = element;
-		if (IGNORED_TAG_NAMES.has(tagName) || element.style.display === "none") {
+		if (isUndrawnElement(element)) {
 			return;
 		}
 		if (tagName === "br") {
-			addLineBreak(element, context);
+			if (
+				!context.isOwn ||
+				!element.classList.contains("ProseMirror-trailingBreak")
+			) {
+				addLineBreak(context);
+			}
 			return;
 		}
 		const ownKind = readOwnKind(element);
@@ -308,7 +330,7 @@ export const readPastedBlocks = (container: Node): PageNode[] => {
 			: {
 					...context,
 					style: readForeignStyle(element, context.style),
-					isSpaceKept: readIsSpaceKept(element) ?? context.isSpaceKept,
+					whiteSpace: readWhiteSpace(element) ?? context.whiteSpace,
 				};
 		if (!BLOCK_TAG_NAMES.has(tagName)) {
 			readChildren(element, styledContext);
@@ -329,7 +351,7 @@ export const readPastedBlocks = (container: Node): PageNode[] => {
 			if (child instanceof Text) {
 				addText(
 					isSpaceReplaced ? child.data.replaceAll("\u00a0", " ") : child.data,
-					isSpaceReplaced ? { ...context, isSpaceKept: true } : context,
+					isSpaceReplaced ? { ...context, whiteSpace: "kept" } : context,
 				);
 			} else if (child instanceof Element) {
 				readElement(child as HTMLElement, context);
@@ -344,7 +366,7 @@ export const readPastedBlocks = (container: Node): PageNode[] => {
 		listDepth: -1,
 		item: null,
 		isOwn: false,
-		isSpaceKept: false,
+		whiteSpace: "collapsed",
 		style: {},
 	});
 	closeParagraph();

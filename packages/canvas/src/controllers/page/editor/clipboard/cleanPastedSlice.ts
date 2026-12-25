@@ -1,6 +1,7 @@
 import {
 	DEFAULT_PARAGRAPH_KIND,
 	isListParagraphKind,
+	isObjectId,
 	isParagraphKind,
 } from "@jiscribe/doc";
 import type { Mark, Node } from "prosemirror-model";
@@ -16,7 +17,7 @@ const { paragraph, codeBlock, unknownBlock } = pageSchema.nodes;
 
 /** An id the parser takes, whether or not the page has it already; null for any other value. */
 const readPastedId = (id: unknown): string | null =>
-	typeof id === "string" && id !== "" && !(id in Object.prototype) ? id : null;
+	isObjectId(id) ? id : null;
 
 /**
  * What everything brought in from outside passes on its way into a page, however it was

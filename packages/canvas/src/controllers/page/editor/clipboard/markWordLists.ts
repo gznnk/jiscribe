@@ -6,8 +6,17 @@ const SYMBOL_FONT = /symbol|wingdings|webdings/i;
 /** What a list's number holds or ends in, where a bullet does not. */
 const LIST_NUMBER = /\p{Number}|[.)\]．）］、]$/u;
 
-const readStyleText = (element: Element): string =>
-	element.getAttribute("style") ?? "";
+const WORD_LIST_PROPERTY = "mso-list:";
+
+/** The value of `mso-list`, which no browser keeps in `element.style`; null where an element has none. */
+const readWordList = (element: Element): string | null =>
+	element
+		.getAttribute("style")
+		?.split(";")
+		.map((declaration) => declaration.trim().toLowerCase())
+		.find((declaration) => declaration.startsWith(WORD_LIST_PROPERTY))
+		?.slice(WORD_LIST_PROPERTY.length)
+		.trim() ?? null;
 
 /** Whether an element, or one around it in the paragraph, sets its letters in a font of symbols. */
 const isInSymbolFont = (element: HTMLElement, paragraph: Element): boolean => {
@@ -24,21 +33,20 @@ const isInSymbolFont = (element: HTMLElement, paragraph: Element): boolean => {
 /**
  * Tells the list items in Word's HTML by an attribute (WORD_LIST_ATTRIBUTE) and takes
  * their markers out. Word writes an item as a paragraph with the level in a property of
- * its own, `mso-list`, and the marker as text. ProseMirror writes the `style` of every
- * element a `<style>` rule is about anew, without such properties, so this comes before it.
+ * its own, `mso-list`, and the marker as text.
  *
- * @param html - Any HTML; what has no such property comes back as it is
+ * @param body - Any HTML, as parsed; that of other programs stays as it is
  */
-export const markWordLists = (html: string): string => {
-	if (!html.includes("mso-list")) {
-		return html;
-	}
-	const wordDocument = new DOMParser().parseFromString(html, "text/html");
+export const markWordLists = (body: HTMLElement): void => {
 	const markers = Array.from(
-		wordDocument.querySelectorAll<HTMLElement>('[style*="mso-list" i]'),
-	).filter((element) => /mso-list\s*:\s*ignore/i.test(readStyleText(element)));
+		body.querySelectorAll<HTMLElement>('[style*="mso-list" i]'),
+	).filter((element) => readWordList(element) === "ignore");
 	const numberedParagraphs = new Set<Element>();
 	for (const marker of markers) {
+		if (!marker.isConnected) {
+			// In a marker that is out already.
+			continue;
+		}
 		const paragraph = marker.closest("p");
 		if (
 			paragraph !== null &&
@@ -49,12 +57,8 @@ export const markWordLists = (html: string): string => {
 		}
 		marker.remove();
 	}
-	for (const paragraph of Array.from(
-		wordDocument.querySelectorAll("p[style]"),
-	)) {
-		const level = /mso-list\s*:[^;]*\blevel(\d+)/i.exec(
-			readStyleText(paragraph),
-		)?.[1];
+	for (const paragraph of Array.from(body.querySelectorAll("p[style]"))) {
+		const level = /\blevel(\d+)/.exec(readWordList(paragraph) ?? "")?.[1];
 		if (level !== undefined) {
 			const kind = numberedParagraphs.has(paragraph) ? "numbered" : "bullet";
 			paragraph.setAttribute(
@@ -63,5 +67,4 @@ export const markWordLists = (html: string): string => {
 			);
 		}
 	}
-	return wordDocument.head.innerHTML + wordDocument.body.innerHTML;
 };

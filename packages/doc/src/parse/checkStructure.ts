@@ -13,6 +13,7 @@ import { CANVAS_DOC_KEYS } from "../model/canvas/CanvasDoc";
 import { VIEW_DOC_KEYS, VIEW_PADDING_KEYS } from "../model/canvas/ViewDoc";
 import { PageFeatures } from "../model/objects/primitives/PageDoc";
 import { ParagraphFeatures } from "../model/objects/primitives/ParagraphDoc";
+import { isObjectId } from "../model/objects/utils/isObjectId";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
 import { validateViewDoc } from "../validators/canvas/validateViewDoc";
@@ -204,18 +205,13 @@ function validateObjectNode(
 
 	const o = obj as Record<string, unknown>;
 
-	if (!isString(o.id) || (o.id as string).length === 0) {
+	if (!isObjectId(o.id)) {
 		errors.push({
 			path: `${path}.id`,
-			message: "must be a non-empty string",
-			severity: "error",
-		});
-	} else if (o.id in Object.prototype) {
-		// Hosts key plain objects by id; `objects["__proto__"] = x` sets the
-		// prototype instead of an entry, and the object is lost from every scan
-		errors.push({
-			path: `${path}.id`,
-			message: `must not be "${o.id}" (a property name of Object.prototype)`,
+			message:
+				isString(o.id) && o.id !== ""
+					? `must not be "${o.id}" (a property name of Object.prototype)`
+					: "must be a non-empty string",
 			severity: "error",
 		});
 	}

@@ -52,7 +52,8 @@ export type HarnessStartWindow = {
  * canvas none of those callbacks.
  *
  * @param start - What the canvas is mounted with; it goes through JSON
- * @param search - Query string selecting a variant of the page (mountPluginHarness)
+ * @param search - Query string selecting a variant of the page (mountPluginHarness). With
+ *   "?multi" only `docText` of the start is used, on both canvases, and nothing is reported
  */
 export const openHarness = async (
 	page: Page,

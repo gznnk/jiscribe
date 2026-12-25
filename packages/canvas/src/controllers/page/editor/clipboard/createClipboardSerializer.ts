@@ -9,7 +9,7 @@ import {
 	CLIPBOARD_STYLE_ATTRIBUTE,
 	CLIPBOARD_VALUE_ATTRIBUTE,
 } from "./clipboardAttributes";
-import { isBoldFontWeight } from "./isBoldFontWeight";
+import { isFontWeightDrawnBold } from "./isFontWeightDrawnBold";
 import { applyTextRunCss } from "../../../../rendering/objects/utils/applyTextRunCss";
 import type { TextRunCss } from "../../../../rendering/objects/utils/resolveTextRunCss";
 import { hasTextDecorationToken } from "../../../style/entries/utils/textDecorationToken";
@@ -41,7 +41,7 @@ const CLIPBOARD_MARK_LOOKS: Record<
 	(value: string) => { tagName: string; css?: TextRunCss }
 > = {
 	fontWeight: (fontWeight) =>
-		isBoldFontWeight(fontWeight)
+		isFontWeightDrawnBold(fontWeight)
 			? { tagName: "strong" }
 			: { tagName: "span", css: { fontWeight } },
 	fontStyle: (fontStyle) =>

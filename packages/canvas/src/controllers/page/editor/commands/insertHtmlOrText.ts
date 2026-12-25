@@ -12,7 +12,7 @@ import { createInsertedTextTransaction } from "./insertText";
  * @param text - The plain text beside it; "" for none
  * @returns As createInsertedBlocksTransaction
  */
-export const createBroughtInTransaction = (
+export const createHtmlOrTextTransaction = (
 	state: EditorState,
 	{ content }: Slice,
 	text: string,

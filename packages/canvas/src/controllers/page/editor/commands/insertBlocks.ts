@@ -69,11 +69,11 @@ export const createInsertedBlocksTransaction = (
 		transaction.replaceWith(from, to, placed);
 		return putCaretAt(from + size - 1);
 	};
-	const readTakenIds = (left?: Node): Set<string | null> =>
+	const readTakenIds = (replacedBlock?: Node): Set<string | null> =>
 		new Set([
 			transaction.doc.attrs.pageId,
 			...transaction.doc.children
-				.filter((block) => block !== left)
+				.filter((block) => block !== replacedBlock)
 				.map(readBlockId),
 		]);
 

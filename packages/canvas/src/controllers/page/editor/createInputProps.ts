@@ -6,10 +6,10 @@ import type { EditorProps, EditorView } from "prosemirror-view";
 import { cleanPastedSlice } from "./clipboard/cleanPastedSlice";
 import { createClipboardParser } from "./clipboard/createClipboardParser";
 import { createClipboardSerializer } from "./clipboard/createClipboardSerializer";
-import { markWordLists } from "./clipboard/markWordLists";
+import { preparePastedHtml } from "./clipboard/preparePastedHtml";
 import { serializeSliceText } from "./clipboard/serializeSliceText";
 import { deleteSelectedText } from "./commands/deleteSelectedText";
-import { createBroughtInTransaction } from "./commands/insertBroughtIn";
+import { createHtmlOrTextTransaction } from "./commands/insertHtmlOrText";
 import {
 	createInsertedTextTransaction,
 	createTypedTextTransaction,
@@ -157,7 +157,7 @@ const handleDrop = (
 		// Of plain text alone ProseMirror makes HTML, which is not looked at.
 		return html === ""
 			? createInsertedTextTransaction(targetState, text)
-			: createBroughtInTransaction(targetState, slice, text);
+			: createHtmlOrTextTransaction(targetState, slice, text);
 	};
 	const transaction = isMove
 		? createMoveTransaction(state, position)
@@ -214,12 +214,12 @@ export const createInputProps = ({
 		clipboardSerializer: createClipboardSerializer(),
 		clipboardTextSerializer: serializeSliceText,
 		clipboardParser: createClipboardParser(),
-		transformPastedHTML: markWordLists,
+		transformPastedHTML: preparePastedHtml,
 		transformPasted: (slice) => cleanPastedSlice(slice, isCssColor),
 		// Asked by `pasteHTML`. True for a slice with nothing in it as well: ProseMirror
 		// would delete what is selected.
 		handlePaste: (view, _event, slice) => {
-			const transaction = createBroughtInTransaction(
+			const transaction = createHtmlOrTextTransaction(
 				view.state,
 				slice,
 				textBesideHtml,

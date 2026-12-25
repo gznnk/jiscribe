@@ -144,7 +144,9 @@ What comes in takes this way, pasted or dropped:
 2. `view.pasteHTML` parses the HTML in a document of its own, never in the page, and
    `readPastedBlocks` reads it as a flat row of paragraphs and code: headings, lists, quotes,
    code, bold, italic, struck-through text, inline code and links from any program, everything
-   from a page. Word's lists are found before that, in the text of the HTML (`markWordLists`).
+   from a page. Before that `preparePastedHtml` marks Word's lists and writes what the
+   `<style>` elements say on the elements, up to a limit of work beyond which a style sheet
+   is left out (`applyStyleSheets`).
 3. `cleanPastedSlice` makes every block anew from values the parser would take in a file. Any
    HTML may carry a page's attributes, and ProseMirror's `data-pm-slice` any node, so nothing
    comes in but through it.

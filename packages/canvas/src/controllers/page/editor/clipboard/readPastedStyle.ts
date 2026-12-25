@@ -2,7 +2,7 @@ import {
 	CLIPBOARD_STYLE_ATTRIBUTE,
 	CLIPBOARD_VALUE_ATTRIBUTE,
 } from "./clipboardAttributes";
-import { isBoldFontWeight } from "./isBoldFontWeight";
+import { isFontWeightDrawnBold } from "./isFontWeightDrawnBold";
 import {
 	RUN_STYLE_ATTRIBUTE,
 	RUN_VALUE_ATTRIBUTE,
@@ -68,7 +68,7 @@ export const readForeignStyle = (
 	const isBold =
 		fontWeight === "" || fontWeight === "inherit"
 			? BOLD_TAG_NAMES.has(tagName) || style.fontWeight !== undefined
-			: isBoldFontWeight(fontWeight);
+			: isFontWeightDrawnBold(fontWeight);
 	const isItalic =
 		fontStyle === "" || fontStyle === "inherit"
 			? ITALIC_TAG_NAMES.has(tagName) || style.fontStyle !== undefined

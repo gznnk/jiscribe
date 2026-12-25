@@ -4,14 +4,14 @@ import type { Node } from "prosemirror-model";
 import { describe, expect, it } from "vitest";
 
 import { readBlockKind } from "../../readBlockKind";
-import { markWordLists } from "../markWordLists";
+import { preparePastedHtml } from "../preparePastedHtml";
 import { readPastedBlocks } from "../readPastedBlocks";
 
 /** The HTML other programs put on the clipboard, in the shape they write it. */
 
 const read = (html: string): Node[] => {
 	const { body } = document.implementation.createHTMLDocument();
-	body.innerHTML = markWordLists(html);
+	body.innerHTML = preparePastedHtml(html);
 	return readPastedBlocks(body);
 };
 
@@ -100,6 +100,60 @@ describe("readPastedBlocks: plain tags", () => {
 					'<span style="text-decoration:line-through solid red">4</span><b><i>5<span style="font-weight:400;font-style:normal">6</span></i></b><b style="font-weight:normal">7</b></p>',
 			),
 		).toEqual(["body: [b 1]2[i 3][s 4][bi 5]67"]);
+	});
+
+	it("reads a keyboard's keys, a program's output and typewriting as code", () => {
+		expect(
+			describeBlocks("<p><kbd>1</kbd>-<samp>2</samp>-<tt>3</tt></p>"),
+		).toEqual(["body: [c 1]-[c 2]-[c 3]"]);
+	});
+
+	it("keeps the formats around an element that says to inherit them", () => {
+		expect(
+			describeBlocks(
+				'<p><b><i>1<span style="font-weight:inherit;font-style:inherit">2</span></i></b></p>',
+			),
+		).toEqual(["body: [bi 12]"]);
+	});
+
+	it.each([
+		["", "a b c d"],
+		["white-space:normal", "a b c d"],
+		["white-space:nowrap", "a b c d"],
+		["white-space:pre", "a  b \n c\nd "],
+		["white-space:break-spaces", "a  b \n c\nd "],
+		["white-space:pre-line", "a b\nc\nd"],
+		["white-space-collapse:preserve", "a  b \n c\nd "],
+		["white-space-collapse:preserve-breaks", "a b\nc\nd"],
+		["white-space-collapse:collapse", "a b c d"],
+	])("draws white space as %j says", (css, expected) => {
+		expect(
+			describeBlocks(`<p style="${css}">a  b \n c\n<i></i>d </p>`),
+		).toEqual([`body: ${expected}`]);
+	});
+
+	it("draws white space as around an element that says to inherit it", () => {
+		expect(
+			describeBlocks(
+				'<p style="white-space:pre"><span style="white-space:inherit">a  b</span></p><p style="white-space-collapse:preserve"><span style="white-space-collapse:inherit">a  b</span></p>',
+			),
+		).toEqual(["body: a  b", "body: a  b"]);
+	});
+
+	it("starts one line of code, not two, behind a line break an element ends with", () => {
+		expect(
+			describeBlocks("<pre><div>a\n</div><div>b</div><div>c</div>d</pre>"),
+		).toEqual(["code: a\nb\nc\nd"]);
+	});
+
+	it("leaves hidden text out of paragraphs and code alike", () => {
+		const hidden =
+			'<span hidden>1</span><span style="display:none">2</span><script>3</script>';
+		expect(
+			describeBlocks(
+				`<p>a${hidden}</p><pre>b${hidden}</pre><pre hidden>c</pre>`,
+			),
+		).toEqual(["body: a", "code: b"]);
 	});
 
 	it("writes no bold on a heading, which is so by itself", () => {

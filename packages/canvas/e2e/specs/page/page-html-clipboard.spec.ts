@@ -267,6 +267,38 @@ test.describe("page: pasting from other programs", () => {
 		]);
 	});
 
+	test("reads formats off a style sheet, but none off one that would take long", async ({
+		page,
+	}) => {
+		await openPage(page, {});
+		const html = (rule: string) =>
+			`<style>.a { font-weight: 700 } ${rule}</style><p class="a">x</p>${"<p><i>y</i></p>".repeat(1000)}`;
+		const italic = [{ text: "y", fontStyle: "italic" }];
+		await paste(page, { html: html("p { top: 0 }".repeat(300)) });
+		expect((await readCommittedParagraphs(page)).slice(0, 2)).toEqual([
+			{ text: [{ text: "x", fontWeight: "bold" }] },
+			{ text: italic },
+		]);
+		await page.keyboard.press("Control+z");
+		await paste(page, { html: html("* { font-weight: 700 }".repeat(400)) });
+		const committed = await readCommittedParagraphs(page);
+		expect(committed).toHaveLength(1001);
+		expect(committed.slice(0, 2)).toEqual([{ text: "x" }, { text: italic }]);
+	});
+
+	test("reads a form whose fields have the names of its properties", async ({
+		page,
+	}) => {
+		await openPage(page, {});
+		await paste(page, {
+			html: '<form name="styleSheets"><input name="style"><input id="childNodes"><p>a</p></form><p>b</p>',
+		});
+		expect(await readCommittedParagraphs(page)).toEqual([
+			{ text: "a" },
+			{ text: "b" },
+		]);
+	});
+
 	test("reads the clipboard's text alone where no format is asked for", async ({
 		page,
 	}) => {

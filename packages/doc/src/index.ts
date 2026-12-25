@@ -39,6 +39,7 @@ export type {
 export { isViewOpenMode, isViewScrollMode } from "./model/canvas/ViewDoc";
 export { resolveViewPadding } from "./rules/view/resolveViewPadding";
 export type { ObjectDoc } from "./model/objects/base/ObjectDoc";
+export { isObjectId } from "./model/objects/utils/isObjectId";
 // The note a document or an object carries (`meta`), which nothing is drawn from.
 export type { MetaDoc } from "./model/objects/base/MetaDoc";
 // An object of a type the reader does not know, which the parser, the doc-ops and

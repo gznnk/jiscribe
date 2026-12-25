@@ -10,8 +10,10 @@ export const CLIPBOARD_KIND_ATTRIBUTE = "data-jiscribe-kind";
 /** A paragraph's id, which it takes back where the page has none of that id (createInsertedBlocksTransaction). */
 export const CLIPBOARD_ID_ATTRIBUTE = "data-jiscribe-id";
 
-/** Which field of a run's style an element stands for, and its exact value. */
+/** Which field of a run's style an element stands for. */
 export const CLIPBOARD_STYLE_ATTRIBUTE = "data-jiscribe-style";
+
+/** The exact value of that field. */
 export const CLIPBOARD_VALUE_ATTRIBUTE = "data-jiscribe-value";
 
 /** On a list item of Word's, "<kind> <level>" (markWordLists). */
