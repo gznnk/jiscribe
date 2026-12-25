@@ -39,6 +39,7 @@ export const enterPreview = (
 	return {
 		...clearAllSelection(committedState),
 		selectionPolyRotation: null,
+		linkFieldFocusRequest: null,
 		contextMenuPosition: null,
 		drag: null,
 		isPressHeld: false,

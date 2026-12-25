@@ -287,7 +287,9 @@ load.
 
 **`menu`.** Optional, with three meanings: omitted derives the default menu from
 `features`; a declared array replaces it entirely; `[]` means no menu. The
-derivation rules are defined by `createDefaultMenu` and its unit tests. An item a
+derivation rules are defined by `createDefaultMenu` and its unit tests. The
+`textFormat` item is all a declared menu needs for the formats of its text: it draws
+Bold, and the highlight and the link while there are characters to mark. An item a
 plugin draws itself is `{ type: "custom"; id; component }` (`CustomItem`), handed
 `ObjectMenuItemProps`; it is dropped while a picked part narrows the menu, unless
 it names that kind in `pickedPartKinds` — the same rule as the sidebar's custom
@@ -303,7 +305,9 @@ entirely; `[]` means no sections. The derivation rules are defined by
 `createDefaultPropertyPanel` and its unit tests. Derived or declared,
 `derivePropertyPanel` then appends the auto-height row to the layout section and
 the vertical-basis row to the text section for every type whose definition
-implies them, so a declaration need not list either. A declaration composes the
+implies them, so a declaration need not list either. `textFormat` draws a row each
+for the formats, the highlight and the link, the last two while there are
+characters to mark. A declaration composes the
 built-in row kinds and, where none of them fits, rows of the type's own.
 
 **`propertyPanel` custom rows.** A row a plugin draws itself is
@@ -560,7 +564,9 @@ Two more bear on styling a pick:
   and hide the system sections and the
   Meta section. Omitted, a pick of the kind leaves the object the subject of
   every control (`vertex`). The `"textSlot"` kind core gives declares the text
-  kinds (`TEXT_STYLE_INTENT_KINDS`)
+  kinds (`TEXT_STYLE_INTENT_KINDS`). Take the text kinds from that constant: the
+  built-in text controls stay only where all of them are declared, so a list
+  written by hand loses every one of those controls whenever core adds a kind
 - `textSlotIds` — the text slots a pick of this kind reaches, handed the ids it
   covers with its ranges already expanded. The text entries write and read those
   slots (`resolveTextSlotIds`); omitted, a pick reaches every slot the type's

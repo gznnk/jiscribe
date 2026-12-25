@@ -55,7 +55,6 @@ export const textDecorationLineEntry = <TState extends ObjectState>(
 			: rich.map((run) => isLineOn(run.textDecoration ?? slotDecoration));
 
 	const wholeSlot = textSlotEntry<TState, boolean>(
-		"textDecoration",
 		(slot, on, resolvedStyle) => {
 			const slotDecoration = resolvedStyle.textDecoration;
 			const nextSlotDecoration =

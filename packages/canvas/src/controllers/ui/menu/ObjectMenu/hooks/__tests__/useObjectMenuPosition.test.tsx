@@ -12,6 +12,8 @@ import { createTestState } from "../../../../../reducer/__tests__/support/create
 import { defaultCanvasRegistries } from "../../../../../registries/createCanvasRegistries";
 import { connectorLabelPartSelection } from "../../../../../selection/__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../../../../selection/__tests__/support/selectionOf";
+import { textSlotPartSelection } from "../../../../../selection/__tests__/support/textSlotPartSelection";
+import { readSelectionStyle } from "../../../../../style/walk/readSelectionStyle";
 import { useObjectMenuPosition } from "../useObjectMenuPosition";
 
 /**
@@ -95,7 +97,12 @@ const mountPosition = (
 	const menuRef = { current: createMenuElement() };
 	let returned: Position | null = null;
 	const Probe = ({ state }: { state: CanvasControllerState }) => {
-		returned = useObjectMenuPosition(state, menuRef, isPointerOverMenu);
+		returned = useObjectMenuPosition(
+			state,
+			menuRef,
+			isPointerOverMenu,
+			(kind) => readSelectionStyle(state, kind, defaultCanvasRegistries),
+		);
 		return null;
 	};
 	const root = createRoot(document.createElement("div"));
@@ -109,7 +116,12 @@ const mountPosition = (
 		}
 		return returned;
 	};
-	return { first: render(initialState), render, read: () => returned };
+	return {
+		first: render(initialState),
+		render,
+		read: () => returned,
+		menuElement: menuRef.current,
+	};
 };
 
 describe("useObjectMenuPosition placement", () => {
@@ -205,6 +217,19 @@ describe("useObjectMenuPosition placement", () => {
 		expect(right.first.x).toBe(800 - MENU_WIDTH);
 		const left = mountPosition(selectedRectState([0, 100, 40, 40]));
 		expect(left.first.x).toBe(0);
+	});
+
+	it("measures the menu again as the first character typed brings its highlight and link buttons", () => {
+		const editingState = (text: string): CanvasControllerState =>
+			selectedRectState([300, 100, 100, 50], {
+				mode: { kind: "textEdit", draft: { text } },
+				selection: selectionOf(["rect-1"], textSlotPartSelection("body")),
+			});
+		const { first, render, menuElement } = mountPosition(editingState(""));
+		menuElement.getBoundingClientRect = () =>
+			({ width: MENU_WIDTH + 80, height: MENU_HEIGHT }) as DOMRect;
+
+		expect(render(editingState("a")).x).toBe(first.x - 40);
 	});
 
 	it("places the menu in zoomed overlay coordinates, bounded by the panned view", () => {

@@ -44,7 +44,9 @@ import { ToggleLockAspectRatioCommand } from "../commands/shape/ToggleLockAspect
 import { ToggleTextLayoutCommand } from "../commands/shape/ToggleTextLayoutCommand";
 import { ToggleTextVerticalBasisCommand } from "../commands/shape/ToggleTextVerticalBasisCommand";
 import { CommitTextEditCommand } from "../commands/text/CommitTextEditCommand";
+import { createEditLinkCommand } from "../commands/text/EditLinkCommand";
 import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
+import { ToggleHighlightCommand } from "../commands/text/ToggleHighlightCommand";
 import { toggleTextFormatCommands } from "../commands/text/ToggleTextFormatCommands";
 import { ResetZoomCommand } from "../commands/view/ResetZoomCommand";
 import { ShortcutHelpCommand } from "../commands/view/ShortcutHelpCommand";
@@ -56,6 +58,7 @@ import { ZoomInCommand } from "../commands/view/ZoomInCommand";
 import { ZoomOutCommand } from "../commands/view/ZoomOutCommand";
 import { ZoomToFitCommand } from "../commands/view/ZoomToFitCommand";
 import { ZoomToSelectionCommand } from "../commands/view/ZoomToSelectionCommand";
+import { findLinkFieldSectionId } from "../ui/menu/utils/findLinkFieldSectionId";
 
 /**
  * Every command available to a canvas whatever its registries, in registration order.
@@ -118,8 +121,10 @@ export const ALL_COMMANDS: Command[] = [
 	// Text commands
 	StartTextEditCommand,
 	CommitTextEditCommand,
-	// Text format commands: bold / italic / underline / strikethrough
+	// Text format commands, then the marks that carry a value of their own
 	...toggleTextFormatCommands,
+	ToggleHighlightCommand,
+	createEditLinkCommand(findLinkFieldSectionId),
 	// View commands
 	ZoomInCommand,
 	ZoomOutCommand,

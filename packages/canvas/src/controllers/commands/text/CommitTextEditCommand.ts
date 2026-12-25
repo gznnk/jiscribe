@@ -1,6 +1,6 @@
 import { commitTextEditIfNeeded } from "../../textEdit/commitTextEditIfNeeded";
 import type { ExecutableCommand, PlatformKeyBindings } from "../CommandTypes";
-import { getPlatformShortcuts, matchesKeyBinding } from "../CommandUtils";
+import { matchesPlatformKeyBindings } from "../CommandUtils";
 
 /** Cmd+Enter on a Mac, Ctrl+Enter elsewhere; plain Enter stays a newline in the editor. */
 const COMMIT_TEXT_EDIT_SHORTCUTS: PlatformKeyBindings = {
@@ -44,7 +44,4 @@ export const isCommitTextEditShortcut = (
 		KeyboardEvent,
 		"code" | "key" | "ctrlKey" | "shiftKey" | "altKey" | "metaKey"
 	>,
-): boolean =>
-	getPlatformShortcuts(COMMIT_TEXT_EDIT_SHORTCUTS).some((binding) =>
-		matchesKeyBinding(binding, event),
-	);
+): boolean => matchesPlatformKeyBindings(COMMIT_TEXT_EDIT_SHORTCUTS, event);

@@ -687,6 +687,20 @@ export const createCanvasReducer =
 				return { ...state, isOtherShapesPopoverOpen: false };
 			}
 
+			case "CLOSE_OBJECT_MENU_SECTION": {
+				if (state.objectMenuOpenId === null) {
+					return state;
+				}
+				return { ...state, objectMenuOpenId: null };
+			}
+
+			case "LINK_FIELD_FOCUSED": {
+				if (state.linkFieldFocusRequest === null) {
+					return state;
+				}
+				return { ...state, linkFieldFocusRequest: null };
+			}
+
 			default:
 				return state;
 		}

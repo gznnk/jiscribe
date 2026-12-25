@@ -30,6 +30,7 @@ export type UiStateReset = Pick<
 	| "dragStartCaches"
 	| "contextMenuPosition"
 	| "objectMenuOpenId"
+	| "linkFieldFocusRequest"
 	| "stencilLibraryOpenCategory"
 	| "isOtherShapesPopoverOpen"
 	| "pendingBusyCommandId"
@@ -66,6 +67,8 @@ export const resetUiState = (): UiStateReset => ({
 	dragStartCaches: { keyPoints: {}, snapCandidates: null },
 	contextMenuPosition: null,
 	objectMenuOpenId: null,
+	// Made for a selection that goes here as well.
+	linkFieldFocusRequest: null,
 	...closeStencilPopups(),
 	pendingBusyCommandId: null,
 	multiSelectGroup: null,

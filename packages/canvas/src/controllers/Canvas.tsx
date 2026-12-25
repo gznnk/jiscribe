@@ -685,6 +685,14 @@ const CanvasComponent = ({
 		dispatch({ type: "CLOSE_MODAL" });
 	}, [dispatch]);
 
+	const closeObjectMenuSection = useCallback(() => {
+		dispatch({ type: "CLOSE_OBJECT_MENU_SECTION" });
+	}, [dispatch]);
+
+	const handleLinkFieldFocus = useCallback(() => {
+		dispatch({ type: "LINK_FIELD_FOCUSED" });
+	}, [dispatch]);
+
 	const handleContextMenu = useCallback(
 		(e: React.MouseEvent<HTMLDivElement>) => {
 			// data-gesture="none" elements (e.g. the text-editing surface) keep the
@@ -930,6 +938,8 @@ const CanvasComponent = ({
 								<ObjectMenu
 									canvasState={menuCanvasState}
 									onStyleIntent={handleStyleIntent}
+									onSectionClose={closeObjectMenuSection}
+									onLinkFieldFocus={handleLinkFieldFocus}
 									onOpenReference={handleOpenReference}
 								/>
 							</ScrollSyncedOverlay>
@@ -991,6 +1001,7 @@ const CanvasComponent = ({
 							onTransformUpdate={handleTransformUpdate}
 							onDocumentUpdate={handleDocumentUpdate}
 							onMetaUpdate={handleMetaUpdate}
+							onLinkFieldFocus={handleLinkFieldFocus}
 							onOpenReference={handleOpenReference}
 						/>
 					)}

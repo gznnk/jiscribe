@@ -15,7 +15,7 @@ export type SelectionValue<Value> =
 	| { kind: "single"; value: Value }
 	/**
 	 * `values` are the distinct values the selection carries, at least two, in
-	 * the order they first appear in the selection (compared with `Object.is`).
+	 * the order they first appear in the selection.
 	 * The first of them is what a row that steps rather than states (a number
 	 * field's arrows) moves from; a color row draws its swatch from them.
 	 */
@@ -24,8 +24,9 @@ export type SelectionValue<Value> =
 
 /**
  * Folds the values the selection's objects carry into what the selection says.
- * Compared with `Object.is`, so the caller resolves its values (through the
- * defaults registries, into a sentinel for unset) before handing them over.
+ * Told apart by identity, as a `Set` does (`-0` is `0`, `NaN` is itself), so the
+ * caller resolves its values (through the defaults registries, into a sentinel for
+ * unset) before handing them over.
  *
  * @param values - One entry per object that carries the property, in selection order; an empty list yields `none`
  * @returns `single` when every entry is the same value, otherwise `mixed` with each distinct entry once, in order of first appearance
@@ -33,12 +34,8 @@ export type SelectionValue<Value> =
 export const combineSelectionValues = <Value>(
 	values: readonly Value[],
 ): SelectionValue<Value> => {
-	const distinctValues: Value[] = [];
-	for (const value of values) {
-		if (!distinctValues.some((seen) => Object.is(seen, value))) {
-			distinctValues.push(value);
-		}
-	}
+	// Each shape may carry a value of its own (its link), so no scan per value.
+	const distinctValues = [...new Set(values)];
 	switch (distinctValues.length) {
 		case 0:
 			return { kind: "none" };

@@ -32,8 +32,8 @@ import type {
  *   `"route"` or `"none"`, holds the position row, the size row unless the geometry
  *   is `"point"`, the rotation row for a type declaring `turnAndFlip` and the
  *   aspect-lock row for one declaring `aspectLock` whose geometry is not `"point"`;
- *   the text section leaves the format row out for a type accepting no emphasis
- *   field ({@link acceptsTextEmphasisStyle}), the horizontal alignment row out for
+ *   the text section leaves the `textFormat` item out for a type accepting no
+ *   emphasis field ({@link acceptsTextEmphasisStyle}), the horizontal alignment row out for
  *   a type whose text takes no `textAlign` ({@link textStyleKeysOf}) and the vertical
  *   one out where {@link offersVerticalAlign} says no, and a
  *   `text: "label"` type (hasLabelFill) gets its caption's background under
@@ -106,8 +106,8 @@ export const createDefaultPropertyPanel = (
 			{ type: "fontFamily" },
 			{ type: "fontSize" },
 			{ type: "fontColor" },
-			// The row writes the emphasis fields and nothing else, so a type that
-			// accepts none of them has no use for it.
+			// The item writes the emphasis fields and the marks of the runs, and the
+			// type accepting no emphasis field ("source") has no runs to mark either.
 			...(acceptsTextEmphasisStyle(features.text)
 				? [{ type: "textFormat" } as PropertyPanelItem]
 				: []),
