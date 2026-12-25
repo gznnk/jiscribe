@@ -184,8 +184,8 @@ const calcDefaultObjectBounds = (
  *   its frame comes from (see GroupDoc)
  * @param definitions - Type table the box declaration, `features.geometry` and a
  *   stated-no-height shape's `textRegion` are read from
- * @returns The box, or null for a connector, an empty group, a type this instance does
- *   not know, and a `geometry: "point"` type declaring no box
+ * @returns The box, or null for a connector, an empty group, a page or a paragraph, a
+ *   type this instance does not know, and a `geometry: "point"` type declaring no box
  */
 export const getObjectBounds = (
 	object: ObjectRecord,

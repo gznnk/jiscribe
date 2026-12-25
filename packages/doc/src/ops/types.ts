@@ -12,8 +12,8 @@ export type ObjectTypeSummary = {
 	type: string;
 	/**
 	 * Whether `addObject` can create it: a definition with no factory is only ever parsed
-	 * from a file, so `group` / `connector` / `svg` are false among the built-ins.
-	 * A connector is drawn with `connect` rather than `addObject`
+	 * from a file, so `group` / `connector` / `svg` / `image` / `page` / `paragraph` are
+	 * false among the built-ins. A connector is drawn with `connect` rather than `addObject`
 	 */
 	creatable: boolean;
 	/** Whether `connect` may put an endpoint on it; false for a connector itself. */
@@ -27,8 +27,9 @@ export type ObjectTypeSummary = {
 	/**
 	 * How the shape is stored: "rect" (x/y/width/height), "ellipse" (cx/cy/rx/ry), "poly"
 	 * (a `points` array, the only kind `setPoints` takes), "route" (a connector's waypoints),
-	 * "point" (a coordinate, the size coming from the content), or "none" for a type measured
-	 * from its children.
+	 * "point" (a coordinate, the size coming from the content), or "none" for a type storing
+	 * nothing of the kind: a group, measured from its children, and the types of a page
+	 * document, which have no box.
 	 */
 	geometry: string;
 	/**

@@ -46,8 +46,14 @@ parts のうち 02 の `object-quick-reference` 区間（`type` と用途）と 
 `object-geometry` 区間（`type` と必須ジオメトリ）だけがマニフェストから生成され、
 合成時に差し込まれる（parts 自体は書き換えない）。**したがって parts 側のマーカーの
 中身は空で、そこに手で書いたものは合成時に捨てられる。**マーカー外の散文は手書き。
-型の列挙は書かず「box shape（= lucideIcon / polyline / polygon / group / svg /
-connector 以外の全型）」のような能力ベースの言い回しを使うこと。
+型の列挙は書かず「box shape（= 表にある型のうち、text / polyline / polygon / group /
+svg / connector 以外）」のような能力ベースの言い回しを使うこと。
+
+文章の文書だけに現れる `page` と `paragraph` は、`$def` は出すが、どちらの表にも、図形の
+union（`AnyObjectDoc` / `GroupChildDoc` と入れ子の 2 つ）にも載せない。載せると、段落に
+座標と寸法が要ることや、図形の隣に置けることを教えてしまうため。図面に置ける型の一覧は
+`manifest.ts` の `DRAWING_TYPE_ORDER`（doc の `PageOnlyObjectTypes` を除いたもの）で、
+スキーマの `root` は図形の列か `page` 1 つかの 2 形に分かれる。
 
 図形 `$def` のうち、rect ジオメトリ＋4 スタイル（stroke / fill / text / transform）を
 共有既定値のまま持ち、断片も corner radius も持たない型は、共有 `$def`
@@ -88,8 +94,8 @@ pnpm check:schema      # ドリフト検知（CI で実行）
 
 ## 手書きテンプレ
 
-- `generator/templates/handwrittenDefs.json` — 特殊型（markdown / record / polyline /
-  polygon / group / svg / connector）とコネクタ・共有スタイル・enum の `$def`、
+- `generator/templates/handwrittenDefs.json` — 特殊型（`manifest.ts` の
+  `TEMPLATE_DEF_TYPES`）とコネクタ・共有スタイル・enum の `$def`、
   `"label"` の型が共有する `LabelBoxShapeDoc`
 - `generator/templates/propertyOverrides.json` — 型固有のプロパティ断片（callout の
   `tail`、sticky の `fontColor`）。既存プロパティ名なら差し替え、新規名なら `meta` の

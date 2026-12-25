@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 
-import { validateTextStyleFields } from "../validateTextFields";
+import {
+	validateParagraphTextFields,
+	validateTextStyleFields,
+} from "../validateTextFields";
 
 // ─── validateTextStyleFields ──────────────────────────────────────
 
@@ -201,5 +204,67 @@ describe("lower bounds for numeric text fields", () => {
 		).toContain(">= 1");
 		expect(validateTextStyleFields({}, "root")).toEqual([]);
 		expect(validateTextStyleFields({ fontSize: 1 }, "root")).toEqual([]);
+	});
+});
+
+// ─── validateParagraphTextFields ──────────────────────────────────
+
+describe("validateParagraphTextFields", () => {
+	it("takes a missing text, a string and runs styled as a paragraph's may be", () => {
+		expect(validateParagraphTextFields({}, "root")).toEqual([]);
+		expect(validateParagraphTextFields({ text: "" }, "root")).toEqual([]);
+		expect(
+			validateParagraphTextFields(
+				{
+					text: [
+						{ text: "a" },
+						{
+							text: "b",
+							fontColor: "auto",
+							fontWeight: "bold",
+							fontStyle: "italic",
+							textDecoration: "underline",
+							link: "https://example.com",
+							highlight: "#ffff00",
+							code: true,
+						},
+					],
+				},
+				"root",
+			),
+		).toEqual([]);
+	});
+
+	it("checks each run's style as any text's, naming the run", () => {
+		const errors = validateParagraphTextFields(
+			{ text: [{ text: "a" }, { text: "b", highlight: "auto", code: false }] },
+			"root",
+		);
+		expect(errors.map(({ path }) => path)).toEqual([
+			"root.text[1].highlight",
+			"root.text[1].code",
+		]);
+	});
+
+	it("refuses a text that is neither a string nor runs, and an empty list of them", () => {
+		expect(validateParagraphTextFields({ text: 3 }, "root")).toHaveLength(1);
+		expect(validateParagraphTextFields({ text: [] }, "root")).toHaveLength(1);
+		expect(
+			validateParagraphTextFields({ text: [{ fontWeight: "bold" }] }, "root"),
+		).toEqual([
+			expect.objectContaining({ path: "root.text[0].text", severity: "error" }),
+		]);
+	});
+
+	it("passes over a run's size and family and the object's own style, which are reported as unknown names", () => {
+		expect(
+			validateParagraphTextFields(
+				{
+					text: [{ text: "a", fontSize: 0, fontFamily: "red; }" }],
+					fontSize: "large",
+				},
+				"root",
+			),
+		).toEqual([]);
 	});
 });

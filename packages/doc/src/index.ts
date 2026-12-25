@@ -70,6 +70,29 @@ export { reissueNestedDocIds } from "./rules/tree/reissueNestedDocIds";
 // Where a nested canvas's document is drawn in its frame.
 export { calcNestedCanvasFit } from "./rules/geometry/calcNestedCanvasFit";
 export type { NestedCanvasFit } from "./rules/geometry/calcNestedCanvasFit";
+// A page document: a file whose `root` is one page of paragraphs instead of a
+// drawing. What tells the two apart, what a paragraph may be and how each kind of it
+// is set, and the numbers and list marks, which are worked out and never stored.
+export { isPageDocument } from "./rules/page/isPageDocument";
+export { readPage } from "./rules/page/readPage";
+export type { PageDoc } from "./model/objects/primitives/PageDoc";
+export { PageFeatures } from "./model/objects/primitives/PageDoc";
+export { PageOnlyObjectTypes } from "./model/objects/types/ObjectType";
+export type {
+	ParagraphDoc,
+	ParagraphKind,
+} from "./model/objects/primitives/ParagraphDoc";
+export {
+	isParagraphKind,
+	MAX_LIST_LEVEL,
+	ParagraphFeatures,
+	ParagraphKinds,
+} from "./model/objects/primitives/ParagraphDoc";
+export { PARAGRAPH_TEXT_RUN_KEYS } from "./model/objects/types/text/RichText";
+export { PARAGRAPH_LOOKS } from "./rules/text/paragraph/paragraphLooks";
+export type { ParagraphLook } from "./rules/text/paragraph/paragraphLooks";
+export { calcParagraphSpaceBefore } from "./rules/text/paragraph/calcParagraphSpaceBefore";
+export { calcParagraphMarkers } from "./rules/text/paragraph/calcParagraphMarkers";
 // The parser's check of a value about to be stored as a nested canvas's `doc`
 // outside the parser (a paste, an op).
 export { checkNestedDoc } from "./parse/checkNestedDoc";
@@ -481,7 +504,7 @@ export {
 	TEXT_BOX_PADDING_Y,
 } from "./rules/text/block/textBoxPadding";
 
-// The slot id of a single-body type's one text (`text: "body"` / `"source"` / `"label"` / `"innerLabel"`),
+// The slot id of a single-body type's one text (`text: "body"` / `"source"` / `"label"` / `"innerLabel"` / `"paragraph"`),
 // for a headless consumer resolving a type's text region
 // (`ObjectDocDefinition.textRegion`), which takes a slot id as the rendering
 // layer's does.

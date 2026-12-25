@@ -1,6 +1,7 @@
 /**
  * Defines the geometry type of an object.
- * - 'none': No geometry (e.g., group)
+ * - 'none': No geometry of its own: a group, whose box is that of its children,
+ *   and the page and paragraph of a document of text, which have none at all
  * - 'rect': Uses top-left coordinate system (x, y, width, height); a doc
  *   leaving `height` out and turned or flipped vertically stores its own top
  *   edge instead (the rule is stated on getObjectBounds)

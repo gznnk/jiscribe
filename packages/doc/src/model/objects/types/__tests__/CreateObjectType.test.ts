@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { ParagraphDoc } from "../../primitives/ParagraphDoc";
 import type { CreateObjectType } from "../CreateObjectType";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -136,5 +137,32 @@ describe("CreateObjectType with text: innerLabel", () => {
 			labelFill: "#fff",
 		};
 		expect([aligned, filled]).toHaveLength(2);
+	});
+});
+
+/** Pins down that `text: "paragraph"` is a body's runs and nothing to style them all with. */
+describe("CreateObjectType with text: paragraph", () => {
+	const paragraph = {
+		id: "p1",
+		type: "paragraph",
+		text: "Overview",
+	} as const as ParagraphDoc;
+
+	it("takes a string and runs", () => {
+		const styled: ParagraphDoc = {
+			...paragraph,
+			text: [{ text: "Over" }, { text: "view", fontWeight: "bold" }],
+		};
+		expect(styled.text).toHaveLength(2);
+	});
+
+	it("carries no style, no placement and no geometry of its own", () => {
+		// @ts-expect-error the size is the kind's
+		const sized: ParagraphDoc = { ...paragraph, fontSize: 20 };
+		// @ts-expect-error a page sets every paragraph from its left edge
+		const aligned: ParagraphDoc = { ...paragraph, textAlign: "center" };
+		// @ts-expect-error a page stacks its paragraphs
+		const placed: ParagraphDoc = { ...paragraph, x: 0 };
+		expect([sized, aligned, placed]).toHaveLength(3);
 	});
 });

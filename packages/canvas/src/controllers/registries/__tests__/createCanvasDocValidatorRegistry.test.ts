@@ -5,6 +5,7 @@ import {
 	REJECTED_CHECKED_DOC,
 	checkedPlugin,
 } from "../../__tests__/support/checkedPlugin";
+import type { CanvasCapabilities } from "../CanvasRegistries";
 import { createCanvasDocValidatorRegistry } from "../createCanvasDocValidatorRegistry";
 import { readEnabledBuiltinObjectTypes } from "../readEnabledBuiltinObjectTypes";
 
@@ -64,6 +65,26 @@ describe("createCanvasDocValidatorRegistry", () => {
 				.kind,
 		).toBe("ok");
 	});
+
+	it.each<[string, CanvasCapabilities | undefined]>([
+		["has the full set", undefined],
+		["enables some types alone", { objectTypes: ["rect"] }],
+		["names them", { objectTypes: ["rect", "page", "paragraph"] }],
+	])(
+		"knows the types of a page document, which no nested document may hold, when the canvas %s",
+		(_, capabilities) => {
+			const registry = createCanvasDocValidatorRegistry(capabilities);
+
+			for (const object of [
+				{ id: "body", type: "page", children: [] },
+				{ id: "p1", type: "paragraph", text: "a" },
+			]) {
+				expect(
+					checkNestedDoc(nestedDocHolding(object), registry, new Set()).kind,
+				).toBe("structure-error");
+			}
+		},
+	);
 });
 
 describe("readEnabledBuiltinObjectTypes", () => {
@@ -72,6 +93,17 @@ describe("readEnabledBuiltinObjectTypes", () => {
 
 		expect(types).toContain("rect");
 		expect(types).toContain("canvas");
+	});
+
+	it("leaves the types of a page document out, named by objectTypes or not", () => {
+		const everyType = readEnabledBuiltinObjectTypes(undefined);
+		expect(everyType).not.toContain("page");
+		expect(everyType).not.toContain("paragraph");
+		expect(
+			readEnabledBuiltinObjectTypes({
+				objectTypes: ["page", "rect", "paragraph"],
+			}),
+		).toEqual(["rect"]);
 	});
 
 	it("keeps objectTypes' order and skips a name that is no built-in", () => {

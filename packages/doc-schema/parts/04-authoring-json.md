@@ -17,10 +17,72 @@ The top level must always have `version` / `root` (the array may be empty).
 ```
 
 - `version`: **required, always `1`** (fixed value for this format version).
-- `root`: array of shapes (every `type` in "Object quick reference") **and connectors**, in z-order (back → front). The array order is the stacking order — later entries are drawn on top. Connectors (`"type": "connector"`) sit at the top level among the objects; they are **never** placed inside a group's `children`.
+- `root`: array of shapes (every `type` in "Object quick reference") **and connectors**, in z-order (back → front); in a document of text, one `page` instead (see "A document of text"). The array order is the stacking order — later entries are drawn on top. Connectors (`"type": "connector"`) sit at the top level among the objects; they are **never** placed inside a group's `children`.
 - `meta`: **optional** name and description of the whole document — `"meta": { "name": "Order flow", "description": "How an order moves from cart to shipment." }`, the same record an object's `meta` is. Nothing is drawn from it (put a visible title on the canvas as a shape); an exported SVG carries the name as its `<title>` and the description as its `<desc>`.
 - `background`: **optional** canvas surface color, a literal CSS color string (e.g. `"#f5f5f5"` — a concrete color, not a `var(...)`). Omit it to follow the theme background; set it and it becomes the surface for both display and image export, with the grid line color derived from it.
 - `view`: **optional** display declaration — `"view": { "padding": { "top": 48, "right": 64, "bottom": 64, "left": 64 }, "open": "fit-width", "scroll": "content" }`. `padding` is the empty space (world px) kept outside the content on each side; each side is optional and defaults to 0. It is the margin of rendered/exported images and the box the initial view is fitted to, so **declare the margin here rather than baking it into object coordinates** (do not offset every shape to fake a page margin). `open` says how to frame the view when the document is opened: `"fit-width"` fits the padded width and starts at the top (a document read top to bottom), `"fit-all"` fits the whole padded drawing and centers it (a diagram taken in at a glance). `scroll` says whether the document is a bounded page or an endless board: `"content"` walls panning in at that same padded box (so an article opened `"fit-width"` cannot be panned sideways off its own page), `"infinite"` — and omitting the field — leaves the board endless. None of the three constrains editing — objects may still be placed outside the padding — and a host that sets its own camera or scroll limit overrides `open` / `scroll`. Omit `view` entirely and nothing changes from before.
+
+### A document of text (`page`)
+
+A file whose `root` is **exactly one `page` object** holds running text instead of a
+drawing. The page's `children` are `paragraph` objects, stacked top to bottom in
+the order they are listed; neither type has a position, a size or a color.
+
+```json
+{
+	"version": 1,
+	"root": [
+		{
+			"id": "body",
+			"type": "page",
+			"headingNumbers": true,
+			"children": [
+				{
+					"id": "p1",
+					"type": "paragraph",
+					"kind": "title",
+					"text": "Order service"
+				},
+				{
+					"id": "p2",
+					"type": "paragraph",
+					"kind": "heading1",
+					"text": "Overview"
+				},
+				{
+					"id": "p3",
+					"type": "paragraph",
+					"text": [
+						{ "text": "An order is " },
+						{ "text": "stored first", "fontWeight": "bold" },
+						{ "text": ", then validated." }
+					]
+				},
+				{
+					"id": "p4",
+					"type": "paragraph",
+					"kind": "bullet",
+					"text": "Orders come in"
+				},
+				{
+					"id": "p5",
+					"type": "paragraph",
+					"kind": "bullet",
+					"listLevel": 1,
+					"text": "from the web shop"
+				}
+			]
+		}
+	]
+}
+```
+
+- `kind` says what a paragraph is and decides its look: `"title"` / `"heading1"` / `"heading2"` / `"heading3"` / `"body"` (running text, the default) / `"bullet"` / `"numbered"` / `"quote"` / `"code"` (each newline in its `text` starts a new line of the code).
+- A list is its items one after another, with no object around them. `listLevel` (0–8, default 0) is how deep a `"bullet"` or `"numbered"` item sits.
+- Leave marks and numbers out of the text: the `•` and `1.` of a list, and with `"headingNumbers": true` the `1.` / `1.1` of a heading, are worked out from the order of the paragraphs.
+- `text` is a string or an array of runs (see "Runs"). A run in a paragraph takes neither `fontSize` nor `fontFamily`, the `kind` deciding both.
+- A `page` is the **only** entry of the file's own `root`: put nothing beside it, and never write one inside a `group` or a `canvas` object's `doc`. A `paragraph` sits **directly in a page**, and a page holds paragraphs only. A file breaking any of these does not open.
+- The document's `background` is the color of the paper. A `view` is kept, and has no effect.
 
 ## MUST / MUST NOT (violations break the file)
 
@@ -51,8 +113,8 @@ The top level must always have `version` / `root` (the array may be empty).
 
 Each shape has its own reference point: **every box shape except `ellipse` uses
 its top-left corner `(x, y)`**, **`ellipse` uses its center `(cx, cy)`**. "Box
-shape" here and below means every object type except `text` / `polyline` /
-`polygon` / `group` / `svg` / `connector`. `text` also anchors at its top-left
+shape" here and below means every type in the table below except `text` /
+`polyline` / `polygon` / `group` / `svg` / `connector`. `text` also anchors at its top-left
 `(x, y)`, but it is not a box shape: it never stores a `height`, and stores a
 `width` only in its `textLayout: "block"` form.
 

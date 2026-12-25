@@ -131,4 +131,29 @@ describe("canvasReducer: objects of a type the canvas does not carry", () => {
 		]);
 		expectLoadable(savedDoc(after));
 	});
+
+	it("keep a page document whole, the canvas drawing neither of its types", () => {
+		const pageDoc = {
+			version: 1,
+			background: "#fffef8",
+			root: [
+				{
+					id: "body",
+					type: "page",
+					headingNumbers: true,
+					children: [
+						{ id: "p1", type: "paragraph", kind: "title", text: "Spec" },
+						{ id: "p2", type: "paragraph", text: [{ text: "Intro" }] },
+					],
+				},
+			],
+		} as unknown as CanvasDoc;
+
+		const { source } = createTestState(pageDoc).history.present;
+
+		expect(source.objects).toEqual({});
+		const writtenDoc = canvasToDoc(source, registries.objectMapper, "file");
+		expect(writtenDoc).toEqual(pageDoc);
+		expectLoadable(writtenDoc);
+	});
 });

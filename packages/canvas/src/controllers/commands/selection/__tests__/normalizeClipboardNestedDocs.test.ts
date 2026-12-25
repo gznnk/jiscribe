@@ -161,6 +161,11 @@ describe("normalizeClipboardNestedDocs", () => {
 			},
 		],
 		[
+			"a page, a file's own document alone being one",
+			{ root: [{ id: "x", type: "page", children: [] }] },
+		],
+		["a paragraph", { root: [{ id: "x", type: "paragraph", text: "a" }] }],
+		[
 			"a connector ending on an object outside it",
 			{
 				root: [

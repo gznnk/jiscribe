@@ -12,6 +12,7 @@ import type { StrokeStyleDoc } from "../base/StrokeStyleDoc";
 import type {
 	InnerLabelTextStyleDoc,
 	LabelTextStyleDoc,
+	ParagraphTextDoc,
 	SourceTextStyleDoc,
 	TextStyleDoc,
 } from "../base/TextStyleDoc";
@@ -53,6 +54,7 @@ type TextDocByType = {
 	innerLabel: InnerLabelTextStyleDoc;
 	slots: object;
 	pathLabel: object;
+	paragraph: ParagraphTextDoc;
 };
 
 /**

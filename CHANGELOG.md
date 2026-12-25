@@ -15,6 +15,26 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **A file can be a document of text: its `root` holds one `page` instead of a
+  drawing (file format, `@jiscribe/doc`).** The page's `children` are
+  `paragraph` objects, each a `text` and a `kind`: `title`, `heading1` to
+  `heading3`, `body` (what a missing one means), `bullet`, `numbered`, `quote`
+  or `code`, a list item with a `listLevel` of 0 to 8. The page may turn on
+  `headingNumbers`, and the file's `background` is the color of the paper. How
+  a paragraph looks follows from its `kind`, so it holds no style, and its runs
+  no size or family; list marks and heading numbers follow from the order and
+  are not stored. A page beside anything else, a page in a group or a `canvas`,
+  a paragraph outside a page and a shape directly in one are errors, the first
+  naming the objects to remove; an object of a type this build does not know is
+  kept in a page as anywhere else. An unknown `kind` is dropped with a warning.
+  The JSON schema and the AI guide describe both forms of `root`. The canvas
+  draws nothing for a page yet: such a file opens as an empty canvas and is
+  written back whole. `@jiscribe/doc` exports `isPageDocument`, `readPage`, the
+  `PageDoc` and `ParagraphDoc` models (`ParagraphKinds`, `isParagraphKind`,
+  `MAX_LIST_LEVEL`, `PARAGRAPH_TEXT_RUN_KEYS`), `PARAGRAPH_LOOKS`,
+  `calcParagraphSpaceBefore`, `calcParagraphMarkers` and `PageOnlyObjectTypes`,
+  and `TextType` gains `"paragraph"`. A plugin's type may neither declare that
+  text type nor be named `page` or `paragraph`.
 - **A `canvas` object type holds a whole document inside a frame (file
   format, `@jiscribe/doc`).** `x` / `y` / `width` / `height` are the frame;
   `doc` is a complete document (`version`, `root`, and optionally `meta`,
@@ -125,7 +145,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   a new tab, a drag from one still pans, and a right-click gives the browser's
   own menu; in a Markdown shape that goes for `http:`, `https:` and `mailto:`
   links, and any other (a relative path, `#heading`, `tel:`) takes no press. A
-  paste whose text holds a malformed mark is refused.
+  paste whose text holds a malformed mark is refused; inside a pasted `canvas`
+  object, a link to a URL that is not allowed is dropped instead.
 
   All three go on and come off by hand, over the characters selected in the
   text editor or the whole text of the selected shapes and labels: inline code
@@ -399,6 +420,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **`BUILTIN_OBJECT_DEFINITIONS` (`@jiscribe/canvas`) is typed by the names it
+  holds.** Its keys were typed `ObjectType`, which takes any string, so reading
+  a name it does not hold compiled and gave `undefined`; that is now a type
+  error. What it holds is unchanged: the types of a page document, which the
+  canvas does not draw, are not among them.
 - **`docOps.setInlineTextStyle(s)`, `set_text_styles` and `table_set_text_style`
   refuse a value the document could not hold**, before anything is written. An
   unsafe `fontColor` used to be written, and the file then failed to open.
