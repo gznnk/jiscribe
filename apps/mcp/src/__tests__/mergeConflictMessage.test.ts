@@ -193,6 +193,43 @@ describe("formatMergeConflictMessage", () => {
 		).toBe("「箱」、背景色、重なり順、group の中の重なり順、表示範囲、custom");
 	});
 
+	describe("in a page document", () => {
+		const pageDoc = (blocks: Json[]): CanvasDoc =>
+			doc([{ id: "body", type: "page", children: blocks }]);
+
+		it("speaks of the order of the paragraphs, a page having no stacking order", () => {
+			const theirs = pageDoc([
+				{ id: "p1", type: "paragraph", text: "はじめに" },
+				{ id: "p2", type: "paragraph" },
+			]);
+
+			expect(
+				describeDropped(
+					[changedOnBoth("p1"), { kind: "order", id: "body" }],
+					[theirs],
+				),
+			).toBe("「はじめに」、段落の順番");
+		});
+
+		it("calls paragraphs with no text 段落, and counts them so past three", () => {
+			const ids = ["p1", "p2", "p3", "p4"];
+			const theirs = pageDoc(
+				ids.slice(0, 2).map((id) => ({ id, type: "paragraph" })),
+			);
+			// The rest is what the file deleted
+			const mine = pageDoc(
+				ids.slice(2).map((id) => ({ id, type: "paragraph", text: id })),
+			);
+
+			expect(
+				describeDropped(ids.slice(0, 2).map(changedOnBoth), [theirs, mine]),
+			).toBe("段落 2 個");
+			expect(describeDropped(ids.map(changedOnBoth), [theirs, mine])).toBe(
+				"4 個の段落",
+			);
+		});
+	});
+
 	it("names an object inside a canvas object, and says which one's order or background it was", () => {
 		const theirs = doc([
 			{

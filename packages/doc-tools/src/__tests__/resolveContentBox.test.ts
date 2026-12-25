@@ -101,10 +101,10 @@ describe("resolveContentBox", () => {
 		).toEqual({ kind: "outside" });
 	});
 
-	it("reports outside for a page and a paragraph, whose text no box of the object holds", () => {
+	it("tells a page and a paragraph, which no size means anything for, from a shape its box does not constrain", () => {
 		for (const type of ["page", "paragraph"]) {
 			expect(resolveContentBox({ type, width: 200, height: 100 })).toEqual({
-				kind: "outside",
+				kind: "boxless",
 			});
 		}
 	});

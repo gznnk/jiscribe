@@ -1,13 +1,16 @@
 // What the page says about the person's changes a merge dropped (./mergeCanvasDocs),
 // in words a person can place. An object is named by the text on it, or by its
 // type where it carries none — never by its id, which for a pasted object is a
-// UUID that means nothing to anyone looking at the canvas.
+// UUID that means nothing to anyone looking at the canvas or the page.
 
 import type { CanvasDoc } from "@jiscribe/canvas";
 import {
+	isPageDocument,
 	isRichText,
 	isTextRows,
+	ParagraphFeatures,
 	readFileDocuments,
+	readPage,
 	richTextToPlain,
 } from "@jiscribe/doc";
 
@@ -26,6 +29,9 @@ const MAX_LABEL_LENGTH = 16;
 
 /** What an object is called when it is in none of the docs looked through */
 const UNKNOWN_OBJECT_NAME = "図形";
+
+/** What a paragraph with no text is called, and several are counted as */
+const PARAGRAPH_NAME = "段落";
 
 /** The document fields the format defines, by what the person knows them as */
 const docFieldNames: Record<string, string> = {
@@ -107,11 +113,27 @@ const nameObject = (id: string, docs: readonly CanvasDoc[]): string => {
 		if (label !== "") {
 			return `「${label}」`;
 		}
+		if (object.type === ParagraphFeatures.type) {
+			return PARAGRAPH_NAME;
+		}
 		return typeof object.type === "string" && object.type !== ""
 			? object.type
 			: UNKNOWN_OBJECT_NAME;
 	}
 	return UNKNOWN_OBJECT_NAME;
+};
+
+/** What the order of a container's members is called; null is the top level */
+const nameOrder = (
+	containerId: string | null,
+	docs: readonly CanvasDoc[],
+): string => {
+	if (containerId === null) {
+		return "重なり順";
+	}
+	return docs.some((doc) => readPage(doc)?.id === containerId)
+		? `${PARAGRAPH_NAME}の順番`
+		: `${nameObject(containerId, docs)} の中の重なり順`;
 };
 
 /**
@@ -138,7 +160,8 @@ const countNames = (names: readonly string[]): string[] => {
  *   it is what is on screen now, then the person's, which still holds an object the
  *   file deleted. An object in neither is called "図形"
  * @returns The prefix followed by the objects — up to three by name, more counted
- *   as "N 個の図形" — then the stacking orders and document fields, joined by "、"
+ *   as "N 個の図形", in a page document "N 個の段落" — then the orders and document
+ *   fields, joined by "、"
  */
 export const formatMergeConflictMessage = (
 	conflicts: readonly CanvasMergeConflict[],
@@ -153,11 +176,7 @@ export const formatMergeConflictMessage = (
 				objectIds.add(conflict.id);
 				break;
 			case "order":
-				otherNames.push(
-					conflict.id === null
-						? "重なり順"
-						: `${nameObject(conflict.id, docs)} の中の重なり順`,
-				);
+				otherNames.push(nameOrder(conflict.id, docs));
 				break;
 			case "field": {
 				const fieldName = docFieldNames[conflict.key] ?? conflict.key;
@@ -170,9 +189,12 @@ export const formatMergeConflictMessage = (
 			}
 		}
 	}
+	const countedName = docs.some(isPageDocument)
+		? PARAGRAPH_NAME
+		: UNKNOWN_OBJECT_NAME;
 	const objectNames =
 		objectIds.size > MAX_NAMED_OBJECTS
-			? [`${objectIds.size} 個の図形`]
+			? [`${objectIds.size} 個の${countedName}`]
 			: countNames([...objectIds].map((id) => nameObject(id, docs)));
 	return `${MERGE_CONFLICT_MESSAGE_PREFIX}${[...objectNames, ...otherNames].join("、")}`;
 };

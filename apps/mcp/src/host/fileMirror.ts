@@ -15,7 +15,8 @@
 // form readCanvasImageDocText gives (trimmed, one line break after it): that is
 // the file's "text" everywhere below, revisions included. A person's save of one
 // is drawn afresh and written as the drawing with the text sent embedded, or not
-// written at all.
+// written at all. One carrying a page document, which cannot be drawn, is never
+// sent: the windows are told that it cannot be shown (PAGE_IMAGE_DISPLAY_REFUSAL).
 //
 // A write refused because the file has moved on promises the window the newer file,
 // which it merges its edits onto. The watch cannot keep that promise alone — a
@@ -27,7 +28,11 @@ import { unwatchFile, watchFile } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
-import type { CanvasDoc } from "@jiscribe/doc";
+import {
+	isPageDocument,
+	PAGE_PICTURE_REFUSAL,
+	type CanvasDoc,
+} from "@jiscribe/doc";
 import {
 	embedCanvasImageSourceText,
 	formatParseResult,
@@ -48,6 +53,7 @@ import type {
 	WriteOpenFileOutcome,
 } from "./canvasHostTypes";
 import { calcDocRevision } from "./docRevision";
+import { PAGE_IMAGE_DISPLAY_REFUSAL } from "./pageImageDisplayRefusal";
 import { resolveWorkspacePathReal } from "./workspacePaths";
 import { canvasParser } from "../canvasDefinitions";
 import type { CanvasHostServerMessage } from "../shared/canvasHostProtocol";
@@ -127,6 +133,15 @@ const calcSettleDeadline = (): number => Date.now() + SETTLE_TIMEOUT_MS;
  */
 const imageFormatOnDisplay = (relPath: string): CanvasImageFormat | null =>
 	isCanvasImageName(relPath) ? imageFormatOfPath(relPath) : null;
+
+/**
+ * Whether the text an image carries is a page document. One the parser refuses is
+ * not, so it reaches the windows and is shown as broken, like any other
+ */
+const isPageDocText = (docText: string): boolean => {
+	const parsed = canvasParser.parse(docText);
+	return parsed.kind === "ok" && isPageDocument(parsed.doc);
+};
 
 /** One read of the file on display, once the looks at it have settled */
 type OpenFileRead =
@@ -264,7 +279,7 @@ type WriteTargetLook =
 	  }
 	| Extract<
 			WriteOpenFileOutcome,
-			{ kind: "image-without-doc" | "revision-mismatch" }
+			{ kind: "image-without-doc" | "image-with-page" | "revision-mismatch" }
 	  >;
 
 /**
@@ -388,10 +403,26 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 	};
 
 	/**
+	 * Tells the windows why the file cannot be shown
+	 *
+	 * @param viewOnly What the docError carries, as for lookAtOpenFile
+	 * @returns The read this comes to, carrying the reason
+	 */
+	const tellUnreadable = (
+		relPath: string,
+		reason: string,
+		viewOnly: boolean,
+	): OpenFileRead => {
+		broadcast({ type: "docError", relPath, message: reason, viewOnly });
+		return { kind: "unreadable", reason };
+	};
+
+	/**
 	 * Takes one look at the file on display. When it cannot be read, the viewer is
 	 * told why and the reason is returned rather than thrown: the AI side hears of
-	 * it through the tool that asked, if any. An image that gives no document is
-	 * not told of here (see settleNoDocument).
+	 * it through the tool that asked, if any. An image carrying a page document is
+	 * answered the same way. An image that gives no document is not told of here
+	 * (see settleNoDocument).
 	 *
 	 * @param viewOnly What the docError carries: an openFile's own choice, which
 	 *   is not yet isViewOnly while it reads
@@ -410,16 +441,21 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 				await readFile(absolutePath),
 				imageFormat,
 			);
-			return docText === null
-				? {
-						kind: "no-document",
-						reason: `no jiscribe document can be taken out of ${relPath}`,
-					}
+			if (docText === null) {
+				return {
+					kind: "no-document",
+					reason: `no jiscribe document can be taken out of ${relPath}`,
+				};
+			}
+			// What the windows were sent of this image is no page document, so a look
+			// that finds the same again parses nothing
+			const isAlreadySent = relPath === openPath && docText === lastKnownText;
+			return !isAlreadySent && isPageDocText(docText)
+				? tellUnreadable(relPath, PAGE_IMAGE_DISPLAY_REFUSAL, viewOnly)
 				: { kind: "read", text: docText };
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : String(error);
-			broadcast({ type: "docError", relPath, message: reason, viewOnly });
-			return { kind: "unreadable", reason };
+			return tellUnreadable(relPath, reason, viewOnly);
 		}
 	};
 
@@ -450,13 +486,7 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 		if (look.kind !== "no-document") {
 			return look;
 		}
-		broadcast({
-			type: "docError",
-			relPath,
-			message: look.reason,
-			viewOnly,
-		});
-		return { kind: "unreadable", reason: look.reason };
+		return tellUnreadable(relPath, look.reason, viewOnly);
 	};
 
 	/**
@@ -507,6 +537,9 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 		format: CanvasImageFormat,
 		docDirPath: string,
 	): Promise<ViewerImageDrawing> => {
+		if (isPageDocument(doc)) {
+			return { kind: "failed", message: PAGE_PICTURE_REFUSAL };
+		}
 		if (options.drawImage === undefined) {
 			return { kind: "failed", message: "nothing here can draw the image" };
 		}
@@ -692,6 +725,11 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 						}
 						const currentRevision = calcDocRevision(text);
 						if (ifMatch !== currentRevision) {
+							// Not handed out: the watch tells the windows why it is not
+							// shown
+							if (imageFormat !== null && isPageDocText(text)) {
+								return { kind: "image-with-page" };
+							}
 							passOnReadText(relPath, readNumber, text);
 							return { kind: "revision-mismatch", revision: currentRevision };
 						}

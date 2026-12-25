@@ -100,13 +100,18 @@ they hold.
   created as a missing `.jis` is, carrying an empty canvas drawn by
   `drawCanvasImage` and written as a new file (`isNewFile`), or not at all when
   it cannot be drawn; one put there meanwhile is opened instead. One carrying no
-  valid document is refused as a broken `.jis` is, before any host is started.
+  valid document is refused as a broken `.jis` is, before any host is started,
+  and so is one carrying a page document (`PAGE_IMAGE_DISPLAY_REFUSAL`), whose
+  edits could not be saved.
 - **An image is written only as a fresh drawing of what it carries.**
   `saveCanvasFile` hands an image to `saveCanvasImageFile` with
   `runtime.drawCanvasImage` as its `drawImage`, so the drawing and the document
   land in one atomic write; with no drawing the call fails and the image is
   untouched. A person's save of an image on display follows the same rule
-  (below). The drawing comes from the drawer (below), never from a viewer.
+  (below). The drawing comes from the drawer (below), never from a viewer. A
+  page document (its `root` one `page` of paragraphs) has no drawing yet: both
+  ways refuse it (`PAGE_PICTURE_REFUSAL`) before the drawer is put up, which
+  would draw it empty.
 - **Calls on one file are serialised** (`pathLock.ts`, entered through
   `canvasFileLock.ts`, which also admits calls in arrival order while their
   paths resolve). Every tool is load → modify → write back, and the AI sends
@@ -143,6 +148,14 @@ they hold.
   merges the frame as one value and the document it holds object by object,
   and names what it dropped there by the inner object's own id, or for the
   document's stacking order and fields by the canvas object's.
+- **In a page document the merge keeps the paragraphs a lost edit may have
+  emptied.** Joining a paragraph onto the one before it, or typing over
+  several, leaves what is kept of their text in the first and removes the
+  others. So where the file wins over a paragraph the person changed, or has
+  deleted it, `mergeCanvasDocs` keeps the paragraphs the person removed right
+  after it (`findIdsRemovedWith`) as the file has them, each named as
+  `deleted-here`. A page the merge leaves without paragraphs stays; only a
+  group is dropped when left empty.
 - **The change log (`canvasChangeLog.ts`) behind `get_changes` is observed
   under the file's lock only**: after a tool's load (anything changed since is
   an `outside` write), after its save (the written text parsed again, not the
@@ -227,14 +240,16 @@ they hold.
   break after it), the one form a PNG's and an SVG's embedding read back the
   same. An image giving no document is looked at again until the settle
   deadline (half written, perhaps), and only then is `docError` sent, once;
-  `openFile` does the same. A person's save of one is parsed, drawn
-  (`drawImage`, below), checked to be still the file on display, and written
-  through the same If-Match loop as a `.jis`, the drawing made once and
-  reused by every look; the text sent is embedded trimmed, so the text read
-  back is the one the window holds and the echo, `recordKnownText` and the
-  watch's silence work as for a `.jis`. What is recorded and broadcast, with
-  its revision, is that read-back text. A save that cannot be drawn, or that
-  finds an image carrying no document for the whole settle wait, writes
+  `openFile` does the same. One that comes to carry a page document is told of
+  as `docError` at once (`PAGE_IMAGE_DISPLAY_REFUSAL`) and never sent. A
+  person's save of an image is parsed, drawn (`drawImage`, below), checked to be
+  still the file on display, and written through the same If-Match loop as a
+  `.jis`, the drawing made once and reused by every look; the text sent is
+  embedded trimmed, so the text read back is the one the window holds and the
+  echo, `recordKnownText` and the watch's silence work as for a `.jis`. What is
+  recorded and broadcast, with its revision, is that read-back text. A save
+  that cannot be drawn, or that finds an image carrying no document for the
+  whole settle wait, or a page document where the revision it names was, writes
   nothing and is answered `IMAGE_NOT_WRITTEN_STATUS` (424), which the viewer
   does not send again; a missing image is written.
 - **View-only is a state of the file on display, said again by every open**

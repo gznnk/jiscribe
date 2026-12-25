@@ -24,8 +24,19 @@ const group = (id: string, children: unknown[], extra: Json = {}): Json => ({
 	...extra,
 });
 
+const paragraph = (id: string, text: string, extra: Json = {}): Json => ({
+	type: "paragraph",
+	id,
+	text,
+	...extra,
+});
+
 const doc = (root: unknown, fields: Json = {}): CanvasDoc =>
 	({ version: 1, ...fields, root }) as unknown as CanvasDoc;
+
+/** A page document holding these blocks */
+const pageDoc = (blocks: unknown[], extra: Json = {}): CanvasDoc =>
+	doc([{ type: "page", id: "page", ...extra, children: blocks }]);
 
 /** Freezes a value and everything under it, so a write to it throws (test files are modules, so strict) */
 const deepFreeze = <T>(value: T): T => {
@@ -380,6 +391,68 @@ describe("revertCanvasDocDiff: a document others changed since", () => {
 		const now = doc([group("g", [rect("c")])]);
 
 		expect(outline(revertCanvasDocDiff(now, diff))).toEqual([["g", []]]);
+	});
+});
+
+describe("revertCanvasDocDiff: a page document", () => {
+	/** A heading, two paragraphs of text and an item of a list */
+	const fourParagraphs = (): CanvasDoc =>
+		pageDoc([
+			paragraph("p1", "Heading", { kind: "heading1" }),
+			paragraph("p2", "second"),
+			paragraph("p3", "third"),
+			paragraph("p4", "item", { kind: "bullet", listLevel: 1 }),
+		]);
+
+	it("takes back a write to a paragraph, whichever it is", () => {
+		expectRoundTrip(fourParagraphs(), (draft) => {
+			docOps.setTexts(draft, [
+				{ id: "p2", text: "rewritten" },
+				{ id: "p4", text: "" },
+			]);
+		});
+		expectRoundTrip(fourParagraphs(), (draft) => {
+			docOps.setInlineTextStyle(draft, "p3", {
+				match: "ir",
+				fontWeight: "bold",
+			});
+		});
+		expectRoundTrip(fourParagraphs(), (draft) => {
+			docOps.setExtraProps(draft, "p4", { kind: "quote" });
+		});
+		expectRoundTrip(fourParagraphs(), (draft) => {
+			docOps.setExtraProps(draft, "page", { headingNumbers: true });
+		});
+	});
+
+	it("takes back paragraphs deleted and paragraphs put in another order", () => {
+		expectRoundTrip(fourParagraphs(), (draft) => {
+			docOps.deleteObjects(draft, ["p1", "p3"]);
+		});
+		expectRoundTrip(fourParagraphs(), (draft) => {
+			docOps.deleteObjects(draft, ["p1", "p2", "p3", "p4"]);
+		});
+		expectRoundTrip(fourParagraphs(), (draft) => {
+			docOps.reorderObjects(draft, ["p1", "p2"], "front");
+		});
+	});
+
+	it("keeps what others did to the other paragraphs since", () => {
+		const before = fourParagraphs();
+		const after = structuredClone(before);
+		docOps.setText(after, "p2", "written by the tool");
+		docOps.deleteObjects(after, ["p3"]);
+		const diff = diffCanvasDocs(before, after);
+		const now = structuredClone(after);
+		docOps.setText(now, "p1", "Heading by hand");
+		docOps.reorderObjects(now, ["p4"], "back");
+
+		const reverted = revertCanvasDocDiff(now, diff);
+
+		expect(outline(reverted)).toEqual([["page", ["p4", "p1", "p3", "p2"]]]);
+		expect(docOps.getText(reverted, "p1")).toBe("Heading by hand");
+		expect(docOps.getText(reverted, "p2")).toBe("second");
+		expect(docOps.getText(reverted, "p3")).toBe("third");
 	});
 });
 

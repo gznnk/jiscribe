@@ -17,6 +17,7 @@ import type { Diagnostic, MeasuredSourceText } from "@jiscribe/doc-tools";
 import {
 	resolveContentBox,
 	diagnoseDoc,
+	formatBoxlessMeasureRefusal,
 	formatDiagnostics,
 	formatSourceTextMeasureNote,
 	listSourceTextObjects,
@@ -872,9 +873,9 @@ function readDrawingGuide(guide: DrawingGuideName): string {
  * own outline, the verdict is made against the content box, and with no height
  * given the height is not judged). The wording is kept in line with the CLI too
  * (engine/apps/cli/src/measureCommand.ts): a type that draws outside its box is
- * only measured and gets no fit verdict, and a type outside the shipped set comes
- * back as an error, and a type that lays its body out itself (markdown) gets a
- * note in place of the verdict.
+ * only measured and gets no fit verdict, a type outside the shipped set and one of
+ * a page document come back as an error, and a type that lays its body out itself
+ * (markdown) gets a note in place of the verdict.
  */
 function measureTextInShape(params: {
 	text: string;
@@ -892,6 +893,9 @@ function measureTextInShape(params: {
 	});
 	if (resolution.kind === "unknown") {
 		return `error: unknown shape type "${shape}" (not in the standard set)`;
+	}
+	if (resolution.kind === "boxless") {
+		return `error: ${formatBoxlessMeasureRefusal(shape)}`;
 	}
 
 	const font = {

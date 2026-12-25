@@ -328,6 +328,13 @@ const handleWriteFile = async (
 		});
 		return;
 	}
+	if (outcome.kind === "image-with-page") {
+		sendJson(response, IMAGE_NOT_WRITTEN_STATUS, {
+			error:
+				"the image on disk now carries a page document, which cannot be shown here, so nothing was written",
+		});
+		return;
+	}
 	sendJson(response, 200, { ok: true, revision: outcome.revision });
 };
 

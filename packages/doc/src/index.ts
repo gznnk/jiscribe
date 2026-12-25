@@ -74,6 +74,7 @@ export type { NestedCanvasFit } from "./rules/geometry/calcNestedCanvasFit";
 // drawing. What tells the two apart, what a paragraph may be and how each kind of it
 // is set, and the numbers and list marks, which are worked out and never stored.
 export { isPageDocument } from "./rules/page/isPageDocument";
+export { PAGE_PICTURE_REFUSAL } from "./rules/page/pagePictureRefusal";
 export { readPage } from "./rules/page/readPage";
 export type { PageDoc } from "./model/objects/primitives/PageDoc";
 export { PageFeatures } from "./model/objects/primitives/PageDoc";
@@ -83,6 +84,7 @@ export type {
 	ParagraphKind,
 } from "./model/objects/primitives/ParagraphDoc";
 export {
+	isListParagraphKind,
 	isParagraphKind,
 	MAX_LIST_LEVEL,
 	ParagraphFeatures,
@@ -330,7 +332,9 @@ export {
 } from "./parse";
 export { builtinObjectDocDefinitions } from "./definitions/builtin/builtinObjectDocDefinitions";
 export {
+	CanvasOnlyOperationError,
 	createDocOps,
+	describeCanvasOnlyRefusal,
 	DocOperationError,
 	TextKeptInOwnFieldsError,
 	type AddObjectEntry,

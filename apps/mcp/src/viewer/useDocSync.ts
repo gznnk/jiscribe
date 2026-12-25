@@ -359,8 +359,8 @@ export type DocSync = {
 		revision: string,
 	) => void;
 	/**
-	 * Takes in a docError frame: the host could not read the file. Reported as the
-	 * file's state, and for the document drawn, remembered until the file is back
+	 * Takes in a docError frame: the host has no text of the file to give. Reported as
+	 * the file's state, and for the document drawn, remembered until the file is back
 	 */
 	applyDocError: (identity: DocIdentity, message: string) => void;
 	/**
@@ -449,9 +449,10 @@ export function useDocSync({
 		parseErrors: readonly string[];
 		revision: string;
 	} | null>(null);
-	// Set while the host cannot read the file drawn (gone, no permission). Saving
-	// is not blocked — writing recreates the file, and there is nothing outside to
-	// overwrite — but the synced text coming back is then a recovery, not an echo
+	// Set while the host has no text of the file drawn to give (gone, no permission,
+	// an image that came to carry a page document). Saving is not blocked — writing
+	// recreates a file that is gone, and the host refuses to write over one that is
+	// there — but the synced text coming back is then a recovery, not an echo
 	const isFileMissingRef = useRef(false);
 	const saveTimerRef = useRef<number | null>(null);
 	// The write that is on its way, so that a second save queues behind it rather

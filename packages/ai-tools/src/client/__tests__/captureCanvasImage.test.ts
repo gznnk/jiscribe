@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { captureCanvasImage } from "../captureCanvasImage";
 import type { CapturePng } from "../types";
 import { createFakeHandleControl, createIdleStatus } from "./fakeHandleControl";
-import { createNestedDrawnDoc, EMPTY_DOC } from "./nestedDrawnDoc";
+import { createNestedDrawnDoc, EMPTY_DOC, PAGE_DOC } from "./nestedDrawnDoc";
 
 /** PNG bytes standing in for a capture (they need not be real data) */
 const fakePngBytes = Uint8Array.from(
@@ -62,6 +62,25 @@ describe("captureCanvasImage", () => {
 		expect(result.text).toContain("no canvas is on screen");
 		expect(passedOptions).toEqual([]);
 	});
+
+	it.each([true, false])(
+		"refuses a page document without capturing, a canvas being mounted: %s",
+		async (isAvailable) => {
+			const { capturePng, passedOptions } = createRecordingCapturePng();
+			const result = await captureCanvasImage(
+				{ kind: "captureCanvas", target: "selection" },
+				capturePng,
+				createFakeHandleControl({ isAvailable: () => isAvailable }),
+				PAGE_DOC,
+			);
+
+			expect(result).toEqual({
+				ok: false,
+				text: "a page document cannot be drawn as a picture yet",
+			});
+			expect(passedOptions).toHaveLength(0);
+		},
+	);
 
 	it("returns the PNG as base64 (encoding it in chunks does not break it)", async () => {
 		const result = await captureCanvasImage(

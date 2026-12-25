@@ -175,7 +175,7 @@ of the doc: the box, plus whatever field the outline depends on — the callout'
 the text in and what a Node-side diagnosis measures against are one declaration,
 and this package restates nothing.
 
-Three answers are possible, and `resolveContentBox` keeps them apart — a caller
+Four answers are possible, and `resolveContentBox` keeps them apart — a caller
 that cannot tell "this shape holds no text" from "you misspelled the type" cannot
 report either one usefully:
 
@@ -188,14 +188,16 @@ report either one usefully:
 - **`{ kind: "outside" }`** — the box does not hold one body of text: the shape's
   text is a caption sized from its own text (`features.text: "label"`: the
   pictograms, the group markers; `"innerLabel"`: an AWS group's title), or its box is divided
-  into slots (`record`, `table`), or it carries no text at all, or the type has no box
-  (the paragraph of a page document). Nothing about such
+  into slots (`record`, `table`), or it carries no text at all. Nothing about such
   a shape's size can make its text overflow, so `diagnoseDoc` does not measure it against the box (only where
   the author's newlines open a line, a label being wrapped by nothing) and
   `jiscribe measure` reports the text's own size with no verdict. A type that stacks its content by a rule of
   its own checks that content itself where it declares how
   (`ObjectDocDefinition.diagnoseOverflow`), and `diagnoseDoc` reports each
   finding as an error — a record too short for its compartments.
+- **`{ kind: "boxless" }`** — a type of a page document (`page`, `paragraph`), where
+  text wraps to the page and nothing has a box. `jiscribe measure` and the MCP
+  `measure_text` tool refuse it with one sentence (`formatBoxlessMeasureRefusal`).
 - **`{ kind: "unknown" }`** — the type is not one this build ships, so nothing
   declares anything about it. `jiscribe measure` and the MCP `measure_text` tool
   report it as an error. Within a document the case does not arise: a type the

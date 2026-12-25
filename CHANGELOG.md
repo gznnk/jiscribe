@@ -35,6 +35,28 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `calcParagraphSpaceBefore`, `calcParagraphMarkers` and `PageOnlyObjectTypes`,
   and `TextType` gains `"paragraph"`. A plugin's type may neither declare that
   text type nor be named `page` or `paragraph`.
+- **The document ops, the AI tools and the CLI answer for a document of text
+  (`@jiscribe/doc`, `@jiscribe/ai-tools`, `@jiscribe/doc-tools`,
+  `@jiscribe/cli`).** Reading, `setTexts`, `setInlineTextStyles`,
+  `setExtraProps` (a paragraph's `kind` and `listLevel`, the page's
+  `headingNumbers`), `setMeta`, `reorderObjects`, `deleteObjects` and
+  `setBackground` work on its paragraphs. A run takes no size or family and
+  code no run style; a `kind` that is no list drops `listLevel`; every
+  paragraph may go, the page may not. A question about a box, a connector or a
+  group is answered with none. An op that places, sizes, turns, connects,
+  groups or adds shapes, or sets the view, and `getGroupMembers`, throws the new
+  `CanvasOnlyOperationError`, which an AI reads as "a page document has no
+  coordinates: set_positions works on a canvas only". The tools' results are
+  worded for a page ("moved … to the top of the page"), and
+  `get_interaction_status` asks an AI to wait for nothing there. A page
+  document cannot be drawn as a picture yet: `jiscribe render`,
+  `capture_canvas` and a change to a `.jis.png` / `.jis.svg` carrying one are
+  refused with that sentence (`PAGE_PICTURE_REFUSAL`), before a browser is
+  started. `jiscribe measure --shape paragraph` says that there is nothing to
+  measure: `resolveContentBox` answers the new kind `boxless` for `page` and
+  `paragraph`. `@jiscribe/doc` also exports `describeCanvasOnlyRefusal` and
+  `isListParagraphKind`, and `@jiscribe/doc-tools`
+  `formatBoxlessMeasureRefusal`.
 - **A `canvas` object type holds a whole document inside a frame (file
   format, `@jiscribe/doc`).** `x` / `y` / `width` / `height` are the frame;
   `doc` is a complete document (`version`, `root`, and optionally `meta`,
@@ -454,6 +476,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **`docOps.setInlineTextStyle(s)`, `set_text_styles` and `table_set_text_style`
   refuse a value the document could not hold**, before anything is written. An
   unsafe `fontColor` used to be written, and the file then failed to open.
+- **`docOps.setBackground` and `set_background` refuse a color that is not safe
+  CSS** (`background: must be a safe CSS color value`), for the same reason.
 - **The desktop app (proof of concept) opens a `mailto:` link in the mail app.**
   It used to open `http:` and `https:` links only, in the system browser; any
   other scheme still opens nothing.

@@ -17,7 +17,7 @@ import type {
 	ObjectOverlap,
 	TextSlotMeasurement,
 } from "@jiscribe/canvas";
-import type { CanvasDoc } from "@jiscribe/doc";
+import { type CanvasDoc, isPageDocument } from "@jiscribe/doc";
 import type { Point, Rect } from "@jiscribe/geometry";
 
 import type { AiCanvasOpOutcome, AiHandleOp, AiRect } from "../canvasOps";
@@ -43,6 +43,17 @@ const CURVED_PATH_NOTE =
 
 const NO_CANVAS_TEXT =
 	"no canvas is on screen right now, so there is nothing to select, move the view on, measure, or read the view of";
+
+/** The operations that work on a page document; the others all work by coordinates */
+const PAGE_HANDLE_OP_KINDS: ReadonlySet<AiHandleOp["kind"]> = new Set([
+	"selectObjects",
+	"getSelection",
+	"getInteractionStatus",
+]);
+
+/** What the others answer there. It names no tool, since a host may offer one under a name of its own */
+const PAGE_ON_SCREEN_TEXT =
+	"the document on screen is a page document, which has no coordinates: this tool works on a canvas only";
 
 /** A coordinate conversion goes unanswered only while the `<svg>` is not mounted; that is a different thing from having no way in */
 const NOT_MOUNTED_TEXT =
@@ -161,6 +172,29 @@ const describeInteractionStatus = ({
 			? ""
 			: " Hold off on edits until the text is closed, the shape whose vertices are being placed is finished, or a drag that changes the document has ended, then read this again.";
 	return `${parts.join("; ")}.${holdNote}`;
+};
+
+/**
+ * The user's interaction status on a page document. A text counts as open there only
+ * while a word is being composed with an input method, and the page takes an edit in
+ * whenever it arrives, so nothing is asked to wait: only an edit to that very paragraph
+ * costs the user the word
+ */
+const describePageInteractionStatus = ({
+	editingTextId,
+	modal,
+	isPreviewing,
+}: CanvasInteractionStatus): string => {
+	const parts = [
+		editingTextId === null
+			? "no word is being composed, and a page document can be edited while the user types in it"
+			: `the user is composing a word in "${editingTextId}" with an input method: an edit to that paragraph takes the word back, while edits to the other paragraphs are safe`,
+		modal === null ? null : `the "${modal}" dialog is open`,
+		isPreviewing
+			? "the document is open for viewing only: the user edits nothing there"
+			: null,
+	].filter((part) => part !== null);
+	return `${parts.join("; ")}.`;
 };
 
 /** The rect form of fit_view. The rect fitted and what actually shows are two different things, so the result says as much */
@@ -338,6 +372,8 @@ const readNamedIds = (
 /**
  * Answers an operation that reads the canvas as it stands or moves its view or
  * selection, all at once: the document on screen is the same throughout.
+ *
+ * @param isPage - Whether that is a page document, whose selection is one of paragraphs
  */
 const applyToScreen = (
 	op: Exclude<
@@ -346,6 +382,7 @@ const applyToScreen = (
 	>,
 	handleControl: AiHandleControl,
 	openCanvasId: string | null,
+	isPage: boolean,
 ): AiCanvasOpOutcome => {
 	switch (op.kind) {
 		case "selectObjects": {
@@ -354,10 +391,13 @@ const applyToScreen = (
 				return { ok: true, text: "cleared the selection" };
 			}
 			const { selectedIds, ignoredIds } = handleControl.selectObjects(op.ids);
+			const ignoredReasons = isPage
+				? "not on the page, the page itself, or the document is open for viewing only, which selects nothing"
+				: "not on the canvas, a connector asked for together with something else, or the canvas is in view-only preview, which selects nothing";
 			const ignoredNote =
 				ignoredIds.length === 0
 					? ""
-					: ` (could not select ${quoteIds(ignoredIds)}: not on the canvas, a connector asked for together with something else, or the canvas is in view-only preview, which selects nothing)`;
+					: ` (could not select ${quoteIds(ignoredIds)}: ${ignoredReasons})`;
 			return selectedIds.length === 0
 				? {
 						ok: false,
@@ -489,9 +529,12 @@ const applyToScreen = (
 		case "getSelection": {
 			const ids = handleControl.getSelectedIds();
 			if (ids.length === 0) {
+				const lead = isPage
+					? "no paragraph is selected right now (a text cursor alone selects none)"
+					: "nothing is selected right now";
 				return {
 					ok: true,
-					text: 'nothing is selected right now, so a request pointing at "this" or "these" has to be settled another way: ask the user which objects they mean, or select_objects the ones you think they mean and let them correct you',
+					text: `${lead}, so a request pointing at "this" or "these" has to be settled another way: ask the user which ${isPage ? "paragraphs" : "objects"} they mean, or select_objects the ones you think they mean and let them correct you`,
 				};
 			}
 			return {
@@ -576,7 +619,8 @@ const applyMeasureText = async (
  * @param handleControl - The way in to the canvas on screen; the host injects it
  * @param drawnDoc - The whole document handed to the canvas on screen: an id it
  *   holds in another document than the one on screen is refused
- *   (findOtherDocumentIdRefusal)
+ *   (findOtherDocumentIdRefusal), and on a page document every operation but
+ *   those on the selection and the interaction status
  * @returns The outcome of applying; when ok=false, text is the error message
  *   written for the AI. A measurement of zero results is still ok=true as long
  *   as there was something to measure, and only nothing to measure at all makes
@@ -587,14 +631,26 @@ export const applyHandleOp = async (
 	handleControl: AiHandleControl,
 	drawnDoc: CanvasDoc,
 ): Promise<AiCanvasOpOutcome> => {
+	const isPage = isPageDocument(drawnDoc);
+	// Ahead of asking for a mounted canvas: opening one would not make the operation
+	// work on a page document
+	if (isPage && !PAGE_HANDLE_OP_KINDS.has(op.kind)) {
+		return { ok: false, text: PAGE_ON_SCREEN_TEXT };
+	}
 	if (!handleControl.isAvailable()) {
 		return { ok: false, text: NO_CANVAS_TEXT };
 	}
 	if (op.kind === "getInteractionStatus") {
 		const status = handleControl.getInteractionStatus();
-		return status === null
-			? { ok: false, text: NO_CANVAS_TEXT }
-			: { ok: true, text: describeInteractionStatus(status) };
+		if (status === null) {
+			return { ok: false, text: NO_CANVAS_TEXT };
+		}
+		return {
+			ok: true,
+			text: isPage
+				? describePageInteractionStatus(status)
+				: describeInteractionStatus(status),
+		};
 	}
 	const openCanvasId = readOpenCanvasId(handleControl);
 	const otherDocumentRefusal = findOtherDocumentIdRefusal(
@@ -608,7 +664,7 @@ export const applyHandleOp = async (
 	return op.kind === "measureText"
 		? applyMeasureText(op, handleControl, drawnDoc, openCanvasId)
 		: appendOpenCanvasNote(
-				applyToScreen(op, handleControl, openCanvasId),
+				applyToScreen(op, handleControl, openCanvasId, isPage),
 				openCanvasId,
 			);
 };

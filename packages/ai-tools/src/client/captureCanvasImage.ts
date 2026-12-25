@@ -9,7 +9,11 @@ import type {
 	CanvasPngCapture,
 	CanvasPngExportOptions,
 } from "@jiscribe/canvas";
-import type { CanvasDoc } from "@jiscribe/doc";
+import {
+	type CanvasDoc,
+	isPageDocument,
+	PAGE_PICTURE_REFUSAL,
+} from "@jiscribe/doc";
 
 import {
 	MAX_CAPTURE_PIXEL_SIZE,
@@ -214,7 +218,8 @@ const captureOnScreen = async (
  *   holds in another document than the one on screen is refused
  *   (findOtherDocumentIdRefusal)
  * @returns The tool result; imagePngBase64 is filled in when ok=true, and the
- *   text names the world rect the image covers and its pixel size
+ *   text names the world rect the image covers and its pixel size. A page
+ *   document is refused whatever the region
  */
 export const captureCanvasImage = async (
 	op: Extract<AiHandleOp, { kind: "captureCanvas" }>,
@@ -222,6 +227,11 @@ export const captureCanvasImage = async (
 	handleControl: AiHandleControl,
 	drawnDoc: CanvasDoc,
 ): Promise<AiCanvasOpOutcome> => {
+	// Ahead of asking for a mounted canvas, which would not make a picture of a page
+	// document either
+	if (isPageDocument(drawnDoc)) {
+		return { ok: false, text: PAGE_PICTURE_REFUSAL };
+	}
 	// Checked before the region is read: with no canvas the selection reads as
 	// empty and ids as drawing nothing, which would answer with the wrong reason
 	if (!handleControl.isAvailable()) {

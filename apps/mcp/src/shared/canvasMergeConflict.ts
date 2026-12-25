@@ -10,7 +10,9 @@
  * - `object`: an object both sides changed differently (`changed-on-both`, which
  *   includes both adding one under the same id), one the person deleted while the
  *   file changed it (`deleted-here`; the file's is kept), or one the person changed
- *   while the file deleted it (`deleted-there`; it stays deleted)
+ *   while the file deleted it (`deleted-there`; it stays deleted). In a page
+ *   document `deleted-here` is also a block the file left alone, deleted along with
+ *   the person's change to a paragraph before it when that change is dropped
  * - `placement`: an object both sides moved, into different containers
  * - `order`: a container whose members both sides reordered differently; `id` is
  *   the container's id, null for the top level. A canvas object is the container

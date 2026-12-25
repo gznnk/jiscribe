@@ -6,7 +6,7 @@ import {
 	routeEdgesAroundNodes,
 } from "@jiscribe/layout";
 
-import { resolveOpDocument } from "./utils/documentScope";
+import { resolveCanvasOpDocument } from "./utils/documentScope";
 import {
 	readLayoutNodeAnchorFields,
 	resolveLayoutAnchorShape,
@@ -399,8 +399,8 @@ const readKeptReason = (
  * @returns Which connectors were redrawn, which were left as they were and why, and
  *   which were moved in the stacking order
  * @throws {@link DocOperationError} for an id that is missing, ids sitting in more
- *   than one document or outside the canvas `canvasId` names, or a `canvasId` that
- *   names no canvas, before anything is written
+ *   than one document or outside the canvas `canvasId` names, a `canvasId` that
+ *   names no canvas, or a page document, before anything is written
  */
 export const routeConnectors = (
 	fileDoc: CanvasDoc,
@@ -408,7 +408,13 @@ export const routeConnectors = (
 	definitions: DocDefinitions,
 	canvasId?: string,
 ): RouteConnectorsResult => {
-	const { doc } = resolveOpDocument(fileDoc, ids ?? [], canvasId, definitions);
+	const { doc } = resolveCanvasOpDocument(
+		"routeConnectors",
+		fileDoc,
+		ids ?? [],
+		canvasId,
+		definitions,
+	);
 	const connectors = selectConnectors(doc, ids, definitions);
 	const scene = collectRoutingScene(doc, definitions);
 	const treeOrderIds = listObjectIdsInTreeOrder(doc, definitions);

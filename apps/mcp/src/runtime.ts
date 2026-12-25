@@ -12,7 +12,12 @@ import { basename, dirname, join } from "node:path";
 
 import type { AiCanvasOpOutcome, AiDocOp } from "@jiscribe/ai-tools";
 import { applyCanvasOp, createCanvasOpHistory } from "@jiscribe/ai-tools/apply";
-import { revertCanvasDocDiff, type CanvasDoc } from "@jiscribe/doc";
+import {
+	isPageDocument,
+	PAGE_PICTURE_REFUSAL,
+	revertCanvasDocDiff,
+	type CanvasDoc,
+} from "@jiscribe/doc";
 
 import { createCallBarrier } from "./callBarrier";
 import {
@@ -50,6 +55,7 @@ import {
 } from "./host/canvasHost";
 import type { HostActions, ViewerWrite } from "./host/canvasHostTypes";
 import { openBrowser, type BrowserOpenOptions } from "./host/openBrowser";
+import { PAGE_IMAGE_DISPLAY_REFUSAL } from "./host/pageImageDisplayRefusal";
 import { createPathLock } from "./pathLock";
 
 /**
@@ -186,12 +192,13 @@ export type JiscribeMcpRuntime = {
 	 * drawer, which is put up (not waited for) once the image is on display. A
 	 * missing image is created as a .jis is, carrying an empty canvas drawn by the
 	 * drawer; when it cannot be drawn nothing is created and the call fails. One
-	 * carrying no valid document is refused.
+	 * carrying no valid document is refused, and so is one carrying a page document
+	 * (PAGE_IMAGE_DISPLAY_REFUSAL).
 	 *
 	 * @param path The file as the AI gave it; it has to be absolute and name a
 	 *   canvas file or an image carrying its diagram, or a CanvasFileError is
-	 *   thrown, as it is for a file that exists but does not load and for an
-	 *   image that cannot be drawn to create it
+	 *   thrown, as it is for a file that exists but does not load, for an image
+	 *   carrying a page document and for one that cannot be drawn to create it
 	 * @param options `headless: true` puts up a window nobody sees, unless a
 	 *   viewer of either kind is already connected. `viewOnly: true` (default
 	 *   false) has the windows a person looks at show the file view-only, until
@@ -642,13 +649,17 @@ export function createJiscribeMcpRuntime(
 	 * @param format The image's format
 	 * @returns The image to write, carrying `doc` exactly, and the placeholder
 	 *   sentence, null when every image shape was drawn
-	 * @throws CanvasFileError when no drawer could be had or it could not draw
+	 * @throws CanvasFileError when no drawer could be had or it could not draw, and
+	 *   for a page document before either is tried
 	 */
 	const drawCanvasImage = async (
 		imagePath: string,
 		doc: CanvasDoc,
 		format: CanvasImageFormat,
 	): Promise<{ image: Uint8Array; placeholderNote: string | null }> => {
+		if (isPageDocument(doc)) {
+			throw new CanvasFileError(PAGE_PICTURE_REFUSAL);
+		}
 		const drawingHost = await withHostLock(async () => {
 			let startedHost: CanvasHost | null = null;
 			if (host === null) {
@@ -885,15 +896,16 @@ export function createJiscribeMcpRuntime(
 	/**
 	 * openCanvas's part for an image, under its file lock: a missing one is
 	 * created carrying an empty canvas, as ensureCanvasFile creates a .jis, and an
-	 * existing one is loaded, refused when it carries no valid document. The
-	 * empty canvas is drawn by drawCanvasImage, so the host lock is taken inside
-	 * this file lock, in the order a document tool's draw takes them.
+	 * existing one is loaded, refused when it carries no valid document or a page
+	 * document. The empty canvas is drawn by drawCanvasImage, so the host lock is
+	 * taken inside this file lock, in the order a document tool's draw takes them.
 	 *
 	 * @param imagePath The image as toCanvasDocPath resolved it
 	 * @returns true when it was created; false when it was there, one put there
 	 *   while the empty canvas was drawn included
-	 * @throws CanvasFileError when the existing image does not load, or a missing
-	 *   one cannot be drawn or written, which leaves nothing at the path
+	 * @throws CanvasFileError when the existing image does not load or carries a
+	 *   page document, or a missing one cannot be drawn or written, which leaves
+	 *   nothing at the path
 	 */
 	const ensureCanvasImageFile = async (imagePath: string): Promise<boolean> => {
 		const isImagePresent = (): Promise<boolean> =>
@@ -919,7 +931,10 @@ export function createJiscribeMcpRuntime(
 				}
 			}
 		}
-		await loadCanvasFile(imagePath);
+		const { doc } = await loadCanvasFile(imagePath);
+		if (isPageDocument(doc)) {
+			throw new CanvasFileError(PAGE_IMAGE_DISPLAY_REFUSAL);
+		}
 		return false;
 	};
 
