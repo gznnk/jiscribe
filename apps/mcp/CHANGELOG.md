@@ -31,7 +31,8 @@ covers that.
   `measure_text` says that a paragraph has no box to measure against, and
   `read_drawing_guide` describes the format under `json-format`. The viewer
   shows such a file as a page of text to type on, with the file name and the host
-  menu in a bar above it.
+  menu in a bar above it. A word an input method is still composing there is
+  saved too when another file is opened or the window closed.
 - **A document of text is not drawn as a picture yet**, and what would do so
   says it: `capture_canvas`, `export_image`, and a change to a `.jis.png` /
   `.jis.svg` carrying one, which the document tools read. `open_canvas` refuses
@@ -138,6 +139,9 @@ covers that.
 
 ### Changed
 
+- **The viewer saves at the latest 3 seconds after an edit**, others following it
+  or not. It used to wait for a pause of half a second, however long that took to
+  come.
 - **A `canvas` object's document counts as one value of it in `get_changes`
   and `undo`** (a known limit). An edit inside a canvas object reads as that
   canvas object changing; `undo` puts its whole document back, and is refused

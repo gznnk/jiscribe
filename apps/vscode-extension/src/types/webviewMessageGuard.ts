@@ -30,13 +30,17 @@ export function isWebviewToExtensionMessage(
 		case "ready":
 		case "undo":
 		case "redo":
+		case "flush":
 		case "rendered":
 			return true;
 		case "update":
 			return (
 				typeof message.data === "string" &&
 				(message.baseVersion === undefined ||
-					typeof message.baseVersion === "number")
+					typeof message.baseVersion === "number") &&
+				(message.undoStepKey === undefined ||
+					message.undoStepKey === null ||
+					typeof message.undoStepKey === "string")
 			);
 		case "imageExportResult":
 			return (

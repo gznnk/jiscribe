@@ -1,11 +1,13 @@
 import { MAX_NOTICE_DETAIL_LINES, type CanvasDoc } from "@jiscribe/canvas";
 import {
 	collectLossyContent,
+	isPageDocument,
 	type CanvasParseResult,
 	type LossyContent,
 } from "@jiscribe/doc";
 
 import { isSameLossyContent, noLossyContent } from "./lossyContent";
+import type { JiscribeDocType } from "../types/messages";
 
 /**
  * Why the text currently in the editor cannot be shown as a canvas.
@@ -35,11 +37,17 @@ export type DocViewState = {
 	/** Error of the latest text, or null when it parsed clean. */
 	error: DocViewError | null;
 	/**
+	 * Whether `doc` is a page document embedded in an image file. It is shown to be
+	 * read only: there is no picture of a page, so the text would be saved while the
+	 * picture everyone else sees stays the old one.
+	 */
+	isPageInPicture: boolean;
+	/**
 	 * What an edit on the canvas would lose of the text `doc` came from. The same
 	 * object for as long as the content is the same, broken text in between included,
 	 * so that a notice the person closed is not shown again. A commit leaves it alone,
-	 * an undo still bringing the content back. None for a read-only document, which
-	 * cannot be edited.
+	 * an undo still bringing the content back. None for a document that cannot be
+	 * edited: a read-only one, or a page in a picture.
 	 */
 	lossyContent: LossyContent;
 };
@@ -47,6 +55,7 @@ export type DocViewState = {
 export const initialDocViewState: DocViewState = {
 	doc: null,
 	error: null,
+	isPageInPicture: false,
 	lossyContent: noLossyContent,
 };
 
@@ -74,22 +83,26 @@ const withError = (prev: DocViewState, error: DocViewError): DocViewState =>
  * @param prev State before this update; its `doc` is carried over unchanged for
  *   every failing result, which is what keeps the canvas mounted.
  * @param result Outcome of `canvasParser.parse` for the text just received.
- * @param isReadOnlyDocument Whether the document is shown view-only, so that no edit
- *   can lose anything of it.
+ * @param file The edited file: `docType` as the update message gave it, and whether
+ *   it is a read-only stand-in, shown view-only.
  */
 export const applyParseResult = (
 	prev: DocViewState,
 	result: CanvasParseResult,
-	isReadOnlyDocument: boolean,
+	file: { docType: JiscribeDocType; isReadOnlyDocument: boolean },
 ): DocViewState => {
 	switch (result.kind) {
 		case "ok": {
-			const lossyContent = isReadOnlyDocument
-				? noLossyContent
-				: collectLossyContent(result.warnings, MAX_NOTICE_DETAIL_LINES);
+			const isPageInPicture =
+				file.docType !== "json" && isPageDocument(result.doc);
+			const lossyContent =
+				file.isReadOnlyDocument || isPageInPicture
+					? noLossyContent
+					: collectLossyContent(result.warnings, MAX_NOTICE_DETAIL_LINES);
 			return {
 				doc: result.doc,
 				error: null,
+				isPageInPicture,
 				lossyContent: isSameLossyContent(prev.lossyContent, lossyContent)
 					? prev.lossyContent
 					: lossyContent,

@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 
 import { resolveDocImage } from "./resolveDocImage";
+import { runHistoryCommand } from "./runHistoryCommand";
 import { saveExportedImage } from "./saveExportedImage";
 import type { WebviewBridgeRegistry } from "./webviewBridgeRegistry";
 import { getCanvasWebviewHtml } from "./webviewHtml";
@@ -33,10 +34,23 @@ export interface CanvasWebviewOptions {
 	/**
 	 * A canvas edit arrived; `data` is the doc's JSON text and `baseVersion` the
 	 * `version` of the newest update this Webview had received when the edit was
-	 * committed, undefined when none carried one (see the `update` messages in
+	 * committed, undefined when none carried one; `undoStepKey` names the undo step
+	 * the edit is in, null for one by itself (see the `update` messages in
 	 * types/messages.ts).
 	 */
-	onUpdate: (data: string, baseVersion: number | undefined) => void;
+	onUpdate: (
+		data: string,
+		baseVersion: number | undefined,
+		undoStepKey: string | null,
+	) => void;
+	/**
+	 * Write the edits received and not written yet, settling once that is over;
+	 * false when one could not be written (see runHistoryCommand for what that does
+	 * to an undo or redo asked for). Text editor only: omit it where an
+	 * edit is in the document as soon as it is received. Undo and redo then run at
+	 * once and "flush" does nothing.
+	 */
+	onFlush?: () => Promise<boolean>;
 	/**
 	 * Response to requestImageExport; `data` is null when the image could not be
 	 * generated. Image editor only — omit it and such messages are ignored.
@@ -126,6 +140,8 @@ export function resolveCanvasWebview(
 		post({ type: "update", ...update, isReadOnlyDocument });
 	};
 
+	let isDisposed = false;
+
 	/**
 	 * The panel's inbound protocol, shared by the real Webview and the bridge, so
 	 * an injected message takes exactly the path a posted one does. Messages from
@@ -139,15 +155,24 @@ export function resolveCanvasWebview(
 				break;
 
 			case "undo":
-				vscode.commands.executeCommand("undo");
+			case "redo":
+				void runHistoryCommand({
+					flush: options.onFlush,
+					isDisposed: () => isDisposed,
+					execute: () => void vscode.commands.executeCommand(message.type),
+				});
 				break;
 
-			case "redo":
-				vscode.commands.executeCommand("redo");
+			case "flush":
+				void options.onFlush?.();
 				break;
 
 			case "update":
-				options.onUpdate(message.data, message.baseVersion);
+				options.onUpdate(
+					message.data,
+					message.baseVersion,
+					message.undoStepKey ?? null,
+				);
 				break;
 
 			case "imageExportResult":
@@ -203,6 +228,7 @@ export function resolveCanvasWebview(
 	});
 
 	panel.onDidDispose(() => {
+		isDisposed = true;
 		messageListener.dispose();
 		bridgeRegistration.dispose();
 		options.onDispose?.();

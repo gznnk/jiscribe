@@ -2,6 +2,7 @@ import type { CanvasDoc } from "@jiscribe/canvas";
 import type { CanvasParseResult } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
+import type { JiscribeDocType } from "../../types/messages";
 import {
 	applyParseResult as foldParseResult,
 	initialDocViewState,
@@ -11,7 +12,7 @@ import { noLossyContent } from "../lossyContent";
 
 /** The fold for a document that can be edited. */
 const applyParseResult = (prev: DocViewState, result: CanvasParseResult) =>
-	foldParseResult(prev, result, false);
+	foldParseResult(prev, result, { docType: "json", isReadOnlyDocument: false });
 
 const doc = (id: string): CanvasDoc =>
 	({ version: "1.0", objects: [{ id, type: "rect" }] }) as unknown as CanvasDoc;
@@ -27,6 +28,7 @@ describe("applyParseResult", () => {
 		expect(loaded).toEqual({
 			doc: doc("a"),
 			error: null,
+			isPageInPicture: false,
 			lossyContent: noLossyContent,
 		});
 	});
@@ -44,6 +46,7 @@ describe("applyParseResult", () => {
 		expect(recovered).toEqual({
 			doc: doc("b"),
 			error: null,
+			isPageInPicture: false,
 			lossyContent: noLossyContent,
 		});
 	});
@@ -145,9 +148,78 @@ describe("applyParseResult", () => {
 
 		it("is none for a read-only document", () => {
 			expect(
-				foldParseResult(initialDocViewState, withUnknownKeys("zz"), true)
-					.lossyContent.count,
+				foldParseResult(initialDocViewState, withUnknownKeys("zz"), {
+					docType: "json",
+					isReadOnlyDocument: true,
+				}).lossyContent.count,
 			).toBe(0);
+		});
+	});
+
+	describe("isPageInPicture", () => {
+		const withWarning = (parsedDoc: CanvasDoc): CanvasParseResult => ({
+			kind: "ok",
+			doc: parsedDoc,
+			warnings: [{ path: "zz", message: "dropped", severity: "warning" }],
+		});
+		const page = (id: string) =>
+			withWarning({ version: 1, root: [{ id, type: "page" }] });
+		const drawing = withWarning({ version: 1, root: [] });
+		const foldIn = (
+			docType: JiscribeDocType,
+			prev: DocViewState,
+			result: CanvasParseResult,
+		) => foldParseResult(prev, result, { docType, isReadOnlyDocument: false });
+
+		it.each(["png", "svg"] as const)(
+			"is so for a page in a %s, of which no edit loses anything",
+			(docType) => {
+				const view = foldIn(docType, initialDocViewState, page("p"));
+				expect(view.isPageInPicture).toBe(true);
+				expect(view.lossyContent.count).toBe(0);
+			},
+		);
+
+		it("is not so for a page in a file of its own", () => {
+			const view = foldIn("json", initialDocViewState, page("p"));
+			expect(view.isPageInPicture).toBe(false);
+			expect(view.lossyContent.count).toBe(1);
+		});
+
+		it("follows the picture from a drawing to a page and back, the lossy content with it", () => {
+			const views = [drawing, page("p"), drawing].reduce<DocViewState[]>(
+				(seen, result) => [
+					...seen,
+					foldIn("png", seen.at(-1) ?? initialDocViewState, result),
+				],
+				[],
+			);
+			expect(views.map((view) => view.isPageInPicture)).toEqual([
+				false,
+				true,
+				false,
+			]);
+			expect(views.map((view) => view.lossyContent.count)).toEqual([1, 0, 1]);
+		});
+
+		it("stays with the page on screen while the text is broken", () => {
+			const broken = foldIn(
+				"png",
+				foldIn("png", initialDocViewState, page("p")),
+				{
+					kind: "syntax-error",
+					message: "bad",
+				},
+			);
+			expect(broken.isPageInPicture).toBe(true);
+		});
+
+		it("is so for a page that comes after a missing source", () => {
+			// What the Webview starts over from when a picture has no source.
+			expect(initialDocViewState.isPageInPicture).toBe(false);
+			expect(
+				foldIn("svg", initialDocViewState, page("p")).isPageInPicture,
+			).toBe(true);
 		});
 	});
 });

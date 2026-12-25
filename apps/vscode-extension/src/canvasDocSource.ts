@@ -1,3 +1,5 @@
+import { isPageDocument, type CanvasDoc } from "@jiscribe/doc";
+
 /**
  * JSON text of an empty canvas document — what a new file starts from, and what
  * an existing file with no content yet is treated as.
@@ -29,4 +31,20 @@ export function toWebviewDocSource(fileText: string): string {
 		return EMPTY_CANVAS_DOC_JSON;
 	}
 	return fileText;
+}
+
+/**
+ * Whether a document source holds a page of text rather than a drawing
+ * (isPageDocument).
+ *
+ * @param sourceText - `.jis` JSON, taken unvalidated; a text that is no JSON is
+ *   none
+ */
+export function isPageDocSource(sourceText: string): boolean {
+	try {
+		const doc = JSON.parse(sourceText) as Partial<CanvasDoc> | null;
+		return Array.isArray(doc?.root) && isPageDocument(doc as CanvasDoc);
+	} catch {
+		return false;
+	}
 }

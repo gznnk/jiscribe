@@ -118,6 +118,29 @@ export function nestedCanvasDocJson(innerObjectIds: readonly string[]): string {
 }
 
 /**
+ * A page document of one paragraph.
+ *
+ * @param text - what the paragraph says; distinct texts give documents that
+ *   differ in what they say
+ */
+export function pageDocJson(text: string): string {
+	return JSON.stringify(
+		{
+			version: 1,
+			root: [
+				{
+					id: "page",
+					type: "page",
+					children: [{ id: "p1", type: "paragraph", text }],
+				},
+			],
+		},
+		null,
+		2,
+	);
+}
+
+/**
  * A canvas document whose only fault is semantic: two objects share an id.
  *
  * JSON syntax and schema-expressible structure are both intact, so this is the

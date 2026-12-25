@@ -62,3 +62,27 @@ export const pageDoc = (): CanvasFileContent => ({
 		},
 	],
 });
+
+/**
+ * A document of text with one plain paragraph a text, their ids `p1`, `p2` and so on.
+ *
+ * @param texts What each paragraph says, top to bottom
+ */
+export const paragraphsDoc = (...texts: string[]): CanvasFileContent => ({
+	version: 1,
+	root: [
+		{
+			type: "page",
+			id: "page",
+			children: texts.map((text, index) => ({
+				type: "paragraph",
+				id: `p${index + 1}`,
+				text,
+			})),
+		},
+	],
+});
+
+/** What each paragraph of a document of text says, top to bottom. */
+export const readParagraphTexts = ({ root }: CanvasFileContent): unknown[] =>
+	(root[0].children as { text?: unknown }[]).map(({ text }) => text);
