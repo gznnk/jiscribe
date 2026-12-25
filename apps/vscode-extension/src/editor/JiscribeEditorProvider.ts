@@ -88,10 +88,7 @@ export class JiscribeEditorProvider implements vscode.CustomTextEditorProvider {
 
 			// The Webview's own listener is disposed by resolveCanvasWebview; these
 			// are ours and leak without it.
-			onDispose: () => {
-				documentSubscriptions?.dispose();
-				sync.dispose();
-			},
+			onDispose: () => sync.dispose(() => documentSubscriptions?.dispose()),
 		});
 
 		// Registered after the panel is resolved, so the channel the handler posts

@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 
 import { resolveDocImage } from "./resolveDocImage";
+import { runHistoryCommand } from "./runHistoryCommand";
 import { saveExportedImage } from "./saveExportedImage";
 import type { WebviewBridgeRegistry } from "./webviewBridgeRegistry";
 import { getCanvasWebviewHtml } from "./webviewHtml";
@@ -44,8 +45,8 @@ export interface CanvasWebviewOptions {
 	) => void;
 	/**
 	 * Write the edits received and not written yet, settling once that is over;
-	 * false when one could not be written, and an undo or redo asked for is then not
-	 * run, or it would take back something else. Text editor only: omit it where an
+	 * false when one could not be written (see runHistoryCommand for what that does
+	 * to an undo or redo asked for). Text editor only: omit it where an
 	 * edit is in the document as soon as it is received. Undo and redo then run at
 	 * once and "flush" does nothing.
 	 */
@@ -141,18 +142,6 @@ export function resolveCanvasWebview(
 
 	let isDisposed = false;
 
-	/** Run VSCode's own command, on the document as the canvas last left it. */
-	async function runHistoryCommand(command: "undo" | "redo"): Promise<void> {
-		if (options.onFlush && !(await options.onFlush())) {
-			return;
-		}
-		// The command goes to whatever editor is active, which is another one once
-		// this panel is gone.
-		if (!isDisposed) {
-			await vscode.commands.executeCommand(command);
-		}
-	}
-
 	/**
 	 * The panel's inbound protocol, shared by the real Webview and the bridge, so
 	 * an injected message takes exactly the path a posted one does. Messages from
@@ -167,7 +156,11 @@ export function resolveCanvasWebview(
 
 			case "undo":
 			case "redo":
-				void runHistoryCommand(message.type);
+				void runHistoryCommand({
+					flush: options.onFlush,
+					isDisposed: () => isDisposed,
+					execute: () => void vscode.commands.executeCommand(message.type),
+				});
 				break;
 
 			case "flush":

@@ -10,8 +10,10 @@ export default defineConfig({
 		// and sits outside src/ for that reason. What is left is the logic extracted
 		// away from both — the orchestration in imageDocumentOps and textDocumentSync
 		// with the parts the latter is made of, the panel bookkeeping in
-		// webviewBridgeRegistry, the Webview CSP in webviewCsp, the image `src` resolution split across docImageResolution and the webview's
-		// resolveImage, and the webview's view-state folding in docViewState.
+		// webviewBridgeRegistry, whether an undo is run in runHistoryCommand, the
+		// Webview CSP in webviewCsp, the image `src` resolution split across
+		// docImageResolution and the webview's resolveImage, and the webview's
+		// view-state folding in docViewState.
 		include: ["src/**/__tests__/**/*.{test,spec}.{ts,tsx}"],
 	},
 });

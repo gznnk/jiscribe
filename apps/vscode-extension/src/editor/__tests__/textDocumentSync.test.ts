@@ -34,11 +34,17 @@ function setUp({
 	const failures: unknown[] = [];
 	const reportDroppedCommit = vi.fn();
 	const onWriteIssued: (() => void)[] = [];
+	let isSubscribed = true;
+	const unsubscribe = vi.fn(() => {
+		isSubscribed = false;
+	});
 	const changeText = (nextText: string): void => {
 		document.text = nextText;
 		document.version += 1;
 		document.isDirty = true;
-		sync.handleContentChange();
+		if (isSubscribed) {
+			sync.handleContentChange();
+		}
 	};
 	const replaceText = vi.fn(async (nextText: string): Promise<boolean> => {
 		const issuedAtVersion = document.version;
@@ -66,6 +72,8 @@ function setUp({
 	return {
 		document,
 		sync,
+		/** What the provider hands to dispose: no change event comes after it. */
+		unsubscribe,
 		/** What the Webview was sent. */
 		posted,
 		/** The texts written, each an undo step of VSCode. */
@@ -298,29 +306,54 @@ describe("textDocumentSync", () => {
 
 	describe("the end of the editor", () => {
 		it("writes what is held into a document still unsaved", async () => {
-			const { commit, document, sync } = await setUpReady({ isDirty: true });
-			commit(docB, "k1");
-			sync.dispose();
-			await settle();
-			expect(document.text).toBe(docB);
-		});
-
-		it("drops what is held for a document put back as it was saved", async () => {
-			const { commit, document, sync, reportDroppedCommit } = await setUpReady({
+			const { commit, document, sync, unsubscribe } = await setUpReady({
 				isDirty: true,
 			});
 			commit(docB, "k1");
+			sync.dispose(unsubscribe);
+			expect(unsubscribe).not.toHaveBeenCalled();
+			await settle();
+			expect(document.text).toBe(docB);
+			expect(unsubscribe).toHaveBeenCalledTimes(1);
+		});
+
+		it("drops what is held for a document put back as it was saved", async () => {
+			const { commit, document, sync, unsubscribe, reportDroppedCommit } =
+				await setUpReady({ isDirty: true });
+			commit(docB, "k1");
 			document.isDirty = false;
-			sync.dispose();
+			sync.dispose(unsubscribe);
 			await vi.advanceTimersByTimeAsync(HOLD_PAUSE_MS);
 			expect(document.text).toBe(docA);
 			expect(reportDroppedCommit).not.toHaveBeenCalled();
 		});
 
+		it("leaves an outside change that gets ahead of the last write, and says the edit is dropped", async () => {
+			const editor = await setUpReady({ isDirty: true });
+			editor.commit(docB, "k1");
+			editor.beforeNextWriteLands(() => editor.changeText(outsideDoc));
+			editor.sync.dispose(editor.unsubscribe);
+			await settle();
+			expect(editor.document.text).toBe(outsideDoc);
+			expect(editor.reportDroppedCommit).toHaveBeenCalledExactlyOnceWith(1, 2);
+			expect(editor.posted).toEqual([]);
+			expect(editor.unsubscribe).toHaveBeenCalledTimes(1);
+		});
+
+		it("writes the last edit once more where only the layout got ahead of it", async () => {
+			const editor = await setUpReady({ isDirty: true });
+			editor.commit(docB, "k1");
+			editor.beforeNextWriteLands(() => editor.changeText(`${docA}\n`));
+			editor.sync.dispose(editor.unsubscribe);
+			await settle();
+			expect(editor.document.text).toBe(docB);
+			expect(editor.reportDroppedCommit).not.toHaveBeenCalled();
+		});
+
 		it("sends nothing to a panel that is gone", async () => {
-			const { posted, sync } = await setUpReady();
+			const { posted, sync, unsubscribe } = await setUpReady();
 			const sending = sync.sendDocument();
-			sync.dispose();
+			sync.dispose(unsubscribe);
 			await sending;
 			expect(posted).toEqual([]);
 		});

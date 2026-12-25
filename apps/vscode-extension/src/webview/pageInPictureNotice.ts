@@ -9,7 +9,7 @@ const PAGE_IN_PICTURE_MESSAGE = `This image can be read but not edited: ${PAGE_P
 /**
  * Says over a page document in a picture why it cannot be edited, or takes that
  * down. Call it only as one takes the place of the other: said again for another
- * page in the same picture, it would bring back a notice the person closed.
+ * page in the same picture, it would put back up a notice the person minimized.
  *
  * @param notices The canvas's notices
  * @param isPageInPicture Whether such a document is on screen now

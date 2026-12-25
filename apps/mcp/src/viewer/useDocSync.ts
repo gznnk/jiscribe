@@ -1,8 +1,9 @@
 // Keeping the file and the drawn doc the same, in both directions.
 //
 // The file in the workspace is the source of truth: its text arrives from the host
-// and is drawn, and a person's edits go back after a short pause. Two things keep
-// one side from throwing away the other's work:
+// and is drawn, and a person's edits go back after a short pause, or within a few
+// seconds where none comes (./saveDelay). Two things keep one side from throwing
+// away the other's work:
 //
 // - every write quotes the revision of the text it replaces, and the host refuses
 //   it when the file has moved on since (a conflict is not retried as it is — the
@@ -14,7 +15,9 @@
 //   and a notice names what of the person's was dropped
 // - while the person has something in hand — a drag, a resize, text being typed —
 //   a newer file is held back rather than drawn, since drawing it would cut that
-//   off; it is taken in, merged with what the person committed, once they let go
+//   off; it is taken in, merged with what the person committed, once they let go.
+//   Typing on a page document holds nothing back: each letter is committed, and the
+//   page itself waits for a word being composed
 // - while the text that arrived cannot be parsed, saving is blocked. The doc on
 //   screen is then older than the file, so writing it out would undo whatever is
 //   being edited outside

@@ -49,10 +49,25 @@ posts back (`src/editor/webviewBridgeRegistry.ts`; helpers in
 commit → write-back → dirty, and for the image editors (`.jis.png` /
 `.jis.svg`) save, the fallback when the canvas cannot render (a hidden tab),
 repairing the stale image afterwards, and revert, because the test answers the
-render request in the Webview's place. Out of reach is only what needs the
-Webview to actually draw, or the `flush` message it sends of itself: after
-changing either, type on a page document in a real VSCode, undo from the Edit menu,
-and quit right after a letter.
+render request in the Webview's place. Out of reach is only what the Webview
+does of itself. After changing one of these, try it in a real VSCode:
+
+- **The `flush` message**: type on a page document and choose Undo from the Edit
+  menu at once, which takes back the letters just typed; type and quit with
+  Ctrl+Q, and the text is there after a restart.
+- **`inert` while the JSON is broken**: with the caret in a page document, break
+  the JSON in a text editor beside it. Typing, clicking and Tab must not reach the
+  page under the message, and typing works again once the JSON is mended.
+- **The version moved on only after `flushSync`** (the `update` case in
+  `src/webview/index.tsx`): on a page document type a letter, wait two seconds,
+  press Ctrl+Z and go on typing without a pause. The letter taken back must not
+  return, a warning says that letters typed meanwhile were not written, and after a
+  save the file holds what is on screen. The gap is milliseconds wide, so the trial
+  passes by luck too: repeat it, and do not take it for proof.
+- **The page-in-picture notice stays minimized**: open a `.jis.svg` holding a page
+  document, minimize the notice, and write another page into the file from
+  outside. The notice must not open again; it does after a drawing was shown in
+  between.
 
 **VSCode 1.85.0 needs an existing `XDG_RUNTIME_DIR`.** Under WSL it may point at
 a directory that does not exist; `.vscode-test.mjs` then fails fast with the

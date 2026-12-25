@@ -284,8 +284,8 @@ describe("canvas editor and a commit from the Webview", () => {
 		const editor = await openCanvasEditor(bridge, uri);
 
 		// Only the end state is asserted: the middle commit gives way before it can be
-		// written to the last, both being steps by themselves, and whether it reaches the document at all is not part of
-		// the contract (see latestWriteSerializer).
+		// written to the last, both being steps by themselves, and whether it reaches
+		// the document at all is not part of the contract (see latestWriteSerializer).
 		const lastText = canvasDocJson(["dd"]);
 		editor.commit(canvasDocJson(["bb"]));
 		editor.commit(canvasDocJson(["cc"]));

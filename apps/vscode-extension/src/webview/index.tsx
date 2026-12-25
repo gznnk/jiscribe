@@ -356,12 +356,13 @@ function App() {
 	}, [docView.lossyContent]);
 
 	// A read-only document is not edited anywhere, whatever it holds.
-	const isPageInPictureTold = docView.isPageInPicture && !isReadOnlyDocument;
+	const isPageInPictureNoticeShown =
+		docView.isPageInPicture && !isReadOnlyDocument;
 	useEffect(() => {
 		if (canvasRef.current) {
-			showPageInPicture(canvasRef.current.notices, isPageInPictureTold);
+			showPageInPicture(canvasRef.current.notices, isPageInPictureNoticeShown);
 		}
-	}, [isPageInPictureTold]);
+	}, [isPageInPictureNoticeShown]);
 
 	// Display priority:
 	// missing source > Canvas (with the error as an overlay) > error notice > loading

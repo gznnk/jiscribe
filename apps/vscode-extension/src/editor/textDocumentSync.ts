@@ -93,8 +93,12 @@ export interface TextDocumentSync {
 	 * End with the editor. What is held is written while the document is unsaved,
 	 * another editor having it open, and dropped where VSCode has put the text back
 	 * ("Don't Save").
+	 *
+	 * @param unsubscribe - stops the calls of `handleContentChange`; made only once
+	 *   the last write is over. An outside change that got ahead of that write has to
+	 *   be heard of, or the write's second try would go over it
 	 */
-	dispose(): void;
+	dispose(unsubscribe: () => void): void;
 }
 
 /**
@@ -177,7 +181,10 @@ export function createTextDocumentSync(
 		const { version } = document;
 		commitGate.stamp(version);
 		knownContent.note(text);
-		seams.postDocument(text, version);
+		// The panel is gone while the last writes are waited for (dispose).
+		if (!isDisposed) {
+			seams.postDocument(text, version);
+		}
 	}
 
 	return {
@@ -216,13 +223,12 @@ export function createTextDocumentSync(
 			}
 		},
 
-		dispose() {
+		dispose(unsubscribe) {
 			isDisposed = true;
-			if (document.isDirty) {
-				void commitHold.flush();
-			} else {
+			if (!document.isDirty) {
 				commitHold.drop();
 			}
+			void commitHold.flush().then(unsubscribe);
 		},
 	};
 }
