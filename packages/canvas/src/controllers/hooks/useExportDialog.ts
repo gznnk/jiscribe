@@ -1,6 +1,6 @@
 import { type Dispatch, type RefObject, useCallback } from "react";
 
-import type { NotifyError } from "./useErrorNotification";
+import type { NotifyError } from "./useCanvasNotices";
 import { useLatestRef } from "../../foundation/hooks/useLatestRef";
 import {
 	canvasToSvgString,
@@ -63,7 +63,7 @@ export const toExportOptions = (
 	transparentBackground: values.transparentBackground,
 });
 
-/** Logs a failed export and shows the user the export error toast. */
+/** Logs a failed export and shows the user a warning notice. */
 const reportExportFailure = (err: unknown, notifyError: NotifyError): void => {
 	console.error("[Canvas] Image export failed:", err);
 	notifyError("exportImageError");
@@ -73,7 +73,7 @@ const reportExportFailure = (err: unknown, notifyError: NotifyError): void => {
  * Runs the chosen export (with source: SVG embeds the .jis in
  * <metadata>, PNG in an iTXt chunk; without: a plain image). The result is
  * handed to the host via deliverToHost when set, downloaded otherwise.
- * Failures surface through notifyError (error toast).
+ * Failures surface through notifyError (a warning notice).
  */
 export const runExportSubmit = (
 	svg: SVGSVGElement,

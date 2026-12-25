@@ -20,6 +20,7 @@ import { resolveAutoColor } from "../../../../rendering/objects/utils/resolveAut
 import { verticalAlignToAlignItems } from "../../../../rendering/objects/utils/verticalAlignToAlignItems";
 import { isCommitTextEditShortcut } from "../../../commands/text/CommitTextEditCommand";
 import { findTextFormatByShortcut } from "../../../commands/text/ToggleTextFormatCommands";
+import { NOTICE_DETAILS_SELECTOR } from "../../../notices/noticeDetailsElement";
 import type { TextFormat } from "../../../style/TextFormat";
 import { useCaretReporter } from "../hooks/useCaretReporter";
 import type { TextEditLineBreaks } from "../ObjectTextEditLineBreaksTypes";
@@ -51,10 +52,11 @@ const FORMAT_INPUT_TYPES: Record<string, TextFormat | undefined> = {
 type TextSelection = { start: number; end: number };
 
 /**
- * The controls inside a focus scope that take the focus themselves, since they
- * are typed into; a press on any other one leaves it on the editor.
+ * What takes the focus itself inside a focus scope: the controls that are typed
+ * into, and a notice's details, whose text is selected with the pointer. A press on
+ * anything else there leaves it on the editor.
  */
-const FOCUS_TAKING_CONTROL_SELECTOR = "input, textarea, select";
+const FOCUS_TAKING_SELECTOR = `input, textarea, select, ${NOTICE_DETAILS_SELECTOR}`;
 
 /**
  * Keeps a press on a link in the edited text from opening it. The browser opens
@@ -306,10 +308,10 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 	// also drop the caret the user types back into. Both events are prevented
 	// (see PropertyNumberField's keepFocus for why).
 	// The fields that are typed into do take the focus, until Enter blurs them or
-	// the dropdown that holds them closes. Focus then lands nowhere, leaving the
-	// open session without a caret, so it is taken back here — with the stretch
-	// the styling landed on selected again, so the next value styles the same
-	// characters and the user sees which.
+	// the dropdown that holds them closes, and so do a notice's details until they
+	// close. Focus then lands nowhere, leaving the open session without a caret, so
+	// it is taken back here — with the stretch the styling landed on selected
+	// again, so the next value styles the same characters and the user sees which.
 	useEffect(() => {
 		const surface = surfaceRef.current;
 		if (!surface) {
@@ -321,7 +323,7 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 			if (
 				pressed instanceof Element &&
 				pressed.closest(TEXT_EDITOR_FOCUS_SCOPE_SELECTOR) !== null &&
-				pressed.closest(FOCUS_TAKING_CONTROL_SELECTOR) === null
+				pressed.closest(FOCUS_TAKING_SELECTOR) === null
 			) {
 				event.preventDefault();
 			}

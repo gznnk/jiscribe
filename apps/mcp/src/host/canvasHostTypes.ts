@@ -383,7 +383,11 @@ export type ViewerWrite = {
 
 /** What became of a write the viewer sent (see the file mirror's writeOpenFile) */
 export type WriteOpenFileOutcome =
-	/** It landed, and this is the revision of what is now on disk */
+	/**
+	 * It landed, and this is the revision of what is now on disk. Also for the very
+	 * text the revision names, sent back: nothing was written then, the file holding
+	 * that text already or being gone
+	 */
 	| { kind: "written"; revision: string }
 	/** The path named is not the file on display, so nothing was written */
 	| { kind: "not-open" }

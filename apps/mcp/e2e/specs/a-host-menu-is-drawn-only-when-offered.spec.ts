@@ -20,6 +20,7 @@ import { SINGLE_RECT, singleRectDoc } from "../support/canvasDocs";
 import {
 	expect,
 	expectFileOnDisplay,
+	expectNoFileState,
 	expectNoViewerError,
 	selectObject,
 	test,
@@ -313,7 +314,7 @@ test("says so in a notice when the host refuses the action", async ({
 	await expect(warningNotice(page)).toContainText(
 		"ファイルを開くダイアログを出せませんでした: 404",
 	);
-	await expect(page.locator(".viewer-error")).toHaveCount(0);
+	await expectNoFileState(page);
 });
 
 test("draws the announced actions it knows and leaves out a name it does not", async ({

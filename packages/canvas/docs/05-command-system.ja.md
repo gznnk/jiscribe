@@ -41,7 +41,7 @@ Command パターンで一元管理するしくみ。
 
 - `CommandRegistry`（`commands/CommandRegistry.ts`）… キャンバスごとに 1 つあり、レジストリ束の `registries.command` として引く。ID で引く `get`、キーイベントに一致するコマンドを全て返す `findAllByShortcut` など
 - `handleCommand`（`commands/handlers/handleCommand.ts`）… `busyLabel` を宣言したコマンドは保留として記録し、インジケーターを描いた後に `RUN_PENDING_COMMAND` が走らせる。それ以外は同じファイルの `executeCommand` に渡し、`get` で引いたコマンドが `execute` を持たないとき、または `isCommandRunnable` が拒んだとき（下記のカテゴリの関門、続いて `canExecute`）は state をそのまま返し、それ以外は `execute` を呼ぶ
-- `useKeyboardShortcuts`（`hooks/`）… keydown を `findAllByShortcut` で解決し、`canExecute` が通った最初の 1 つを dispatch（プラグインが足したコマンドは組み込みより先に問う）（どれも通らなければキーはブラウザへ渡す。入力フィールド上では無効化）。`callbacks` に実行を渡されたコマンドはそちらを呼ぶ。プレビュー中とポインターを押している間（下記）は、view 以外のコマンドが取るキーを実行せずに握りつぶす
+- `useKeyboardShortcuts`（`hooks/`）… keydown を `findAllByShortcut` で解決し、`canExecute` が通った最初の 1 つを dispatch（プラグインが足したコマンドは組み込みより先に問う）（どれも通らなければキーはブラウザへ渡す。入力フィールドと通知の開いた詳細の上では無効化し、`data-gesture="none"` の中のボタンでは修飾キー無しの Enter も渡す）。`callbacks` に実行を渡されたコマンドはそちらを呼ぶ。プレビュー中とポインターを押している間（下記）は、view 以外のコマンドが取るキーを実行せずに握りつぶす
 - `CommandUtils`… プラットフォーム判定・`getPlatformShortcuts` / `formatShortcut`（`⌘A` ↔ `Ctrl+A`）
 - 登録は `registries/`（`initializeCommands`）でまとめて行う
 

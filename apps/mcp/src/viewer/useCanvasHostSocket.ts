@@ -293,9 +293,9 @@ export function useCanvasHostSocket(
 					case "flushEdits": {
 						const { requestId } = frame;
 						// The host is about to move to another file, after which this
-						// window's write would be refused. A failed write is already in the
-						// error bar, so the answer goes out either way rather than leaving
-						// the host to sit out its timeout
+						// window's write would be refused. A failed write has already been
+						// said on screen, so the answer goes out either way rather than
+						// leaving the host to sit out its timeout
 						void handlers.onFlushEdits().finally(() => {
 							send(openedSocket, { type: "flushed", requestId });
 						});
