@@ -60,7 +60,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   still of the whole file. New commands `openCanvas`, `closeCanvas` and
   `escapeCanvas`: a host listing `CanvasConfig.commands` names them to have
   this, and without `openCanvas` a canvas object stays display-only (list
-  `closeCanvas` with it: its buttons are the way back without a keyboard). New
+  the other two with it: they are the buttons and the key that lead back). New
   toolbar item `closeCanvas` (in `DEFAULT_TOOLBAR_HISTORY_SECTION`; put before
   a host's sections holding none), and a floating button in its place while
   `toolbar.show` is false. `interaction.getStatus()` gains `openCanvasId` and,
@@ -670,8 +670,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 ### Fixed
 
 - **Canvas: no empty selection menu where the host left out `group` or
-  `ungroup`.** With `CanvasConfig.commands` naming neither, selecting objects that
-  have no other menu item in common drew the menu's frame with nothing in it.
+  `ungroup`.** Where `CanvasConfig.commands` lacks the one the selection would run
+  (`group` for several objects, `ungroup` for a group) and the menu had nothing
+  else to show, its frame was drawn with nothing in it.
 - **Canvas: selecting or editing a shape that cannot be drawn no longer takes the
   canvas down.** Its selection controls and the place of its text are worked out by
   the same code the drawing threw in, and nothing caught it there. A control that
