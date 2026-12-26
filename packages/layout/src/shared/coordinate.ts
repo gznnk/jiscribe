@@ -19,7 +19,7 @@ export const floorCoordinate = (value: number): number => {
 
 /** Whether `value` reaches `bound`, a float's noise below it counting as reaching it. */
 export const isAtLeast = (value: number, bound: number): boolean =>
-	value > bound || isSameCoordinate(value, bound);
+	value >= bound || isSameCoordinate(value, bound);
 
 /** -1, 0 or 1 as `value` lies below, at or above 0, a float's noise counting as 0. */
 export const signOf = (value: number): number =>

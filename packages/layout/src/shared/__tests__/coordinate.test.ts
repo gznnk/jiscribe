@@ -15,6 +15,10 @@ describe("isAtLeast", () => {
 		expect(isAtLeast(value, 0)).toBe(true);
 	});
 
+	it.each([Infinity, -Infinity])("counts %d as at least itself", (value) => {
+		expect(isAtLeast(value, value)).toBe(true);
+	});
+
 	it("refuses NaN", () => {
 		expect(isAtLeast(Number.NaN, 0)).toBe(false);
 	});

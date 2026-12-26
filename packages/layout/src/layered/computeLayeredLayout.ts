@@ -1,5 +1,6 @@
 import type { Point, Rect } from "@jiscribe/geometry";
 
+import { alignTiedColumns } from "./alignTiedColumns/alignTiedColumns";
 import { alignTiedTops } from "./alignTiedTops";
 import { calcLabelBox } from "./calcLabelBox";
 import { type OwnMarginLengths, calcLabelPosition } from "./calcLabelPosition";
@@ -205,9 +206,15 @@ const placeBoxes = (
 ): DagreResult => {
 	const nodesToPlace = growVisualMargins(nodes, rooms, axis);
 	return pinToOrigin(
-		straightenMainLines(
-			runDagre(nodesToPlace, edges, options, containers),
+		alignTiedColumns(
+			straightenMainLines(
+				runDagre(nodesToPlace, edges, options, containers),
+				nodesToPlace,
+				options.nodeSpacing,
+				axis,
+			),
 			nodesToPlace,
+			edges,
 			options.nodeSpacing,
 			axis,
 		),
@@ -641,8 +648,9 @@ const layOutLooseApart = (
  *
  * The stages, in order: dagre places the boxes and routes each edge as a polyline
  * (runDagre); the boxes and points of the flow's main line are put on one line and
- * unconnected flows closed up to each other (straightenMainLines), and the whole is
- * moved to the origin (pinToOrigin); each edge's ends are chosen on the facing sides
+ * unconnected flows closed up to each other (straightenMainLines), boxes with tied edges
+ * that nearly stand on one line across the ranks are put on it (alignTiedColumns), and the
+ * whole is moved to the origin (pinToOrigin); each edge's ends are chosen on the facing sides
  * (chooseEdgeAnchors); the polyline becomes a right-angled route (calcOrthogonalPath);
  * routes crossing one gap take lanes, and a gap too narrow for them is widened
  * (spreadGapLanes); every container's title band is kept clear (reserveTitleBands);

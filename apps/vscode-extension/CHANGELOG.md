@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Auto layout lines ER entities up on their top edges.** Laid out top to
   bottom, entities of different heights in one layer were centred on it; where
   their lines end on columns, their title bars now stand in one line.
+- **Auto layout lines ER entities up from layer to layer.** Entities whose lines
+  end on columns stood a little off each other from one layer to the next; those
+  nearly in line now stand in line, by their centres when laid out top to bottom
+  and by their top edges when laid out left to right.
 
 ### Fixed
 

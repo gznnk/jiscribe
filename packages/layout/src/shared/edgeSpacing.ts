@@ -20,7 +20,7 @@ export const EDGE_END_SPACING = 20;
 /**
  * Distance in px a layered layout keeps between two routes passing the same rank, or
  * between a route and a side of a container there; one beside a box keeps the mean of
- * this and the node spacing. Dagre's edgesep, which straightenMainLines goes by too.
+ * this and the node spacing. Dagre's edgesep, which listRankSlots goes by too.
  */
 export const EDGE_SLOT_SPACING = 20;
 

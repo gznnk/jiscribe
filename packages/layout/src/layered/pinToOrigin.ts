@@ -4,9 +4,9 @@ import type { DagreResult } from "./runDagre";
 
 /**
  * The layout moved so that the top-left of its boxes and containers is (0, 0), so the
- * caller works in one known coordinate frame. It runs after the two stages that leave
- * them elsewhere: dagre's ranking keeps a margin beside them, and straightenMainLines
- * moves them sideways. A visual margin may reach past it.
+ * caller works in one known coordinate frame. It runs after the stages that leave them
+ * elsewhere: dagre's ranking keeps a margin beside them, and straightenMainLines and
+ * alignTiedColumns move them across the ranks. A visual margin may reach past it.
  */
 export const pinToOrigin = (placed: DagreResult): DagreResult => {
 	let originX = Infinity;

@@ -2,8 +2,8 @@ import { calcMedian } from "./calcMedian";
 import { closeUpParts } from "./closeUpParts";
 import type { SlotColumn } from "./createSlotColumns";
 import { isStraightStep } from "./isStraightStep";
+import { openGaps } from "./openGaps";
 import { isAtLeast, isSameCoordinate } from "../../shared/coordinate";
-import { solveSeparation } from "../../shared/solveSeparation";
 
 /** By column, the columns its routes go on to from it, once for every route that does. */
 export type SlotColumnLinks = ReadonlyMap<SlotColumn, readonly SlotColumn[]>;
@@ -42,42 +42,6 @@ const calcRoom = (
 
 const clampIntoRoom = (across: number, { min, max }: Room): number =>
 	Math.min(max, Math.max(min, across));
-
-/**
- * Moves the columns apart to their gaps, each as little from where it stands as that
- * takes.
- *
- * @returns How far each column was moved
- */
-const openGaps = (
-	columns: readonly SlotColumn[],
-): ReadonlyMap<SlotColumn, number> => {
-	const indexByColumn = new Map(
-		columns.map((column, index) => [column, index] as const),
-	);
-	const solved = solveSeparation(
-		columns.map(({ across }) => ({
-			desired: across,
-			isFixed: false,
-			low: -Infinity,
-			high: Infinity,
-		})),
-		columns.flatMap(({ after }, left) =>
-			[...after].map(([column, gap]) => ({
-				left,
-				right: indexByColumn.get(column) as number,
-				gap,
-			})),
-		),
-	);
-	return new Map(
-		columns.map((column, index) => {
-			const move = solved[index] - column.across;
-			column.across = solved[index];
-			return [column, move] as const;
-		}),
-	);
-};
 
 /** Whether the part still has the shape it had before its columns were moved. */
 const isMovedAsOne = (

@@ -1,30 +1,13 @@
-import type { Point } from "@jiscribe/geometry";
-
-import {
-	type SlotColumn,
-	type SlotPair,
-	createSlotColumns,
-} from "./createSlotColumns";
+import { type SlotColumn, createSlotColumns } from "./createSlotColumns";
 import { findMainLines } from "./findMainLines";
-import { isStraightStep } from "./isStraightStep";
-import {
-	type ContainerSlots,
-	type RankSlot,
-	listRankSlots,
-} from "./listRankSlots";
+import { type RankSlot, listRankSlots } from "./listRankSlots";
+import { moveSlots } from "./moveSlots";
 import { type SlotColumnLinks, placeSlotColumns } from "./placeSlotColumns";
+import { listContainerSidePairs, listStraightPairs, pairUp } from "./slotPairs";
 import type { LayoutAxis } from "../../shared/LayoutAxis";
 import type { DagreResult } from "../runDagre";
 import { splitLayoutGraph } from "../splitLayoutGraph";
 import type { LayoutGraphEdge, LayoutGraphNode } from "../types";
-
-/** Every two slots next to each other in a run of them, the earlier row's first. */
-const pairUp = (slots: readonly RankSlot[]): SlotPair[] =>
-	slots
-		.slice(1)
-		.map((slot, index) =>
-			slots[index].row < slot.row ? [slots[index], slot] : [slot, slots[index]],
-		);
 
 /**
  * The columns each route joins, both ways, from one row that holds a box to the next:
@@ -119,27 +102,16 @@ export const straightenMainLines = (
 		return placed;
 	}
 
-	const { rows, nodeSlots, routeSlots, containerSlots } = listRankSlots(
-		placed,
-		nodes,
-		nodeSpacing,
-		axis,
-	);
+	const rankSlots = listRankSlots(placed, nodes, nodeSpacing, axis);
+	const { rows, nodeSlots, routeSlots, containerSlots } = rankSlots;
 	const slotsOf = (edge: LayoutGraphEdge): readonly RankSlot[] =>
 		routeSlots.get(edge) as readonly RankSlot[];
 	const containerSides = [...containerSlots.values()];
 	const { columns, columnBySlot } = createSlotColumns(rows, [
-		...containerSides.flatMap(({ start, end }) => [
-			...pairUp(start),
-			...pairUp(end),
-		]),
+		...listContainerSidePairs(containerSides),
 		...mainLineEdges.map(slotsOf).flatMap(pairUp),
 		// What dagre has straight already stays so.
-		...[...routeSlots.values()]
-			.flatMap(pairUp)
-			.filter(([earlier, later]) =>
-				isStraightStep(earlier.across, later.across),
-			),
+		...listStraightPairs(routeSlots.values()),
 	]);
 	const columnOf = (slot: RankSlot): SlotColumn =>
 		columnBySlot.get(slot) as SlotColumn;
@@ -169,55 +141,24 @@ export const straightenMainLines = (
 		},
 	);
 
-	/** Move the point as far as its slot's column was moved from where dagre put the slot. */
-	const moveWithSlot = <P extends Point>(point: P, slot: RankSlot): P => ({
-		...point,
-		...axis.make(
-			axis.across(point) + columnOf(slot).across - slot.across,
-			axis.along(point),
-		),
-	});
 	const straightEdges = new Set(
 		mainLineEdges.filter((edge) => {
 			const [source, ...others] = slotsOf(edge).map(columnOf);
 			return others.every((column) => column === source);
 		}),
 	);
+	const moved = moveSlots(
+		placed,
+		rankSlots,
+		(slot) => columnOf(slot).across,
+		axis,
+	);
 	return {
-		...placed,
-		nodes: placed.nodes.map(({ id, bounds }) => ({
-			id,
-			bounds: moveWithSlot(bounds, nodeSlots.get(id) as RankSlot),
-		})),
-		containers: placed.containers.map(({ id, bounds, titleHeight }) => {
-			const { start, end } = containerSlots.get(id) as ContainerSlots;
-			const startAcross = Math.min(
-				...start.map((slot) => columnOf(slot).across),
-			);
-			const endAcross = Math.max(...end.map((slot) => columnOf(slot).across));
-			const { x: width, y: height } = axis.make(
-				endAcross - startAcross,
-				axis.alongExtent(bounds),
-			);
-			return {
-				id,
-				bounds: {
-					...axis.make(startAcross, axis.alongStart(bounds)),
-					width,
-					height,
-				},
-				titleHeight: axis.acrossStartSide === "top" ? 0 : titleHeight,
-			};
-		}),
-		edges: placed.edges.map((dagreEdge) => {
-			const slots = slotsOf(dagreEdge.edge);
-			return {
-				...dagreEdge,
-				points: dagreEdge.points.map((point, index) =>
-					moveWithSlot(point, slots[index]),
-				),
-				...(straightEdges.has(dagreEdge.edge) ? { isOnMainLine: true } : {}),
-			};
-		}),
+		...moved,
+		edges: moved.edges.map((dagreEdge) =>
+			straightEdges.has(dagreEdge.edge)
+				? { ...dagreEdge, isOnMainLine: true }
+				: dagreEdge,
+		),
 	};
 };

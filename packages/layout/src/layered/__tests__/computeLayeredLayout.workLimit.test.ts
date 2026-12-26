@@ -35,15 +35,15 @@ describe("the rounds computeLayeredLayout widens a rank in", () => {
 
 	it.each([
 		["go on up to a million states of work", 1_000_000, 266],
-		["end after a pass that took more", 1_000_001, 250],
+		["end after a pass that took more", 1_000_001, 260],
 	])("%s", (_, workCount, x) => {
 		reported.workCount = workCount;
-		// Two lanes between a and d, which the room given from the start has not.
-		const { nodes, edges } = schemaOf("a5 b3 c5 d3", "c1>d1 d2>c0 c3>a4");
+		// Two lanes between c and a, which the room given from the start has not.
+		const { nodes, edges } = schemaOf("a4 b4 c3 d5", "b0>c2 d0>a1 d3>c2");
 		const laidOut = computeLayeredLayout(nodes, edges);
 
-		expect(laidOut.nodes.find(({ id }) => id === "d")?.bounds.x).toBe(x);
-		expect(routeEdgesCountingWork).toHaveBeenCalledTimes(x === 250 ? 1 : 2);
+		expect(laidOut.nodes.find(({ id }) => id === "a")?.bounds.x).toBe(x);
+		expect(routeEdgesCountingWork).toHaveBeenCalledTimes(x === 260 ? 1 : 2);
 	});
 });
 

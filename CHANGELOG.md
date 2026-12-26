@@ -333,6 +333,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   included. A box stays centred where a line is attached to it elsewhere than on
   such a point, and where it would come to stand on another line or a label.
   Sideways flows, and layers with no such line, are as before.
+- **Auto layout lines ER entities up from layer to layer (`@jiscribe/layout`).**
+  Lines on an entity's columns leave it at the sides, so nothing kept entities of
+  different layers in line, and they stood a little off each other. Entities up to
+  half their own extent off now stand on one line, joined by a line or not: by
+  their centres in a flow running down or up, by their top edges in a sideways
+  one. The order and the least gaps within a layer stay, and entities a line joins
+  go first. A box with no line on a connect point its type declares is moved only
+  to make room, and drawings without such lines are as before.
 - **`calcLabelTextBoxSize` (`@jiscribe/doc`) measures on every call.** It used to
   keep the size on the body it was given, which its name did not say. The size is
   the same. The cached form is the new `readCachedLabelTextBoxSize`, with the same

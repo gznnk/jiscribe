@@ -30,13 +30,15 @@ export type DagreEdge = {
 	isOnMainLine?: boolean;
 };
 
-/** A container and the room its title still has to get. */
+/** A container and the band its title takes. */
 export type DagreContainer = LaidOutContainer & {
 	/**
-	 * Height in px of the title band `bounds` has no room for yet, below its top edge
-	 * (see reserveTitleBands); 0 for a container without one.
+	 * Height in px of the title band, below the container's top edge; 0 for a container
+	 * without one.
 	 */
 	titleHeight: number;
+	/** Whether `bounds` has room for the band already; where not, reserveTitleBands makes it. */
+	hasTitleRoom: boolean;
 };
 
 /** What stands at one place of a rank. */
@@ -289,6 +291,7 @@ export const runDagre = (
 				height: placed.height,
 			},
 			titleHeight: container.titleHeight ?? 0,
+			hasTitleRoom: false,
 		};
 	});
 	const placedEdges = routedEdges.map((edge): DagreEdge => {

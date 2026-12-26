@@ -1,5 +1,6 @@
 import { type Rect, doRectsOverlap } from "@jiscribe/geometry";
 
+import { listTiedNodeIds } from "./listTiedNodeIds";
 import type { DagreResult } from "./runDagre";
 import type { LayoutGraphEdge, LayoutGraphNode } from "./types";
 import { growByVisualMargin, readVisualMargin } from "./visualMargin";
@@ -33,12 +34,7 @@ export const alignTiedTops = (
 	const settledIds = new Set(
 		edgesBetweenRanks.flatMap(({ sourceId, targetId }) => [sourceId, targetId]),
 	);
-	const tiedIds = new Set(
-		otherEdges.flatMap(({ sourceId, targetId, sourceTie, targetTie }) => [
-			...(sourceTie === undefined ? [] : [sourceId]),
-			...(targetTie === undefined ? [] : [targetId]),
-		]),
-	);
+	const tiedIds = listTiedNodeIds(otherEdges);
 	const boundsById = new Map(
 		placed.nodes.map(({ id, bounds }) => [id, bounds] as const),
 	);

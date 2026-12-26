@@ -41,11 +41,17 @@ const layOut = (
 		Number(x.toFixed(6)),
 		Number(y.toFixed(6)),
 	];
+	const corners = Object.fromEntries(
+		result.nodes.map(({ id, bounds }) => [id, toPair(bounds)]),
+	);
 	return {
 		...result,
-		corners: Object.fromEntries(
-			result.nodes.map(({ id, bounds }) => [id, toPair(bounds)]),
-		),
+		// Free of a float's noise as the paths are, to be compared with them.
+		nodes: result.nodes.map(({ id, bounds }) => {
+			const [x, y] = corners[id];
+			return { id, bounds: { ...bounds, x, y } };
+		}),
+		corners,
 		paths: Object.fromEntries(
 			result.edges.map(({ id, source, target, points }): [string, Path] => {
 				const { sourceId, targetId } = edgeById.get(id) as LayoutGraphEdge;
@@ -167,22 +173,22 @@ describe("computeLayeredLayout with tied ends", () => {
 		it.each([
 			[
 				"LR",
-				{ a: [0, 0], b: [250, 12.5] },
+				{ a: [0, 0], b: [250, 0] },
 				[
 					[160, 90.5],
 					[205, 90.5],
-					[205, 53],
-					[250, 53],
+					[205, 40.5],
+					[250, 40.5],
 				],
 			],
 			[
 				"RL",
-				{ a: [250, 0], b: [0, 12.5] },
+				{ a: [250, 0], b: [0, 0] },
 				[
 					[250, 90.5],
 					[205, 90.5],
-					[205, 53],
-					[160, 53],
+					[205, 40.5],
+					[160, 40.5],
 				],
 			],
 		] as const)(
@@ -231,15 +237,15 @@ describe("computeLayeredLayout with tied ends", () => {
 				"leave",
 				"a3 b5",
 				{
-					"b1>a2": [
-						[266, 65.5],
+					"b0>a1": [
+						[266, 40.5],
+						[221, 40.5],
 						[221, 65.5],
-						[221, 115.5],
-						[160, 115.5],
+						[160, 65.5],
 					],
 					"a0>b2": [
-						[160, 65.5],
-						[205, 65.5],
+						[160, 40.5],
+						[205, 40.5],
 						[205, 90.5],
 						[266, 90.5],
 					],
@@ -252,14 +258,14 @@ describe("computeLayeredLayout with tied ends", () => {
 					"a4>b1": [
 						[160, 140.5],
 						[221, 140.5],
-						[221, 90.5],
-						[266, 90.5],
+						[221, 65.5],
+						[266, 65.5],
 					],
-					"b2>a2": [
-						[266, 115.5],
-						[205, 115.5],
+					"b2>a1": [
+						[266, 90.5],
 						[205, 90.5],
-						[160, 90.5],
+						[205, 65.5],
+						[160, 65.5],
 					],
 				},
 			],
@@ -274,14 +280,14 @@ describe("computeLayeredLayout with tied ends", () => {
 
 		it("sets a label off its own arrowhead", () => {
 			const { edges } = layOut(
-				withEdge(schemaOf("a2 b3", "a0>b0"), "a0>b0", {
+				withEdge(schemaOf("a2 b3", "a0>b1"), "a0>b1", {
 					label: { width: 60, height: 20 },
 				}),
 				{ direction: "LR" },
 			);
 
-			// Of 152.5px in all, on the 33 between the arrowhead's end and the bend at 70.
-			expect(edges[0].labelPosition).toBeCloseTo((37 + 33 / 2) / 152.5, 9);
+			// Of 165px in all, on the 33 between the arrowhead's end and the bend at 70.
+			expect(edges[0].labelPosition).toBeCloseTo((37 + 33 / 2) / 165, 9);
 			expect(edges[0].labelOffset).toBe(16);
 		});
 
@@ -425,10 +431,10 @@ describe("computeLayeredLayout with tied ends", () => {
 				expect(
 					layOut(schemaOf("a2 b5 c2", "a>b c>a b3>c0")).paths["b3>c0"],
 				).toEqual([
-					[227.5, 273.5],
-					[272.5, 273.5],
-					[272.5, 431.5],
-					[160, 431.5],
+					[210.625, 273.5],
+					[255.625, 273.5],
+					[255.625, 431.5],
+					[210.625, 431.5],
 				]);
 			});
 
@@ -584,28 +590,28 @@ describe("computeLayeredLayout with tied ends", () => {
 			});
 
 			it("grows until the edges between two boxes stand a lane apart", () => {
-				const schema = schemaOf("a5 b3 c5 d3", "c1>d1 d2>c0 c3>a4");
+				const schema = schemaOf("a4 b4 c3 d5", "b0>c2 d0>a1 d3>c2");
 				const { corners, paths } = layOut(schema);
 
-				// Two lanes between a and d: 45 past either box and 16 between them.
+				// Two lanes between c and a: 45 past either box and 16 between them.
 				expect(corners).toEqual({
-					a: [0, 233],
-					b: [10.5, 0],
-					c: [255.5, 0],
-					d: [266, 233],
+					a: [266, 233],
+					b: [266, 0],
+					c: [0, 233],
+					d: [0, 0],
 				});
-				expect(paths["c1>d1"][1][0]).toBe(210);
-				expect(paths["d2>c0"][1][0]).toBe(194);
+				expect(paths["b0>c2"][1][0]).toBe(221);
+				expect(paths["d0>a1"][1][0]).toBe(205);
 			});
 
 			it("is looked at once more where making it moved the boxes", () => {
-				// After one round: a 8.5 and b 273.
+				// After one round: b and c at 263.
 				expect(
 					layOut(schemaOf("a4 b2 c5 d3", "b1>c0 a1>c3 a1>d0")).corners,
 				).toEqual({
-					a: [8.125, 0],
-					b: [273.75, 0],
-					c: [261.875, 208],
+					a: [0, 0],
+					b: [264.5, 0],
+					c: [264.5, 208],
 					d: [0, 208],
 				});
 			});

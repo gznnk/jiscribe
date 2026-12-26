@@ -395,8 +395,8 @@ describe("straightenMainLines", () => {
 			expect(topOf("c") - outer.bounds.y).toBeGreaterThanOrEqual(30);
 			// The room is made, so no later stage has to make it.
 			expect(
-				straightened.containers.map(({ titleHeight }) => titleHeight),
-			).toEqual([0, 0]);
+				straightened.containers.map(({ hasTitleRoom }) => hasTitleRoom),
+			).toEqual([true, true]);
 		},
 	);
 

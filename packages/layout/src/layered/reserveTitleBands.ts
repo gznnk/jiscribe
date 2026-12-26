@@ -1,6 +1,6 @@
 import type { Point, Rect } from "@jiscribe/geometry";
 
-import type { LaidOutContainer } from "./types";
+import type { DagreContainer } from "./runDagre";
 import { isSameCoordinate } from "../shared/coordinate";
 
 /**
@@ -11,19 +11,20 @@ import { isSameCoordinate } from "../shared/coordinate";
  * along the top edge whichever way the ranks run, so the move is always down the y
  * axis. Mutates the points and boxes in place.
  *
- * @param containers - The containers as laid out, each with its band's height (0 for none)
+ * @param containers - The containers as laid out; one that has room for its band already
+ *   gets no more
  * @param points - Every route point and label point of the drawing
  * @param boxes - Every node's and container's box
  */
 export const reserveTitleBands = (
-	containers: readonly (LaidOutContainer & { titleHeight: number })[],
+	containers: readonly DagreContainer[],
 	points: ReadonlySet<Point>,
 	boxes: readonly Rect[],
 ): void => {
 	for (const container of [...containers].sort(
 		(a, b) => a.bounds.y - b.bounds.y,
 	)) {
-		if (container.titleHeight <= 0) {
+		if (container.hasTitleRoom || container.titleHeight <= 0) {
 			continue;
 		}
 		const edgeY = container.bounds.y;

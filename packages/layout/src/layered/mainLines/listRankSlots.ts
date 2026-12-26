@@ -11,7 +11,7 @@ export type RankSlot = {
 	/** The rank, as an index into {@link RankSlots.rows}. */
 	row: number;
 	/**
-	 * Where dagre has it across the ranks, in px: the centre of a box (its visual margin
+	 * Where it stands across the ranks, in px: the centre of a box (its visual margin
 	 * left out), the point of a route, the edge of a container.
 	 */
 	across: number;
@@ -44,7 +44,7 @@ export type RankSlots = {
  * Dagre's result as the slots of its ranks, each with the room it takes: what the slot
  * columns are joined from (see createSlotColumns).
  *
- * @param placed - Dagre's result
+ * @param placed - Dagre's result, as it was or with its slots moved since (see moveSlots)
  * @param nodes - The nodes dagre was given, for their visual margins
  * @param nodeSpacing - The gap in px dagre was told to keep between two boxes of a rank
  */
@@ -111,13 +111,13 @@ export const listRankSlots = (
 					return slot;
 				}
 				case "containerStart": {
-					const { bounds, titleHeight } = containerById.get(
+					const { bounds, titleHeight, hasTitleRoom } = containerById.get(
 						item.id,
 					) as DagreContainer;
 					const titleReach = axis.acrossStartSide === "top" ? titleHeight : 0;
 					const slot = {
 						row,
-						across: axis.acrossStart(bounds) - titleReach,
+						across: axis.acrossStart(bounds) - (hasTitleRoom ? 0 : titleReach),
 						reachBefore: 0,
 						reachAfter: titleReach,
 						spacing: EDGE_SLOT_SPACING,

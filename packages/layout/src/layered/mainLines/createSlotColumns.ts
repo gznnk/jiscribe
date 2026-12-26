@@ -71,7 +71,8 @@ const pickJoins = (
  *   cannot be joined beside those before it is passed over (see pickJoins)
  * @returns `columns`, each standing where the middle one of its slots does and each
  *   after every column that stands before it on some row, and the column of each slot.
- *   The places are dagre's own, so columns of several slots may not keep their gaps yet
+ *   Nothing is moved to its gaps yet, which columns of several slots may not keep (see
+ *   openGaps)
  */
 export const createSlotColumns = (
 	rows: RankSlots["rows"],

@@ -104,6 +104,10 @@ covers that.
 - **`layout_objects` lines ER entities up on their top edges.** With `TB` and
   `BT`, entities of different heights in one layer were centred on it; where
   their connectors end on columns, their title bars now stand in one line.
+- **`layout_objects` lines ER entities up from layer to layer.** Entities whose
+  connectors end on columns stood a little off each other from one layer to the
+  next; those nearly in line now stand in line, by their centres with `TB` and
+  `BT` and by their top edges with `LR` and `RL`.
 - **A screen tool call on a large file is faster.** Before each call the server
   checks that the file on display is not caught half written, and it ran the
   whole document parser to find that out. It now checks the JSON syntax alone:
