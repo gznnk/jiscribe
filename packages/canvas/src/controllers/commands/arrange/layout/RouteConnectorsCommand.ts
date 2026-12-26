@@ -71,11 +71,7 @@ const executeRouteConnectors = (
 	readDocDefinitions: ReadDocDefinitions,
 ): CanvasControllerState => {
 	const selectedIds = state.selection.objectIds;
-	const referenceDoc = canvasToDoc(
-		state,
-		registries.objectMapper,
-		state.isOpenedCanvas ? "embedded" : "file",
-	);
+	const referenceDoc = canvasToDoc(state, registries.objectMapper);
 	// Routed on a copy: the op writes into the doc in place, and `referenceDoc` has to
 	// stay what `state` reads as, for the objects the op left alone to be reused.
 	const routedDoc = structuredClone(referenceDoc);

@@ -119,8 +119,8 @@ describe("canvasToDoc: nodes kept from the previous conversion", () => {
 		const mapper = createMapper();
 		const state = canvasToState(nestedDoc, mapper, contentResizer);
 
-		const firstDoc = canvasToDoc(state, mapper, "file");
-		const secondDoc = canvasToDoc(state, mapper, "file");
+		const firstDoc = canvasToDoc(state, mapper);
+		const secondDoc = canvasToDoc(state, mapper);
 
 		expect(secondDoc).not.toBe(firstDoc);
 		expect(secondDoc.root).not.toBe(firstDoc.root);
@@ -129,7 +129,7 @@ describe("canvasToDoc: nodes kept from the previous conversion", () => {
 			expect(node, id).toBe(firstNodes.get(id));
 		});
 		expect(secondDoc).toStrictEqual(
-			canvasToDoc(withFreshObjects(state), mapper, "file"),
+			canvasToDoc(withFreshObjects(state), mapper),
 		);
 		expect(JSON.stringify(secondDoc)).toBe(JSON.stringify(nestedDoc));
 	});
@@ -137,10 +137,10 @@ describe("canvasToDoc: nodes kept from the previous conversion", () => {
 	it("builds new nodes only for the replaced leaf and its ancestors", () => {
 		const mapper = createMapper();
 		const state = canvasToState(nestedDoc, mapper, contentResizer);
-		const beforeNodes = indexNodes(canvasToDoc(state, mapper, "file").root);
+		const beforeNodes = indexNodes(canvasToDoc(state, mapper).root);
 
 		const movedState = withMovedObject(state, "r3");
-		const movedDoc = canvasToDoc(movedState, mapper, "file");
+		const movedDoc = canvasToDoc(movedState, mapper);
 		const afterNodes = indexNodes(movedDoc.root);
 
 		const rebuiltIds = ["r3", "g2", "g1"];
@@ -152,38 +152,36 @@ describe("canvasToDoc: nodes kept from the previous conversion", () => {
 			}
 		});
 		expect(movedDoc).toStrictEqual(
-			canvasToDoc(withFreshObjects(movedState), mapper, "file"),
+			canvasToDoc(withFreshObjects(movedState), mapper),
 		);
 	});
 
 	it("drops a node whose state sat out the previous conversion", () => {
 		const mapper = createMapper();
 		const state = canvasToState(nestedDoc, mapper, contentResizer);
-		const firstNodes = indexNodes(canvasToDoc(state, mapper, "file").root);
-		canvasToDoc(withMovedObject(state, "r3"), mapper, "file");
+		const firstNodes = indexNodes(canvasToDoc(state, mapper).root);
+		canvasToDoc(withMovedObject(state, "r3"), mapper);
 
-		const againDoc = canvasToDoc(state, mapper, "file");
+		const againDoc = canvasToDoc(state, mapper);
 		const againNodes = indexNodes(againDoc.root);
 
 		// r3's own state sat out the conversion in between, so nothing holds its node
 		expect(againNodes.get("r3")).not.toBe(firstNodes.get("r3"));
 		expect(againNodes.get("r1")).toBe(firstNodes.get("r1"));
 		expect(againDoc).toStrictEqual(
-			canvasToDoc(withFreshObjects(state), mapper, "file"),
+			canvasToDoc(withFreshObjects(state), mapper),
 		);
 	});
 
 	it("gives a parent a new node when a child changed, though the parent's state is the same", () => {
 		const mapper = createMapper();
 		const state = canvasToState(nestedDoc, mapper, contentResizer);
-		const beforeG3 = indexNodes(canvasToDoc(state, mapper, "file").root).get(
-			"g3",
-		);
+		const beforeG3 = indexNodes(canvasToDoc(state, mapper).root).get("g3");
 
 		const movedState = withMovedObject(state, "r6");
-		const afterG3 = indexNodes(
-			canvasToDoc(movedState, mapper, "file").root,
-		).get("g3") as ObjectDoc & { children: (ObjectDoc & { x: number })[] };
+		const afterG3 = indexNodes(canvasToDoc(movedState, mapper).root).get(
+			"g3",
+		) as ObjectDoc & { children: (ObjectDoc & { x: number })[] };
 
 		expect(movedState.objects.g3).toBe(state.objects.g3);
 		expect(afterG3).not.toBe(beforeG3);
@@ -195,10 +193,8 @@ describe("canvasToDoc: nodes kept from the previous conversion", () => {
 		const secondMapper = createMapper();
 		const state = canvasToState(nestedDoc, firstMapper, contentResizer);
 
-		const firstNodes = indexNodes(canvasToDoc(state, firstMapper, "file").root);
-		const secondNodes = indexNodes(
-			canvasToDoc(state, secondMapper, "file").root,
-		);
+		const firstNodes = indexNodes(canvasToDoc(state, firstMapper).root);
+		const secondNodes = indexNodes(canvasToDoc(state, secondMapper).root);
 
 		secondNodes.forEach((node, id) => {
 			expect(node, id).not.toBe(firstNodes.get(id));
@@ -217,13 +213,13 @@ describe("canvasToDoc: nodes kept from the previous conversion", () => {
 		const state = canvasToState(source, mapper, contentResizer);
 		expect(state.opaqueObjects).toHaveLength(2);
 
-		const firstDoc = canvasToDoc(state, mapper, "file");
-		const secondDoc = canvasToDoc(state, mapper, "file");
+		const firstDoc = canvasToDoc(state, mapper);
+		const secondDoc = canvasToDoc(state, mapper);
 
 		expect(JSON.stringify(firstDoc)).toBe(JSON.stringify(source));
 		expect(JSON.stringify(secondDoc)).toBe(JSON.stringify(source));
 		expect(secondDoc).toStrictEqual(
-			canvasToDoc(withFreshObjects(state), mapper, "file"),
+			canvasToDoc(withFreshObjects(state), mapper),
 		);
 	});
 });

@@ -45,7 +45,6 @@ const createStateWithRects = (...rects: RectDoc[]) => {
 			registries.objectContentResizer,
 		),
 		viewport: testViewport,
-		isOpenedCanvas: false,
 	};
 };
 
@@ -55,7 +54,6 @@ const emptyState = {
 	objects: {},
 	rootIds: [],
 	viewport: testViewport,
-	isOpenedCanvas: false,
 };
 
 describe("resolveExportOptions", () => {
@@ -223,7 +221,6 @@ describe("resolveExportOptions", () => {
 				registries.objectContentResizer,
 			),
 			viewport: testViewport,
-			isOpenedCanvas: false,
 		};
 		expect(() =>
 			resolveExportOptions(state, registries.objectMapper, registries, {
@@ -395,7 +392,6 @@ describe("resolveExportOptions", () => {
 					registries.objectContentResizer,
 				),
 				viewport: testViewport,
-				isOpenedCanvas: false,
 			};
 		};
 

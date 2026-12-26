@@ -45,11 +45,7 @@ describe("createInitialControllerState", () => {
 		expect(state.history.future).toEqual([]);
 		// The initial present wraps the original doc verbatim (no round-trip conversion)
 		expect(
-			readCachedSnapshotDoc(
-				state.history.present,
-				registries.objectMapper,
-				"file",
-			),
+			readCachedSnapshotDoc(state.history.present, registries.objectMapper),
 		).toBe(docWithRect);
 	});
 

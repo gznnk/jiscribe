@@ -133,7 +133,7 @@ const expectCopyWithFreshEmbeddedIds = (
 	expect(copiedConnector.source.owner.id).toBe(copiedA);
 	expect(copiedConnector.target.owner.id).toBe(copiedB);
 
-	const savedDoc = canvasToDoc(after, registries.objectMapper, "file");
+	const savedDoc = canvasToDoc(after, registries.objectMapper);
 	expect(parser.parse(JSON.stringify(savedDoc)).kind).toBe("ok");
 };
 

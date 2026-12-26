@@ -54,6 +54,22 @@ describe("ObjectMapperRegistry", () => {
 		expect(registry.hasType("no-such-type" as ObjectType)).toBe(false);
 	});
 
+	it("copy knows the same types, and neither hears of a change to the other", () => {
+		const registry = createObjectMapperRegistry();
+		const rectMapper = { toState: rectToState, toDoc: rectToDoc };
+		registry.register("rect", rectMapper, RectFeatures);
+
+		const copiedRegistry = registry.copy();
+		expect(copiedRegistry).not.toBe(registry);
+		expect(copiedRegistry.toState(rectDoc).features).toBe(RectFeatures);
+
+		const laterType = "registered-later" as ObjectType;
+		copiedRegistry.register(laterType, rectMapper, RectFeatures);
+		expect(registry.hasType(laterType)).toBe(false);
+		registry.clear();
+		expect(copiedRegistry.hasType("rect")).toBe(true);
+	});
+
 	it("hasType goes back to false after clear", () => {
 		const registry = createObjectMapperRegistry();
 		registry.register(

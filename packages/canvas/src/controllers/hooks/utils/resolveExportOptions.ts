@@ -220,9 +220,9 @@ const resolveExportRegion = (
 	};
 };
 
-/** What an export reads: one document, the camera on it, and which of the file's documents it is. */
+/** What an export reads: one document and the camera on it. */
 export type ExportableCanvasState = CanvasState &
-	Pick<CanvasControllerState, "viewport" | "isOpenedCanvas">;
+	Pick<CanvasControllerState, "viewport">;
 
 /** What {@link resolveExportOptions} hands an export: how to build the image, and what to draw into it. */
 export type ResolvedCanvasExport = {
@@ -256,7 +256,6 @@ const isolatedSubsetToDoc = (
 			view: state.view,
 		},
 		objectMapper,
-		state.isOpenedCanvas ? "embedded" : "file",
 	);
 };
 
@@ -273,11 +272,7 @@ const resolveEmbeddedSource = (
 	if (isolatedSubset) {
 		return isolatedSubsetToDoc(state, objectMapper, isolatedSubset);
 	}
-	return canvasToDoc(
-		state,
-		objectMapper,
-		state.isOpenedCanvas ? "embedded" : "file",
-	);
+	return canvasToDoc(state, objectMapper);
 };
 
 /**
