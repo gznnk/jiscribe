@@ -21,7 +21,6 @@ import {
 	handleCommand,
 } from "../commands/handlers/handleCommand";
 import { isLastDuplicateStillSelected } from "../commands/selection/utils/computeDuplicateOffset";
-import { dropDocumentHolders } from "../commands/selection/utils/dropDocumentHolders";
 import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
 import {
 	enterPreview,
@@ -608,16 +607,8 @@ export const createCanvasReducer =
 				if (state.drag !== null) {
 					return state;
 				}
-				// A document nests once only, so an opened canvas takes in no object
-				// holding one.
-				const pastedData = state.isOpenedCanvas
-					? dropDocumentHolders(action.data, registries)
-					: action.data;
-				if (pastedData === null) {
-					return state;
-				}
 				const isChainedPaste = isLastDuplicateStillSelected(state);
-				const pastedResult = handlePaste(state, pastedData, registries);
+				const pastedResult = handlePaste(state, action.data, registries);
 				const settledState = settleTransition(pastedResult, state, registries);
 				if (!isChainedPaste) {
 					return recordHistoryIfNeeded(settledState, state);

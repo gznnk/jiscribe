@@ -36,7 +36,7 @@ const nudgedAlone = reduceAlone(alone, nudge);
 const reduceDocuments = createCanvasDocumentsReducer(
 	mainTestRegistries,
 	embeddedTestRegistries,
-	embeddedCanvasContentCache.readState,
+	embeddedCanvasContentCache,
 );
 const opened = reduceDocuments(
 	openEmbeddedCanvas(createDocuments(docOf([canvasHolding(shapes)]))),

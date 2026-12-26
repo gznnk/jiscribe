@@ -5,8 +5,7 @@ import { isPreviewing } from "./uiState/previewState";
 
 /**
  * Whether the `canvas` object may be opened on a screen of its own as the state
- * stands: the state is the main document (an opened one holds no canvas to
- * open), the id names a `canvas` object, the canvas is not in preview, and nothing
+ * stands: the id names a `canvas` object, the canvas is not in preview, and nothing
  * is under way that the switch would leave behind: a drag, a text edit, a path
  * placed vertex by vertex, or a command waiting for its busy indicator.
  *
@@ -18,7 +17,6 @@ export const canOpenEmbeddedCanvas = (
 	state: CanvasControllerState,
 	canvasId: string,
 ): boolean =>
-	!state.isOpenedCanvas &&
 	isEmbeddedCanvasState(state.objects[canvasId]) &&
 	!isPreviewing(state) &&
 	state.drag === null &&

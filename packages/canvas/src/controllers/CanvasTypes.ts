@@ -47,8 +47,9 @@ export type SaveRequest = {
  * What the reducer of one document hands up to canvasDocumentsReducer, which holds the
  * main document and the opened one together.
  *
- * - `openCanvas`: open the `canvas` object `canvasId` names. From the main document
- * - `closeCanvas`: go back to the main document. From an opened one
+ * - `openCanvas`: open the `canvas` object `canvasId` names, of the document
+ *   asking
+ * - `closeCanvas`: go back to the document the opened one is in. From an opened one
  * - `undo` / `redo` / `revertHistory`: move the history, which is the file's. From an
  *   opened one; the main document moves it itself. `entry` as in
  *   RevertHistoryAction

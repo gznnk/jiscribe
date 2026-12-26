@@ -24,7 +24,7 @@ export const embeddedCanvasContentCache =
 const canvasDocumentsReducer = createCanvasDocumentsReducer(
 	mainTestRegistries,
 	embeddedTestRegistries,
-	embeddedCanvasContentCache.readState,
+	embeddedCanvasContentCache,
 );
 
 export const rect = (id: string, x: number, y: number, size = 40): unknown => ({

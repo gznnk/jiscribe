@@ -1,5 +1,4 @@
-﻿import { readTextMeasurementGeneration } from "@jiscribe/doc";
-import {
+﻿import {
 	memo,
 	useCallback,
 	useImperativeHandle,
@@ -11,6 +10,8 @@ import {
 import type { CanvasProps } from "./CanvasProps";
 import { CanvasScreen } from "./CanvasScreen";
 import { ScreensContainer } from "./CanvasStyled";
+import { readBackgroundBelow } from "./documents/readBackgroundBelow";
+import { readDocAtPath } from "./documents/readDocAtPath";
 import { createCanvasDocumentsHandle } from "./handles/createCanvasDocumentsHandle";
 import { useCanvasDocumentsReducer } from "./hooks/useCanvasDocumentsReducer";
 import { useCanvasNotices } from "./hooks/useCanvasNotices";
@@ -34,7 +35,6 @@ import { resolveCanvasMessages } from "../foundation/i18n/CanvasMessages";
 import { darkCanvasTheme } from "../foundation/theme/themePresets";
 import type { CanvasState } from "../states/canvas/CanvasState";
 import { isSameJsonValue } from "../states/canvas/utils/isSameJsonValue";
-import { isEmbeddedCanvasState } from "../states/objects/primitives/canvas/EmbeddedCanvasState";
 
 const CanvasComponent = ({
 	doc,
@@ -93,7 +93,7 @@ const CanvasComponent = ({
 			doc,
 			registries,
 			embeddedRegistries,
-			embeddedCanvasContentCache.readState,
+			embeddedCanvasContentCache,
 			initialConfig?.viewport,
 			initialConfig?.scrollBounds,
 			initialConfig?.sidebars,
@@ -101,24 +101,9 @@ const CanvasComponent = ({
 		);
 	const { main, opened } = documents;
 	const shownState = opened?.state ?? main;
+	const openedCanvasIds = opened?.path.map(({ canvasId }) => canvasId) ?? [];
 
 	const embeddedCanvasContentReader = embeddedCanvasContentCache.readContent;
-	// Ahead of whatever reads the document an edit in the opened canvas just made: the
-	// enumerators below, and the frame once it is drawn again. Filling the cache is no
-	// side effect a render may not have: they would fill it themselves, only with
-	// objects made anew.
-	const openedEmbeddedCanvas = opened && main.objects[opened.canvasId];
-	if (
-		opened !== null &&
-		isEmbeddedCanvasState(openedEmbeddedCanvas) &&
-		opened.committed.textMeasurementGeneration ===
-			readTextMeasurementGeneration()
-	) {
-		embeddedCanvasContentCache.adoptState(
-			openedEmbeddedCanvas.doc,
-			opened.committed.source,
-		);
-	}
 
 	// Boxes derived from their content are re-measured through the reducer, the
 	// one pass the slots cannot ask for; the counter covers the sites that measure
@@ -166,12 +151,18 @@ const CanvasComponent = ({
 		(nextState: CanvasState | null) => {
 			const { main: currentMain, opened: currentOpened } = documentsRef.current;
 			if (nextState !== null && currentOpened !== null) {
-				const embeddedCanvas = currentMain.objects[currentOpened.canvasId];
-				const nextEmbeddedCanvas = nextState.objects[currentOpened.canvasId];
+				const readOpenedDoc = ({ objects }: CanvasState) =>
+					readDocAtPath(
+						objects,
+						currentOpened.path.map(({ canvasId }) => canvasId),
+						embeddedCanvasContentCache.readState,
+					);
+				const openedDoc = readOpenedDoc(currentMain);
+				const nextOpenedDoc = readOpenedDoc(nextState);
 				if (
-					isEmbeddedCanvasState(embeddedCanvas) &&
-					isEmbeddedCanvasState(nextEmbeddedCanvas) &&
-					isSameJsonValue(embeddedCanvas.doc, nextEmbeddedCanvas.doc)
+					openedDoc !== null &&
+					nextOpenedDoc !== null &&
+					isSameJsonValue(openedDoc, nextOpenedDoc)
 				) {
 					readMainScreen().resetGestureState();
 					return;
@@ -179,7 +170,12 @@ const CanvasComponent = ({
 			}
 			resetGestureState();
 		},
-		[documentsRef, readMainScreen, resetGestureState],
+		[
+			documentsRef,
+			embeddedCanvasContentCache,
+			readMainScreen,
+			resetGestureState,
+		],
 	);
 
 	// Shared between the save-delivery and external-sync hooks so overlapping saves that
@@ -294,9 +290,13 @@ const CanvasComponent = ({
 					ref={openedScreenRef}
 					state={opened.state}
 					dispatch={dispatchOpened}
-					openCanvasId={opened.canvasId}
+					openCanvasId={openedCanvasIds[openedCanvasIds.length - 1]}
 					isHidden={false}
-					backgroundBelow={main.background}
+					backgroundBelow={readBackgroundBelow(
+						main,
+						openedCanvasIds,
+						embeddedCanvasContentCache.readState,
+					)}
 					registries={embeddedRegistries}
 					onUndo={onUndo && handleOpenedUndo}
 					onRedo={onRedo && handleOpenedRedo}
