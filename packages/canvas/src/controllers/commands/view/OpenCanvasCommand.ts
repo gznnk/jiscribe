@@ -3,7 +3,7 @@ import type { ExecutableCommand } from "../CommandTypes";
 
 /**
  * Opens the selected `canvas` object: its document alone, on a screen over the
- * file's (`crossDocumentRequest`, carried out by canvasDocumentsReducer), as a double-click on
+ * main document's (`crossDocumentRequest`, carried out by canvasDocumentsReducer), as a double-click on
  * the object does. A canvas that does not register it has no way in at all: the
  * double-click looks the command up by its id (ObjectEventHandler), and so does
  * the selection menu's button (OpenCanvasMenu).

@@ -72,18 +72,45 @@ const findOtherDocumentHolders = (
 	return holderByOtherDocumentId;
 };
 
+/** The documents going back from the open canvas object puts on screen, the main one last. */
+const findHoldersAround = (
+	drawnDoc: CanvasDoc,
+	openCanvasId: string,
+): OtherDocumentHolder[] => {
+	const holdersAround: OtherDocumentHolder[] = [];
+	let innerCanvasId: OtherDocumentHolder = openCanvasId;
+	while (innerCanvasId !== null) {
+		// null as well for an open object the file holds no more.
+		const holderId: OtherDocumentHolder =
+			findOtherDocumentHolders([innerCanvasId], drawnDoc, innerCanvasId).get(
+				innerCanvasId,
+			) ?? null;
+		holdersAround.push(holderId);
+		innerCanvasId = holderId;
+	}
+	return holdersAround;
+};
+
+const describeHolder = (holderId: OtherDocumentHolder): string =>
+	holderId === null ? "on the main canvas" : `inside canvas "${holderId}"`;
+
 /** Why the ids are out of reach, and what to do instead. */
 const describeOutOfReach = (
 	holders: readonly OtherDocumentHolder[],
+	drawnDoc: CanvasDoc,
 	openCanvasId: string | null,
 ): string => {
 	const readInstead = "Read it with get_object / get_object_bounds";
 	if (openCanvasId === null) {
 		return `the canvas on screen is the main one (${EMBEDDED_CANVAS_COORDINATES_NOTE}). ${readInstead}, or name the canvas object itself`;
 	}
-	const backNote = holders.includes(null)
-		? `, or for what is on the main canvas, ask the user to ${GO_BACK_CLAUSE}`
-		: "";
+	const holdersToGoBackTo = findHoldersAround(drawnDoc, openCanvasId).filter(
+		(holderId) => holders.includes(holderId),
+	);
+	const backNote =
+		holdersToGoBackTo.length > 0
+			? `, or for what is ${holdersToGoBackTo.map(describeHolder).join(" or ")}, ask the user to ${GO_BACK_CLAUSE}`
+			: "";
 	return `the user has canvas "${openCanvasId}" open, and ${OPEN_CANVAS_CLAUSE} (${EMBEDDED_CANVAS_COORDINATES_NOTE}). ${readInstead}${backNote}`;
 };
 
@@ -118,14 +145,10 @@ export const findOtherDocumentIdRefusal = (
 		return null;
 	}
 	const placed = [...holderByOtherDocumentId]
-		.map(([id, holderId]) =>
-			holderId === null
-				? `${quoteIds([id])} on the main canvas`
-				: `${quoteIds([id])} inside canvas "${holderId}"`,
-		)
+		.map(([id, holderId]) => `${quoteIds([id])} ${describeHolder(holderId)}`)
 		.join(", ");
 	return {
 		ok: false,
-		text: `${placed}: ${describeOutOfReach([...holderByOtherDocumentId.values()], openCanvasId)}`,
+		text: `${placed}: ${describeOutOfReach([...holderByOtherDocumentId.values()], drawnDoc, openCanvasId)}`,
 	};
 };

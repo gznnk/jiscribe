@@ -1,20 +1,36 @@
 import type { CanvasDoc } from "@jiscribe/doc";
 
+import type { Viewport } from "../../rendering/Viewport";
 import type { CanvasState } from "../../states/canvas/CanvasState";
 import type { CanvasControllerState, DocSnapshot } from "../CanvasTypes";
+import type { EmbeddedCanvasContentCache } from "../hooks/utils/createEmbeddedCanvasContentCache";
 import type {
 	CanvasAction,
 	RemeasureTextAction,
 } from "../reducer/CanvasActions";
 
+/** One `canvas` object opened on the way to the one on screen, that one included. */
+export type OpenedCanvasStep = {
+	canvasId: string;
+	/**
+	 * Where its own screen was left when a canvas in it was opened, for coming back to
+	 * it; null for the one on screen, whose camera is `OpenedCanvas.state.viewport`.
+	 */
+	viewport: Viewport | null;
+};
+
 /**
  * A `canvas` object opened on a screen of its own, over the main one's: its document
  * edited as a whole canvas, with a camera, a selection and a mode apart from the
- * main document's.
+ * main document's. The canvases around it are kept as the way back only: their
+ * documents are read out of the main one, which holds every edit.
  */
 export type OpenedCanvas = {
-	/** The `canvas` object of the main document whose document this is. */
-	canvasId: string;
+	/**
+	 * The `canvas` objects opened one in another, the main document's first. The last
+	 * is the one on screen, whose document this is; never empty.
+	 */
+	path: readonly OpenedCanvasStep[];
 	/** `CanvasDocumentsState.openCount` at this opening, which tells it from any other. */
 	openKey: number;
 	/**
@@ -69,3 +85,9 @@ export type CanvasDocumentsAction =
 
 /** Gives an embedded document mapped with the canvas's own object types. */
 export type EmbeddedCanvasStateReader = (doc: CanvasDoc) => CanvasState;
+
+/** The embedded documents as mapped so far, and the way to hand in one mapped already. */
+export type EmbeddedCanvasStateCache = Pick<
+	EmbeddedCanvasContentCache,
+	"readState" | "adoptState"
+>;

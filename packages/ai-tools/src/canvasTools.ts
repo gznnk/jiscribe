@@ -543,7 +543,7 @@ export const createCanvasToolDescriptors = (
 				.string()
 				.optional()
 				.describe(
-					"Keep the objects inside this canvas object only, at any depth. Fails when the id is not a canvas object.",
+					"Keep the objects of this canvas object's own document only, its groups' members included; what a canvas inside it holds is left out. Fails when the id is not a canvas object.",
 				),
 		},
 		(args) => ({ kind: "findObjects", ...args }),
@@ -751,7 +751,7 @@ export const createCanvasToolDescriptors = (
 			.record(z.string(), z.unknown())
 			.optional()
 			.describe(
-				"canvas only: the whole document it holds (version 1, root, …, as a file holds one), in place of an empty one. It holds no canvas, its connectors join only its own objects, and its ids may be used nowhere else in the file; anything a save would rewrite is refused too. Omitted, add to it afterwards with parentCanvasId.",
+				"canvas only: the whole document it holds (version 1, root, …, as a file holds one), in place of an empty one. It may hold canvases in turn, its connectors join only its own objects, and its ids may be used nowhere else in the file; anything a save would rewrite is refused too. Omitted, add to it afterwards with parentCanvasId.",
 			),
 		extraProps: z
 			.record(z.string(), z.unknown())
@@ -795,7 +795,7 @@ export const createCanvasToolDescriptors = (
 				.string()
 				.optional()
 				.describe(
-					"Add the objects inside this canvas object, in its own coordinates; with groupNewObjects they are grouped there. A canvas cannot go inside one. Fails when the id is not a canvas object, or parentGroupId names a group outside it.",
+					"Add the objects inside this canvas object, in its own coordinates; with groupNewObjects they are grouped there. A canvas may go inside one. Fails when the id is not a canvas object, or parentGroupId names a group outside it.",
 				),
 		},
 		(args) => ({ kind: "addObjects", ...args }),

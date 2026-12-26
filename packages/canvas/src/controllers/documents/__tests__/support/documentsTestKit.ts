@@ -24,7 +24,7 @@ export const embeddedCanvasContentCache =
 const canvasDocumentsReducer = createCanvasDocumentsReducer(
 	mainTestRegistries,
 	embeddedTestRegistries,
-	embeddedCanvasContentCache.readState,
+	embeddedCanvasContentCache,
 );
 
 export const rect = (id: string, x: number, y: number, size = 40): unknown => ({
@@ -118,6 +118,17 @@ export const openEmbeddedCanvas = (
 		documents,
 		onMain(select(CANVAS_ID)),
 		onMain(command("openCanvas")),
+	);
+
+/** Acts on the canvas on screen, whichever opening it is of. */
+export const reduceOnShown = (
+	documents: CanvasDocumentsState,
+	...actions: CanvasAction[]
+): CanvasDocumentsState =>
+	actions.reduce(
+		(current, action) =>
+			reduceDocuments(current, onOpened(action, current.opened?.openKey)),
+		documents,
 	);
 
 /** The state of the opened document; throws when none is opened. */

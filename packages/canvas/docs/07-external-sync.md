@@ -84,13 +84,14 @@ see [Data Model and Persistence](./03-data-model-and-persistence.md) and [Design
 The host passes and is passed the whole file, whatever is opened. An incoming doc goes to the
 main document, and the opened canvas is brought in line with it (`syncOpenedCanvas`,
 `controllers/documents/`): it takes over what its frame holds now, stays untouched (a drag or a text
-edit in it included) when that is the same, and closes when the frame is gone. `LOAD_DOCUMENT` and
-a host entering `viewOnly` close it too.
+edit in it included) when that is the same, and is left when the frame is gone, for the nearest
+canvas around it that is still there or the main document. `LOAD_DOCUMENT` and a host entering
+`viewOnly` close every opened canvas.
 
 A host owning the undo stack (VSCode, through `onUndo` / `onRedo`) answers a key pressed in the
 opened canvas with a doc. `HOST_HISTORY_REQUESTED` counts such keys first, so that the doc coming
-in is taken as a step of the history, which closes the opened canvas when it changed something
-else, rather than as somebody's edit, which does not.
+in is taken as a step of the history, which goes back to the document it changed when that is not
+the opened one, rather than as somebody's edit, which does not.
 
 ## Save Notification: useNotifySaveRequest
 

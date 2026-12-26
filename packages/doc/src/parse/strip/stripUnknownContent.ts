@@ -51,10 +51,9 @@ const findRemovedOwnerId = (
  *   - a document's `view.open` / `view.scroll` naming a mode outside the known
  *     set (see {@link stripUnknownViewFields})
  *
- * The embedded document of a canvas in the file's own document is stripped the
- * same way, as a document of its own (see DocumentPlace): its warnings name the
- * objects inside it, and its connector cascade reaches its own connectors only.
- * One inside an embedded document is left as it is.
+ * The embedded document a canvas holds is stripped the same way, as a document of
+ * its own (see DocumentPlace): its warnings name the objects inside it, and its
+ * connector cascade reaches its own connectors only.
  *
  * "Unknown" always means a member outside a closed set, never a value of the wrong
  * type: one of those is left in place for its own validator to reject, so
@@ -130,7 +129,6 @@ export function stripUnknownContent(
 				const embedded = readEmbeddedDocumentToWalk(
 					stripped.node,
 					path,
-					place,
 					registry,
 				);
 				if (embedded === null) {

@@ -485,14 +485,105 @@ test.describe("opening an embedded canvas", () => {
 			.toBe(3);
 	});
 
-	test("a pasted canvas object is left out of it", async ({ canvas }) => {
+	test("a pasted canvas object goes into it, its content with it", async ({
+		canvas,
+	}) => {
 		await canvas.selectAt(FRAME_CENTER);
 		await canvas.page.keyboard.press("Control+c");
 		await openEmbeddedCanvas(canvas);
 		await canvas.page.keyboard.press("Control+v");
-		await flushFrames(canvas.page);
-		const embeddedDoc = await embeddedDocOf(canvas);
-		expect(embeddedDoc.root.map(({ type }) => type)).toEqual(["rect", "rect"]);
+		await expect
+			.poll(async () => (await embeddedDocOf(canvas)).root.length)
+			.toBe(3);
+		const pasted = (await embeddedDocOf(canvas)).root[2] as EmbeddedCanvasDoc;
+		expect(pasted.type).toBe("canvas");
+		expect(pasted.doc.root).toHaveLength(2);
+	});
+
+	test("a canvas inside it opens in its place, and each Escape or press goes back one", async ({
+		canvas,
+	}) => {
+		await loadDoc(
+			canvas,
+			createDocText(
+				[
+					...createInnerRoot(),
+					{
+						id: "inner-frame",
+						type: "canvas",
+						x: 240,
+						y: 0,
+						width: 160,
+						height: 100,
+						doc: {
+							version: 1,
+							root: [
+								{ id: "deep", type: "rect", x: 0, y: 0, width: 80, height: 60 },
+							],
+						},
+					},
+				],
+				{ innerBackground: "#ffeecc" },
+			),
+		);
+		const deepX = async () =>
+			xOf(
+				(
+					(await embeddedDocOf(canvas)).root.find(
+						({ id }) => id === "inner-frame",
+					) as EmbeddedCanvasDoc
+				).doc,
+				"deep",
+			);
+		const openCanvasId = async () =>
+			(await interactionStatus(canvas)).openCanvasId;
+		const openInner = async () => {
+			const center = canvas.toScreen(await centerOf(canvas, "inner-frame"));
+			await canvas.page.mouse.dblclick(center.x, center.y);
+			await expect.poll(openCanvasId).toBe("inner-frame");
+		};
+
+		await openEmbeddedCanvas(canvas);
+		const outerViewBox = await canvas.getViewBox();
+		await openInner();
+		await expect(openedScreen(canvas)).toHaveCount(1);
+		await expect(canvas.objectById("deep")).toBeVisible();
+		await expect(canvas.locate('[data-id="inner-a"]')).toHaveCount(0);
+		// It has no background of its own: that of the canvas it lies in shows.
+		expect(await canvas.canvasSurfaceColor()).toBe("rgb(255, 238, 204)");
+
+		const from = await centerOf(canvas, "deep");
+		await canvas.drag(from, { x: from.x - 60, y: from.y });
+		await expect.poll(deepX).toBeLessThan(-40);
+		await canvas.undo();
+		await expect.poll(deepX).toBe(0);
+		expect(await openCanvasId()).toBe("inner-frame");
+		await canvas.redo();
+		await expect.poll(deepX).toBeLessThan(-40);
+
+		// The selection first, then the canvas, on either level.
+		await canvas.page.keyboard.press("Escape");
+		await canvas.page.keyboard.press("Escape");
+		await expect.poll(openCanvasId).toBe("frame");
+		// It is selected, which leaves its menu showing.
+		await expect(
+			canvas.locate(selectors.objectMenuCommand("openCanvas")),
+		).toBeVisible();
+		expect(await canvas.getViewBox()).toBe(outerViewBox);
+		await canvas.page.keyboard.press("Escape");
+		await canvas.page.keyboard.press("Escape");
+		await expect(openedScreen(canvas)).toHaveCount(0);
+		expect(await canvas.selectedObjectIds()).toEqual(["frame"]);
+
+		await openEmbeddedCanvas(canvas);
+		await openInner();
+		await closeButton(canvas).click();
+		await expect.poll(openCanvasId).toBe("frame");
+		// No double-click of the one before, which the canvas would let pass.
+		await canvas.page.waitForTimeout(600);
+		await closeButton(canvas).click();
+		await expect(openedScreen(canvas)).toHaveCount(0);
+		await expect.poll(deepX).toBeLessThan(-40);
 	});
 
 	test("a document from the host keeps it open while its frame is there", async ({
