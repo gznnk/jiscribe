@@ -7,7 +7,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { PREVIEW_DIR_CANDIDATES } from "../preview/previewAssets";
 import { runPreviewCommand } from "../previewCommand";
-import { EMBEDDED_DOC_TEXT, writePngWithDoc } from "./docImageFixtures";
+import { IMAGE_DOC_TEXT, writePngWithDoc } from "./docImageFixtures";
 
 const fixture = (name: string): string =>
 	fileURLToPath(
@@ -106,7 +106,7 @@ describe.skipIf(!isPreviewBuilt)("preview output", () => {
 
 	it("puts the document embedded in an image into the page", () => {
 		const image = join(workDir, "fig.jis.png");
-		writePngWithDoc(image, EMBEDDED_DOC_TEXT);
+		writePngWithDoc(image, IMAGE_DOC_TEXT);
 		const output = join(workDir, "from-image.html");
 		const { code } = capture(() => runPreviewCommand([image, "-o", output]));
 		expect(code).toBe(0);
