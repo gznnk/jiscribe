@@ -1142,10 +1142,10 @@ describe("ObjectEventHandler — a double-click on a canvas object", () => {
 		expect(state.objectMenuOpenId).toBeNull();
 	});
 
-	it("asks for nothing in an opened canvas", () => {
+	it("asks for it in an opened canvas as well", () => {
 		expect(
 			doubleClickFrame({ isOpenedCanvas: true }).crossDocumentRequest,
-		).toBeNull();
+		).toEqual({ kind: "openCanvas", canvasId: "frame" });
 	});
 
 	it("asks for nothing on a canvas whose host left the command out", () => {

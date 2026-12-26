@@ -14,6 +14,7 @@ import {
 	onOpened,
 	openEmbeddedCanvas,
 	rect,
+	reduceOnShown,
 	select,
 } from "../__tests__/support/documentsTestKit";
 import { createCanvasDocumentsReducer } from "../canvasDocumentsReducer";
@@ -44,10 +45,30 @@ const opened = reduceDocuments(
 );
 const nudgedOpened = reduceDocuments(opened, onOpened(nudge));
 
+const openedInner = reduceDocuments(
+	reduceOnShown(
+		openEmbeddedCanvas(
+			createDocuments(
+				docOf([
+					canvasHolding([
+						...shapes,
+						canvasHolding([rect("deep", 0, 0)], { id: "inner-frame" }),
+					]),
+				]),
+			),
+		),
+		select("inner-frame"),
+		command("openCanvas"),
+	),
+	onOpened(select("deep"), 2),
+);
+const nudgedInner = reduceDocuments(openedInner, onOpened(nudge, 2));
+
 // What one repeat of a held arrow key costs in the reducer: the document opened
 // as the file, and the same one in a canvas object, where each repeat is an edit
 // of the frame as well. The second starts from an edit made already, as every
-// repeat but the first does.
+// repeat but the first does. The third is on the one shape of a canvas inside that
+// one, whose 2000 shapes are what lies around it.
 describe("a held arrow key on one of 2000 shapes", () => {
 	bench("in the main document", () => {
 		reduceAlone(nudgedAlone, nudge);
@@ -55,5 +76,9 @@ describe("a held arrow key on one of 2000 shapes", () => {
 
 	bench("in an opened canvas", () => {
 		reduceDocuments(nudgedOpened, onOpened(nudge));
+	});
+
+	bench("in a canvas inside an opened one", () => {
+		reduceDocuments(nudgedInner, onOpened(nudge, 2));
 	});
 });

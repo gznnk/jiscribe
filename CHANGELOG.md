@@ -52,18 +52,19 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   new item left of undo on the toolbar, or Escape once nothing is selected or
   open, goes back. An edit made there is one edit of the file: one save, one
   step of the one undo history, in which an undo that changed something else
-  goes back to show it. Objects are copied, cut and pasted between the two;
-  a `canvas` object is neither offered nor pasted inside one. The main
-  document stays mounted underneath, `inert`, so an export taken meanwhile is
-  still of the whole file. New commands `openCanvas`, `closeCanvas` and
-  `escapeCanvas`: a host listing `CanvasConfig.commands` names them to have
-  this, and without `openCanvas` a canvas object stays display-only (list
-  the other two with it: they are the buttons and the key that lead back). New
-  toolbar item `closeCanvas` (in `DEFAULT_TOOLBAR_HISTORY_SECTION`; put before
-  a host's sections holding none), and a floating button in its place while
-  `toolbar.show` is false. `interaction.getStatus()` gains `openCanvasId` and,
-  with `history` and `onSelectionChange`, answers for the document on screen;
-  `onViewportChange` and the other handles keep to the main document.
+  goes back to show it. Objects are copied, cut and pasted between the two. A
+  `canvas` object inside it is opened the same way, to any depth, and going
+  back leaves one canvas at a time. The main document stays mounted underneath,
+  `inert`, so an export taken meanwhile is still of the whole file. New
+  commands `openCanvas`, `closeCanvas` and `escapeCanvas`: a host listing
+  `CanvasConfig.commands` names them to have this, and without `openCanvas` a
+  canvas object stays display-only (list the other two with it: they are the
+  buttons and the key that lead back). New toolbar item `closeCanvas` (in
+  `DEFAULT_TOOLBAR_HISTORY_SECTION`; put before a host's sections holding
+  none), and a floating button in its place while `toolbar.show` is false.
+  `interaction.getStatus()` gains `openCanvasId` and, with `history` and
+  `onSelectionChange`, answers for the document on screen; `onViewportChange`
+  and the other handles keep to the main document.
 - **The document ops and the AI tools reach inside a `canvas` object
   (`@jiscribe/doc`, `@jiscribe/ai-tools`, `@jiscribe/doc-tools`).** An op
   naming ids works on the document holding them, in that document's

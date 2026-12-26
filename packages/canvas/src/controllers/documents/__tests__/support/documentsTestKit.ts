@@ -120,6 +120,17 @@ export const openEmbeddedCanvas = (
 		onMain(command("openCanvas")),
 	);
 
+/** Acts on the canvas on screen, whichever opening it is of. */
+export const reduceOnShown = (
+	documents: CanvasDocumentsState,
+	...actions: CanvasAction[]
+): CanvasDocumentsState =>
+	actions.reduce(
+		(current, action) =>
+			reduceDocuments(current, onOpened(action, current.opened?.openKey)),
+		documents,
+	);
+
 /** The state of the opened document; throws when none is opened. */
 export const openedStateOf = (
 	documents: CanvasDocumentsState,
