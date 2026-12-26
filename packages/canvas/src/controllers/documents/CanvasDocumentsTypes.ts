@@ -8,9 +8,9 @@ import type {
 } from "../reducer/CanvasActions";
 
 /**
- * A `canvas` object opened on a screen of its own, over the file's: its document
+ * A `canvas` object opened on a screen of its own, over the main one's: its document
  * edited as a whole canvas, with a camera, a selection and a mode apart from the
- * file's own.
+ * main document's.
  */
 export type OpenedCanvas = {
 	/** The `canvas` object of the main document whose document this is. */

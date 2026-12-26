@@ -2,8 +2,8 @@ import type { ObjectOverlap, TextSlotMeasurement } from "@jiscribe/canvas";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { applyHandleOp } from "../applyHandleOp";
-import { createFakeHandleControl, createIdleStatus } from "./fakeHandleControl";
 import { createEmbeddedDrawnDoc, EMPTY_DOC } from "./embeddedDrawnDoc";
+import { createFakeHandleControl, createIdleStatus } from "./fakeHandleControl";
 
 describe("applyHandleOp", () => {
 	it("fails when no canvas is on screen", async () => {
@@ -1106,7 +1106,7 @@ describe("applyHandleOp while the user has a canvas object open", () => {
 	});
 
 	it("says in getView that a shape needs the canvas's id to land there", async () => {
-		const [opened, outer] = await Promise.all(
+		const [opened, main] = await Promise.all(
 			[createOpenedControl(), createFakeHandleControl()].map((control) =>
 				applyHandleOp({ kind: "getView" }, control, createEmbeddedDrawnDoc()),
 			),

@@ -21,7 +21,7 @@ import { GO_BACK_CLAUSE, OPEN_CANVAS_CLAUSE } from "./openCanvasNote";
 const BUILT_IN_DEFINITIONS = resolveDocDefinitions(undefined);
 
 /**
- * The document the canvas on screen holds: the file's own, or while the user has a
+ * The document the canvas on screen holds: the main one, or while the user has a
  * canvas object open, that object's.
  *
  * @param drawnDoc - The whole document handed to the canvas

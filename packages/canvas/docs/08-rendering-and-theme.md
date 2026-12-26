@@ -98,7 +98,7 @@ has no boundary: its throw still takes the canvas down.
 - `useDrawFailureNotice` (`controllers/hooks/`) keeps a notice up with the count and the reasons for as long
   as any object is still drawn from the state that threw. Any new state is drawn afresh, so an edit or an
   undo that mends the object takes both away.
-- The notice speaks of the screen in sight: the file's own document, or the canvas object opened over it. An
+- The notice speaks of the screen in sight: the main document, or the canvas object opened over it. An
   object drawn inside a frame gets the mark there, and the notice once that canvas is opened.
 - What else calls the type's code on the same state must not throw either. `ObjectPartKindRegistry.resolvePlacement`
   answers null for a part whose `place` / `region` throws (the text editor then does not open), and each

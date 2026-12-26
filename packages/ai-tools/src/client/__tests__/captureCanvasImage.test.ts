@@ -7,8 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import { captureCanvasImage } from "../captureCanvasImage";
 import type { CapturePng } from "../types";
-import { createFakeHandleControl, createIdleStatus } from "./fakeHandleControl";
 import { createEmbeddedDrawnDoc, EMPTY_DOC } from "./embeddedDrawnDoc";
+import { createFakeHandleControl, createIdleStatus } from "./fakeHandleControl";
 
 /** PNG bytes standing in for a capture (they need not be real data) */
 const fakePngBytes = Uint8Array.from(

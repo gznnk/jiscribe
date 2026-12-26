@@ -51,7 +51,7 @@ const USAGE = `usage: jiscribe <command> [options]
   op       <file> --batch <@path | ->
                         run a JSON array of { tool, args?, as? } in order; all or nothing
                         [--create] [--text]
-                        <file> may be a .jis.png / .jis.svg: the embedded document is edited
+                        <file> may be a .jis.png / .jis.svg: its document is edited
                         and the image drawn again (needs a browser; takes render's
                         --scale, --region, --background, --browser)
   guide    <drawing | json-format>

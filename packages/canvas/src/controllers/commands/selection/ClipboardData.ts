@@ -173,7 +173,7 @@ const collectEmbeddedDocIds = (doc: CanvasDoc, ids: Set<string>): void => {
  * have.
  *
  * A document is checked against every id the payload uses outside it — the
- * main objects, the canvas holding it, and the documents checked before it — so
+ * payload's own objects, the canvas holding it, and the documents checked before it — so
  * no id repeats anywhere in what is pasted. The pasted copies get fresh ids
  * (cloneObjects), but only a payload that is one valid file can be copied as one.
  *

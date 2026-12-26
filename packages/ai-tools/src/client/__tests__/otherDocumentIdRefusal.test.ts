@@ -71,7 +71,7 @@ describe("findOtherDocumentIdRefusal", () => {
 describe("findOnScreenDoc", () => {
 	const drawnDoc = createEmbeddedDrawnDoc();
 
-	it("is the file's own document, or the open object's", () => {
+	it("is the main document, or the open object's", () => {
 		expect(findOnScreenDoc(drawnDoc, null)).toBe(drawnDoc);
 		expect(
 			findOnScreenDoc(drawnDoc, "canvas-2")?.root.map(({ id }) => id),

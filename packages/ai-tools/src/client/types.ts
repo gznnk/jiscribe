@@ -43,7 +43,7 @@ export type AiViewSnapshot = {
 	viewport: Viewport;
 	/**
 	 * The world rect on screen right now, in the coordinates of the document on screen:
-	 * the file's own, or that of the canvas object the user has open. A shape added to
+	 * the main document, or that of the canvas object the user has open. A shape added to
 	 * that document inside the rect lands in front of the user
 	 */
 	visibleWorldRect: Rect;

@@ -77,10 +77,10 @@ await page.goto("http://localhost:5173/", { waitUntil: "networkidle" });
 The gesture system routes events by `data-kind` / `data-id`, so using the same attributes in
 tests is the reliable choice.
 
-While a `canvas` object is opened, the file's own screen stays on the page under it, `inert`,
+While a `canvas` object is opened, the main document's screen stays on the page under it, `inert`,
 and matches every selector a second time. The driver looks at the screen in sight only; in a
 spec, use `canvas.locate(selector)` (or `inShownScreen(selector)` for an in-page query) rather
-than `page.locator`, and tell the two apart by `data-canvas-screen` (`file` / `opened`).
+than `page.locator`, and tell the two apart by `data-canvas-screen` (`main` / `opened`).
 
 How to pick between the attributes:
 

@@ -74,7 +74,7 @@ none) is not written into it.
 
 `validate`, `diagnose`, `render` and `preview` take such an image wherever they
 take a document, and read the document out of it. Reading goes by the extension
-alone — a `.png` or `.svg` is read for its embedded document, whatever the name
+alone — a `.png` or `.svg` is read for the document it carries, whatever the name
 before it — and an image carrying none is an error. So the image can be the only file a
 diagram is kept in, beside the Markdown that shows it:
 
@@ -86,7 +86,7 @@ jiscribe op fig.jis.png set_texts --args '...'      # edit it, picture and docum
 ```
 
 `op` takes an image named `.jis.png` / `.jis.svg` too (see [op](#op)): it edits
-the embedded document and draws the image again, which takes a browser. Where
+the document the image carries and draws the image again, which takes a browser. Where
 there is none, take the document out, edit that, and draw it back on a machine
 that has one:
 
@@ -96,7 +96,7 @@ jiscribe op fig.jis.json set_texts --args '...'
 jiscribe render fig.jis.json -o fig.jis.png
 ```
 
-`extract` validates the embedded document and writes it in the form every canvas
+`extract` validates the document the image carries and writes it in the form every canvas
 file is saved in; `-o` must name a canvas file (`.jis`, `.jis.json`, `.jiscribe`,
 `.jiscribe.json`), so it cannot be pointed back at the image. A shape past the
 1,000,000 px bound `op` holds edits to is written out as the image carries it.

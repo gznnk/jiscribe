@@ -83,7 +83,7 @@ test("names the opened canvas in the status, the capture and a refusal, and stop
 	await openInViewer(filePath);
 	await openCanvasObject(page, canvas);
 
-	const openNote = `has canvas "${FRAME_ID}" open`;
+	const openNote = `has canvas "${CANVAS_ID}" open`;
 	const status = await mcp.callTool("get_interaction_status", {});
 	expect(status.text).toContain(openNote);
 

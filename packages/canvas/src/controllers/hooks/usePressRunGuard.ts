@@ -47,7 +47,7 @@ const readPressedHistoryCommandId = (
 /**
  * Keeps a run of quick presses from landing on what another screen has at the same
  * place, once one of them has switched the screen: an opened canvas's bar starts with
- * the way back, which puts its undo where the file's own has redo. The rest of a run
+ * the way back, which puts its undo where the main document's has redo. The rest of a run
  * on undo or redo goes on as that command, on the screen now in sight; the rest of any
  * other run (the back button pressed twice, a third press after the double-click that
  * opened the canvas) does nothing.

@@ -64,7 +64,7 @@ export type CanvasProps = {
 	 * Duplicate or a repeated Paste); not on container resize. Read-only:
 	 * persist or mirror it, but do not feed it back into `initialConfig.viewport`
 	 * or drive the view from it; the canvas owns the live camera and programmatic
-	 * moves go through `ref.current.viewport`. The camera of the file's own
+	 * moves go through `ref.current.viewport`. The camera of the main
 	 * document only; an opened `canvas` object's is not reported.
 	 */
 	onViewportChange?: (viewport: Camera) => void;

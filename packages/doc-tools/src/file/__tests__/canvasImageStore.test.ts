@@ -288,7 +288,7 @@ describe("loadCanvasImageFile", () => {
 		);
 	});
 
-	it("refuses an embedded document the parser does not accept", async () => {
+	it("refuses a document in an image the parser does not accept", async () => {
 		const imagePath = await writeImage(
 			"invalid.jis.png",
 			"png",

@@ -45,7 +45,7 @@ export type SaveRequest = {
 
 /**
  * What the reducer of one document hands up to canvasDocumentsReducer, which holds the
- * file's own document and the opened one together.
+ * main document and the opened one together.
  *
  * - `openCanvas`: open the `canvas` object `canvasId` names. From the main document
  * - `closeCanvas`: go back to the main document. From an opened one

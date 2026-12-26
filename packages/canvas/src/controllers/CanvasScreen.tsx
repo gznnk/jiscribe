@@ -114,7 +114,7 @@ type CanvasScreenProps = CanvasScreenHostProps & {
 	/** Stable for the screen's lifetime; its actions reach `state` alone. */
 	dispatch: Dispatch<CanvasAction>;
 	/**
-	 * Id of the `canvas` object whose document this is, opened over the file's own
+	 * Id of the `canvas` object whose document this is, opened over the main document's
 	 * screen; null for the main document. Fixed for the screen's lifetime.
 	 */
 	openCanvasId: string | null;

@@ -105,7 +105,7 @@ const OTHER_SHAPES_POPOVER =
 
 /**
  * Narrows a selector to the screen in sight. While a `canvas` object is opened the
- * file's own document stays mounted under it, inert, and matches every selector here a
+ * main document stays mounted under it, inert, and matches every selector here a
  * second time; with nothing opened the two match the same.
  *
  * @param selector - Any CSS selector, a list included; not a Playwright one

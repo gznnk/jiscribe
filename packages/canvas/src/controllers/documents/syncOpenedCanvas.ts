@@ -54,8 +54,7 @@ const historyOf = (present: DocSnapshot): HistoryState => ({
  * @param previousMain - `main` before the change
  * @param cause - See {@link MainChangeCause}; it also decides what the opened
  *   screen keeps: a step of the canvas's own history leaves the selection and
- *   reveals what changed, a document from the host resets both, as on the file's
- *   own screen
+ *   reveals what changed, a document from the host resets both, as on the main document's screen
  * @param embeddedRegistries - The registries the opened document is edited with
  * @param reduceOpened - The reducer of the opened document
  */

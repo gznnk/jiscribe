@@ -25,7 +25,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
 	BLANK_PNG,
-	EMBEDDED_DOC_TEXT,
+	IMAGE_DOC_TEXT,
 	svgTextWithDoc,
 	writePngWithDoc,
 } from "./docImageFixtures";
@@ -139,7 +139,7 @@ let pngPath: string;
 beforeEach(() => {
 	workDir = realpathSync(mkdtempSync(join(tmpdir(), "jiscribe-op-image-")));
 	pngPath = join(workDir, "fig.jis.png");
-	writePngWithDoc(pngPath, EMBEDDED_DOC_TEXT);
+	writePngWithDoc(pngPath, IMAGE_DOC_TEXT);
 });
 
 afterEach(() => {
@@ -176,7 +176,7 @@ describe("op on an image", () => {
 
 	it("does the same for a .jis.svg", async () => {
 		const svgPath = join(workDir, "fig.jis.svg");
-		writeFileSync(svgPath, svgTextWithDoc(EMBEDDED_DOC_TEXT));
+		writeFileSync(svgPath, svgTextWithDoc(IMAGE_DOC_TEXT));
 		const drawCalls = stubDrawing();
 		const { code } = await runOpReport([
 			svgPath,
@@ -386,7 +386,7 @@ describe("op on an image", () => {
 		"rejects %s for a canvas file",
 		async (optionName) => {
 			const docPath = join(workDir, "diagram.jis.json");
-			writeFileSync(docPath, EMBEDDED_DOC_TEXT);
+			writeFileSync(docPath, IMAGE_DOC_TEXT);
 			const { code, stderr, stdout } = await runOp([
 				docPath,
 				"list_objects",
@@ -448,7 +448,7 @@ describe.skipIf(!isHarnessBuilt)("op on an image, in a browser", () => {
 		);
 
 		// The picture is not the old one with a new document attached: drawing
-		// the embedded document again gives the same bytes
+		// the document it carries again gives the same bytes
 		const againPath = join(workDir, "again.jis.png");
 		vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 		expect(await runRenderCommand([drawnPath, "-o", againPath])).toBe(0);
