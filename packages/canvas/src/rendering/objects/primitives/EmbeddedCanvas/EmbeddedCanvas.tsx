@@ -18,10 +18,10 @@ import {
 	DocumentSurfaceContext,
 	useDocumentSurface,
 } from "../../DocumentSurfaceContext";
-import { useFontsLoadedNonceContext } from "../../FontsLoadedNonceContext";
-import { LabelBackdropStoreContext } from "../../LabelBackdropStoreContext";
 import { useEmbeddedCanvasContentReader } from "../../EmbeddedCanvasContentReaderContext";
 import type { EmbeddedCanvasContent } from "../../EmbeddedCanvasContentReaderContext";
+import { useFontsLoadedNonceContext } from "../../FontsLoadedNonceContext";
+import { LabelBackdropStoreContext } from "../../LabelBackdropStoreContext";
 import { resolveDocumentSurface } from "../../utils/resolveDocumentSurface";
 
 type EmbeddedCanvasProps = EmbeddedCanvasState;

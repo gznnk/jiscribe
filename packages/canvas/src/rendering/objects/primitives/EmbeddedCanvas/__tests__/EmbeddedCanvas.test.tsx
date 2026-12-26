@@ -17,13 +17,13 @@ import {
 	DocumentSurfaceContext,
 	useDocumentSurface,
 } from "../../../DocumentSurfaceContext";
+import type { EmbeddedCanvasContentReader } from "../../../EmbeddedCanvasContentReaderContext";
+import { EmbeddedCanvasContentReaderContext } from "../../../EmbeddedCanvasContentReaderContext";
 import type { LabelBackdropStore } from "../../../LabelBackdropStoreContext";
 import {
 	LabelBackdropStoreContext,
 	useLabelBackdropStoreContext,
 } from "../../../LabelBackdropStoreContext";
-import type { EmbeddedCanvasContentReader } from "../../../EmbeddedCanvasContentReaderContext";
-import { EmbeddedCanvasContentReaderContext } from "../../../EmbeddedCanvasContentReaderContext";
 import { createObjectComponentRegistry } from "../../../registry/ObjectComponentRegistry";
 import { ObjectComponentRegistryContext } from "../../../registry/ObjectComponentRegistryContext";
 import { EmbeddedCanvas } from "../EmbeddedCanvas";

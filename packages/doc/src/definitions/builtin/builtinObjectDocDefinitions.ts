@@ -28,6 +28,11 @@ import {
 	EllipseFeatures,
 } from "../../model/objects/primitives/EllipseDoc";
 import {
+	EMBEDDED_CANVAS_DOC_DEFAULTS,
+	EMBEDDED_CANVAS_EXTRA_KEYS,
+	EmbeddedCanvasFeatures,
+} from "../../model/objects/primitives/EmbeddedCanvasDoc";
+import {
 	GROUP_EXTRA_KEYS,
 	GroupFeatures,
 } from "../../model/objects/primitives/GroupDoc";
@@ -35,11 +40,6 @@ import {
 	IMAGE_EXTRA_KEYS,
 	ImageFeatures,
 } from "../../model/objects/primitives/ImageDoc";
-import {
-	EMBEDDED_CANVAS_DOC_DEFAULTS,
-	EMBEDDED_CANVAS_EXTRA_KEYS,
-	EmbeddedCanvasFeatures,
-} from "../../model/objects/primitives/EmbeddedCanvasDoc";
 import {
 	POLYGON_DOC_DEFAULTS,
 	PolygonFeatures,

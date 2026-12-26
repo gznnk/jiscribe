@@ -1,8 +1,8 @@
 import { quoteNames } from "./errorText";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { TEXT_BODY_KEYS } from "../../model/objects/base/TextStyleDoc";
-import { GROUP_EXTRA_KEYS } from "../../model/objects/primitives/GroupDoc";
 import { EMBEDDED_CANVAS_EXTRA_KEYS } from "../../model/objects/primitives/EmbeddedCanvasDoc";
+import { GROUP_EXTRA_KEYS } from "../../model/objects/primitives/GroupDoc";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { holdsEmbeddedDoc } from "../../rules/tree/holdsEmbeddedDoc";
 import { DocOperationError } from "../errors";
