@@ -21,8 +21,8 @@ import type {
 } from "../../plugin/ObjectTypeDefinition";
 import { Connector } from "../../rendering/objects/connector/Connector";
 import { Ellipse } from "../../rendering/objects/primitives/Ellipse";
-import { Image } from "../../rendering/objects/primitives/Image";
 import { EmbeddedCanvas } from "../../rendering/objects/primitives/EmbeddedCanvas";
+import { Image } from "../../rendering/objects/primitives/Image";
 import { Polygon } from "../../rendering/objects/primitives/Polygon";
 import { Polyline } from "../../rendering/objects/primitives/Polyline";
 import { Rect } from "../../rendering/objects/primitives/Rect";

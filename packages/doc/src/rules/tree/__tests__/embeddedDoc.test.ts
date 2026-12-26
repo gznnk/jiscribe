@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { resolveDocDefinitions } from "../../../definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "../../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../../model/objects/base/ObjectDoc";
-import { readFileDocuments } from "../readFileDocuments";
 import { readEmbeddedDoc } from "../readEmbeddedDoc";
+import { readFileDocuments } from "../readFileDocuments";
 import { reissueEmbeddedDocIds } from "../reissueEmbeddedDocIds";
 
 const builtinDefinitions = resolveDocDefinitions(undefined);

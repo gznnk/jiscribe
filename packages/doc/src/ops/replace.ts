@@ -1,6 +1,6 @@
 import { DocOperationError } from "./errors";
-import { createIdAllocator } from "./utils/ids";
 import { requireStorableEmbeddedDoc } from "./utils/embeddedDocFields";
+import { createIdAllocator } from "./utils/ids";
 import { requireObject } from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";

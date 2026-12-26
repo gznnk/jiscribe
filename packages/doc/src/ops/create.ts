@@ -2,6 +2,7 @@ import { calcPolyBoundingBox, type PolyVertex } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
+import { requireStorableEmbeddedDoc } from "./utils/embeddedDocFields";
 import { quoteNames } from "./utils/errorText";
 import {
 	applyExtraProps,
@@ -9,7 +10,6 @@ import {
 	isBlockLayoutText,
 } from "./utils/extraFields";
 import { createIdAllocator, type IdAllocator } from "./utils/ids";
-import { requireStorableEmbeddedDoc } from "./utils/embeddedDocFields";
 import { placeRectObjectCenter } from "./utils/objectGeometry";
 import { requireValidObjectDoc } from "./utils/objectValidation";
 import { requirePolyPoints, writeDocPoints } from "./utils/polyFields";

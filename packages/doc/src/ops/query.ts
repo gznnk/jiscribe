@@ -15,8 +15,8 @@ import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { getObjectOccupiedBounds } from "../rules/geometry/objectOccupiedBounds";
 import { roundDocRect } from "../rules/rounding/roundDocNumbers";
 import { readChildren } from "../rules/tree/readChildren";
-import { readFileDocuments } from "../rules/tree/readFileDocuments";
 import { readEmbeddedDoc } from "../rules/tree/readEmbeddedDoc";
+import { readFileDocuments } from "../rules/tree/readFileDocuments";
 
 /**
  * Read one object as it sits in the document.
