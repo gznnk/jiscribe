@@ -134,15 +134,16 @@ they hold.
   refused undo of a fix to a far-off shape would block every undo before it. Its depth is what the record still holds of the session's
   writes, so `reset` and the caps end it. `applyCanvasOp`'s own history is a
   throwaway per call.
-- **A canvas object's embedded document is one value of it** (a known limit):
-  the change log, `get_changes`, undo and the viewer's merge compare objects of
-  the file's own document only (`diffCanvasDocs` / `mergeCanvasDocs`), so an
-  edit inside a canvas object, or inside one nested in it, reads as the canvas
-  object of the file's own document changing its `doc`. Undo puts the whole
-  embedded document back, and is refused when anyone else has changed anything
-  inside that one since. In a merge, a person's edit inside a canvas object and
-  a different one the file brought inside the same canvas object are a conflict
-  on it: the file's wins and the person's is dropped.
+- **A canvas object's embedded document is one value of it to the change log**
+  (a known limit): `get_changes` and undo compare objects of the file's own
+  document only (`diffCanvasDocs`), so an edit inside a canvas object, or
+  inside one nested in it, reads as the canvas object of the file's own
+  document changing its `doc`. Undo puts the whole embedded document back, and
+  is refused when anyone else has changed anything inside that one since. The
+  viewer's merge does go inside: `mergeCanvasDocs` merges the frame as one
+  value and the document it holds object by object, and names what it dropped
+  there by the inner object's own id, or for the document's stacking order and
+  fields by the canvas object's.
 - **The change log (`canvasChangeLog.ts`) behind `get_changes` is observed
   under the file's lock only**: after a tool's load (anything changed since is
   an `outside` write), after its save (the written text parsed again, not the

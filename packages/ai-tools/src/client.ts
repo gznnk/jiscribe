@@ -6,9 +6,17 @@
 export { applyHandleOp } from "./client/applyHandleOp";
 export { captureCanvasImage } from "./client/captureCanvasImage";
 export { createCanvasHandleControl } from "./client/createCanvasHandleControl";
-// The refusal a screen op of the host's own (MCP's export_image) answers with for
-// an id inside an embedded canvas, which the canvas on screen holds no object of
-export { findEmbeddedCanvasRefusal } from "./client/embeddedCanvasRefusal";
+// For a screen op of the host's own (MCP's export_image): which document is on
+// screen while the user has a canvas object open, the note its answers carry
+// then, and the refusal of an id the canvas on screen holds no object of
+export {
+	appendOpenCanvasNote,
+	readOpenCanvasId,
+} from "./client/openCanvasNote";
+export {
+	findOtherDocumentIdRefusal,
+	findOnScreenDoc,
+} from "./client/otherDocumentIdRefusal";
 export { toBase64 } from "./client/toBase64";
 // How result text writes numbers, ids and rects, for a host answering an op of
 // its own in the same shape

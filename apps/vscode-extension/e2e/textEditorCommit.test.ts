@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 
 import * as vscode from "vscode";
 
-import { canvasDocJson, compactCanvasDocJson } from "./support/canvasFixtures";
+import {
+	canvasDocJson,
+	compactCanvasDocJson,
+	embeddedCanvasDocJson,
+} from "./support/canvasFixtures";
 import {
 	CANVAS_EDITOR_VIEW_TYPE,
 	closeAllEditors,
@@ -295,6 +299,49 @@ describe("canvas editor and a commit from the Webview", () => {
 			1,
 			"dropping the commit sent the Webview something beyond the external change",
 		);
+
+		editor.dispose();
+		await editor.document.save();
+	});
+
+	it("saves a commit made inside a canvas object, and hands the document before it back on undo", async () => {
+		const openedText = embeddedCanvasDocJson(["r1"]);
+		const uri = await writeFixtureFile(
+			fixtureDirectory,
+			"commit-embedded.jis",
+			openedText,
+		);
+		const editor = await openCanvasEditor(bridge, uri);
+
+		// A person working in an opened canvas object commits the whole file, whose only
+		// difference is in the document that object holds.
+		const committedText = embeddedCanvasDocJson(["r1", "r2"]);
+		editor.commit(committedText);
+		await waitFor(
+			() => editor.document.getText() === committedText,
+			"the commit to reach the document",
+		);
+		await editor.document.save();
+		assert.equal(
+			new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)),
+			committedText,
+			"the embedded edit is not in the saved file",
+		);
+
+		// The history is VSCode's own, so the canvas asks for an undo and takes the
+		// document it gets back.
+		postAsWebview(bridge, uri, { type: "undo" });
+		await waitFor(
+			() => editor.updatesSinceOpen().length >= 1,
+			"the update for the undo",
+		);
+		await delay(QUIET_WINDOW_MS);
+		assert.deepEqual(
+			editor.updatesSinceOpen().map((update) => update.data),
+			[openedText],
+			"one undo did not send the Webview the document before the commit, once",
+		);
+		assert.equal(editor.document.getText(), openedText);
 
 		editor.dispose();
 		await editor.document.save();

@@ -62,9 +62,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   buttons and the key that lead back). New toolbar item `closeCanvas` (in
   `DEFAULT_TOOLBAR_HISTORY_SECTION`; put before a host's sections holding
   none), and a floating button in its place while `toolbar.show` is false.
-  `interaction.getStatus()` gains `openCanvasId` and, with `history` and
-  `onSelectionChange`, answers for the document on screen; `onViewportChange`
-  and the other handles keep to the main document.
+  `interaction.getStatus()` gains `openCanvasId`. The ref's `viewport`,
+  `selection`, `measure` and `interaction`, and `onSelectionChange`, answer for
+  the document on screen, in its own ids and coordinates; `onViewportChange`
+  keeps to the main document, as does `ref.export` unless
+  `CanvasExportOptions.document` is `"open"`, and `ref.history` is the file's
+  one stack.
 - **The document ops and the AI tools reach inside a `canvas` object
   (`@jiscribe/doc`, `@jiscribe/ai-tools`, `@jiscribe/doc-tools`).** An op
   naming ids works on the document holding them, in that document's
@@ -81,12 +84,16 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   The tools follow: `add_objects` takes `parentCanvasId`, `find_objects`
   `inCanvas`, and `get_combined_bounds`, `connect_many`, `set_background`,
   `set_document_view`, `set_meta`, `layout_objects` and `route_connectors`
-  `canvasId`. Screen tools given an object inside a canvas refuse it, as the
-  canvas on screen reaches only the main canvas for now
-  (`findEmbeddedCanvasRefusal`; `applyHandleOp` and `captureCanvasImage` take the
-  drawn document). `diagnoseDoc`, `diagnoseImageSources` and the write-back's
-  coordinate bound check every document of the file, a finding inside a canvas
-  carrying `canvasId` (`Diagnostic.canvasId`).
+  `canvasId`. Screen tools are about the document on screen, that of the
+  `canvas` object the person has open or the file's own: an id held in another
+  is refused, naming where it is, and while one is open every answer names it
+  (`@jiscribe/ai-tools/client` exports `findOtherDocumentIdRefusal`,
+  `findOnScreenDoc`, `readOpenCanvasId` and `appendOpenCanvasNote` for a
+  host's own tools; `applyHandleOp` and `captureCanvasImage` take the drawn
+  document, and `CapturePng` has to pass `options.document` on).
+  `diagnoseDoc`, `diagnoseImageSources` and the write-back's coordinate bound
+  check every document of the file, a finding inside a canvas carrying
+  `canvasId` (`Diagnostic.canvasId`).
 - **Canvas: a host can tell the user something over the drawing
   (`CanvasHandle.notices`).** `ref.current.notices.show(notice)` puts a short
   text at the bottom centre of the canvas area, and `clear(id)` takes it down;

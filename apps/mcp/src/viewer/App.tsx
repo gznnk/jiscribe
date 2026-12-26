@@ -287,7 +287,8 @@ export function App() {
 		readWorkInHand,
 		reportEditsDropped,
 	});
-	// Read by an export once the revision it names is drawn, so it is the doc on screen
+	// Read by an op once the revision it names is drawn, so it is the doc the canvas
+	// on screen has taken in
 	const drawnDocRef = useRef(doc);
 	useEffect(() => {
 		drawnDocRef.current = doc;

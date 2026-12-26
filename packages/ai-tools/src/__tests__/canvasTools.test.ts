@@ -340,6 +340,15 @@ describe("createCanvasToolDescriptors", () => {
 		expect(z.safeParse(zoom, 20).success).toBe(false);
 	});
 
+	it("says that the screen tools see a canvas object's document alone while the user has it open", () => {
+		const { description } = findDescriptor(
+			createCanvasToolDescriptors(capabilities),
+			"get_interaction_status",
+		);
+		expect(description).toContain("the canvas object the user has open");
+		expect(description).toContain("see that object's document alone");
+	});
+
 	it.each(["fit_view", "capture_canvas"])(
 		"takes a target, ids or a world rect on %s",
 		(toolName) => {

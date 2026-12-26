@@ -80,6 +80,14 @@ covers that.
   finished, so the viewer holds a file arriving meanwhile, as it does during a
   drag, and takes it in once the shape is placed, which joins it as a new
   object. The AI may go on editing in the meantime.
+- **The screen tools work on the `canvas` object the user has open**, and say
+  so. A `canvas` object opened in the viewer is the canvas on screen until the
+  user goes back: `get_interaction_status` names it, and every other screen
+  tool, `capture_canvas` and `export_image` included, answers about its
+  document in its own coordinates, with a note naming it. `get_view` names the
+  `parentCanvasId` a shape needs to land in front of the user. An id held in
+  another document than the one on screen is refused, naming where it is. A
+  file write leaves the canvas open.
 - **The viewer says what an edit would lose from the file.** A file holding
   something the viewer cannot take in (a key or a value it does not know, an old
   way of writing one) is drawn without it, and the first edit saved, by a person
@@ -91,15 +99,18 @@ covers that.
 
 ### Changed
 
-- **A `canvas` object's document counts as one value of it in `get_changes`,
-  `undo` and the viewer's merge** (a known limit). An edit inside a canvas
-  object, or inside one nested in it, reads as the canvas object on the main
-  canvas changing; `undo` puts its whole document back, and is refused when
-  anyone else has changed anything inside that one since. The document tools
-  themselves reach the objects inside (`add_objects` with `parentCanvasId`, and
-  the other changes listed in the engine's changelog); the screen tools,
-  `capture_canvas` and `export_image` given `ids` refuse an object inside a
-  canvas object, reaching only the main canvas for now.
+- **A `canvas` object's document counts as one value of it in `get_changes` and
+  `undo`** (a known limit). An edit inside a canvas object, or inside one
+  nested in it, reads as the canvas object on the main canvas changing; `undo`
+  puts its whole document back, and is refused when anyone else has changed
+  anything inside that one since. The document tools themselves reach the
+  objects inside (`add_objects` with `parentCanvasId`, and the other changes
+  listed in the engine's changelog). The viewer's merge goes object by object
+  in there too: the user's unsaved edits and a file write inside one canvas
+  object both stay, as do an edit inside it and a move of its frame, unless
+  they are of the same object.
+- **`export_image`'s reply for an SVG names what was drawn**, as it does for a
+  PNG: `wrote <path> (SVG, N bytes): the whole drawing`.
 - **A screen tool call on a large file is faster.** Before each call the server
   checks that the file on display is not caught half written, and it ran the
   whole document parser to find that out. It now checks the JSON syntax alone:
