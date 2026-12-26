@@ -15,7 +15,7 @@ import type { DocSnapshotSource } from "../CanvasTypes";
  * @param canvasIds - The canvas objects opened one in another, the one on screen last
  * @param readEmbeddedState - Gives the document of a canvas on the way mapped
  */
-export const hasChangeOutsideOpenedCanvas = (
+export const hasChangeOutsideCanvasPath = (
 	previous: DocSnapshotSource,
 	next: DocSnapshotSource,
 	canvasIds: readonly string[],

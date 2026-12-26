@@ -52,14 +52,14 @@ const hasPersonActed = (
  * @param registries - The canvas's registry bundle
  * @param embeddedRegistries - The bundle an opened canvas is edited with
  *   (deriveEmbeddedCanvasRegistries of the same one)
- * @param embeddedCanvasStates - Maps the document an opened canvas starts from: the same
+ * @param embeddedCanvasStateCache - Maps the document an opened canvas starts from: the same
  *   objects for the same document, or an edit in it renders its whole frame anew. For
  *   the same reason it is handed the state of each document an edit makes
  */
 export const createCanvasDocumentsReducer = (
 	registries: CanvasRegistries,
 	embeddedRegistries: CanvasRegistries,
-	embeddedCanvasStates: EmbeddedCanvasStateCache,
+	embeddedCanvasStateCache: EmbeddedCanvasStateCache,
 ) => {
 	const reduceMain = createCanvasReducer(registries);
 	const reduceOpened = createCanvasReducer(embeddedRegistries);
@@ -77,7 +77,7 @@ export const createCanvasDocumentsReducer = (
 					opened.path.map(({ canvasId }) => canvasId),
 					state,
 					embeddedRegistries.objectMapper,
-					embeddedCanvasStates,
+					embeddedCanvasStateCache,
 				)
 			: documents.main;
 		return {
@@ -111,7 +111,7 @@ export const createCanvasDocumentsReducer = (
 						cause,
 						embeddedRegistries,
 						reduceOpened,
-						embeddedCanvasStates,
+						embeddedCanvasStateCache,
 					);
 		if (syncedDocuments.opened === null) {
 			return syncedDocuments;
@@ -148,7 +148,7 @@ export const createCanvasDocumentsReducer = (
 			documents,
 			opened,
 			documents.main,
-			embeddedCanvasStates.readState,
+			embeddedCanvasStateCache.readState,
 		);
 		if (outerDocuments === null) {
 			return closeOpenedCanvas({
@@ -188,7 +188,7 @@ export const createCanvasDocumentsReducer = (
 					documents,
 					request.canvasId,
 					embeddedRegistries,
-					embeddedCanvasStates.readState,
+					embeddedCanvasStateCache.readState,
 				);
 		}
 	};
@@ -285,7 +285,7 @@ export const createCanvasDocumentsReducer = (
 				{ ...documents, main },
 				request.canvasId,
 				embeddedRegistries,
-				embeddedCanvasStates.readState,
+				embeddedCanvasStateCache.readState,
 			);
 		}
 		return main === documents.main ? documents : { ...documents, main };
