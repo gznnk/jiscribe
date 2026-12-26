@@ -68,6 +68,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   keeps to the main document, as does `ref.export` unless
   `CanvasExportOptions.document` is `"open"`, and `ref.history` is the file's
   one stack.
+- **An empty `canvas` object is placed from the shape library
+  (`@jiscribe/canvas`, `@jiscribe/standard-shapes`).** Drawn over an area once
+  picked, or dragged onto the canvas, as a rectangle is: the type registers a
+  `canvas` preset, and the exported `basicStencilCategory` lists it, so every
+  host spreading that category gains it, as does one left on the default
+  library. Neither bar pins it by default. The frame's outline takes the
+  secondary text color (`foregroundMuted`, before `border`), to be seen on a
+  dark page and a light one: an empty frame shows nothing else.
 - **The document ops and the AI tools reach inside a `canvas` object
   (`@jiscribe/doc`, `@jiscribe/ai-tools`, `@jiscribe/doc-tools`).** An op
   naming ids works on the document holding them, in that document's

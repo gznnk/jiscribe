@@ -64,9 +64,9 @@ import { umlPlugin, umlStencilCategory } from "@jiscribe/plugin-uml-shapes";
 //   sticky     sticky
 //   markdown   markdown
 //   lucide     lucideIcon
-// Only rect / ellipse / polyline / polygon / text / connector are core. The aws, azure, gcp and er
-// plugins are registered alongside them; their shapes are reached through the shape
-// library below.
+// Of the shapes placed by hand, rect / ellipse / polyline / polygon / text / canvas / connector
+// are core. The aws, azure, gcp and er plugins are registered alongside them; their shapes are
+// reached through the shape library below.
 const plugins = [
 	flowchartPlugin,
 	containerPlugin,

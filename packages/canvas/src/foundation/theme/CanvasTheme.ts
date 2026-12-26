@@ -40,7 +40,7 @@ export type CanvasThemeTokens = {
 	borderSubtle: string;
 	/** Primary text/icon color */
 	foreground: string;
-	/** Secondary text color */
+	/** Secondary text color, also the outline of a `canvas` object's frame on the page */
 	foregroundMuted: string;
 	/** Disabled text color (dims the foreground heavily to make the disabled state clear) */
 	disabledForeground: string;

@@ -88,6 +88,8 @@ covers that.
   `parentCanvasId` a shape needs to land in front of the user. An id held in
   another document than the one on screen is refused, naming where it is. A
   file write leaves the canvas open.
+- **The viewer's shape library offers a `canvas` object**, so the user can place
+  an empty one, not only the AI.
 - **The viewer says what an edit would lose from the file.** A file holding
   something the viewer cannot take in (a key or a value it does not know, an old
   way of writing one) is drawn without it, and the first edit saved, by a person

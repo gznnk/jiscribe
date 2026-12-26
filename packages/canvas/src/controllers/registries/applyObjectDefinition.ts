@@ -141,6 +141,7 @@ import { createDefaultPropertyPanel } from "../ui/menu/PropertyPanel/utils/creat
 import { derivePropertyPanel } from "../ui/menu/PropertyPanel/utils/derivePropertyPanel";
 import { offersVerticalAlign } from "../ui/menu/utils/offersVerticalAlign";
 import { EllipseStencils } from "../ui/objects/primitives/EllipseStencils";
+import { EmbeddedCanvasStencils } from "../ui/objects/primitives/EmbeddedCanvasStencils";
 import { PolygonStencils } from "../ui/objects/primitives/PolygonStencils";
 import { PolylineStencils } from "../ui/objects/primitives/PolylineStencils";
 import { RectStencils } from "../ui/objects/primitives/RectStencils";
@@ -447,14 +448,13 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		behavior: createFrameBehavior<ImageState>(),
 	}),
 
-	// No stencils, so the canvas offers no tool for it, while the factory lets the
-	// doc ops create one.
 	canvas: defineObject({
 		...builtinObjectDocDefinitions.canvas,
 		mapper: { toDoc: embeddedCanvasToDoc, toState: embeddedCanvasToState },
 		stateValidator: isValidEmbeddedCanvasState,
 		component: EmbeddedCanvas,
 		behavior: createFrameBehavior<EmbeddedCanvasState>(),
+		stencils: EmbeddedCanvasStencils,
 	}),
 };
 
