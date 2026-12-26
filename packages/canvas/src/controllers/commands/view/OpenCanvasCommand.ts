@@ -1,11 +1,12 @@
-import { canOpenEmbeddedCanvas } from "../../utils/canOpenEmbeddedCanvas";
+import { isEmbeddedCanvasState } from "../../../states/objects/primitives/canvas/EmbeddedCanvasState";
+import { canOpenCanvasScreen } from "../../utils/canOpenCanvasScreen";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**
  * Opens the selected `canvas` object: its document alone, on a screen over the
  * main document's (`crossDocumentRequest`, carried out by canvasDocumentsReducer), as a double-click on
  * the object does. A canvas that does not register it has no way in at all: the
- * double-click looks the command up by its id (ObjectEventHandler), and so does
+ * double-click looks the command up by its id (requestOpenCanvas), and so does
  * the selection menu's button (OpenCanvasMenu).
  *
  * Stands down under a modal and an open context menu: a modal is rendered inside
@@ -24,7 +25,8 @@ export const OpenCanvasCommand: ExecutableCommand = {
 
 	canExecute: (state) =>
 		state.selection.objectIds.length === 1 &&
-		canOpenEmbeddedCanvas(state, state.selection.objectIds[0]) &&
+		isEmbeddedCanvasState(state.objects[state.selection.objectIds[0]]) &&
+		canOpenCanvasScreen(state) &&
 		state.activeModal === null &&
 		state.contextMenuPosition === null,
 
