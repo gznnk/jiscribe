@@ -51,9 +51,8 @@ const objectMigrations: readonly ObjectMigration[] = [
  * An object of a type the registry does not know is opaque and never touched: what
  * it holds is no one's here to read (OpaqueObjectDoc).
  *
- * The embedded document of a canvas in the file's own document is migrated the
- * same way, as a document of its own (see DocumentPlace); one inside an embedded
- * document is left as it is.
+ * The embedded document a canvas holds is migrated the same way, as a document of
+ * its own (see DocumentPlace).
  *
  * @param data - The JSON.parse result of a candidate document. Anything without an
  *   object shape and a `root` array is returned unchanged (no warnings).
@@ -95,12 +94,7 @@ export const migrateDoc = (
 						warnings.push(id === undefined ? warning : { ...warning, id });
 					});
 				});
-				const embedded = readEmbeddedDocumentToWalk(
-					migrated,
-					path,
-					place,
-					registry,
-				);
+				const embedded = readEmbeddedDocumentToWalk(migrated, path, registry);
 				if (embedded === null) {
 					return migrated;
 				}

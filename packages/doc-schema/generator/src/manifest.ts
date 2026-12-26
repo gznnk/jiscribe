@@ -85,7 +85,7 @@ export const CANONICAL_TYPE_ORDER = [
 	"svg",
 	"image",
 	// The frame holding an embedded document; its $def's `doc` is the embedded-document
-	// $def, whose unions leave it out (one level only)
+	// $def, which takes the same unions and so may hold one in turn
 	"canvas",
 	"connector",
 ] as const;

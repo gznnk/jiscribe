@@ -150,8 +150,8 @@ export type DocOps = {
 	/**
 	 * Add an object of `type`, mutating `doc` in place and returning the new id: to the
 	 * file's own document, or to the embedded one of the canvas `canvasId` names.
-	 * Throws `DocOperationError` for a type this instance's definitions cannot create, a
-	 * `canvasId` naming no canvas, or a canvas going into a canvas.
+	 * Throws `DocOperationError` for a type this instance's definitions cannot create, or a
+	 * `canvasId` naming no canvas.
 	 */
 	addObject(
 		doc: CanvasDoc,
@@ -602,7 +602,7 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 	return {
 		addObject: (doc, type, params, canvasId) =>
 			addObject(
-				resolveOpDocument(doc, [], canvasId, definitions),
+				scope(doc, [], canvasId),
 				type,
 				params,
 				definitions,
@@ -611,7 +611,7 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 			),
 		addObjects: (doc, entries, canvasId) =>
 			addObjects(
-				resolveOpDocument(doc, [], canvasId, definitions),
+				scope(doc, [], canvasId),
 				entries,
 				definitions,
 				validatorRegistry,
@@ -666,6 +666,7 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 				replacement,
 				validatorRegistry,
 				definitions,
+				doc,
 			),
 		setInlineTextStyle: (doc, id, params) =>
 			setInlineTextStyle(scope(doc, [id]), id, params, definitions),

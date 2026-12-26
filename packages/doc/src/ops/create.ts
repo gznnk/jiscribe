@@ -46,7 +46,6 @@ import {
 } from "../rules/rounding/roundDocNumbers";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 import { holdsEmbeddedDoc } from "../rules/tree/holdsEmbeddedDoc";
-import type { FileDocument } from "../rules/tree/readFileDocuments";
 
 /**
  * Where and how big the new object is, plus any styling to give it on the spot and any
@@ -368,22 +367,6 @@ const placeTopEdgeAnchoredCreation = (
 };
 
 /**
- * Refuse a canvas going into an embedded canvas's document: canvases nest one level
- * deep, the parser refusing a canvas inside an embedded document.
- */
-const requireCreatableIn = (
-	type: string,
-	target: FileDocument,
-	definition: ObjectDocDefinition,
-): void => {
-	if (target.holderId !== null && holdsEmbeddedDoc(definition.features)) {
-		throw new DocOperationError(
-			`cannot create "${type}" inside canvas ${target.holderId}: a canvas holds no canvas of its own, as canvases nest one level deep`,
-		);
-	}
-};
-
-/**
  * The `doc` a creation call supplies, checked against every id the file and the
  * call have taken so far (requireStorableEmbeddedDoc), its ids then reserved so the
  * frame's own id and every later one keep clear of them; undefined when none is
@@ -419,14 +402,12 @@ const requireSuppliedEmbeddedDoc = (
 /**
  * Build the object `addObject` would push, id included, without touching the document.
  *
- * @param target - The document it goes into, which decides whether a canvas may
  * @param allocateId - Built from the file's own document and shared by every object
  *   of one op, so an id is never handed out twice, nor one any document of the file uses
  */
 const buildObject = (
 	type: string,
 	params: AddObjectParams,
-	target: FileDocument,
 	definitions: DocDefinitions,
 	validatorRegistry: ObjectDocValidatorRegistry,
 	allocateId: IdAllocator,
@@ -456,7 +437,6 @@ const buildObject = (
 			? undefined
 			: requireRotationDegrees(params.rotation);
 
-	requireCreatableIn(type, target, definition);
 	requireStorableSize(type, params, definition);
 	requireTextSupport(type, params, definition);
 	requireLayoutSupport(type, params, definition);
@@ -609,7 +589,7 @@ const buildObject = (
  * a `${type}-N` sequence. The geometry and the angle are stored rounded to the precision
  * the canvas saves them at (roundDocNumbers).
  *
- * @param target - The document the created object is pushed onto the `root` of,
+ * @param doc - The document the created object is pushed onto the `root` of,
  *   mutated in place: the file's own or an embedded canvas's (resolveOpDocument)
  * @param type - Object type name, which must be a key of `definitions` and carry a factory
  * @param params - Top-left position and optional size/text/styling/rotation, plus
@@ -634,12 +614,11 @@ const buildObject = (
  *   `fontSize` on a type holding no text, a typography property a new `"slots"` object has
  *   no slot for) or one whose value is malformed, when
  *   `extraProps` carries a name this call already takes as a parameter or one the type
- *   does not declare, when the finished object fails the type's own `validateDoc`, for a
- *   `canvas` going into an embedded canvas's document, or for a `doc` on a type holding
- *   none or one requireStorableEmbeddedDoc refuses
+ *   does not declare, when the finished object fails the type's own `validateDoc`, or for
+ *   a `doc` on a type holding none or one requireStorableEmbeddedDoc refuses
  */
 export const addObject = (
-	target: FileDocument,
+	doc: CanvasDoc,
 	type: string,
 	params: AddObjectParams,
 	definitions: DocDefinitions,
@@ -649,12 +628,11 @@ export const addObject = (
 	const created = buildObject(
 		type,
 		params,
-		target,
 		definitions,
 		validatorRegistry,
 		allocateId,
 	);
-	target.doc.root.push(created);
+	doc.root.push(created);
 	return created.id;
 };
 
@@ -668,7 +646,7 @@ export const addObject = (
  * type never collide, and a `doc` an entry supplies is checked against the ids of the
  * file and of the entries before it.
  *
- * @param target - The document the created objects are pushed onto the `root` of, in
+ * @param doc - The document the created objects are pushed onto the `root` of, in
  *   the order they appear in `entries`, mutated in place
  * @param entries - What to create, each an `addObject` parameter set carrying its own `type`;
  *   an empty array is a no-op returning an empty array. The same type may repeat freely
@@ -681,7 +659,7 @@ export const addObject = (
  *   `entries[i] (<type>)` so the offending element can be told apart
  */
 export const addObjects = (
-	target: FileDocument,
+	doc: CanvasDoc,
 	entries: readonly AddObjectEntry[],
 	definitions: DocDefinitions,
 	validatorRegistry: ObjectDocValidatorRegistry,
@@ -694,7 +672,6 @@ export const addObjects = (
 			created = buildObject(
 				type,
 				params,
-				target,
 				definitions,
 				validatorRegistry,
 				allocateId,
@@ -706,7 +683,7 @@ export const addObjects = (
 	});
 
 	for (const created of staged) {
-		target.doc.root.push(created);
+		doc.root.push(created);
 	}
 	return staged.map((created) => created.id);
 };

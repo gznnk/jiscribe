@@ -135,14 +135,14 @@ they hold.
   writes, so `reset` and the caps end it. `applyCanvasOp`'s own history is a
   throwaway per call.
 - **A canvas object's embedded document is one value of it** (a known limit):
-  the change log, `get_changes`, undo and the viewer's merge compare objects
-  of the file's own document only (`diffCanvasDocs` / `mergeCanvasDocs`), so
-  an edit inside a canvas object reads as that canvas object changing its
-  `doc`. Undo puts the whole embedded document back, and is refused when anyone
-  else has changed anything inside the same canvas object since. In a merge,
-  a person's edit inside a canvas object and a different one the file brought
-  inside the same canvas object are a conflict on it: the file's wins and the
-  person's is dropped.
+  the change log, `get_changes`, undo and the viewer's merge compare objects of
+  the file's own document only (`diffCanvasDocs` / `mergeCanvasDocs`), so an
+  edit inside a canvas object, or inside one nested in it, reads as the canvas
+  object of the file's own document changing its `doc`. Undo puts the whole
+  embedded document back, and is refused when anyone else has changed anything
+  inside that one since. In a merge, a person's edit inside a canvas object and
+  a different one the file brought inside the same canvas object are a conflict
+  on it: the file's wins and the person's is dropped.
 - **The change log (`canvasChangeLog.ts`) behind `get_changes` is observed
   under the file's lock only**: after a tool's load (anything changed since is
   an `outside` write), after its save (the written text parsed again, not the

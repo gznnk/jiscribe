@@ -28,8 +28,8 @@ export type SettleGroupTreeResult = {
  * group the settling of its members leaves with fewer than two is caught in the same
  * walk. An object of a type the registry does not know counts as a member like any
  * other. The doc ops keep the same rule on the documents they write
- * (ops/utils/settleGroupStructure.ts). The embedded document of a canvas in the
- * file's own document is settled the same way, as a document of its own.
+ * (ops/utils/settleGroupStructure.ts). The embedded document a canvas holds is
+ * settled the same way, as a document of its own.
  *
  * @param doc - A document that passed checkStructure and checkSemantics, so every object
  *   whose type holds children has an id and a `children` array; not mutated
@@ -48,7 +48,7 @@ export const settleGroupTree = (
 	const warnings: SemanticDiagnostic[] = [];
 	const root = mapObjectTree(doc.root, joinDocumentPath(place, "root"), {
 		enter: (node, path) => {
-			const embedded = readEmbeddedDocumentToWalk(node, path, place, registry);
+			const embedded = readEmbeddedDocumentToWalk(node, path, registry);
 			if (embedded === null) {
 				return node;
 			}

@@ -6,7 +6,10 @@ import type { DocDefinitions } from "../../plugin/DocDefinitions";
 
 /** One document of a file: its own, or the one an embedded canvas holds. */
 export type FileDocument = {
-	/** Id of the canvas object holding the document; null for the file's own. */
+	/**
+	 * Id of the canvas object holding the document, the nearest one when canvases hold
+	 * one another; null for the file's own.
+	 */
 	holderId: string | null;
 	/** The document itself, not a copy, so editing it edits the file. */
 	doc: CanvasDoc;
@@ -14,10 +17,9 @@ export type FileDocument = {
 
 /**
  * Every document of a file: the file's own, then the embedded document of each
- * object whose type holds one (readEmbeddedDoc), in the order a depth-first walk of
- * the file's own tree meets those objects, groups included. Only the file's own
- * document is walked: an embedded document holds no canvas of its own (the parser
- * refuses one), so the result is one level deep.
+ * object whose type holds one (readEmbeddedDoc), in the order a depth-first walk
+ * meets those objects, groups and the embedded documents themselves included: a
+ * canvas's document is followed by all those nested in it, before the next canvas's.
  *
  * @param doc - The file's own document
  * @param definitions - The type table the file is read against, which says which
@@ -28,16 +30,20 @@ export const readFileDocuments = (
 	doc: CanvasDoc,
 	definitions: DocDefinitions,
 ): FileDocument[] => {
-	const documents: FileDocument[] = [{ holderId: null, doc }];
-	const visit = (objects: readonly ObjectDoc[]): void => {
+	const documents: FileDocument[] = [];
+	const visitObjects = (objects: readonly ObjectDoc[]): void => {
 		objects.forEach((object) => {
 			const embeddedDoc = readEmbeddedDoc(object, definitions);
 			if (embeddedDoc !== null) {
-				documents.push({ holderId: object.id, doc: embeddedDoc });
+				visitDocument({ holderId: object.id, doc: embeddedDoc });
 			}
-			visit(readChildren(object, definitions));
+			visitObjects(readChildren(object, definitions));
 		});
 	};
-	visit(doc.root);
+	const visitDocument = (document: FileDocument): void => {
+		documents.push(document);
+		visitObjects(document.doc.root);
+	};
+	visitDocument({ holderId: null, doc });
 	return documents;
 };

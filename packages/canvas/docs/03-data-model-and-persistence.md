@@ -141,7 +141,7 @@ exception during validation). Success (`ok`) carries, besides the doc, `warnings
 Validation happens in two stages, preceded by a check of how deep the document nests, a step that
 rewrites the forms the format no longer writes and one that removes unknown content, and followed by one that settles groups of fewer than two members. If the structure does not hold,
 semantic validation is not reached. Every stage after `checkNestingDepth` reads the document a `canvas` object holds under `doc` as it reads
-the file's own, one level deep: a `canvas` inside it is a structure error and is not looked into, and the semantic
+the file's own, and so on down through the canvases in it, and the semantic
 stage checks ids across all the file's documents. What each stage of one document's passage looks at, and what it
 does about what it finds:
 

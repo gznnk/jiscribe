@@ -6,18 +6,18 @@ import type { ObjectDocValidatorRegistry } from "../../registries/ObjectDocValid
 /**
  * Where a document a parse stage walks sits in the file: the file's own, or the
  * one an embedded canvas holds under `doc` (ObjectFeatures.embeddedDoc). Every stage
- * past checkNestingDepth, which counts straight through embedded documents, works on
- * one document at a time and descends into an embedded one only from the file's own, so
- * a chain of embedded documents costs one level whatever its depth.
+ * past checkNestingDepth, which counts straight through embedded documents and so
+ * bounds how many hold one another, works on one document at a time and descends from
+ * it into the ones its canvases hold.
  */
 export type DocumentPlace = {
 	/**
 	 * Diagnostic path of the document itself, which `root`, `view` and the other
 	 * frame fields are appended to: `""` for the file's own, `root[3].doc` for an
-	 * embedded one.
+	 * embedded one, `root[3].doc.root[0].doc` for one inside that.
 	 */
 	path: string;
-	/** Whether the document is an embedded one, inside which no embedded document is walked. */
+	/** Whether the document is an embedded one, which only the wording of a diagnostic turns on. */
 	isEmbedded: boolean;
 };
 
@@ -40,25 +40,20 @@ export const joinDocumentPath = (
 
 /**
  * The embedded document a stage descends into from `node`: its `doc`, when the
- * node sits in the file's own document and its type holds one. Null for a node
- * inside an embedded document — that one is never walked, and checkStructure
- * refuses it — for a type holding none, an opaque one included, and for a `doc`
- * that is not an object, which checkStructure reports.
+ * node's type holds one. Null for a type holding none, an opaque one included, and
+ * for a `doc` that is not an object, which checkStructure reports.
  *
- * @param node - An object node of the document `place` names
+ * @param node - An object node of any document of the file
  * @param path - Diagnostic path of `node` itself (`root[3]`)
- * @param place - The document `node` sits in
  * @param registry - Decides which types hold an embedded document
  * @returns The embedded document as the file wrote it and where it sits, or null
  */
 export const readEmbeddedDocumentToWalk = (
 	node: ObjectTreeNode,
 	path: string,
-	place: DocumentPlace,
 	registry: ObjectDocValidatorRegistry,
 ): { doc: ObjectTreeNode; place: DocumentPlace } | null => {
 	if (
-		place.isEmbedded ||
 		!isString(node.type) ||
 		!registry.holdsEmbeddedDoc(node.type) ||
 		!isObject(node.doc)

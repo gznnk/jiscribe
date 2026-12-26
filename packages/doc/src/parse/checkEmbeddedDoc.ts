@@ -13,11 +13,11 @@ const EMBEDDED_DOCUMENT_PLACE: DocumentPlace = { path: "", isEmbedded: true };
  * The full check of a value about to be stored as an embedded canvas's `doc`
  * outside the parser (a paste, an op): the parser's own stages, run on a copy as
  * an embedded document. It has to hold up as a document of its own (version 1, the
- * frame's fields, a `root` array of objects, connectors only at its top), hold no
- * canvas at any depth, have every connector end resolve inside it, use no id
- * twice — nor any id in `usedElsewhereIds` — and nest no deeper than
- * MAX_NESTING_DEPTH, counted from its own top rather than from the file it is to
- * join.
+ * frame's fields, a `root` array of objects, connectors only at its top), have every
+ * connector end resolve inside it, use no id twice — nor any id in
+ * `usedElsewhereIds` — and nest no deeper than MAX_NESTING_DEPTH, counted from its
+ * own top rather than from the file it is to join. The documents its own canvases hold
+ * are checked with it.
  *
  * Whether a warning is acceptable is the caller's to decide: an op refuses one,
  * as nothing may be stored that the next save would rewrite, while a paste stores

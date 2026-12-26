@@ -59,8 +59,9 @@ export type ObjectSummary = {
 	 */
 	parentId: string | null;
 	/**
-	 * The canvas whose embedded document holds it; absent for an object of the file's
-	 * own document, the canvas object itself included.
+	 * The canvas whose embedded document holds it, the nearest one when canvases hold
+	 * one another; absent for an object of the file's own document. A canvas object's
+	 * own is the canvas it sits in, not itself.
 	 */
 	canvasId?: string;
 	/** Its text as plain characters, or null for a type that holds none. */
@@ -190,7 +191,11 @@ export type ObjectFilter = {
 	within?: Rect;
 	/** Keep only the direct children of this group. */
 	inGroup?: string;
-	/** Keep only the objects of the embedded document this canvas holds, at any depth. */
+	/**
+	 * Keep only the objects of the embedded document this canvas holds, its groups'
+	 * members included. What a canvas in that document holds is a document apart, and
+	 * is left out.
+	 */
 	inCanvas?: string;
 };
 
@@ -251,8 +256,9 @@ const matchesFilter = (
  *   document, or of the embedded one `inCanvas` names; it keeps to that document. `text` is
  *   matched as a substring, case-insensitively, against the same characters `getText`
  *   returns. `inGroup` keeps the group's direct children only, its grandchildren being
- *   children of the group between. `inCanvas` keeps the objects of that canvas's embedded
- *   document, at any depth
+ *   children of the group between. `inCanvas` keeps the objects of that canvas's own
+ *   embedded document, its groups' members included and what a canvas inside it holds
+ *   left out
  * @param definitions - Type table `features.geometry`, `features.transform` and `features.text` are read from
  * @returns The matching summaries, in the drawing order {@link listObjects} lists them in;
  *   empty when nothing matches

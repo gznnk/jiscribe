@@ -190,4 +190,38 @@ describe("collectDocFontRequests", () => {
 		]);
 		expect(charactersOf(requests[1])).toEqual(["x", "y"]);
 	});
+
+	it("requests the faces of a canvas inside an embedded canvas", () => {
+		const outerDoc = { version: 1 as const, root: [] };
+		const innerDoc = { version: 1 as const, root: [] };
+		const embeddedCanvas = (id: string, doc: typeof outerDoc): ObjectState =>
+			({
+				id,
+				type: "canvas",
+				cx: 0,
+				cy: 0,
+				width: 100,
+				height: 100,
+				doc,
+			}) as unknown as ObjectState;
+		const contentOf = (object: ObjectState) => ({
+			objects: { [object.id]: object },
+			rootIds: [object.id],
+			paddedContentBox: null,
+		});
+		const readEmbeddedCanvasContent: EmbeddedCanvasContentReader = (doc) =>
+			contentOf(
+				doc === outerDoc
+					? embeddedCanvas("c2", innerDoc)
+					: shape("deep", { body: { text: "z" } }),
+			);
+
+		const requests = collectDocFontRequests(
+			{ c1: embeddedCanvas("c1", outerDoc) },
+			textStyleDefaults,
+			readEmbeddedCanvasContent,
+		);
+
+		expect(requests.map(charactersOf)).toEqual([["z"]]);
+	});
 });

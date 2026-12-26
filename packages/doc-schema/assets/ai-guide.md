@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.13.0+50b3717e -->
+<!-- jiscribe guide 0.13.0+f0bc2d5a -->
 
 # Jiscribe AI Authoring Guide
 
@@ -250,7 +250,8 @@ sub-process drawn at its own scale.
 - A connector may end on the frame itself, which is connectable. A connector in
   `doc.root` joins only objects of that same embedded document; no connector
   crosses the frame in either direction.
-- **One level only**: a `doc` holds no `canvas`, at any depth.
+- A `doc` may hold a `canvas` in turn. Each level shrinks what is inside it again,
+  so text two frames down is rarely readable at the scale the file is seen at.
 - The frame is never rotated or flipped, and has no text / stroke / fill of its
   own.
 

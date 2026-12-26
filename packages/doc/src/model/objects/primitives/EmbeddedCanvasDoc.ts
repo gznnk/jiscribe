@@ -19,7 +19,7 @@ export type EmbeddedCanvasExtraDoc = {
 	/**
 	 * The embedded document, with everything a file's own document holds. Its
 	 * objects' coordinates are in its own space, and its connectors attach only to
-	 * its own objects. It may hold no `canvas` object at any depth.
+	 * its own objects. It may hold `canvas` objects in turn.
 	 */
 	doc: CanvasDoc;
 };

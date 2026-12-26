@@ -82,17 +82,22 @@ describe("readFileDocuments", () => {
 		]);
 	});
 
-	it("does not walk into an embedded document", () => {
+	it("lists the document of a canvas inside a canvas straight after the one it is in", () => {
 		const doc: CanvasDoc = {
 			version: 1,
-			root: [embeddedCanvas("c1", [embeddedCanvas("c2", [])])],
+			root: [
+				embeddedCanvas("c1", [
+					group("g1", [rect("a"), embeddedCanvas("c2", [rect("b")])]),
+				]),
+				embeddedCanvas("c3", []),
+			],
 		};
 
 		expect(
 			readFileDocuments(doc, builtinDefinitions).map(
 				({ holderId }) => holderId,
 			),
-		).toEqual([null, "c1"]);
+		).toEqual([null, "c1", "c2", "c3"]);
 	});
 });
 
@@ -124,6 +129,38 @@ describe("reissueEmbeddedDocIds", () => {
 				connector("connector-new-5", "rect-new-1", "rect-new-4"),
 			],
 		});
+	});
+
+	it("reissues the documents of the canvases in it, each document's connectors within it", () => {
+		const doc: CanvasDoc = {
+			version: 1,
+			root: [
+				rect("a"),
+				embeddedCanvas("c1", [
+					rect("b"),
+					embeddedCanvas("c2", [rect("c")]),
+					connector("inner-link", "b", "c2"),
+				]),
+				connector("link", "a", "c1"),
+			],
+		};
+		let next = 0;
+
+		const reissued = reissueEmbeddedDocIds(
+			doc,
+			(prefix) => `${prefix}-new-${(next += 1)}`,
+			builtinDefinitions,
+		);
+
+		expect(reissued.root).toEqual([
+			rect("rect-new-1"),
+			embeddedCanvas("canvas-new-2", [
+				rect("rect-new-3"),
+				embeddedCanvas("canvas-new-4", [rect("rect-new-5")]),
+				connector("connector-new-6", "rect-new-3", "canvas-new-4"),
+			]),
+			connector("connector-new-7", "rect-new-1", "canvas-new-2"),
+		]);
 	});
 
 	it("leaves an end owned by an id outside the document as it is, and what an opaque object holds untouched", () => {

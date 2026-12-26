@@ -63,8 +63,8 @@ export type ObjectFeatures = {
 	 * coordinate space; omitted = false. The objects of that document are not the
 	 * object's children: the walks over the object tree treat it as a leaf, and
 	 * only what works across a whole file (the parser, id allocation) reads the
-	 * embedded document as one more document of it (readEmbeddedDoc). One level only: no
-	 * such object may sit inside an embedded document. Open to built-in types only,
+	 * embedded document as one more document of it (readEmbeddedDoc). Such an object
+	 * may sit inside an embedded document in turn. Open to built-in types only,
 	 * the way `children` is (checkPluginObjectDefinition).
 	 */
 	embeddedDoc?: boolean;

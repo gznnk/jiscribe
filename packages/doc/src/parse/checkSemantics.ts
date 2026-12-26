@@ -55,13 +55,13 @@ type DocumentIndex = {
  *
  * @param doc - A document that passed checkStructure, the file's own or an embedded
  *   canvas's checked on its own; an embedded document is read off an object of a
- *   type the registry says holds one, in `doc`'s own `root` and groups only
+ *   type the registry says holds one, at any depth
  * @param registry - Decides which types are known, connectable, and hold
  *   children or an embedded document
  * @param usedElsewhereIds - Ids already taken outside `doc` in the file it is to
  *   join, each an error where `doc` uses it again; omit when `doc` is the whole file
- * @returns The errors, in document order: the file's own document first, then each
- *   embedded one in the order its canvas is met
+ * @returns The errors, in document order: a document first, then each one its canvases
+ *   hold, in the order the canvas is met
  */
 export function checkSemantics(
 	doc: CanvasDoc,
@@ -77,7 +77,6 @@ export function checkSemantics(
 		holderId: string | null,
 		root: readonly ObjectDoc[],
 		rootPath: string,
-		isEmbedded: boolean,
 	): void => {
 		const index: DocumentIndex = {
 			holderId,
@@ -87,8 +86,8 @@ export function checkSemantics(
 			opaqueInnerIds: new Set(),
 		};
 		documents.push(index);
-		// Walked once this document is done, so the documents are indexed in the
-		// order the file lists them: its own first.
+		// Walked once this document is done, so a document is indexed ahead of the
+		// ones its canvases hold.
 		const embeddedDocuments: Array<{
 			holderId: string;
 			doc: CanvasDoc;
@@ -129,7 +128,7 @@ export function checkSemantics(
 					}
 				}
 
-				if (!isEmbedded && registry.holdsEmbeddedDoc(obj.type)) {
+				if (registry.holdsEmbeddedDoc(obj.type)) {
 					embeddedDocuments.push({
 						holderId: obj.id,
 						doc: (obj as ObjectRecord).doc as CanvasDoc,
@@ -145,13 +144,12 @@ export function checkSemantics(
 				embedded.holderId,
 				embedded.doc.root,
 				`${embedded.path}.root`,
-				true,
 			);
 		});
 	};
 
 	if (doc.root) {
-		indexDocument(null, doc.root, "root", false);
+		indexDocument(null, doc.root, "root");
 	}
 
 	// --- B. Connector referential integrity ---

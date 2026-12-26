@@ -76,6 +76,27 @@ describe("diagnoseDoc on a file holding a canvas object", () => {
 		);
 	});
 
+	it("names the nearest canvas for an object of a canvas inside it", () => {
+		const diagnostics = diagnoseDoc(
+			parseDoc({
+				version: 1,
+				root: [
+					canvasHolding("canvas-1", [
+						canvasHolding("canvas-2", [zeroWidthRect("deep")]),
+						zeroWidthRect("inner"),
+					]),
+				],
+			}),
+		);
+
+		expect(
+			diagnostics.map(({ objectId, canvasId }) => ({ objectId, canvasId })),
+		).toEqual([
+			{ objectId: "deep", canvasId: "canvas-2" },
+			{ objectId: "inner", canvasId: "canvas-1" },
+		]);
+	});
+
 	it("reports a coordinate past the bound inside it", () => {
 		const diagnostics = diagnoseDoc(
 			parseDoc({
