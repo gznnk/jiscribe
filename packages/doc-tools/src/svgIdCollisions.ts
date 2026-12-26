@@ -63,7 +63,7 @@ const readSvgIdUsage = (object: ObjectDoc): SvgIdUsage | null => {
  * alone. Package-internal; {@link import("./diagnoseDoc").diagnoseDoc}
  * interleaves the findings with the rest by object.
  *
- * @param objects - The whole file flattened in drawing order (flattenFileObjects), nested documents included, which is the order the markup enters the page in
+ * @param objects - The whole file flattened in drawing order (flattenFileObjects), embedded documents included, which is the order the markup enters the page in
  * @returns One warning per svg whose references are at risk, keyed by the object itself, naming each such id and the svg drawn first that defines it
  */
 export const diagnoseSvgIdCollisions = (

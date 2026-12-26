@@ -4,19 +4,19 @@ import type {
 	ObjectDoc,
 	ObjectDocValidatorRegistry,
 } from "@jiscribe/doc";
-import { checkNestedDoc, holdsChildren, readChildren } from "@jiscribe/doc";
+import { checkEmbeddedDoc, holdsChildren, readChildren } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 import { isPoint } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isParentState } from "../../../states/objects/base/ParentState";
 import {
-	isNestedCanvasState,
-	type NestedCanvasState,
-} from "../../../states/objects/primitives/canvas/NestedCanvasState";
+	isEmbeddedCanvasState,
+	type EmbeddedCanvasState,
+} from "../../../states/objects/primitives/canvas/EmbeddedCanvasState";
 import type { ObjectMapperRegistry } from "../../../states/registry/ObjectMapperRegistry";
 import type { ObjectStateValidatorRegistry } from "../../../states/registry/ObjectStateValidatorRegistry";
-import { NESTED_DOC_TREE_DEFINITIONS } from "../../utils/tree/nestedDocTreeDefinitions";
+import { EMBEDDED_DOC_TREE_DEFINITIONS } from "../../utils/tree/embeddedDocTreeDefinitions";
 
 /**
  * Serialized payload written to and read from the system clipboard on copy/paste.
@@ -62,8 +62,8 @@ export type ClipboardData = {
  * `objectMapper` is read for each type's declaration (holdsChildren), never the
  * `features` a pasted object carries.
  *
- * A nested canvas's document is checked for its shape only;
- * {@link normalizeClipboardNestedDocs} checks what it holds.
+ * An embedded canvas's document is checked for its shape only;
+ * {@link normalizeClipboardEmbeddedDocs} checks what it holds.
  */
 export const isClipboardData = (
 	value: unknown,
@@ -154,58 +154,61 @@ export const isClipboardData = (
 	return true;
 };
 
-/** Every object id a nested document uses, groups' children included. */
-const collectNestedDocIds = (doc: CanvasDoc, ids: Set<string>): void => {
+/** Every object id an embedded document uses, groups' children included. */
+const collectEmbeddedDocIds = (doc: CanvasDoc, ids: Set<string>): void => {
 	const visit = (objects: readonly ObjectDoc[]): void => {
 		objects.forEach((object) => {
 			ids.add(object.id);
-			visit(readChildren(object, NESTED_DOC_TREE_DEFINITIONS));
+			visit(readChildren(object, EMBEDDED_DOC_TREE_DEFINITIONS));
 		});
 	};
 	visit(doc.root);
 };
 
 /**
- * Runs the parser's full check on the document of every nested canvas in a
+ * Runs the parser's full check on the document of every embedded canvas in a
  * payload {@link isClipboardData} accepted, which checks only that each has the
- * shape of a document: what a nested document holds is checked against the types
+ * shape of a document: what an embedded document holds is checked against the types
  * the canvas maps, and that takes a registry the per-type state validators do not
  * have.
  *
  * A document is checked against every id the payload uses outside it — the
- * outer objects, the canvas holding it, and the documents checked before it — so
+ * main objects, the canvas holding it, and the documents checked before it — so
  * no id repeats anywhere in what is pasted. The pasted copies get fresh ids
  * (cloneObjects), but only a payload that is one valid file can be copied as one.
  *
  * @param data - A payload {@link isClipboardData} accepted; not mutated
  * @param readDocValidatorRegistry - Hands out the canvas's doc validators
- *   (createCanvasDocValidatorRegistry); called only when the payload holds a
- *   nested canvas, so a paste of anything else builds none
- * @returns The payload with each nested canvas holding the normalized copy of its
- *   document (checkNestedDoc), the same object when it holds none; null when any
+ *   (createCanvasDocValidatorRegistry); called only when the payload holds an
+ *   embedded canvas, so a paste of anything else builds none
+ * @returns The payload with each embedded canvas holding the normalized copy of its
+ *   document (checkEmbeddedDoc), the same object when it holds none; null when any
  *   document is refused, which refuses the whole payload as an invalid object would
  */
-export const normalizeClipboardNestedDocs = (
+export const normalizeClipboardEmbeddedDocs = (
 	data: ClipboardData,
 	readDocValidatorRegistry: () => ObjectDocValidatorRegistry,
 ): ClipboardData | null => {
-	const nestedCanvasIds = Object.keys(data.objects).filter((id) =>
-		isNestedCanvasState(data.objects[id]),
+	const embeddedCanvasIds = Object.keys(data.objects).filter((id) =>
+		isEmbeddedCanvasState(data.objects[id]),
 	);
-	if (nestedCanvasIds.length === 0) {
+	if (embeddedCanvasIds.length === 0) {
 		return data;
 	}
 	const registry = readDocValidatorRegistry();
 	const usedIds = new Set(Object.keys(data.objects));
 	const normalizedObjects = { ...data.objects };
-	for (const id of nestedCanvasIds) {
-		const nestedCanvas = data.objects[id] as NestedCanvasState;
-		const result = checkNestedDoc(nestedCanvas.doc, registry, usedIds);
+	for (const id of embeddedCanvasIds) {
+		const embeddedCanvas = data.objects[id] as EmbeddedCanvasState;
+		const result = checkEmbeddedDoc(embeddedCanvas.doc, registry, usedIds);
 		if (result.kind !== "ok") {
 			return null;
 		}
-		collectNestedDocIds(result.doc, usedIds);
-		normalizedObjects[id] = { ...nestedCanvas, doc: result.doc } as ObjectState;
+		collectEmbeddedDocIds(result.doc, usedIds);
+		normalizedObjects[id] = {
+			...embeddedCanvas,
+			doc: result.doc,
+		} as ObjectState;
 	}
 	return { ...data, objects: normalizedObjects };
 };

@@ -62,7 +62,7 @@ type ToolbarProps = {
 	 */
 	isChromeExpanded: boolean;
 	/** Whether this is the bar of an opened `canvas` object, which carries the way back */
-	isNestedCanvas: boolean;
+	isOpenedCanvas: boolean;
 	/**
 	 * Whether the bar is on a screen out of sight, under an opened canvas's: the
 	 * host's `slot` nodes are left to the bar in sight, so that no two of one are
@@ -119,19 +119,19 @@ const ToolbarComponent: React.FC<ToolbarProps> = ({
 	isStencilLibraryPanelShown,
 	isPropertyPanelShown,
 	isChromeExpanded,
-	isNestedCanvas,
+	isOpenedCanvas,
 	isScreenHidden,
 }) => {
 	const messages = useCanvasMessages();
 	const { stencil, command } = useCanvasRegistries();
 
-	// Resolved once per (sections, registries, isNestedCanvas) tuple, not inline in the render
+	// Resolved once per (sections, registries, isOpenedCanvas) tuple, not inline in the render
 	// map: the bar re-renders on every zoom step, and a per-render `presets`
 	// array would defeat StencilCategoryMenu's memo.
 	const resolvedSections = useMemo(
 		() =>
-			resolveToolbarSections(sections, { stencil, command, isNestedCanvas }),
-		[sections, stencil, command, isNestedCanvas],
+			resolveToolbarSections(sections, { stencil, command, isOpenedCanvas }),
+		[sections, stencil, command, isOpenedCanvas],
 	);
 
 	const pills = useMemo(

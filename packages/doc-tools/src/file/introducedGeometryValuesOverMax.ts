@@ -30,7 +30,7 @@ const findInText = (text: string): FileGeometryValueOverMax[] =>
  *   being created, every object of which is then new
  * @param nextText The text about to be written, as serializeCanvasFile wrote it
  * @returns The values in document order, the file's own document first and
- *   then each canvas object's nested one; empty when the edit brought no object
+ *   then each canvas object's embedded one; empty when the edit brought no object
  *   past the bound
  */
 export const findIntroducedGeometryValuesOverMax = (

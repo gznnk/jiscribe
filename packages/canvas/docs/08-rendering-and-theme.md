@@ -164,7 +164,7 @@ A label's background is the exception — a connector label's `fill`, and the `l
 to the document surface color (so the label knocks out the line behind it). That
 is the document's `background` when it is opaque, otherwise what shows through it: for the page's own
 document the theme's canvas colour, `theme.canvasBg`, which stays a CSS variable and so still follows the
-theme, and for the document a nested canvas holds, opened or drawn in its frame, the surface around that frame. `CanvasScreen` works it out from `state.background`
+theme, and for the document an embedded canvas holds, opened or drawn in its frame, the surface around that frame. `CanvasScreen` works it out from `state.background`
 (`rendering/objects/utils/resolveDocumentSurface.ts`) and hands it down through `DocumentSurfaceContext`
 (`rendering/objects/DocumentSurfaceContext.ts`), which the labels and
 the label-fill swatches read; image export bakes the labels' computed style, so it follows too. Opaque means
@@ -172,8 +172,8 @@ the browser resolves it to an `rgb()` color with alpha 1. Anything else keeps th
 (`resolveDocumentSurface`'s `surfaceBelow`), since that is what shows through it: a see-through `background` (`transparent`, alpha below 1 in any spelling), one
 resolved per element (`var()`, `currentColor`), one the browser keeps in another color space (`oklch()`,
 `color-mix()`), and a value it does not parse (`foundation/color/isOpaqueCssColor.ts`).
-A nested canvas's labels get no backdrop layers (below), so where an outer frame's fill shows through a
-nested document with no `background`, an inner auto label still knocks out in the outer document's surface.
+An embedded canvas's labels get no backdrop layers (below), so where an outer frame's fill shows through an
+embedded document with no `background`, an inner auto label still knocks out in the outer document's surface.
 
 An auto label lying on a frame is painted on that frame's fill too, so it blends into the frame rather
 than standing out in the page's color. Only a type declaring `labelBackdrop` (container, awsGroup)
@@ -275,7 +275,7 @@ Theming is host-injectable and neutral — the canvas knows nothing about VSCode
   - **Why the content waits for its faces**: the nonce repairs the layout, but visibly — the first
     frame is drawn against the fallback and snaps into place a moment later. So a canvas asks for
     the faces its document draws in before it shows anything. `collectDocFontRequests` walks the
-    mounted state's text slots and connector labels, descending into the documents nested
+    mounted state's text slots and connector labels, descending into the documents embedded
     canvases hold — each slot resolved through the same type defaults the drawing side
     resolves, each run that overrides a family, weight or style counted as
     its own face — and yields one request per distinct face with the characters that face has to

@@ -9,7 +9,7 @@ import { DocOperationError } from "../errors";
 
 /** Where an error names a document: the file's own, or the canvas holding one. */
 const describeHolder = (holderId: string | null): string =>
-	holderId === null ? "on the outer canvas" : `in canvas ${holderId}`;
+	holderId === null ? "on the main canvas" : `in canvas ${holderId}`;
 
 /** One object of the file: its type, and the canvas holding the document it is in. */
 type PlacedObject = { type: string; holderId: string | null };
@@ -35,10 +35,10 @@ const placeObjects = (
 };
 
 /**
- * The nested document a canvas holds, named by the canvas's id.
+ * The embedded document a canvas holds, named by the canvas's id.
  *
  * @throws {@link DocOperationError} when no object carries the id, or the one that
- *   does holds no nested document
+ *   does holds no embedded document
  */
 const requireCanvasDocument = (
 	documents: readonly FileDocument[],
@@ -59,7 +59,7 @@ const requireCanvasDocument = (
 };
 
 /**
- * Which document of a file an op works on: the file's own, or the one a nested
+ * Which document of a file an op works on: the file's own, or the one an embedded
  * canvas holds (a file is a set of documents, readFileDocuments). Every op that
  * names objects runs on one document at a time, its walks never crossing into
  * another, so the objects it names have to sit in one.

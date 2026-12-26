@@ -74,7 +74,7 @@ const executeRouteConnectors = (
 	const referenceDoc = canvasToDoc(
 		state,
 		registries.objectMapper,
-		state.isNestedCanvas ? "nested" : "file",
+		state.isOpenedCanvas ? "embedded" : "file",
 	);
 	// Routed on a copy: the op writes into the doc in place, and `referenceDoc` has to
 	// stay what `state` reads as, for the objects the op left alone to be reused.

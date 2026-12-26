@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.13.0+bc6d982c -->
+<!-- jiscribe guide 0.13.0+50b3717e -->
 
 # The Jiscribe file format
 
@@ -321,7 +321,7 @@ missing are in "`image` — a picture file beside the `.jis`".
 `x`,`y` (top-left) + `width`,`height` are the frame, and `doc` is a whole
 document written the way the file's own is: `version` and `root` required,
 `background` / `view` / `meta` optional. The objects in `doc.root` use the
-nested document's own coordinates, and its connectors join only them. What the
+embedded document's own coordinates, and its connectors join only them. What the
 frame shows of it, and the rules on ids, connectors and nesting, are in
 "`canvas` — a whole document inside a frame".
 

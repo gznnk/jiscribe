@@ -2,7 +2,7 @@ import { type RefObject, useEffect, useRef } from "react";
 
 /**
  * Keeps the screen in sight (the tabIndex-ed CanvasRoot of the opened canvas, or
- * of the file's own document) holding focus so the screen-scoped keyboard listener
+ * of the main document) holding focus so the screen-scoped keyboard listener
  * (useKeyboardShortcuts) stays reachable.
  * Shortcuts are scoped to the focused Canvas — this hook is what guarantees
  * "the Canvas the user is working in" actually has focus.
@@ -24,7 +24,7 @@ import { type RefObject, useEffect, useRef } from "react";
  *   does not steal focus back when the user clicks host chrome outside the
  *   frame: focus leaves this document there, but stays within it on unmount.
  *
- * @param containerRef - The element around every screen (CanvasStack); not
+ * @param containerRef - The element around every screen (ScreensContainer); not
  *   focusable itself
  * @param readShownScreen - Gives the root element of the screen in sight; null while
  *   none is mounted. Read at call time, after each commit

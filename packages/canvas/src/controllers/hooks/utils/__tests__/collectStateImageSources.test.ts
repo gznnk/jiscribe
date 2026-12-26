@@ -1,7 +1,7 @@
 import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
-import type { NestedCanvasContentReader } from "../../../../rendering/objects/NestedCanvasContentReaderContext";
+import type { EmbeddedCanvasContentReader } from "../../../../rendering/objects/EmbeddedCanvasContentReaderContext";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { createCowObjects } from "../../../utils/cowObjects";
 import {
@@ -15,22 +15,22 @@ const image = (id: string, src: unknown): ObjectState =>
 const rect = (id: string): ObjectState =>
 	({ id, type: "rect" }) as unknown as ObjectState;
 
-const nestedCanvas = (id: string, doc: CanvasDoc): ObjectState =>
+const embeddedCanvas = (id: string, doc: CanvasDoc): ObjectState =>
 	({ id, type: "canvas", doc }) as unknown as ObjectState;
 
-/** The reader for a document holding no nested canvas, which nothing may call. */
-const readNoNestedCanvas: NestedCanvasContentReader = () => {
-	throw new Error("the document holds no nested canvas");
+/** The reader for a document holding no embedded canvas, which nothing may call. */
+const readNoEmbeddedCanvas: EmbeddedCanvasContentReader = () => {
+	throw new Error("the document holds no embedded canvas");
 };
 
 describe("collectStateImageSources", () => {
 	it("yields nothing for a document with no objects", () => {
-		expect(collectStateImageSources({}, readNoNestedCanvas)).toEqual([]);
+		expect(collectStateImageSources({}, readNoEmbeddedCanvas)).toEqual([]);
 	});
 
 	it("yields nothing for a document that draws no image", () => {
 		expect(
-			collectStateImageSources({ a: rect("a") }, readNoNestedCanvas),
+			collectStateImageSources({ a: rect("a") }, readNoEmbeddedCanvas),
 		).toEqual([]);
 	});
 
@@ -41,7 +41,7 @@ describe("collectStateImageSources", () => {
 			c: image("c", "b.png"),
 		};
 
-		expect(collectStateImageSources(objects, readNoNestedCanvas)).toEqual([
+		expect(collectStateImageSources(objects, readNoEmbeddedCanvas)).toEqual([
 			"b.png",
 			"a.png",
 		]);
@@ -54,19 +54,19 @@ describe("collectStateImageSources", () => {
 			c: image("c", "ok.png"),
 		};
 
-		expect(collectStateImageSources(objects, readNoNestedCanvas)).toEqual([
+		expect(collectStateImageSources(objects, readNoEmbeddedCanvas)).toEqual([
 			"ok.png",
 		]);
 	});
 
-	it("lists the images a nested canvas draws, as its reader maps them", () => {
-		const nestedDoc: CanvasDoc = { version: 1, root: [] };
+	it("lists the images an embedded canvas draws, as its reader maps them", () => {
+		const embeddedDoc: CanvasDoc = { version: 1, root: [] };
 		const objects = {
 			a: image("a", "a.png"),
-			c: nestedCanvas("c", nestedDoc),
+			c: embeddedCanvas("c", embeddedDoc),
 		};
-		const readNestedCanvasContent: NestedCanvasContentReader = (doc) => {
-			expect(doc).toBe(nestedDoc);
+		const readEmbeddedCanvasContent: EmbeddedCanvasContentReader = (doc) => {
+			expect(doc).toBe(embeddedDoc);
 			return {
 				objects: { inner: image("inner", "inner.png") },
 				rootIds: ["inner"],
@@ -74,16 +74,15 @@ describe("collectStateImageSources", () => {
 			};
 		};
 
-		expect(collectStateImageSources(objects, readNestedCanvasContent)).toEqual([
-			"a.png",
-			"inner.png",
-		]);
+		expect(
+			collectStateImageSources(objects, readEmbeddedCanvasContent),
+		).toEqual(["a.png", "inner.png"]);
 	});
 
 	it("passes a src the path rule would reject through untouched", () => {
 		const objects = { a: image("a", "../outside.png") };
 
-		expect(collectStateImageSources(objects, readNoNestedCanvas)).toEqual([
+		expect(collectStateImageSources(objects, readNoEmbeddedCanvas)).toEqual([
 			"../outside.png",
 		]);
 	});
@@ -120,22 +119,22 @@ describe("holdsSameImageSources", () => {
 		expect(holdsSameImageSources(objects, base)).toBe(false);
 	});
 
-	it("holds for a view that only moved a nested canvas, its document kept", () => {
-		const nestedDoc: CanvasDoc = { version: 1, root: [] };
-		const withCanvas = { ...base, c: nestedCanvas("c", nestedDoc) };
+	it("holds for a view that only moved an embedded canvas, its document kept", () => {
+		const embeddedDoc: CanvasDoc = { version: 1, root: [] };
+		const withCanvas = { ...base, c: embeddedCanvas("c", embeddedDoc) };
 		const objects = createCowObjects(withCanvas);
 		objects.c = { ...withCanvas.c, cx: 10 } as ObjectState;
 
 		expect(holdsSameImageSources(objects, withCanvas)).toBe(true);
 	});
 
-	it("fails for a view that gave a nested canvas another document", () => {
+	it("fails for a view that gave an embedded canvas another document", () => {
 		const withCanvas = {
 			...base,
-			c: nestedCanvas("c", { version: 1, root: [] }),
+			c: embeddedCanvas("c", { version: 1, root: [] }),
 		};
 		const objects = createCowObjects(withCanvas);
-		objects.c = nestedCanvas("c", { version: 1, root: [] });
+		objects.c = embeddedCanvas("c", { version: 1, root: [] });
 
 		expect(holdsSameImageSources(objects, withCanvas)).toBe(false);
 	});

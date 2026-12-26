@@ -84,7 +84,7 @@ export const CANONICAL_TYPE_ORDER = [
 	"table",
 	"svg",
 	"image",
-	// The frame holding a nested document; its $def's `doc` is the nested-document
+	// The frame holding an embedded document; its $def's `doc` is the embedded-document
 	// $def, whose unions leave it out (one level only)
 	"canvas",
 	"connector",

@@ -141,15 +141,15 @@ undo / redo / revert はその `source` をそのまま戻す（`restoreHistoryS
 
 `canvas` オブジェクトは、置かれている文書の上では表示だけである。開くと（ダブルクリック・Enter・
 選択メニューのボタン）、持っている文書が専用の画面に出て、普通のキャンバスとして編集できる。
-`canvasReducer` が知る文書は 1 つのままで、`<Canvas>` の根の reducer である `canvasFileReducer`
-（`controllers/file/canvasFileReducer.ts`）が、ファイル自身のもの（`outer`）と開いたもの
+`canvasReducer` が知る文書は 1 つのままで、`<Canvas>` の根の reducer である `canvasDocumentsReducer`
+（`controllers/documents/canvasDocumentsReducer.ts`）が、おおもとの文書（`main`）と開いたもの
 （`opened.state`）の 2 つの `CanvasControllerState` を持ち、アクションを対象の側の
 `canvasReducer` に通す。両方に関わることは同じ 1 アクションの中で済ませる。
 
 - **開いたキャンバスでの編集は、ファイルの編集 1 回になる**（`recordOpenedCommit`）。枠の `doc` が
   開いている文書に置き換わり、履歴のエントリと保存要求が 1 つずつできる。
 - **履歴はファイルの 1 本だけ。**開いた側の state も同じ `history` オブジェクトを持つので、undo / redo は
-  実行できるかどうかをそこで判定できる。実行すると `CanvasControllerState.fileRequest` を立て、
+  実行できるかどうかをそこで判定できる。実行すると `CanvasControllerState.crossDocumentRequest` を立て、
   ファイルの履歴が動く。開くことと戻ることも、1 つの文書だけではできないので同じ経路を通る。
 - **undo が変えたものを見せる。**開いている文書を変えた段なら開いたまま。それ以外だけを変えた段なら
   閉じて、ファイル自身の文書に戻る。

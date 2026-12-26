@@ -10,7 +10,7 @@ import type { DocumentPlace } from "../utils/documentPlace";
 import {
 	FILE_DOCUMENT_PLACE,
 	joinDocumentPath,
-	readNestedDocumentToWalk,
+	readEmbeddedDocumentToWalk,
 } from "../utils/documentPlace";
 import { createChildrenDescend, mapObjectTree } from "../utils/mapObjectTree";
 
@@ -51,8 +51,8 @@ const objectMigrations: readonly ObjectMigration[] = [
  * An object of a type the registry does not know is opaque and never touched: what
  * it holds is no one's here to read (OpaqueObjectDoc).
  *
- * The nested document of a canvas in the file's own document is migrated the
- * same way, as a document of its own (see DocumentPlace); one inside a nested
+ * The embedded document of a canvas in the file's own document is migrated the
+ * same way, as a document of its own (see DocumentPlace); one inside an embedded
  * document is left as it is.
  *
  * @param data - The JSON.parse result of a candidate document. Anything without an
@@ -95,22 +95,26 @@ export const migrateDoc = (
 						warnings.push(id === undefined ? warning : { ...warning, id });
 					});
 				});
-				const nested = readNestedDocumentToWalk(
+				const embedded = readEmbeddedDocumentToWalk(
 					migrated,
 					path,
 					place,
 					registry,
 				);
-				if (nested === null) {
+				if (embedded === null) {
 					return migrated;
 				}
-				const migratedNested = migrateDoc(nested.doc, registry, nested.place);
-				for (const warning of migratedNested.warnings) {
+				const migratedEmbedded = migrateDoc(
+					embedded.doc,
+					registry,
+					embedded.place,
+				);
+				for (const warning of migratedEmbedded.warnings) {
 					warnings.push(warning);
 				}
-				return migratedNested.data === nested.doc
+				return migratedEmbedded.data === embedded.doc
 					? migrated
-					: { ...migrated, doc: migratedNested.data };
+					: { ...migrated, doc: migratedEmbedded.data };
 			},
 			descend: createChildrenDescend(registry),
 		},

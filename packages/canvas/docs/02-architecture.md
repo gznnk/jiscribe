@@ -35,8 +35,8 @@ packages/canvas/src/
 │   ├── behaviors/          # ObjectBehavior implementations (per-type move / transform / rotate)
 │   ├── commands/           # Command pattern (a subfolder per kind of operation) + CommandRegistry
 │   ├── reducer/            # canvasReducer + CanvasActions
-│   ├── file/               # canvasFileReducer: the file's own document and the `canvas` object opened over it, on one history
-│   ├── hooks/              # useCanvasFileReducer / useSyncExternalDoc, etc.
+│   ├── documents/            # canvasDocumentsReducer: the main document and the `canvas` object opened over it, on one history
+│   ├── hooks/              # useCanvasDocumentsReducer / useSyncExternalDoc, etc.
 │   ├── registries/         # building and wiring the registry bundle (createCanvasRegistries, …)
 │   ├── parts/              # what an object type declares about its parts: kinds/ (core's part kinds) + utils/ (range, deletion) (see its MODULE.md)
 │   ├── history/            # the undo history's entries: making one, reading it as a Doc, moving the canvas onto another (see its MODULE.md)
@@ -118,7 +118,7 @@ Dependency: `rendering → states / @jiscribe/doc / theme` (types and pure funct
 - **behaviors/**: `ObjectBehavior` implementations registered in `ObjectBehaviorRegistry` (the contract is `ObjectBehaviorEntry` in `gestures/registry/ObjectBehaviorTypes.ts`). Per-type Controllers live under `primitives/` and `connector/`, for the types whose behavior is their own (e.g. text, connector). The rest have no Controller of their own: a type drawn as a frame (e.g. rect / ellipse / group) gets its behavior from `createFrameBehavior` in `base/FrameController.ts`, and a vertex-based type (e.g. polygon / polyline) from `createPolyBehavior` in `base/PolyController.ts`; `BUILTIN_OBJECT_DEFINITIONS` in `registries/applyObjectDefinition.ts` says which. The shared transform logic lives under `base/` too, including `GroupChildrenTransform.ts`, which carries a group transform or rotation down to every descendant. Consumed via the registry from `gestures`, `commands`, `reducer`, and `utils`.
 - **commands/**: Operations shared by shortcuts, menus, and the toolbar → [Command System](./05-command-system.md).
 - **reducer/**: Dispatches actions to the appropriate handlers → [State Update Flow](./06-state-update-flow.md).
-- **file/**: Holds the file's own document and an opened `canvas` object, each through `reducer/` → "A canvas object opened over the file" in [State Update Flow](./06-state-update-flow.md).
+- **file/**: Holds the main document and an opened `canvas` object, each through `reducer/` → "A canvas object opened over the file" in [State Update Flow](./06-state-update-flow.md).
 - **ui/**: UI control logic such as transform controls and menus.
 
 Dependencies: `controllers → rendering → states / @jiscribe/doc`. Sitting **above** the rendering layer is why a UI controller importing a rendering **component** (e.g. `PendingConnectorOverlay` → `ConnectorRenderer`, `ArrowHeadIconPreview` → `Arrow`) or a rendering-layer registry context (`RenderingRegistriesProvider`, etc.) is ordinary composition — an upper layer assembling the parts below it — not an exception.

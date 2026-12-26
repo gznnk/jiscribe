@@ -117,7 +117,7 @@ describe("derivePropertyPanel", () => {
 		).toEqual(["position", "size", "rotation", "lockAspectRatio"]);
 	});
 
-	it("gives a nested canvas, which is never turned, its position and size alone", () => {
+	it("gives an embedded canvas, which is never turned, its position and size alone", () => {
 		expect(derivePropertyPanel(BUILTIN_OBJECT_DEFINITIONS.canvas)).toEqual([
 			{
 				id: "layout",

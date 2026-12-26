@@ -12,7 +12,7 @@ export type Diagnostic = {
 	/** Id of the object the finding is about; absent for a document-wide one. */
 	objectId?: string;
 	/**
-	 * Id of the canvas object whose nested document holds the object, whose
+	 * Id of the canvas object whose embedded document holds the object, whose
 	 * coordinates the finding's numbers are in; absent in the file's own document.
 	 */
 	canvasId?: string;

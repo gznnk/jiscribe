@@ -24,7 +24,7 @@ export type StripUnknownViewFieldsResult = {
  * leaves one. `view` is a document-root field rather than something inside an
  * object, so it cannot go through that strip, which walks the entries of `root` only.
  *
- * @param view - A document's `view` value, the file's own or a nested canvas's;
+ * @param view - A document's `view` value, the file's own or an embedded canvas's;
  *   anything without an object shape comes back untouched and without a warning
  * @param viewPath - Diagnostic path of `view` itself (`view`, `root[3].doc.view`),
  *   which each dropped field's name is appended to

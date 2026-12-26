@@ -5,7 +5,7 @@ import {
 } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
-import type { NestedCanvasContentReader } from "../../../rendering/objects/NestedCanvasContentReaderContext";
+import type { EmbeddedCanvasContentReader } from "../../../rendering/objects/EmbeddedCanvasContentReaderContext";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { TextSlots } from "../../../states/objects/types/TextSlots";
@@ -14,9 +14,9 @@ import { collectDocFontRequests } from "../collectDocFontRequests";
 
 const textStyleDefaults = createObjectTextStyleDefaultsRegistry();
 
-/** The reader for a document holding no nested canvas, which nothing may call. */
-const readNoNestedCanvas: NestedCanvasContentReader = () => {
-	throw new Error("the document holds no nested canvas");
+/** The reader for a document holding no embedded canvas, which nothing may call. */
+const readNoEmbeddedCanvas: EmbeddedCanvasContentReader = () => {
+	throw new Error("the document holds no embedded canvas");
 };
 
 const shape = (id: string, text: TextSlots, type = "rect"): ObjectState =>
@@ -41,7 +41,7 @@ const charactersOf = (request: DocFontRequest): string[] =>
 describe("collectDocFontRequests", () => {
 	it("yields nothing for a document with no objects", () => {
 		expect(
-			collectDocFontRequests({}, textStyleDefaults, readNoNestedCanvas),
+			collectDocFontRequests({}, textStyleDefaults, readNoEmbeddedCanvas),
 		).toEqual([]);
 	});
 
@@ -54,7 +54,7 @@ describe("collectDocFontRequests", () => {
 		const requests = collectDocFontRequests(
 			objects,
 			textStyleDefaults,
-			readNoNestedCanvas,
+			readNoEmbeddedCanvas,
 		);
 
 		expect(requests).toHaveLength(1);
@@ -78,7 +78,7 @@ describe("collectDocFontRequests", () => {
 		const requests = collectDocFontRequests(
 			objects,
 			textStyleDefaults,
-			readNoNestedCanvas,
+			readNoEmbeddedCanvas,
 		);
 
 		expect(requests.map((request) => request.fontWeight)).toEqual([
@@ -97,7 +97,7 @@ describe("collectDocFontRequests", () => {
 		const requests = collectDocFontRequests(
 			objects,
 			textStyleDefaults,
-			readNoNestedCanvas,
+			readNoEmbeddedCanvas,
 		);
 
 		expect(requests).toHaveLength(1);
@@ -114,7 +114,7 @@ describe("collectDocFontRequests", () => {
 		const requests = collectDocFontRequests(
 			objects,
 			registry,
-			readNoNestedCanvas,
+			readNoEmbeddedCanvas,
 		);
 
 		expect(requests[0].fontWeight).toBe("bold");
@@ -126,7 +126,7 @@ describe("collectDocFontRequests", () => {
 		const requests = collectDocFontRequests(
 			objects,
 			textStyleDefaults,
-			readNoNestedCanvas,
+			readNoEmbeddedCanvas,
 		);
 
 		expect(requests).toEqual([
@@ -147,12 +147,12 @@ describe("collectDocFontRequests", () => {
 		};
 
 		expect(
-			collectDocFontRequests(objects, textStyleDefaults, readNoNestedCanvas),
+			collectDocFontRequests(objects, textStyleDefaults, readNoEmbeddedCanvas),
 		).toEqual([]);
 	});
 
-	it("requests the faces a nested canvas's objects draw in, as its reader maps them", () => {
-		const nestedDoc = { version: 1 as const, root: [] };
+	it("requests the faces an embedded canvas's objects draw in, as its reader maps them", () => {
+		const embeddedDoc = { version: 1 as const, root: [] };
 		const objects = {
 			a: shape("a", { body: { text: "ab" } }),
 			c: {
@@ -162,11 +162,11 @@ describe("collectDocFontRequests", () => {
 				cy: 0,
 				width: 100,
 				height: 100,
-				doc: nestedDoc,
+				doc: embeddedDoc,
 			} as unknown as ObjectState,
 		};
-		const readNestedCanvasContent: NestedCanvasContentReader = (doc) => {
-			expect(doc).toBe(nestedDoc);
+		const readEmbeddedCanvasContent: EmbeddedCanvasContentReader = (doc) => {
+			expect(doc).toBe(embeddedDoc);
 			return {
 				objects: {
 					inner: shape("inner", {
@@ -181,7 +181,7 @@ describe("collectDocFontRequests", () => {
 		const requests = collectDocFontRequests(
 			objects,
 			textStyleDefaults,
-			readNestedCanvasContent,
+			readEmbeddedCanvasContent,
 		);
 
 		expect(requests.map((request) => request.fontWeight)).toEqual([

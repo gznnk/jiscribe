@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.13.0+bc6d982c -->
+<!-- jiscribe guide 0.13.0+50b3717e -->
 
 # Jiscribe AI Authoring Guide
 
@@ -242,13 +242,13 @@ sub-process drawn at its own scale.
 - `x`,`y`,`width`,`height` are the frame; `doc` is a **complete document** —
   `version`, `root`, and optionally `background`, `view`, `meta` — exactly as the
   file's own is written.
-- Everything inside `doc` is positioned in the nested document's **own**
-  coordinate space, not the outer one. The frame shows the nested content's
+- Everything inside `doc` is positioned in the embedded document's **own**
+  coordinate space, not the outer one. The frame shows the embedded content's
   bounds grown by `doc.view.padding`, scaled down uniformly until it fits (never
   up) and centred, so lay the inside out as if it were a document of its own.
-- `id`s are unique across the **whole file**, the nested documents included.
+- `id`s are unique across the **whole file**, the embedded documents included.
 - A connector may end on the frame itself, which is connectable. A connector in
-  `doc.root` joins only objects of that same nested document; no connector
+  `doc.root` joins only objects of that same embedded document; no connector
   crosses the frame in either direction.
 - **One level only**: a `doc` holds no `canvas`, at any depth.
 - The frame is never rotated or flipped, and has no text / stroke / fill of its
@@ -345,7 +345,7 @@ rather than a `rect` with a label on it.
 | `table`                 | grid of cells (table)                                              |
 | `svg`                   | raw SVG escape hatch (opaque box)                                  |
 | `image`                 | picture file (raster or SVG) under the .jis directory (opaque box) |
-| `canvas`                | frame holding a whole nested document, drawn scaled to fit         |
+| `canvas`                | frame holding a whole embedded document, drawn scaled to fit       |
 | `connector` (in `root`) | edge / arrow between objects                                       |
 
 <!-- AUTOGEN:END object-quick-reference -->
@@ -790,7 +790,7 @@ missing are in "`image` — a picture file beside the `.jis`".
 `x`,`y` (top-left) + `width`,`height` are the frame, and `doc` is a whole
 document written the way the file's own is: `version` and `root` required,
 `background` / `view` / `meta` optional. The objects in `doc.root` use the
-nested document's own coordinates, and its connectors join only them. What the
+embedded document's own coordinates, and its connectors join only them. What the
 frame shows of it, and the rules on ids, connectors and nesting, are in
 "`canvas` — a whole document inside a frame".
 

@@ -41,7 +41,7 @@ export type UnknownKeyRemoval = {
 	/**
 	 * The object the key sits under, as it sits in the document being parsed: a
 	 * validated object, or the document itself for a root or `view` key — the
-	 * nested one for a key of a nested canvas's document.
+	 * embedded one for a key of an embedded canvas's document.
 	 */
 	target: Record<string, unknown>;
 	/** Segments from `target` down to the key, the `unknownKeyPath` of the warning that reported it. */
@@ -56,8 +56,8 @@ export type StructureValidationResult = {
 	unknownKeyRemovals: UnknownKeyRemoval[];
 };
 
-/** The error a nested document's own object holding a document gets (ObjectFeatures.nestedDoc: one level only). */
-const NESTED_DOC_IN_NESTED_DOC_MESSAGE =
+/** The error an embedded document's own object holding a document gets (ObjectFeatures.embeddedDoc: one level only). */
+const EMBEDDED_DOC_IN_EMBEDDED_DOC_MESSAGE =
 	"a canvas inside a canvas is not supported";
 
 /** Checks one entry of the tree and everything it holds, adding to `errors` and `unknownKeyRemovals`. */
@@ -109,11 +109,11 @@ function validateObjectNode(
 	}
 
 	// One level only. Reported without looking into it: what it holds is never
-	// walked, so a chain of nested documents costs one level whatever its depth.
-	if (place.isNested && registry.holdsNestedDoc(o.type as string)) {
+	// walked, so a chain of embedded documents costs one level whatever its depth.
+	if (place.isEmbedded && registry.holdsEmbeddedDoc(o.type as string)) {
 		errors.push({
 			path,
-			message: NESTED_DOC_IN_NESTED_DOC_MESSAGE,
+			message: EMBEDDED_DOC_IN_EMBEDDED_DOC_MESSAGE,
 			severity: "error",
 		});
 		return;
@@ -184,20 +184,20 @@ function validateObjectNode(
 		}
 	}
 
-	// The nested document is a structural rule as well: a type's validator gets no
+	// The embedded document is a structural rule as well: a type's validator gets no
 	// registry to check the objects it holds against.
-	if (registry.holdsNestedDoc(o.type as string)) {
+	if (registry.holdsEmbeddedDoc(o.type as string)) {
 		if (!isObject(o.doc)) {
 			errors.push({
 				path: `${path}.doc`,
 				message:
-					"must be an object: the nested document, with version and root",
+					"must be an object: the embedded document, with version and root",
 				severity: "error",
 			});
 		} else {
 			checkDocumentStructure(
 				o.doc,
-				{ path: `${path}.doc`, isNested: true },
+				{ path: `${path}.doc`, isEmbedded: true },
 				registry,
 				errors,
 				unknownKeyRemovals,
@@ -207,7 +207,7 @@ function validateObjectNode(
 }
 
 /**
- * The structural rules of one document, the file's own or a nested canvas's: what
+ * The structural rules of one document, the file's own or an embedded canvas's: what
  * {@link checkStructure} describes, its diagnostics named from the document's
  * place and its unknown frame keys removed from the document itself. Adds to
  * `errors` and `unknownKeyRemovals`.
@@ -229,8 +229,8 @@ function checkDocumentStructure(
 	}
 
 	const d = doc as Record<string, unknown>;
-	const documentSubject = place.isNested
-		? "the nested document"
+	const documentSubject = place.isEmbedded
+		? "the embedded document"
 		: "the document";
 
 	// Every frame key sits under the document itself, whatever its depth, so one
@@ -377,15 +377,15 @@ function checkDocumentStructure(
  * as a warning and asked to be removed, the way the registry reports one an
  * object's type does not hold.
  *
- * The `doc` of a type declaring one (ObjectFeatures.nestedDoc) is required and
+ * The `doc` of a type declaring one (ObjectFeatures.embeddedDoc) is required and
  * checked as a document of its own by the same rules, connectors allowed in its
- * `root` and refused inside its groups as at the top. Inside a nested document,
+ * `root` and refused inside its groups as at the top. Inside an embedded document,
  * an object of such a type is an error and is not looked into.
  *
  * @param doc - The candidate document, already stripped of unknown content; only read here
  * @param registry - Decides which types are known and holds each type's own validator
  * @param place - Where the document sits in the file; omit for the file's own.
- *   A nested place checks `doc` as a nested document, refusing any object in it
+ *   An embedded place checks `doc` as an embedded document, refusing any object in it
  *   that holds a document of its own
  * @returns The diagnostics, errors and warnings alike, and the fields the
  *   unknown-key warnings among them ask to be removed. Both are empty when the

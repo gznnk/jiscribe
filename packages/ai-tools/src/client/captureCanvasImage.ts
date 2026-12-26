@@ -17,7 +17,7 @@ import {
 	type AiHandleOp,
 } from "../canvasOps";
 import { formatNumber, formatRect, quoteIds } from "../resultText";
-import { findNestedCanvasRefusal } from "./nestedCanvasRefusal";
+import { findEmbeddedCanvasRefusal } from "./embeddedCanvasRefusal";
 import { resolveAiRegion } from "./resolveAiRegion";
 import { toBase64 } from "./toBase64";
 import type { AiHandleControl, CapturePng } from "./types";
@@ -173,7 +173,7 @@ const describeCapture = (
  * @param handleControl - The way in to the canvas on screen, read for the
  *   selection and to check that named ids draw something before capturing
  * @param drawnDoc - The document drawn on screen: an id
- *   it holds inside a nested canvas is refused (findNestedCanvasRefusal)
+ *   it holds inside an embedded canvas is refused (findEmbeddedCanvasRefusal)
  * @returns The tool result; imagePngBase64 is filled in when ok=true, and the
  *   text names the world rect the image covers and its pixel size
  */
@@ -189,9 +189,9 @@ export const captureCanvasImage = async (
 		if (!handleControl.isAvailable()) {
 			return { ok: false, text: NO_CANVAS_TEXT };
 		}
-		const nestedRefusal = findNestedCanvasRefusal(op.ids ?? [], drawnDoc);
-		if (nestedRefusal !== null) {
-			return nestedRefusal;
+		const embeddedRefusal = findEmbeddedCanvasRefusal(op.ids ?? [], drawnDoc);
+		if (embeddedRefusal !== null) {
+			return embeddedRefusal;
 		}
 		const plan = planCapture(op, handleControl);
 		if (!plan.ok) {

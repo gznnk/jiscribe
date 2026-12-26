@@ -15,8 +15,8 @@ import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { getObjectOccupiedBounds } from "../rules/geometry/objectOccupiedBounds";
 import { roundDocRect } from "../rules/rounding/roundDocNumbers";
 import { readChildren } from "../rules/tree/readChildren";
+import { readEmbeddedDoc } from "../rules/tree/readEmbeddedDoc";
 import { readFileDocuments } from "../rules/tree/readFileDocuments";
-import { readNestedDoc } from "../rules/tree/readNestedDoc";
 
 /**
  * Read one object as it sits in the document.
@@ -49,17 +49,17 @@ export type ObjectSummary = {
 	/**
 	 * The box it occupies as drawn, as `getObjectBounds` reports it (rotation included,
 	 * rounded alike), or null for a type that cannot be measured. In the coordinates of
-	 * the document holding it: a nested canvas's own for an object with `canvasId`.
+	 * the document holding it: an embedded canvas's own for an object with `canvasId`.
 	 */
 	bounds: Rect | null;
 	/**
 	 * The object holding it directly — a group, or another type holding children
 	 * (ObjectFeatures.children) — or null when it sits at the root of its document,
-	 * a nested canvas's included (`canvasId` says which).
+	 * an embedded canvas's included (`canvasId` says which).
 	 */
 	parentId: string | null;
 	/**
-	 * The canvas whose nested document holds it; absent for an object of the file's
+	 * The canvas whose embedded document holds it; absent for an object of the file's
 	 * own document, the canvas object itself included.
 	 */
 	canvasId?: string;
@@ -122,7 +122,7 @@ const summarizeObject = (
 
 /**
  * One summary per object, each followed straight away by what it holds: its
- * children, then the objects of the nested document a canvas holds.
+ * children, then the objects of the embedded document a canvas holds.
  *
  * @param canvasId - The canvas holding the document `siblings` belong to;
  *   undefined for the file's own
@@ -134,7 +134,7 @@ const summarizeObjects = (
 	definitions: DocDefinitions,
 ): ObjectSummary[] =>
 	siblings.flatMap((object) => {
-		const nestedDoc = readNestedDoc(object, definitions);
+		const embeddedDoc = readEmbeddedDoc(object, definitions);
 		return [
 			summarizeObject(object, parentId, canvasId, definitions),
 			...summarizeObjects(
@@ -143,10 +143,10 @@ const summarizeObjects = (
 				canvasId,
 				definitions,
 			),
-			...(nestedDoc === null
+			...(embeddedDoc === null
 				? []
 				: summarizeObjects(
-						nestedDoc.root as ObjectRecord[],
+						embeddedDoc.root as ObjectRecord[],
 						null,
 						object.id,
 						definitions,
@@ -159,16 +159,16 @@ const summarizeObjects = (
  * to find out what is on the canvas and where.
  *
  * The list is flat: an object's children follow the object itself rather than nesting
- * inside it, and `parentId` is what the nesting is read back from. The objects of a
- * nested canvas's document follow the canvas the same way, each carrying its
+ * inside it, and `parentId` is what the nesting is read back from. The objects of an
+ * embedded canvas's document follow the canvas the same way, each carrying its
  * `canvasId`. Nothing is truncated, a summary being smaller than the doc it stands for
  * by an order of magnitude.
  *
- * @param doc - The file's own document; searched but not modified, the nested
+ * @param doc - The file's own document; searched but not modified, the embedded
  *   documents its canvases hold included
  * @param definitions - Type table `features.geometry`, `features.transform` and `features.text` are read from
  * @returns One summary per object, in drawing order: `doc.root` back to front, with each
- *   object's children, and a canvas's nested objects, between it and its next sibling
+ *   object's children, and a canvas's embedded objects, between it and its next sibling
  */
 export const listObjects = (
 	doc: CanvasDoc,
@@ -190,7 +190,7 @@ export type ObjectFilter = {
 	within?: Rect;
 	/** Keep only the direct children of this group. */
 	inGroup?: string;
-	/** Keep only the objects of the nested document this canvas holds, at any depth. */
+	/** Keep only the objects of the embedded document this canvas holds, at any depth. */
 	inCanvas?: string;
 };
 
@@ -248,10 +248,10 @@ const matchesFilter = (
  *   the rect, edges touching included — it is containment and not intersection, so a shape
  *   straddling the edge is left out. It tests the box the summary reports, which for a
  *   turned object is the one around its turned frame, in the coordinates of the file's own
- *   document, or of the nested one `inCanvas` names; it keeps to that document. `text` is
+ *   document, or of the embedded one `inCanvas` names; it keeps to that document. `text` is
  *   matched as a substring, case-insensitively, against the same characters `getText`
  *   returns. `inGroup` keeps the group's direct children only, its grandchildren being
- *   children of the group between. `inCanvas` keeps the objects of that canvas's nested
+ *   children of the group between. `inCanvas` keeps the objects of that canvas's embedded
  *   document, at any depth
  * @param definitions - Type table `features.geometry`, `features.transform` and `features.text` are read from
  * @returns The matching summaries, in the drawing order {@link listObjects} lists them in;

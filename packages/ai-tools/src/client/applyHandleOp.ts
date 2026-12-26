@@ -21,7 +21,7 @@ import type { CanvasDoc } from "@jiscribe/doc";
 import type { Point, Rect } from "@jiscribe/geometry";
 
 import type { AiCanvasOpOutcome, AiHandleOp, AiRect } from "../canvasOps";
-import { findNestedCanvasRefusal } from "./nestedCanvasRefusal";
+import { findEmbeddedCanvasRefusal } from "./embeddedCanvasRefusal";
 import { resolveAiRegion } from "./resolveAiRegion";
 import type { AiHandleControl } from "./types";
 import {
@@ -287,7 +287,7 @@ const describeContainments = (
 	];
 };
 
-/** The ids an operation names, which findNestedCanvasRefusal checks. */
+/** The ids an operation names, which findEmbeddedCanvasRefusal checks. */
 const readNamedIds = (
 	op: Exclude<AiHandleOp, { kind: "captureCanvas" }>,
 ): readonly string[] => {
@@ -321,7 +321,7 @@ const readNamedIds = (
  *   than text, so the caller deals with it first)
  * @param handleControl - The way in to the canvas on screen; the host injects it
  * @param drawnDoc - The document drawn on screen: an id
- *   it holds inside a nested canvas is refused (findNestedCanvasRefusal), as the
+ *   it holds inside an embedded canvas is refused (findEmbeddedCanvasRefusal), as the
  *   canvas on screen holds no object of that id
  * @returns The outcome of applying; when ok=false, text is the error message
  *   written for the AI. A measurement of zero results is still ok=true as long
@@ -336,9 +336,9 @@ export const applyHandleOp = async (
 	if (!handleControl.isAvailable()) {
 		return { ok: false, text: NO_CANVAS_TEXT };
 	}
-	const nestedRefusal = findNestedCanvasRefusal(readNamedIds(op), drawnDoc);
-	if (nestedRefusal !== null) {
-		return nestedRefusal;
+	const embeddedRefusal = findEmbeddedCanvasRefusal(readNamedIds(op), drawnDoc);
+	if (embeddedRefusal !== null) {
+		return embeddedRefusal;
 	}
 	switch (op.kind) {
 		case "selectObjects": {

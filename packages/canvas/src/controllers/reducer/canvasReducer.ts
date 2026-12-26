@@ -153,10 +153,13 @@ export const createCanvasReducer =
 					return state;
 				}
 				// The history is the file's, which one document cannot move alone.
-				if (state.isNestedCanvas) {
+				if (state.isOpenedCanvas) {
 					return {
 						...state,
-						fileRequest: { kind: "revertHistory", entry: action.entry },
+						crossDocumentRequest: {
+							kind: "revertHistory",
+							entry: action.entry,
+						},
 					};
 				}
 				// The stacks the same number of undos would have left: everything
@@ -607,7 +610,7 @@ export const createCanvasReducer =
 				}
 				// A document nests once only, so an opened canvas takes in no object
 				// holding one.
-				const pastedData = state.isNestedCanvas
+				const pastedData = state.isOpenedCanvas
 					? dropDocumentHolders(action.data, registries)
 					: action.data;
 				if (pastedData === null) {
