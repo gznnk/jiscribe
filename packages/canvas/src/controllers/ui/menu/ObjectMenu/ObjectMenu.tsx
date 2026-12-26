@@ -32,12 +32,14 @@ import type {
 import { resolveOpenReference } from "./utils/resolveOpenReference";
 import { isEmbeddedCanvasState } from "../../../../states/objects/primitives/canvas/EmbeddedCanvasState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
+import type { CommandRegistry } from "../../../commands/CommandRegistry";
 import { OpenCanvasCommand } from "../../../commands/view/OpenCanvasCommand";
 import { useSelectionStyleReader } from "../../../hooks/useSelectionStyleReader";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import { readPickedPartStyleIntentKinds } from "../../../selection/readers/readPickedPartStyleIntentKinds";
 import { TEXT_EDITOR_FOCUS_SCOPE_PROPS } from "../../editors/TextEditor/TextEditorFocusScope";
 import { isGroupingOffered } from "../utils/isGroupingOffered";
+import { resolveGroupingCommandId } from "../utils/resolveGroupingCommandId";
 
 type ObjectMenuProps = {
 	canvasState: CanvasControllerState;
@@ -164,12 +166,17 @@ const renderItem = (
 
 const buildSystemSections = (
 	canvasState: CanvasControllerState,
+	commands: CommandRegistry,
 	onOpenReference: OpenReferenceHandler | undefined,
-	hasOpenCanvasCommand: boolean,
 ): ObjectMenuSection[] => {
 	const systemSections: ObjectMenuSection[] = [];
+	const isRegistered = (commandId: string): boolean =>
+		commands.get(commandId) !== undefined;
 
-	if (isGroupingOffered(canvasState)) {
+	if (
+		isGroupingOffered(canvasState) &&
+		isRegistered(resolveGroupingCommandId(canvasState))
+	) {
 		systemSections.push({
 			id: "system-group",
 			items: [{ type: "group" }],
@@ -178,9 +185,9 @@ const buildSystemSections = (
 
 	const { objectIds } = canvasState.selection;
 	if (
-		hasOpenCanvasCommand &&
 		objectIds.length === 1 &&
-		isEmbeddedCanvasState(canvasState.objects[objectIds[0]])
+		isEmbeddedCanvasState(canvasState.objects[objectIds[0]]) &&
+		isRegistered(OpenCanvasCommand.id)
 	) {
 		systemSections.push({
 			id: "system-open-canvas",
@@ -233,11 +240,7 @@ const ObjectMenuComponent: React.FC<ObjectMenuProps> = ({
 		shouldRender &&
 		readPickedPartStyleIntentKinds(canvasState, objectPartKind) === null;
 	const systemSections = showSystemSections
-		? buildSystemSections(
-				canvasState,
-				onOpenReference,
-				command.get(OpenCanvasCommand.id) !== undefined,
-			)
+		? buildSystemSections(canvasState, command, onOpenReference)
 		: [];
 	const allSections = [...objectSections, ...systemSections];
 

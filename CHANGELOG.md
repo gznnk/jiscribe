@@ -55,7 +55,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   open, goes back. An edit made there is one edit of the file: one save, one
   step of the one undo history, in which an undo that changed something else
   goes back to show it. Objects are copied, cut and pasted between the two;
-  a `canvas` object is neither offered nor pasted inside one. The file's own
+  a `canvas` object is neither offered nor pasted inside one. The main
   document stays mounted underneath, `inert`, so an export taken meanwhile is
   still of the whole file. New commands `openCanvas`, `closeCanvas` and
   `escapeCanvas`: a host listing `CanvasConfig.commands` names them to have
@@ -65,7 +65,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   a host's sections holding none), and a floating button in its place while
   `toolbar.show` is false. `interaction.getStatus()` gains `openCanvasId` and,
   with `history` and `onSelectionChange`, answers for the document on screen;
-  `onViewportChange` and the other handles keep to the file's own.
+  `onViewportChange` and the other handles keep to the main document.
 - **The document ops and the AI tools reach inside a `canvas` object
   (`@jiscribe/doc`, `@jiscribe/ai-tools`, `@jiscribe/doc-tools`).** An op
   naming ids works on the document holding them, in that document's
@@ -669,6 +669,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **Canvas: no empty selection menu where the host left out `group` or
+  `ungroup`.** With `CanvasConfig.commands` naming neither, selecting objects that
+  have no other menu item in common drew the menu's frame with nothing in it.
 - **Canvas: selecting or editing a shape that cannot be drawn no longer takes the
   canvas down.** Its selection controls and the place of its text are worked out by
   the same code the drawing threw in, and nothing caught it there. A control that
