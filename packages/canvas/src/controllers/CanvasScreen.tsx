@@ -126,7 +126,8 @@ type CanvasScreenProps = CanvasScreenHostProps & {
 	isHidden: boolean;
 	/**
 	 * The background the document's frame lies on, showing where the document has none
-	 * of its own; undefined on the main document, and where that has none.
+	 * of its own: that of the nearest document around it that has one
+	 * (readBackgroundBelow). Undefined on the main document, and where none has.
 	 */
 	backgroundBelow: string | undefined;
 	/** Fixed for the screen's lifetime (see `CanvasProps.initialConfig`). */

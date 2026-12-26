@@ -55,7 +55,10 @@ export type CanvasDocumentsState = {
 	main: CanvasControllerState;
 	/** The canvas object opened; null while the main document is on screen. */
 	opened: OpenedCanvas | null;
-	/** How many times a canvas object was opened, this one included; never goes down. */
+	/**
+	 * How many times a canvas object came on screen, this one included and coming back
+	 * to one around it counted as well; never goes down.
+	 */
 	openCount: number;
 	/**
 	 * How many undos and redos were handed to the host from the opened canvas and not

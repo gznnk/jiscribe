@@ -6,7 +6,7 @@ import type {
 	OpenedCanvas,
 } from "./CanvasDocumentsTypes";
 import { closeOpenedCanvas } from "./closeOpenedCanvas";
-import { hasChangeOutsideOpenedCanvas } from "./hasChangeOutsideOpenedCanvas";
+import { hasChangeOutsideCanvasPath } from "./hasChangeOutsideCanvasPath";
 import { readDocAtPath } from "./readDocAtPath";
 import { reopenOuterCanvas } from "./reopenOuterCanvas";
 import { selectLeftCanvas } from "./selectLeftCanvas";
@@ -62,7 +62,7 @@ const historyOf = (present: DocSnapshot): HistoryState => ({
  *   reveals what changed, a document from the host resets both, as on the main document's screen
  * @param embeddedRegistries - The registries the opened document is edited with
  * @param reduceOpened - The reducer of the opened document
- * @param embeddedCanvasStates - Read for the documents around the opened one; takes in
+ * @param embeddedCanvasStateCache - Read for the documents around the opened one; takes in
  *   the state the opened screen holds of its own, for its frame to draw the same objects
  */
 export const syncOpenedCanvas = (
@@ -75,7 +75,7 @@ export const syncOpenedCanvas = (
 		state: CanvasControllerState,
 		action: CanvasAction,
 	) => CanvasControllerState,
-	embeddedCanvasStates: EmbeddedCanvasStateCache,
+	embeddedCanvasStateCache: EmbeddedCanvasStateCache,
 ): CanvasDocumentsState => {
 	const { main } = documents;
 	const canvasIds = opened.path.map(({ canvasId }) => canvasId);
@@ -85,7 +85,7 @@ export const syncOpenedCanvas = (
 			documents,
 			opened,
 			previousMain,
-			embeddedCanvasStates.readState,
+			embeddedCanvasStateCache.readState,
 		);
 		if (outerDocuments === null) {
 			return closeOpenedCanvas(documents);
@@ -106,14 +106,14 @@ export const syncOpenedCanvas = (
 			cause,
 			embeddedRegistries,
 			reduceOpened,
-			embeddedCanvasStates,
+			embeddedCanvasStateCache,
 		);
 	};
 
 	const embeddedDoc = readDocAtPath(
 		main.objects,
 		canvasIds,
-		embeddedCanvasStates.readState,
+		embeddedCanvasStateCache.readState,
 	);
 	if (embeddedDoc === null) {
 		return leave();
@@ -127,7 +127,7 @@ export const syncOpenedCanvas = (
 		if (
 			committed.textMeasurementGeneration === readTextMeasurementGeneration()
 		) {
-			embeddedCanvasStates.adoptState(doc, committed.source);
+			embeddedCanvasStateCache.adoptState(doc, committed.source);
 		}
 		return {
 			...documents,
@@ -166,11 +166,11 @@ export const syncOpenedCanvas = (
 		const isOutOfSight =
 			cause !== "document" &&
 			canNavigateHistory(opened.state) &&
-			hasChangeOutsideOpenedCanvas(
+			hasChangeOutsideCanvasPath(
 				previousMain.history.present.source,
 				main.history.present.source,
 				canvasIds,
-				embeddedCanvasStates.readState,
+				embeddedCanvasStateCache.readState,
 			);
 		if (isOutOfSight) {
 			return leave();

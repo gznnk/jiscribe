@@ -14,7 +14,8 @@ import type { CanvasControllerState } from "../CanvasTypes";
  *
  * @param documents - `awaitedHostHistoryCount` is handed on as it is
  * @param opened - The canvas being left
- * @param sourceMain - The main document the outer canvas is read from
+ * @param sourceMain - The main document the outer canvas is read from; holds every
+ *   canvas around the opened one
  * @param readEmbeddedState - Gives an embedded document mapped, as its frame draws it
  * @returns null when the opened canvas is an object of the main document, which is
  *   then what to go back to
@@ -27,13 +28,19 @@ export const reopenOuterCanvas = (
 ): (CanvasDocumentsState & { opened: OpenedCanvas }) | null => {
 	const outerSteps = opened.path.slice(0, -1);
 	const outerStep = outerSteps.at(-1);
+	if (outerStep === undefined) {
+		return null;
+	}
+	const { viewport: outerViewport } = outerStep;
 	const outerDoc = readDocAtPath(
 		sourceMain.objects,
 		outerSteps.map(({ canvasId }) => canvasId),
 		readEmbeddedState,
 	);
-	if (outerStep === undefined || outerDoc === null) {
-		return null;
+	if (outerDoc === null || outerViewport === null) {
+		throw new Error(
+			`the canvas "${outerStep.canvasId}" around the opened one is not there to go back to`,
+		);
 	}
 	const { width, height } = opened.state.viewport;
 	const openKey = documents.openCount + 1;
@@ -46,7 +53,7 @@ export const reopenOuterCanvas = (
 			outerDoc,
 			// The screen may have been resized since it was left.
 			() => ({
-				...(outerStep.viewport ?? opened.state.viewport),
+				...outerViewport,
 				width,
 				height,
 			}),

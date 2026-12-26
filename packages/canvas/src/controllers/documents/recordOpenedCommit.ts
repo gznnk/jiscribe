@@ -26,7 +26,7 @@ const replaceDocAtPath = (
 	objects: Record<string, ObjectState>,
 	[canvasId, ...innerCanvasIds]: readonly string[],
 	embeddedDoc: CanvasDoc,
-	embeddedCanvasStates: EmbeddedCanvasStateCache,
+	embeddedCanvasStateCache: EmbeddedCanvasStateCache,
 ): Record<string, ObjectState> => {
 	const embeddedCanvas = objects[canvasId] as EmbeddedCanvasState;
 	const withDoc = (doc: CanvasDoc): Record<string, ObjectState> => {
@@ -36,12 +36,12 @@ const replaceDocAtPath = (
 	if (innerCanvasIds.length === 0) {
 		return withDoc(embeddedDoc);
 	}
-	const state = embeddedCanvasStates.readState(embeddedCanvas.doc);
+	const state = embeddedCanvasStateCache.readState(embeddedCanvas.doc);
 	const innerObjects = replaceDocAtPath(
 		state.objects,
 		innerCanvasIds,
 		embeddedDoc,
-		embeddedCanvasStates,
+		embeddedCanvasStateCache,
 	);
 	const [innerCanvasId] = innerCanvasIds;
 	const doc = replaceEmbeddedDoc(
@@ -49,7 +49,7 @@ const replaceDocAtPath = (
 		innerCanvasId,
 		(innerObjects[innerCanvasId] as EmbeddedCanvasState).doc,
 	);
-	embeddedCanvasStates.adoptState(doc, { ...state, objects: innerObjects });
+	embeddedCanvasStateCache.adoptState(doc, { ...state, objects: innerObjects });
 	return withDoc(doc);
 };
 
@@ -65,7 +65,7 @@ const replaceDocAtPath = (
  *   `history.present` is the entry the edit made
  * @param objectMapper - The opened document's mapper (deriveEmbeddedCanvasRegistries),
  *   not the main document's: each reuses the nodes of its own last conversion
- * @param embeddedCanvasStates - Takes in the state of every document the edit made, so
+ * @param embeddedCanvasStateCache - Takes in the state of every document the edit made, so
  *   that what it left alone is not rendered again in its frame
  */
 export const recordOpenedCommit = (
@@ -73,20 +73,20 @@ export const recordOpenedCommit = (
 	canvasIds: readonly string[],
 	openedState: CanvasControllerState,
 	objectMapper: ObjectMapperRegistry,
-	embeddedCanvasStates: EmbeddedCanvasStateCache,
+	embeddedCanvasStateCache: EmbeddedCanvasStateCache,
 ): CanvasControllerState => {
 	const { recorded } = openedState.historyCoalesce;
 	const { present } = openedState.history;
 	const openedDoc = readCachedSnapshotDoc(present, objectMapper);
 	// The entry was made by this very action, so its boxes are of the current measurement.
-	embeddedCanvasStates.adoptState(openedDoc, present.source);
+	embeddedCanvasStateCache.adoptState(openedDoc, present.source);
 	const committedMain: CanvasControllerState = {
 		...main,
 		objects: replaceDocAtPath(
 			main.objects,
 			canvasIds,
 			openedDoc,
-			embeddedCanvasStates,
+			embeddedCanvasStateCache,
 		),
 		commitVersion: main.commitVersion + 1,
 		historyCoalesce: {
