@@ -101,15 +101,16 @@ covers that.
 
 ### Changed
 
-- **A `canvas` object's document counts as one value of it in `get_changes`
-  and `undo`** (a known limit). An edit inside a canvas object reads as that
-  canvas object changing; `undo` puts its whole document back, and is refused
-  when anyone else has changed anything inside the same canvas object since.
-  The document tools themselves reach the objects inside (`add_objects` with
-  `parentCanvasId`, and the other changes listed in the engine's changelog).
-  The viewer's merge goes object by object in there too: the user's unsaved
-  edits and a file write inside one canvas object both stay, as do an edit
-  inside it and a move of its frame, unless they are of the same object.
+- **A `canvas` object's document counts as one value of it in `get_changes` and
+  `undo`** (a known limit). An edit inside a canvas object, or inside one
+  nested in it, reads as the canvas object on the main canvas changing; `undo`
+  puts its whole document back, and is refused when anyone else has changed
+  anything inside that one since. The document tools themselves reach the
+  objects inside (`add_objects` with `parentCanvasId`, and the other changes
+  listed in the engine's changelog). The viewer's merge goes object by object
+  in there too: the user's unsaved edits and a file write inside one canvas
+  object both stay, as do an edit inside it and a move of its frame, unless
+  they are of the same object.
 - **`export_image`'s reply for an SVG names what was drawn**, as it does for a
   PNG: `wrote <path> (SVG, N bytes): the whole drawing`.
 - **A screen tool call on a large file is faster.** Before each call the server

@@ -814,7 +814,7 @@ export const createCanvasToolDescriptors = (
 			'Join objects with connectors, many per call. Both anchors "center" give a straight line; edge anchors give an orthogonal route that keeps off shapes.',
 			'routing "straight" with points draws a free path through those corners ("straightRounded" rounds them off, "curved" bends smoothly through them). One end may be a bare point (sourcePoint / targetPoint), never both — that is a polyline.',
 			"Ends must already exist, so add objects in an earlier call; list_types says which types take an end. All or nothing: the error names the failing entry. Returns the connector ids in order; re-route with update_connectors.",
-			"Every end of one call sits in one canvas: the main one or a single canvas object (whose frame itself takes an end from the main canvas), never across its edge.",
+			"Every end of one call sits in one canvas: the main one or a single canvas object (whose frame itself takes an end from the canvas it lies on), never across its edge.",
 			EMBEDDED_CANVAS_SENTENCE,
 		].join(" "),
 		{

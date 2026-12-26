@@ -92,6 +92,7 @@ describe("findOtherDocumentIdRefusal", () => {
 		expect(textOf(["in-outer"])).toContain(
 			'or for what is inside canvas "outer", ask the user to go back',
 		);
+		expect(textOf(["in-outer"])).toContain("one canvas at a time");
 		expect(textOf(["in-main", "in-outer"])).toContain(
 			'or for what is inside canvas "outer" or on the main canvas, ask the user to go back',
 		);
