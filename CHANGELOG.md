@@ -15,26 +15,24 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
-- **A `canvas` object type holds a whole document inside a frame (file
-  format, `@jiscribe/doc`).** `x` / `y` / `width` / `height` are the frame;
-  `doc` is a complete document (`version`, `root`, and optionally `meta`,
-  `background`, `view`) with a coordinate space of its own. A file is now a set
-  of documents: its own and one per `canvas`. Ids are unique across all of
-  them; a connector may end on the frame, but one inside `doc` joins only
-  objects of that same document. One level only: a `canvas` inside a `doc`, at
-  any depth, is refused as "a canvas inside a canvas is not supported". The
-  frame is never turned or flipped and has no text, stroke or fill; a new one
-  is 320×200 with an empty document. Every parse stage reads the embedded
-  document as it reads the file's own, and reports its errors with full paths
-  (`root[0].doc.root[1].x`), save the nesting depth, which is counted through the
-  whole file. `ObjectFeatures.embeddedDoc` declares the type;
-  a plugin may not declare it or use `doc` as an extra key. `@jiscribe/doc`
-  exports `readEmbeddedDoc`, `readFileDocuments` (`FileDocument`),
-  `reissueEmbeddedDocIds`, `calcEmbeddedCanvasFit` (`EmbeddedCanvasFit`),
-  `checkEmbeddedDoc` (`DocDataParseResult`), `holdsEmbeddedDoc`, and the
-  `EmbeddedCanvasDoc` model with its defaults. The JSON schema describes the
-  embedded document as `EmbeddedDocument`, whose `root` and groups admit no
-  `canvas`.
+- **A `canvas` object type holds a whole document inside a frame (file format,
+  `@jiscribe/doc`).** `x` / `y` / `width` / `height` are the frame; `doc` is a
+  complete document (`version`, `root`, and optionally `meta`, `background`,
+  `view`) with a coordinate space of its own. A file is now a set of documents:
+  its own and one per `canvas`. Ids are unique across all of them; a connector
+  may end on the frame, but one inside `doc` joins only objects of that same
+  document. A `doc` may hold a `canvas` in turn, as deep as the limit on
+  nesting allows. The frame is never turned or flipped and has no text, stroke
+  or fill; a new one is 320×200 with an empty document. Every parse stage reads
+  the embedded document as it reads the file's own, and reports its errors with
+  full paths (`root[0].doc.root[1].x`), save the nesting depth, which is
+  counted through the whole file. `ObjectFeatures.embeddedDoc` declares the
+  type; a plugin may not declare it or use `doc` as an extra key.
+  `@jiscribe/doc` exports `readEmbeddedDoc`, `readFileDocuments`
+  (`FileDocument`), `reissueEmbeddedDocIds`, `calcEmbeddedCanvasFit`
+  (`EmbeddedCanvasFit`), `checkEmbeddedDoc` (`DocDataParseResult`),
+  `holdsEmbeddedDoc`, and the `EmbeddedCanvasDoc` model with its defaults. The
+  JSON schema describes the embedded document as `EmbeddedDocument`.
 - **The canvas draws a `canvas` object's document inside its frame
   (`@jiscribe/canvas`).** The embedded document is scaled down to fit the frame,
   never up, centered and clipped to it, over its own `background` (the page's

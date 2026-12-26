@@ -20,6 +20,16 @@ const rectDoc = (id: string) => ({
 	height: 40,
 });
 
+const canvasDoc = (id: string, root: unknown[]) => ({
+	id,
+	type: "canvas",
+	x: 0,
+	y: 0,
+	width: 10,
+	height: 10,
+	doc: { version: 1, root },
+});
+
 const rectState = (id: string): ObjectState =>
 	({
 		id,
@@ -102,20 +112,8 @@ describe("normalizeClipboardEmbeddedDocs", () => {
 			{ background: "red; } * { display: none", root: [rectDoc("x")] },
 		],
 		[
-			"an embedded canvas of its own",
-			{
-				root: [
-					{
-						id: "x",
-						type: "canvas",
-						x: 0,
-						y: 0,
-						width: 10,
-						height: 10,
-						doc: { version: 1, root: [] },
-					},
-				],
-			},
+			"a canvas using an id the payload uses outside it",
+			{ root: [canvasDoc("x", [rectDoc("r1")])] },
 		],
 		[
 			"a connector ending on an object outside it",
@@ -137,6 +135,39 @@ describe("normalizeClipboardEmbeddedDocs", () => {
 		const data = clipboardOf([
 			rectState("r1"),
 			embeddedCanvasState("c1", { version: 1, ...docFields }),
+		]);
+
+		expect(
+			normalizeClipboardEmbeddedDocs(data, readDocValidatorRegistry),
+		).toBeNull();
+	});
+
+	it("accepts a canvas inside an embedded document", () => {
+		const data = clipboardOf([
+			embeddedCanvasState("c1", {
+				version: 1,
+				root: [canvasDoc("c2", [rectDoc("x")])],
+			}),
+		]);
+
+		const normalized = normalizeClipboardEmbeddedDocs(
+			data,
+			readDocValidatorRegistry,
+		);
+
+		expect(normalized).not.toBeNull();
+		expect(embeddedDocOf(normalized!, "c1").root).toEqual([
+			canvasDoc("c2", [rectDoc("x")]),
+		]);
+	});
+
+	it("refuses two embedded documents sharing an id, one of them two canvases down", () => {
+		const data = clipboardOf([
+			embeddedCanvasState("c1", {
+				version: 1,
+				root: [canvasDoc("c3", [rectDoc("shared")])],
+			}),
+			embeddedCanvasState("c2", { version: 1, root: [rectDoc("shared")] }),
 		]);
 
 		expect(

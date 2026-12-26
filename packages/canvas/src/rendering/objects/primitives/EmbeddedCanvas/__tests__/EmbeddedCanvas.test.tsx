@@ -71,6 +71,7 @@ const ZoomProbe = ({ id }: { id: string }) => {
 const componentRegistry = createObjectComponentRegistry();
 componentRegistry.register("probe", ContextProbe);
 componentRegistry.register("zoomProbe", ZoomProbe);
+componentRegistry.register("canvas", EmbeddedCanvas);
 
 const outerZoomStore: CanvasZoomStore = {
 	subscribe: () => () => {},
@@ -178,6 +179,39 @@ describe("EmbeddedCanvas", () => {
 		expect(probe?.getAttribute("data-zoom")).toBe("1");
 		expect(probe?.getAttribute("data-has-backdrop-store")).toBe("false");
 		expect(drawingOf(container)?.contains(probe ?? null)).toBe(true);
+	});
+
+	it("draws a canvas inside it, each fit scaling the zoom again", () => {
+		const middleDoc: CanvasDoc = { version: 1, root: [] };
+		const innerDoc: CanvasDoc = { version: 1, root: [] };
+		const contentOf = (object: object, width: number) => ({
+			objects: { only: { id: "only", ...object } as unknown as ObjectState },
+			rootIds: ["only"],
+			paddedContentBox: { x: 0, y: 0, width, height: 50 },
+		});
+		const nested = {
+			id: "nested",
+			type: "canvas",
+			cx: 100,
+			cy: 25,
+			width: 200,
+			height: 50,
+			doc: innerDoc,
+		};
+		const reader: EmbeddedCanvasContentReader = (doc) =>
+			doc === middleDoc
+				? contentOf(nested, 200)
+				: contentOf({ id: "deep", type: "probe" }, 800);
+		const container = renderEmbeddedCanvas(reader, { doc: middleDoc });
+
+		// 2 on the main canvas, halved by the frame, quartered by the one inside it.
+		expect(
+			container.querySelector('[data-probe="deep"]')?.getAttribute("data-zoom"),
+		).toBe("0.25");
+		expect(
+			new Set([...container.querySelectorAll("clipPath")].map(({ id }) => id))
+				.size,
+		).toBe(2);
 	});
 
 	it("keeps one zoom store across a resize and tells its subscribers the zoom moved", () => {

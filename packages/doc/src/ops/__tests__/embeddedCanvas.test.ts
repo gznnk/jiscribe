@@ -361,14 +361,22 @@ describe("creating a canvas", () => {
 		});
 	});
 
-	it("is refused inside a canvas", () => {
+	it("goes inside a canvas, which then takes objects by its own id", () => {
 		const doc = embeddedFile();
 
-		expectRefusedUntouched(
-			doc,
-			() => docOps.addObject(doc, "canvas", { x: 0, y: 0 }, "canvas-1"),
-			/cannot create "canvas" inside canvas canvas-1/,
+		expect(docOps.addObject(doc, "canvas", { x: 0, y: 200 }, "canvas-1")).toBe(
+			"canvas-2",
 		);
+		expect(docOps.addObject(doc, "rect", { x: 0, y: 0 }, "canvas-2")).toBe(
+			"rect-4",
+		);
+		docOps.setPosition(doc, "rect-4", { x: 7, y: 8 });
+
+		const innerCanvas = readEmbeddedObject(doc, "canvas-2");
+		expect((innerCanvas.doc as CanvasDoc).root).toMatchObject([
+			{ id: "rect-4", x: 7, y: 8 },
+		]);
+		expectParsedAsWritten(doc);
 	});
 
 	it("stores a supplied doc, and keeps every later id clear of the ids in it", () => {
@@ -393,14 +401,14 @@ describe("creating a canvas", () => {
 
 	it.each<[string, unknown, RegExp]>([
 		[
-			"a canvas inside it",
+			"a canvas without a doc",
 			{
 				version: 1,
 				root: [
 					{ id: "inner", type: "canvas", x: 0, y: 0, width: 9, height: 9 },
 				],
 			},
-			/cannot create "canvas": doc\.root\[0\]/,
+			/cannot create "canvas": doc\.root\[0\]\.doc must be an object/,
 		],
 		[
 			"an id the file already uses",
@@ -529,7 +537,7 @@ describe("writing a canvas's doc after creation", () => {
 
 	it.each<[string, (embeddedDoc: CanvasDoc) => void, RegExp]>([
 		[
-			"a canvas inside it",
+			"an id used outside it, inside a canvas of its own",
 			(embeddedDoc) => {
 				embeddedDoc.root.push({
 					id: "inner",
@@ -538,10 +546,15 @@ describe("writing a canvas's doc after creation", () => {
 					y: 0,
 					width: 9,
 					height: 9,
-					doc: { version: 1, root: [] },
+					doc: {
+						version: 1,
+						root: [
+							{ id: "rect-1", type: "rect", x: 0, y: 0, width: 9, height: 9 },
+						],
+					},
 				} as unknown as ObjectDoc);
 			},
-			/cannot replace "canvas-1": doc\.root\[2\]/,
+			/cannot replace "canvas-1": doc\.root\[2\]\.doc\.root\[0\] ID "rect-1" is already used/,
 		],
 		[
 			"an id used outside it",
@@ -575,6 +588,32 @@ describe("writing a canvas's doc after creation", () => {
 			() => docOps.replaceObject(doc, "canvas-1", replacement),
 			message,
 		);
+	});
+});
+
+describe("replacing a canvas inside a canvas", () => {
+	it("checks the new doc against the ids of the whole file", () => {
+		const doc = embeddedFile();
+		docOps.addObject(doc, "canvas", { x: 0, y: 200 }, "canvas-1");
+		docOps.addObject(doc, "rect", { x: 0, y: 0 }, "canvas-2");
+		const replacementHolding = (id: string) => {
+			const replacement = structuredClone(
+				readEmbeddedObject(doc, "canvas-2"),
+			) as unknown as ObjectDoc & { doc: CanvasDoc };
+			replacement.doc.root[0].id = id;
+			return replacement;
+		};
+
+		for (const takenId of ["rect-1", "canvas-1", "rect-2"]) {
+			expectRefusedUntouched(
+				doc,
+				() =>
+					docOps.replaceObject(doc, "canvas-2", replacementHolding(takenId)),
+				new RegExp(`ID "${takenId}" is already used`),
+			);
+		}
+		docOps.replaceObject(doc, "canvas-2", replacementHolding("free"));
+		expectParsedAsWritten(doc);
 	});
 });
 
@@ -663,6 +702,29 @@ describe("reading a file with embedded canvases", () => {
 		expect(() => docOps.findObjects(doc, { inCanvas: "rect-1" })).toThrow(
 			/rect-1 is "rect", not a canvas/,
 		);
+	});
+
+	it("lists and finds what a canvas inside a canvas holds by the nearest one", () => {
+		const doc = embeddedFile();
+		docOps.addObject(doc, "canvas", { x: 0, y: 200 }, "canvas-1");
+		docOps.addObject(doc, "rect", { x: 0, y: 0 }, "canvas-2");
+
+		expect(
+			docOps.listObjects(doc).map(({ id, canvasId }) => ({ id, canvasId })),
+		).toEqual([
+			{ id: "rect-1", canvasId: undefined },
+			{ id: "canvas-1", canvasId: undefined },
+			{ id: "rect-2", canvasId: "canvas-1" },
+			{ id: "rect-3", canvasId: "canvas-1" },
+			{ id: "canvas-2", canvasId: "canvas-1" },
+			{ id: "rect-4", canvasId: "canvas-2" },
+		]);
+		expect(
+			docOps.findObjects(doc, { inCanvas: "canvas-1" }).map(({ id }) => id),
+		).toEqual(["rect-2", "rect-3", "canvas-2"]);
+		expect(
+			docOps.findObjects(doc, { inCanvas: "canvas-2" }).map(({ id }) => id),
+		).toEqual(["rect-4"]);
 	});
 
 	it("finds the members of a group inside a canvas", () => {
