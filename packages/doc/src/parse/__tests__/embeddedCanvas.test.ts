@@ -7,12 +7,10 @@ import { checkEmbeddedDoc } from "../checkEmbeddedDoc";
 import { MAX_NESTING_DEPTH } from "../checkNestingDepth";
 import type { CanvasParseResult } from "../createCanvasParser";
 import { createCanvasParser } from "../createCanvasParser";
-import { migrateDoc } from "../migrate/migrateDoc";
-import { stripUnknownContent } from "../strip";
 
 // The `canvas` type holds a whole document under `doc` (ObjectFeatures.embeddedDoc).
-// Every stage of the parser works on one document at a time and descends into an
-// embedded one from the file's own document only.
+// Every stage of the parser works on one document at a time and descends from it into
+// the ones its canvases hold.
 
 const rect = (id: string, over: Record<string, unknown> = {}) => ({
 	id,
@@ -170,53 +168,39 @@ describe("parse: an embedded canvas", () => {
 		}
 	});
 
-	it("refuses a canvas inside a canvas", () => {
-		const result = parse(
-			file([embeddedCanvas("c1", [rect("a"), embeddedCanvas("c2", [])])]),
-		);
-
-		expect(result.kind).toBe("structure-error");
-		expect(diagnosticsOf(result)).toEqual([
-			{
-				path: "root[0].doc.root[1]",
-				message: "a canvas inside a canvas is not supported",
-			},
-		]);
-	});
-
-	it("refuses a canvas inside a group inside a canvas", () => {
-		const result = parse(
-			file([
-				embeddedCanvas("c1", [
-					group("g1", [rect("a"), embeddedCanvas("c2", [])]),
+	it("reads canvases holding one another, straight in the document or in a group of it", () => {
+		const doc = file([
+			embeddedCanvas("c1", [
+				rect("a"),
+				embeddedCanvas("c2", [
+					group("g1", [rect("b"), embeddedCanvas("c3", [rect("c")])]),
+					connector("deep-link", "b", "c3"),
 				]),
+				connector("inner-link", "a", "c2"),
 			]),
-		);
-
-		expect(diagnosticsOf(result)).toEqual([
-			{
-				path: "root[0].doc.root[0].children[1]",
-				message: "a canvas inside a canvas is not supported",
-			},
 		]);
+
+		expect(parse(doc)).toEqual({ kind: "ok", doc, warnings: [] });
 	});
 
-	it("reports a chain of embedded canvases once, without looking into the refused one", () => {
+	it("names a field by its full path however deep its document sits", () => {
 		const result = parse(
 			file([
 				embeddedCanvas("c1", [
+					rect("a"),
 					embeddedCanvas("c2", [
-						embeddedCanvas("c3", [rect("a", { width: "wide" })]),
+						embeddedCanvas("c3", [rect("b", { width: "wide" })], {
+							doc: undefined,
+						}),
+						rect("d", { width: "wide" }),
 					]),
 				]),
 			]),
 		);
 
-		expect(diagnosticsOf(result)).toEqual([
-			{
-				path: "root[0].doc.root[0]",
-				message: "a canvas inside a canvas is not supported",
-			},
+		expect(diagnosticsOf(result).map(({ path }) => path)).toEqual([
+			"root[0].doc.root[1].doc.root[0].doc",
+			"root[0].doc.root[1].doc.root[1].width",
 		]);
 	});
 
@@ -267,6 +251,42 @@ describe("parse: an embedded canvas", () => {
 
 		expect(diagnosticsOf(result)).toEqual([
 			{ path: "root[1].doc.root[0]", message: 'ID "a" is duplicated.' },
+		]);
+	});
+
+	it("refuses an id used again two documents down", () => {
+		const result = parse(
+			file([
+				rect("a"),
+				embeddedCanvas("c1", [embeddedCanvas("c2", [rect("a")])]),
+			]),
+		);
+
+		expect(diagnosticsOf(result)).toEqual([
+			{
+				path: "root[1].doc.root[0].doc.root[0]",
+				message: 'ID "a" is duplicated.',
+			},
+		]);
+	});
+
+	it("refuses a connector ending on an object of a canvas in its own document", () => {
+		const result = parse(
+			file([
+				embeddedCanvas("c1", [
+					rect("a"),
+					embeddedCanvas("c2", [rect("b")]),
+					connector("link", "a", "b"),
+				]),
+			]),
+		);
+
+		expect(diagnosticsOf(result)).toEqual([
+			{
+				path: "root[0].doc.root[2].target",
+				message:
+					'Endpoint owner ID "b" is in the canvas "c2": a connector attaches only to objects in its own document.',
+			},
 		]);
 	});
 
@@ -364,6 +384,18 @@ describe("how deep an embedded document may nest", () => {
 		const result = parseWithMeta(MAX_NESTING_DEPTH - 3);
 		expect(result.kind).toBe("structure-error");
 		expect(diagnosticsOf(result)).toMatchObject([{ path: "root[0]" }]);
+	});
+
+	it("counts canvases holding one another, three levels each", () => {
+		const nestCanvases = (count: number): unknown =>
+			embeddedCanvas(`c${count}`, count === 1 ? [] : [nestCanvases(count - 1)]);
+		// The file and its `root`, then a canvas, its `doc` and that one's `root`.
+		const deepestCount = Math.floor((MAX_NESTING_DEPTH - 2) / 3);
+
+		expect(parse(file([nestCanvases(deepestCount)])).kind).toBe("ok");
+		expect(
+			diagnosticsOf(parse(file([nestCanvases(deepestCount + 1)]))),
+		).toMatchObject([{ path: "root[0]" }]);
 	});
 
 	it("refuses one checked on its own, counted from its own top", () => {
@@ -525,23 +557,34 @@ describe("parse: each stage inside an embedded document", () => {
 		]);
 	});
 
-	it("leaves a document deeper than one level untouched in every stage", () => {
-		const registry = createDocValidatorRegistry();
-		const deepDoc = {
-			version: 1,
-			root: [rect("deep", { text: [], strokeDashType: "wavy" })],
-		};
-		const data = file([
-			embeddedCanvas("c1", [embeddedCanvas("c2", [], { doc: deepDoc })]),
+	it("runs every stage on the document of a canvas inside it", () => {
+		const result = okResult(
+			file([
+				embeddedCanvas("c1", [
+					embeddedCanvas("c2", [
+						rect("migrated", { text: [] }),
+						rect("stripped", { strokeDashType: "wavy" }),
+						rect("trimmed", { sparkle: 1 }),
+						group("alone", [rect("settled")]),
+					]),
+				]),
+			]),
+		);
+
+		const middleDoc = (result.doc.root[0] as EmbeddedCanvasDoc).doc;
+		expect((middleDoc.root[0] as EmbeddedCanvasDoc).doc.root).toEqual([
+			rect("migrated"),
+			rect("stripped"),
+			rect("trimmed"),
+			rect("settled"),
 		]);
-
-		const migrated = migrateDoc(data, registry);
-		const stripped = stripUnknownContent(migrated.data, registry);
-
-		expect(migrated.data).toBe(data);
-		expect(migrated.warnings).toEqual([]);
-		expect(stripped.data).toBe(data);
-		expect(stripped.warnings).toEqual([]);
+		const innerPath = "root[0].doc.root[0].doc.root";
+		expect(result.warnings.map(({ path }) => path)).toEqual([
+			`${innerPath}[0].text`,
+			`${innerPath}[1].strokeDashType`,
+			`${innerPath}[2].sparkle`,
+			`${innerPath}[3]`,
+		]);
 	});
 });
 
@@ -641,15 +684,28 @@ describe("checkEmbeddedDoc", () => {
 		]);
 	});
 
-	it("refuses a canvas it holds", () => {
-		const result = checkEmbeddedDoc(
-			{ version: 1, root: [embeddedCanvas("c2", [])] },
-			registry,
-			new Set(),
-		);
+	it("checks the document of a canvas it holds along with it", () => {
+		const holding = (root: unknown[]) => ({
+			version: 1,
+			root: [embeddedCanvas("c2", root)],
+		});
 
-		expect(diagnosticsOf(result)).toEqual([
-			{ path: "root[0]", message: "a canvas inside a canvas is not supported" },
+		expect(checkEmbeddedDoc(holding([rect("a")]), registry, new Set())).toEqual(
+			{ kind: "ok", doc: holding([rect("a")]), warnings: [] },
+		);
+		expect(
+			diagnosticsOf(
+				checkEmbeddedDoc(
+					holding([rect("taken")]),
+					registry,
+					new Set(["taken"]),
+				),
+			),
+		).toEqual([
+			{
+				path: "root[0].doc.root[0]",
+				message: 'ID "taken" is already used elsewhere in the file.',
+			},
 		]);
 	});
 

@@ -4,7 +4,12 @@ import type {
 	ObjectDoc,
 	ObjectDocValidatorRegistry,
 } from "@jiscribe/doc";
-import { checkEmbeddedDoc, holdsChildren, readChildren } from "@jiscribe/doc";
+import {
+	checkEmbeddedDoc,
+	holdsChildren,
+	readChildren,
+	readEmbeddedDoc,
+} from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 import { isPoint } from "@jiscribe/geometry";
 
@@ -154,11 +159,18 @@ export const isClipboardData = (
 	return true;
 };
 
-/** Every object id an embedded document uses, groups' children included. */
+/** Every object id an embedded document uses, groups' children and the documents of the canvases in it included. */
 const collectEmbeddedDocIds = (doc: CanvasDoc, ids: Set<string>): void => {
 	const visit = (objects: readonly ObjectDoc[]): void => {
 		objects.forEach((object) => {
 			ids.add(object.id);
+			const embeddedDoc = readEmbeddedDoc(
+				object,
+				EMBEDDED_DOC_TREE_DEFINITIONS,
+			);
+			if (embeddedDoc !== null) {
+				collectEmbeddedDocIds(embeddedDoc, ids);
+			}
 			visit(readChildren(object, EMBEDDED_DOC_TREE_DEFINITIONS));
 		});
 	};

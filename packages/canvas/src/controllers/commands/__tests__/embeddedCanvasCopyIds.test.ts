@@ -1,5 +1,9 @@
 import type { CanvasDoc, ObjectDoc } from "@jiscribe/doc";
-import { createCanvasParser, readChildren } from "@jiscribe/doc";
+import {
+	createCanvasParser,
+	readChildren,
+	readEmbeddedDoc,
+} from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { createCommandState } from "./support/createCommandState";
@@ -50,6 +54,15 @@ const embeddedDoc = {
 			source: { owner: { id: "inner-a" }, anchor: { kind: "center" } },
 			target: { owner: { id: "inner-b" }, anchor: { kind: "center" } },
 		},
+		{
+			id: "inner-frame",
+			type: "canvas",
+			x: 0,
+			y: 100,
+			width: 80,
+			height: 60,
+			doc: { version: 1, root: [rectDoc("deep", 0)] },
+		},
 	],
 };
 
@@ -77,12 +90,16 @@ const createEmbeddedCanvasState = (): CanvasControllerState => {
 	return createCommandState(parsed.doc, { selection: selectionOf(["frame"]) });
 };
 
-/** Every object id of a document, groups' children included, in document order. */
+/** Every object id of a document, those of the canvases in it included, in document order. */
 const collectIds = (doc: CanvasDoc): string[] => {
 	const ids: string[] = [];
 	const visit = (objects: readonly ObjectDoc[]): void => {
 		objects.forEach((object) => {
 			ids.push(object.id);
+			const heldDoc = readEmbeddedDoc(object, EMBEDDED_DOC_TREE_DEFINITIONS);
+			if (heldDoc !== null) {
+				ids.push(...collectIds(heldDoc));
+			}
 			visit(readChildren(object, EMBEDDED_DOC_TREE_DEFINITIONS));
 		});
 	};
@@ -113,11 +130,13 @@ const expectCopyWithFreshEmbeddedIds = (
 		"inner-b",
 		"inner-c",
 		"inner-line",
+		"inner-frame",
+		"deep",
 	]);
 
 	const copiedIds = collectIds(copy.doc);
-	expect(copiedIds).toHaveLength(5);
-	expect(new Set(copiedIds).size).toBe(5);
+	expect(copiedIds).toHaveLength(7);
+	expect(new Set(copiedIds).size).toBe(7);
 	for (const copiedId of copiedIds) {
 		expect(collectIds(original.doc)).not.toContain(copiedId);
 		expect(copiedId).not.toBe(copyId);

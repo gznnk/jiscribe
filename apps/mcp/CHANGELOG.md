@@ -93,13 +93,13 @@ covers that.
 
 - **A `canvas` object's document counts as one value of it in `get_changes`,
   `undo` and the viewer's merge** (a known limit). An edit inside a canvas
-  object reads as that canvas object changing; `undo` puts its whole document
-  back, and is refused when anyone else has changed anything inside the same
-  canvas object since. The document tools themselves reach the objects inside
-  (`add_objects` with `parentCanvasId`, and the other changes listed in the
-  engine's changelog); the screen tools, `capture_canvas` and `export_image`
-  given `ids` refuse an object inside a canvas object, reaching only the main
-  canvas for now.
+  object, or inside one nested in it, reads as the canvas object on the main
+  canvas changing; `undo` puts its whole document back, and is refused when
+  anyone else has changed anything inside that one since. The document tools
+  themselves reach the objects inside (`add_objects` with `parentCanvasId`, and
+  the other changes listed in the engine's changelog); the screen tools,
+  `capture_canvas` and `export_image` given `ids` refuse an object inside a
+  canvas object, reaching only the main canvas for now.
 - **A screen tool call on a large file is faster.** Before each call the server
   checks that the file on display is not caught half written, and it ran the
   whole document parser to find that out. It now checks the JSON syntax alone:
