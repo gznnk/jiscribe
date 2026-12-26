@@ -37,7 +37,7 @@ undo の履歴は、キャンバスが行き来できる、コミット済みの
 履歴をいつ動かすかを決めるコードは、決める側に残し、ここには置かない。`recordHistoryIfNeeded` を
 呼ぶところと、文書を取り込む case・マークまで戻す case は `reducer/canvasReducer.ts` に
 ある。開いた `canvas` オブジェクトでの編集を記録し、履歴が動いたときにそちらを合わせるのは
-`file/` である。コマンドは `commands/history/`、
+`documents/` である。コマンドは `commands/history/`、
 ホスト向けのハンドル（`ref.current.history`）は `handles/useHistoryHandle.ts` である。
 `hooks/useNotifySaveRequest.ts` と `hooks/useSyncExternalDoc.ts` は、保存と、ホストの
 文書との比較のために present のエントリを Doc として読む。これらもその例で、一覧ではない。
