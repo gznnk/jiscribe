@@ -56,7 +56,7 @@ const createRecordingExportHandle = (
  *
  * @param drawnIds The ids that draw something; any other id draws nothing
  * @param openCanvasId The canvas object the user has open; null (the
- *   default) for the outer canvas
+ *   default) for the main canvas
  */
 const createHandleControl = (
 	drawnIds: readonly string[],
@@ -80,8 +80,8 @@ const drawnDocOf = (rootIds: readonly string[]): CanvasDoc => ({
 	),
 });
 
-/** A drawn document holding r1, and canvas-1 whose own document holds a rect of each of `nestedIds` */
-const nestedDrawnDocOf = (nestedIds: readonly string[]): CanvasDoc => ({
+/** A drawn document holding r1, and canvas-1 whose own document holds a rect of each of `embeddedIds` */
+const embeddedDrawnDocOf = (embeddedIds: readonly string[]): CanvasDoc => ({
 	version: 1,
 	root: [
 		...drawnDocOf(["r1"]).root,
@@ -92,7 +92,7 @@ const nestedDrawnDocOf = (nestedIds: readonly string[]): CanvasDoc => ({
 			y: 0,
 			width: 400,
 			height: 300,
-			doc: drawnDocOf(nestedIds),
+			doc: drawnDocOf(embeddedIds),
 		} as ObjectDoc,
 	],
 });
@@ -202,14 +202,14 @@ describe("exportCanvasImage", () => {
 		expect(svgOptions).toEqual([]);
 	});
 
-	it("refuses an id inside a nested canvas before drawing", async () => {
+	it("refuses an id inside an embedded canvas before drawing", async () => {
 		const { exportHandle, svgOptions } = createRecordingExportHandle();
 
 		const outcome = await exportCanvasImage(
 			{ kind: "exportImage", format: "svg", ids: ["r2"] },
 			exportHandle,
 			createHandleControl(["canvas-1", "r2"]),
-			nestedDrawnDocOf(["r2"]),
+			embeddedDrawnDocOf(["r2"]),
 		);
 
 		expect(outcome.ok).toBe(false);
@@ -238,12 +238,12 @@ describe("exportCanvasImage", () => {
 		it("asks whether that object's own document draws anything, and says whose picture it is", async () => {
 			const { exportHandle, svgOptions } = createRecordingExportHandle();
 
-			// Nothing of the outer document is on screen to be measured
+			// Nothing of the main document is on screen to be measured
 			const outcome = await exportCanvasImage(
 				{ kind: "exportImage", format: "svg" },
 				exportHandle,
 				createHandleControl(["r2"], "canvas-1"),
-				nestedDrawnDocOf(["r2"]),
+				embeddedDrawnDocOf(["r2"]),
 			);
 
 			expect(outcome.ok).toBe(true);
@@ -253,14 +253,14 @@ describe("exportCanvasImage", () => {
 			expect(svgOptions).toHaveLength(1);
 		});
 
-		it("refuses an empty nested document, the outer one drawing something or not", async () => {
+		it("refuses an empty embedded document, the main one drawing something or not", async () => {
 			const { exportHandle, pngOptions } = createRecordingExportHandle();
 
 			const outcome = await exportCanvasImage(
 				{ kind: "exportImage", format: "png", scale: 2 },
 				exportHandle,
 				createHandleControl(["r1"], "canvas-1"),
-				nestedDrawnDocOf([]),
+				embeddedDrawnDocOf([]),
 			);
 
 			expect(outcome.ok).toBe(false);
@@ -269,24 +269,24 @@ describe("exportCanvasImage", () => {
 			expect(pngOptions).toEqual([]);
 		});
 
-		it("takes a nested id and refuses an outer one, the refusal saying what is open", async () => {
+		it("takes an embedded id and refuses a main one, the refusal saying what is open", async () => {
 			const { exportHandle, pngOptions } = createRecordingExportHandle();
 			const exportIds = (ids: string[]) =>
 				exportCanvasImage(
 					{ kind: "exportImage", format: "png", scale: 1, ids },
 					exportHandle,
 					createHandleControl(["r2"], "canvas-1"),
-					nestedDrawnDocOf(["r2"]),
+					embeddedDrawnDocOf(["r2"]),
 				);
 
-			const nested = await exportIds(["r2"]);
-			expect(nested.ok).toBe(true);
-			expect(nested.text).toContain(OPEN_NOTE);
+			const embedded = await exportIds(["r2"]);
+			expect(embedded.ok).toBe(true);
+			expect(embedded.text).toContain(OPEN_NOTE);
 
-			const outer = await exportIds(["r1"]);
-			expect(outer.ok).toBe(false);
-			expect(outer.text).toContain('"r1" on the outer canvas');
-			expect(outer.text).not.toContain(OPEN_NOTE);
+			const main = await exportIds(["r1"]);
+			expect(main.ok).toBe(false);
+			expect(main.text).toContain('"r1" on the main canvas');
+			expect(main.text).not.toContain(OPEN_NOTE);
 			expect(pngOptions).toHaveLength(1);
 		});
 

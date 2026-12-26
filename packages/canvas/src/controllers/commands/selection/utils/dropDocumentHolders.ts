@@ -1,4 +1,4 @@
-import { holdsNestedDoc } from "@jiscribe/doc";
+import { holdsEmbeddedDoc } from "@jiscribe/doc";
 
 import { cleanupConnectorsOnDelete } from "./cleanupConnectorsOnDelete";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
@@ -26,7 +26,7 @@ export const dropDocumentHolders = (
 ): ClipboardData | null => {
 	const holderIds = new Set(
 		Object.keys(data.objects).filter((id) =>
-			holdsNestedDoc(
+			holdsEmbeddedDoc(
 				registries.objectMapper.getFeatures(data.objects[id].type),
 			),
 		),

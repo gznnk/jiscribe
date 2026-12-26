@@ -15,11 +15,11 @@ import {
 } from "../support/fixtures";
 
 // A canvas object the person opened is the canvas on the page until they go back,
-// the outer one staying mounted under it. A screen tool then answers about its
+// the main one staying mounted under it. A screen tool then answers about its
 // document and says so, a write leaves it open, and a write inside it is merged with
 // the person's unsaved edit there object by object.
 
-const FRAME_ID = "sub";
+const CANVAS_ID = "sub";
 const DRAGGED_ID = "inner-dragged";
 const TOOL_MOVED_ID = "inner-tool-moved";
 
@@ -36,14 +36,14 @@ const innerRect = (id: string, x: number) => ({
 	fill: MARKER_FILL,
 });
 
-/** An outer rectangle, and right of it a canvas object holding two marker-red ones. */
+/** A main rectangle, and right of it a canvas object holding two marker-red ones. */
 const docWithCanvasObject = (): CanvasFileContent => ({
 	version: 1,
 	root: [
 		{ type: "rect", ...SINGLE_RECT, text: "hello" },
 		{
 			type: "canvas",
-			id: FRAME_ID,
+			id: CANVAS_ID,
 			x: 320,
 			y: 40,
 			width: 400,
@@ -93,12 +93,12 @@ test("names the opened canvas in the status, the capture and a refusal, and stop
 	expect(captured.text).toContain("532 x 152 px");
 	expect(await countMarkerPixels(page, captured)).toBeGreaterThan(0);
 
-	const outerMeasured = await mcp.callTool("measure_visual_bounds", {
+	const mainMeasured = await mcp.callTool("measure_visual_bounds", {
 		ids: [SINGLE_RECT.id],
 	});
-	expect(outerMeasured.text).toContain("error:");
-	expect(outerMeasured.text).toContain(`"${SINGLE_RECT.id}"`);
-	expect(outerMeasured.text).toContain(openNote);
+	expect(mainMeasured.text).toContain("error:");
+	expect(mainMeasured.text).toContain(`"${SINGLE_RECT.id}"`);
+	expect(mainMeasured.text).toContain(openNote);
 	const innerMeasured = await mcp.callTool("measure_visual_bounds", {
 		ids: [DRAGGED_ID],
 	});
@@ -170,10 +170,12 @@ test("keeps the canvas open and the person's unsaved drag in it while a tool mov
 	await expect
 		.poll(
 			async () => {
-				const [outerRect, frame] = (await workspace.readDoc(filePath)).root;
-				const [dragged, toolMoved] = (frame?.doc as CanvasFileContent).root;
+				const [mainRect, embeddedCanvas] = (await workspace.readDoc(filePath))
+					.root;
+				const [dragged, toolMoved] = (embeddedCanvas?.doc as CanvasFileContent)
+					.root;
 				return {
-					outer: { x: outerRect?.x, y: outerRect?.y },
+					main: { x: mainRect?.x, y: mainRect?.y },
 					isDragged: Number(dragged?.y) > 50,
 					toolMoved: { x: toolMoved?.x, y: toolMoved?.y },
 				};
@@ -181,7 +183,7 @@ test("keeps the canvas open and the person's unsaved drag in it while a tool mov
 			{ message: "the file holds the drag and both of the tool's moves" },
 		)
 		.toEqual({
-			outer: TOOL_POSITION,
+			main: TOOL_POSITION,
 			isDragged: true,
 			toolMoved: TOOL_POSITION,
 		});

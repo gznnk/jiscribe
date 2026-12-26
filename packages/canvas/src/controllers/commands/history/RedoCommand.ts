@@ -41,8 +41,8 @@ export const RedoCommand: ExecutableCommand = {
 			return state;
 		}
 		// The history is the file's, which one document cannot move alone.
-		if (state.isNestedCanvas) {
-			return { ...state, fileRequest: { kind: "redo" } };
+		if (state.isOpenedCanvas) {
+			return { ...state, crossDocumentRequest: { kind: "redo" } };
 		}
 
 		return restoreHistorySnapshot(

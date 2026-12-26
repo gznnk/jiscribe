@@ -555,7 +555,7 @@ describe("CanvasToolDescriptor.toOp", () => {
 	});
 
 	it("carries the canvas add_objects adds inside, and a canvas's own doc", () => {
-		const nestedDoc = { version: 1, root: [] };
+		const embeddedDoc = { version: 1, root: [] };
 
 		expect(
 			findDescriptor(
@@ -569,7 +569,7 @@ describe("CanvasToolDescriptor.toOp", () => {
 						y: 0,
 						width: 320,
 						height: 200,
-						doc: nestedDoc,
+						doc: embeddedDoc,
 					},
 				],
 				parentCanvasId: "canvas-1",
@@ -577,7 +577,14 @@ describe("CanvasToolDescriptor.toOp", () => {
 		).toEqual({
 			kind: "addObjects",
 			objects: [
-				{ type: "canvas", x: 0, y: 0, width: 320, height: 200, doc: nestedDoc },
+				{
+					type: "canvas",
+					x: 0,
+					y: 0,
+					width: 320,
+					height: 200,
+					doc: embeddedDoc,
+				},
 			],
 			parentCanvasId: "canvas-1",
 		});

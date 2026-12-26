@@ -10,8 +10,8 @@ import { theme } from "../../../foundation/theme/themeTokens";
  * @param background the document's `background`; undefined (no surface of its
  *   own) and anything {@link isOpaqueCssColor} rejects give `surfaceBelow`
  * @param surfaceBelow what lies under the document: the theme's canvas color for
- *   a canvas's own document (the default), the surface around the frame for a
- *   nested canvas's
+ *   a canvas's own document (the default), the surface around the frame for an
+ *   embedded canvas's
  * @returns `background` itself when opaque, otherwise `surfaceBelow`; by default
  *   the theme's `var(--jiscribe-canvas-bg, …)` token, which only resolves through CSS
  */

@@ -93,7 +93,7 @@ Ctrl/Cmd+Y が今までどおり届く。
 > **untrusted 入力の検証**: クリップボード経由で外部から入る JSON は信頼できないため、貼り付けの
 > 境界で検証する（[設計思想](./01-design-philosophy.ja.md) の「境界での防御」）。`useClipboardPaste` は
 > 読み出した JSON を `isClipboardData`（`commands/selection/ClipboardData.ts`。各オブジェクトを
-> `ObjectStateValidatorRegistry` で検証する）に通し、通らないものは採らない。入れ子のキャンバスが
-> 持つ doc は、続けて自キャンバスの図形セットで doc 全体の検査にかけ（`normalizeClipboardNestedDocs`）、
+> `ObjectStateValidatorRegistry` で検証する）に通し、通らないものは採らない。埋め込んだキャンバスが
+> 持つ doc は、続けて自キャンバスの図形セットで doc 全体の検査にかけ（`normalizeClipboardEmbeddedDocs`）、
 > 1 つでも通らなければ貼り付け全体を採らない。`handlePaste` は貼り付けるオブジェクトの `features` を、運ばれてきた値ではなく自キャンバスのレジストリから付け直す。
 > 関連 issue: **#40 / #46**。

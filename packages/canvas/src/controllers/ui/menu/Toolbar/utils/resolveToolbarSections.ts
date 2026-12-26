@@ -55,7 +55,7 @@ export type ToolbarResolutionContext = {
 	 * Whether the bar is that of an opened `canvas` object. A `closeCanvas` item is
 	 * dropped while false, and put before the sections holding none while true.
 	 */
-	isNestedCanvas: boolean;
+	isOpenedCanvas: boolean;
 };
 
 /**
@@ -179,7 +179,7 @@ const resolveToolbarItem = (
 		case "previewToggle":
 			return isPreviewToggleRegistered(context.command) ? [item] : [];
 		case "closeCanvas":
-			return context.isNestedCanvas &&
+			return context.isOpenedCanvas &&
 				context.command.get(CloseCanvasCommand.id)
 				? [item]
 				: [];
@@ -196,9 +196,9 @@ const CLOSE_CANVAS_SECTION: ToolbarSection = {
 
 const withWayBack = (
 	sections: readonly ToolbarSection[],
-	isNestedCanvas: boolean,
+	isOpenedCanvas: boolean,
 ): readonly ToolbarSection[] =>
-	!isNestedCanvas ||
+	!isOpenedCanvas ||
 	sections.some((section) =>
 		section.items.some((item) => item.type === "closeCanvas"),
 	)
@@ -235,7 +235,7 @@ export const resolveToolbarSections = (
 	declaredSections: readonly ToolbarSection[],
 	context: ToolbarResolutionContext,
 ): ResolvedToolbarSection[] => {
-	const sections = withWayBack(declaredSections, context.isNestedCanvas);
+	const sections = withWayBack(declaredSections, context.isOpenedCanvas);
 	const seenSectionIds = new Set<string>();
 	for (const section of sections) {
 		if (seenSectionIds.has(section.id)) {

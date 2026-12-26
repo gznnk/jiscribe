@@ -115,7 +115,7 @@ describe("the routeConnectors command", () => {
 
 		const routed = runRouteConnectors({
 			...createState(buildCrossingDoc()),
-			isNestedCanvas: true,
+			isOpenedCanvas: true,
 		});
 
 		expect(routed.commitVersion).toBe(fileState.commitVersion + 1);

@@ -13,7 +13,7 @@ import type { CanvasCapabilities } from "../../registries/CanvasRegistries";
 import { createCanvasRegistries } from "../../registries/createCanvasRegistries";
 import { useClipboardPaste } from "../useClipboardPaste";
 
-/** A clipboard holding one nested canvas whose document holds a refused `checked` object. */
+/** A clipboard holding one embedded canvas whose document holds a refused `checked` object. */
 const clipboardText = JSON.stringify({
 	__type: "jiscribe-canvas-clipboard",
 	version: 1,
@@ -72,7 +72,7 @@ afterEach(() => {
 });
 
 describe("useClipboardPaste", () => {
-	it("checks a pasted nested document against the canvas's own plugins", async () => {
+	it("checks a pasted embedded document against the canvas's own plugins", async () => {
 		expect(await pasteWith({ plugins: [checkedPlugin] })).toEqual([
 			"CLOSE_CONTEXT_MENU",
 		]);

@@ -34,7 +34,7 @@ import {
 	MAX_CAPTURE_PIXEL_SIZE,
 	MAX_DESCRIBE_CHARS,
 	MIN_OBJECT_BOX_SIZE,
-	NESTED_CANVAS_COORDINATES_NOTE,
+	EMBEDDED_CANVAS_COORDINATES_NOTE,
 } from "./canvasOps";
 import type {
 	AiAlignEdge,
@@ -419,8 +419,8 @@ const connectorChangeSchema = {
 	...labelPlacementSchema,
 };
 
-/** NESTED_CANVAS_COORDINATES_NOTE as a sentence of its own, for the descriptions of tools that speak coordinates. */
-const NESTED_CANVAS_SENTENCE = `Nested canvases: ${NESTED_CANVAS_COORDINATES_NOTE}.`;
+/** EMBEDDED_CANVAS_COORDINATES_NOTE as a sentence of its own, for the descriptions of tools that speak coordinates. */
+const EMBEDDED_CANVAS_SENTENCE = `Embedded canvases: ${EMBEDDED_CANVAS_COORDINATES_NOTE}.`;
 
 /**
  * A canvas object named as the document a tool works on, for the tools that act
@@ -433,7 +433,7 @@ const canvasIdSchema = (purpose: string) =>
 		.string()
 		.optional()
 		.describe(
-			`${purpose} Omitted, the outer canvas. Fails when the id is not a canvas object.`,
+			`${purpose} Omitted, the main canvas. Fails when the id is not a canvas object.`,
 		);
 
 const rectSchema = z
@@ -501,7 +501,7 @@ export const createCanvasToolDescriptors = (
 		[
 			"Map the whole canvas: one summary per object (id, type, bounds, holding group, text), back to front, each group followed by what it holds. bounds is the box get_object_bounds reports, rotation included.",
 			"A canvas object is followed by the objects inside it, each carrying canvasId. A connector has a null box. A very large drawing is cut off, and the result says so; narrow it with find_objects.",
-			NESTED_CANVAS_SENTENCE,
+			EMBEDDED_CANVAS_SENTENCE,
 		].join(" "),
 		{},
 		() => ({ kind: "listObjects" }),
@@ -513,7 +513,7 @@ export const createCanvasToolDescriptors = (
 		[
 			"Search the canvas by type, text, an enclosing rect, the holding group or the holding canvas object, returning list_objects summaries of the matches.",
 			"Every condition given must hold, and an object that cannot answer one fails it. An empty result means nothing matches; no condition at all is list_objects.",
-			NESTED_CANVAS_SENTENCE,
+			EMBEDDED_CANVAS_SENTENCE,
 		].join(" "),
 		{
 			type: z
@@ -531,7 +531,7 @@ export const createCanvasToolDescriptors = (
 			within: rectSchema
 				.optional()
 				.describe(
-					"Keep objects whose bounds, as list_objects reports them (rotation included), lie entirely inside this rect, edges included; one straddling the edge, or with no box, never matches. Read on the outer canvas, or inside the canvas object inCanvas names.",
+					"Keep objects whose bounds, as list_objects reports them (rotation included), lie entirely inside this rect, edges included; one straddling the edge, or with no box, never matches. Read on the main canvas, or inside the canvas object inCanvas names.",
 				),
 			inGroup: z
 				.string()
@@ -568,7 +568,7 @@ export const createCanvasToolDescriptors = (
 		[
 			"Measure the axis-aligned box one object occupies as drawn, rotation included, in world coordinates: the top-left set_positions takes, so handing it back leaves the object where it is. For a turned shape it is the box around its turned frame (larger than the outline of a turned ellipse or diamond), and its stored x / y differ from it.",
 			"A group is measured from what it holds; a connector says it has no box rather than failing. For what is drawn, decoration included, use measure_visual_bounds.",
-			NESTED_CANVAS_SENTENCE,
+			EMBEDDED_CANVAS_SENTENCE,
 		].join(" "),
 		{
 			id: z.string().describe("id of the object to measure."),
@@ -770,7 +770,7 @@ export const createCanvasToolDescriptors = (
 			"Style an entry only with what its type has: anything else is refused, and the error names what it takes.",
 			"Created in the order given. All or nothing: the error names the failing index. Returns the new ids in order.",
 			"A canvas object is a frame holding a whole drawing of its own, drawn scaled to fit; parentCanvasId adds inside one.",
-			NESTED_CANVAS_SENTENCE,
+			EMBEDDED_CANVAS_SENTENCE,
 		].join(" "),
 		{
 			objects: z
@@ -814,8 +814,8 @@ export const createCanvasToolDescriptors = (
 			'Join objects with connectors, many per call. Both anchors "center" give a straight line; edge anchors give an orthogonal route that keeps off shapes.',
 			'routing "straight" with points draws a free path through those corners ("straightRounded" rounds them off, "curved" bends smoothly through them). One end may be a bare point (sourcePoint / targetPoint), never both — that is a polyline.',
 			"Ends must already exist, so add objects in an earlier call; list_types says which types take an end. All or nothing: the error names the failing entry. Returns the connector ids in order; re-route with update_connectors.",
-			"Every end of one call sits in one canvas: the outer one or a single canvas object (whose frame itself takes an end from the outer canvas), never across its edge.",
-			NESTED_CANVAS_SENTENCE,
+			"Every end of one call sits in one canvas: the main one or a single canvas object (whose frame itself takes an end from the main canvas), never across its edge.",
+			EMBEDDED_CANVAS_SENTENCE,
 		].join(" "),
 		{
 			entries: z
@@ -845,7 +845,7 @@ export const createCanvasToolDescriptors = (
 		[
 			"Move objects so the box each occupies as drawn, as get_object_bounds reports it, starts at a top-left of its own, many per call. For a rotated shape that box is the one around its turned frame, and its stored x / y differ from it.",
 			"An omitted axis stays as it is, and attached connectors follow. To shift a set by one delta, use translate_objects. All or nothing: the error names the failing entry.",
-			NESTED_CANVAS_SENTENCE,
+			EMBEDDED_CANVAS_SENTENCE,
 		].join(" "),
 		{
 			entries: z
@@ -975,7 +975,7 @@ export const createCanvasToolDescriptors = (
 			"Replace the whole vertex list of polygons and polylines, many per call; it is how they move, resize and reshape.",
 			"World coordinates in drawing order. A polygon closes itself, so never repeat the first vertex; it needs 3, a polyline 2.",
 			"A connector's points are its route: update_connectors. All or nothing: the error names the failing entry.",
-			NESTED_CANVAS_SENTENCE,
+			EMBEDDED_CANVAS_SENTENCE,
 		].join(" "),
 		{
 			entries: z
@@ -1233,7 +1233,7 @@ export const createCanvasToolDescriptors = (
 			"Change existing connectors, many per call: where each end attaches, the route, arrowheads and label placement.",
 			"An end may move to a bare point (sourcePoint / targetPoint) while the other stays attached. A non-empty points list is the path, routed around nothing; [] hands it back to the engine.",
 			"Each id once, every change to it in one entry. All or nothing: the error names the failing entry.",
-			NESTED_CANVAS_SENTENCE,
+			EMBEDDED_CANVAS_SENTENCE,
 		].join(" "),
 		{
 			entries: z
@@ -1298,7 +1298,7 @@ export const createCanvasToolDescriptors = (
 				.min(2)
 				.optional()
 				.describe(
-					"ids to arrange; omit for every top-level object of the outer canvas, or of canvasId.",
+					"ids to arrange; omit for every top-level object of the main canvas, or of canvasId.",
 				),
 			direction: z
 				.enum(LayoutDirections)
@@ -1343,7 +1343,7 @@ export const createCanvasToolDescriptors = (
 				.min(1)
 				.optional()
 				.describe(
-					"Connectors, or shapes whose connectors among them to redraw; omit for every connector of the outer canvas, or of canvasId.",
+					"Connectors, or shapes whose connectors among them to redraw; omit for every connector of the main canvas, or of canvasId.",
 				),
 			canvasId: canvasIdSchema(
 				"With ids omitted, redraw every connector inside this canvas object.",

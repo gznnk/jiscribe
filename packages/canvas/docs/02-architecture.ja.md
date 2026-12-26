@@ -35,8 +35,8 @@ packages/canvas/src/
 │   ├── behaviors/          # ObjectBehavior 実装（型ごとの移動・変形・回転）
 │   ├── commands/           # Command パターン（操作の種類ごとのサブフォルダ）+ CommandRegistry
 │   ├── reducer/            # canvasReducer + CanvasActions
-│   ├── file/               # canvasFileReducer: ファイル自身の文書と、その上に開いた `canvas` オブジェクト（履歴は 1 本）
-│   ├── hooks/              # useCanvasFileReducer / useSyncExternalDoc など
+│   ├── documents/            # canvasDocumentsReducer: ファイル自身の文書と、その上に開いた `canvas` オブジェクト（履歴は 1 本）
+│   ├── hooks/              # useCanvasDocumentsReducer / useSyncExternalDoc など
 │   ├── registries/         # レジストリのバンドルの生成と配線（createCanvasRegistries など）
 │   ├── parts/              # 型がパーツについて宣言するもの。kinds/（中核のパーツの kind）+ utils/（範囲・削除）（MODULE.md 参照）
 │   ├── history/            # undo の履歴のエントリ: 作る・Doc として読む・キャンバスを別のエントリへ移す（MODULE.md 参照）

@@ -23,7 +23,7 @@ export type UseCanvasHandleParams = {
 	dispatchNotices: Dispatch<NoticesAction>;
 	/** Current controller state; the namespaces read it at call time, not at render time */
 	canvasState: CanvasControllerState;
-	/** The canvas object whose document that is; null for the file's own document */
+	/** The canvas object whose document that is; null for the main document */
 	openCanvasId: string | null;
 	/** The canvas's registry bundle, fixed at mount */
 	registries: CanvasRegistries;
@@ -51,7 +51,7 @@ export type UseCanvasHandleParams = {
  * way `measure`, `history` and `interaction` were added — touches this directory
  * alone: the type, the builder, and this assembly. CanvasScreen only hands the
  * result up (CanvasScreenHandle), and Canvas gives the host the one
- * createCanvasFileHandle makes over its screens'.
+ * createCanvasDocumentsHandle makes over its screens'.
  *
  * @param params - See {@link UseCanvasHandleParams}
  * @returns The handle, stable for the canvas's lifetime — every namespace is

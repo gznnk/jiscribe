@@ -138,7 +138,7 @@ with no config gives the default configuration: every built-in type and nothing 
   children. Holding children is open to the built-in types only. So are the
   field names the core keeps children under: a plugin's type naming `children`
   or `childIds` in its `extraKeys` throws the same way. Likewise
-  `features.nestedDoc`, which says the type holds a whole document under `doc`
+  `features.embeddedDoc`, which says the type holds a whole document under `doc`
   (the built-in `canvas`), and `doc` in `extraKeys`.
 - **A plugin's type declaring `geometry: "poly"` or `"route"` throws at
   construction** too. Both hold the type's coordinates as a `points` array:

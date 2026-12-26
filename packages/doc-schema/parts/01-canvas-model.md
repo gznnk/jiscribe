@@ -235,13 +235,13 @@ sub-process drawn at its own scale.
 - `x`,`y`,`width`,`height` are the frame; `doc` is a **complete document** —
   `version`, `root`, and optionally `background`, `view`, `meta` — exactly as the
   file's own is written.
-- Everything inside `doc` is positioned in the nested document's **own**
-  coordinate space, not the outer one. The frame shows the nested content's
+- Everything inside `doc` is positioned in the embedded document's **own**
+  coordinate space, not the outer one. The frame shows the embedded content's
   bounds grown by `doc.view.padding`, scaled down uniformly until it fits (never
   up) and centred, so lay the inside out as if it were a document of its own.
-- `id`s are unique across the **whole file**, the nested documents included.
+- `id`s are unique across the **whole file**, the embedded documents included.
 - A connector may end on the frame itself, which is connectable. A connector in
-  `doc.root` joins only objects of that same nested document; no connector
+  `doc.root` joins only objects of that same embedded document; no connector
   crosses the frame in either direction.
 - **One level only**: a `doc` holds no `canvas`, at any depth.
 - The frame is never rotated or flipped, and has no text / stroke / fill of its

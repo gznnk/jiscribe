@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { applyHandleOp } from "../applyHandleOp";
 import { createFakeHandleControl, createIdleStatus } from "./fakeHandleControl";
-import { createNestedDrawnDoc, EMPTY_DOC } from "./nestedDrawnDoc";
+import { createEmbeddedDrawnDoc, EMPTY_DOC } from "./embeddedDrawnDoc";
 
 describe("applyHandleOp", () => {
 	it("fails when no canvas is on screen", async () => {
@@ -28,7 +28,7 @@ describe("applyHandleOp", () => {
 		expect(result.text).toBe('selected "rect-1", "rect-2"');
 	});
 
-	it("refuses an id inside a nested canvas without reaching the canvas on screen", async () => {
+	it("refuses an id inside an embedded canvas without reaching the canvas on screen", async () => {
 		const selectObjects = vi.fn(() => ({
 			selectedIds: ["rect-2"],
 			ignoredIds: [],
@@ -36,21 +36,21 @@ describe("applyHandleOp", () => {
 		const result = await applyHandleOp(
 			{ kind: "selectObjects", ids: ["rect-1", "rect-2"] },
 			createFakeHandleControl({ selectObjects }),
-			createNestedDrawnDoc(),
+			createEmbeddedDrawnDoc(),
 		);
 
 		expect(result.ok).toBe(false);
 		expect(result.text).toContain('"rect-2" inside canvas "canvas-1"');
-		expect(result.text).toContain("the canvas on screen is the outer one");
+		expect(result.text).toContain("the canvas on screen is the main one");
 		expect(result.text).not.toContain('"rect-1"');
 		expect(selectObjects).not.toHaveBeenCalled();
 	});
 
-	it("refuses a single nested id given as id, as measureText takes it", async () => {
+	it("refuses a single embedded id given as id, as measureText takes it", async () => {
 		const result = await applyHandleOp(
 			{ kind: "measureText", id: "rect-2" },
 			createFakeHandleControl(),
-			createNestedDrawnDoc(),
+			createEmbeddedDrawnDoc(),
 		);
 
 		expect(result.ok).toBe(false);
@@ -1024,7 +1024,7 @@ describe("applyHandleOp while the user has a canvas object open", () => {
 				toWorld: () => ({ x: 1, y: 2 }),
 				toClient: () => ({ x: 1, y: 2 }),
 			}),
-			createNestedDrawnDoc(),
+			createEmbeddedDrawnDoc(),
 		);
 
 		expect(opened.text.split(OPEN_NOTE)).toHaveLength(2);
@@ -1036,31 +1036,31 @@ describe("applyHandleOp while the user has a canvas object open", () => {
 			kind: "measureVisualBounds",
 			ids: ["drawn-a-moment-ago"],
 		} as const;
-		const outer = await applyHandleOp(
+		const main = await applyHandleOp(
 			{ ...op, ids: [...op.ids] },
 			createFakeHandleControl(),
-			createNestedDrawnDoc(),
+			createEmbeddedDrawnDoc(),
 		);
 		const opened = await applyHandleOp(
 			{ ...op, ids: [...op.ids] },
 			createOpenedControl(),
-			createNestedDrawnDoc(),
+			createEmbeddedDrawnDoc(),
 		);
 
 		expect(opened.ok).toBe(false);
-		expect(outer.text).not.toContain("The user has canvas");
-		expect(opened.text.startsWith(`${outer.text}\n${OPEN_NOTE}`)).toBe(true);
+		expect(main.text).not.toContain("The user has canvas");
+		expect(opened.text.startsWith(`${main.text}\n${OPEN_NOTE}`)).toBe(true);
 	});
 
-	it("refuses an outer id with no note beside the refusal, which says it itself", async () => {
+	it("refuses a main id with no note beside the refusal, which says it itself", async () => {
 		const result = await applyHandleOp(
 			{ kind: "measureVisualBounds", ids: ["rect-1"] },
 			createOpenedControl(),
-			createNestedDrawnDoc(),
+			createEmbeddedDrawnDoc(),
 		);
 
 		expect(result.ok).toBe(false);
-		expect(result.text).toContain('"rect-1" on the outer canvas');
+		expect(result.text).toContain('"rect-1" on the main canvas');
 		expect(result.text).not.toContain(OPEN_NOTE);
 	});
 
@@ -1068,7 +1068,7 @@ describe("applyHandleOp while the user has a canvas object open", () => {
 		const result = await applyHandleOp(
 			{ kind: "getView" },
 			createOpenedControl({ isAvailable: () => false }),
-			createNestedDrawnDoc(),
+			createEmbeddedDrawnDoc(),
 		);
 
 		expect(result.text).toContain("no canvas is on screen");
@@ -1079,7 +1079,7 @@ describe("applyHandleOp while the user has a canvas object open", () => {
 		const result = await applyHandleOp(
 			{ kind: "getInteractionStatus" },
 			createOpenedControl(),
-			createNestedDrawnDoc(),
+			createEmbeddedDrawnDoc(),
 		);
 
 		expect(result).toEqual({
@@ -1098,7 +1098,7 @@ describe("applyHandleOp while the user has a canvas object open", () => {
 					isBusy: true,
 				}),
 			}),
-			createNestedDrawnDoc(),
+			createEmbeddedDrawnDoc(),
 		);
 
 		expect(result.text).toContain('has canvas "canvas-1" open');
@@ -1108,14 +1108,14 @@ describe("applyHandleOp while the user has a canvas object open", () => {
 	it("says in getView that a shape needs the canvas's id to land there", async () => {
 		const [opened, outer] = await Promise.all(
 			[createOpenedControl(), createFakeHandleControl()].map((control) =>
-				applyHandleOp({ kind: "getView" }, control, createNestedDrawnDoc()),
+				applyHandleOp({ kind: "getView" }, control, createEmbeddedDrawnDoc()),
 			),
 		);
 
 		expect(opened?.text).toContain(
 			'placed inside that rect with parentCanvasId "canvas-1" lands in front of them',
 		);
-		expect(outer?.text).toContain("placed inside that rect lands in front");
+		expect(main?.text).toContain("placed inside that rect lands in front");
 	});
 
 	describe("when the user opens one or goes back while measureText waits for the fonts", () => {
@@ -1139,7 +1139,7 @@ describe("applyHandleOp while the user has a canvas object open", () => {
 					measureText,
 					getInteractionStatus: () => createIdleStatus(openCanvasId),
 				}),
-				createNestedDrawnDoc(),
+				createEmbeddedDrawnDoc(),
 			);
 			openCanvasId = after;
 			fonts.status = "loaded";
@@ -1163,7 +1163,7 @@ describe("applyHandleOp while the user has a canvas object open", () => {
 				"canvas-1",
 			);
 			expect(result.ok).toBe(false);
-			expect(result.text).toContain('"rect-1" on the outer canvas');
+			expect(result.text).toContain('"rect-1" on the main canvas');
 			expect(measureText).toHaveBeenCalledTimes(1);
 		});
 	});

@@ -1,12 +1,12 @@
 import {
 	isFreeEndpointRef,
-	reissueNestedDocIds,
+	reissueEmbeddedDocIds,
 	type EndpointRef,
 } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 
 import { moveObjectTree } from "./move/moveObjectTree";
-import { NESTED_DOC_TREE_DEFINITIONS } from "./tree/nestedDocTreeDefinitions";
+import { EMBEDDED_DOC_TREE_DEFINITIONS } from "./tree/embeddedDocTreeDefinitions";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import {
 	isParentState,
@@ -14,9 +14,9 @@ import {
 } from "../../states/objects/base/ParentState";
 import type { ConnectorState } from "../../states/objects/connector/ConnectorState";
 import {
-	isNestedCanvasState,
-	type NestedCanvasState,
-} from "../../states/objects/primitives/canvas/NestedCanvasState";
+	isEmbeddedCanvasState,
+	type EmbeddedCanvasState,
+} from "../../states/objects/primitives/canvas/EmbeddedCanvasState";
 import type { ObjectBehaviorRegistry } from "../gestures/registry/ObjectBehaviorRegistry";
 
 const remapEndpointRef = (
@@ -62,8 +62,8 @@ const offsetFreeEndpoint = (ref: EndpointRef, offset: Point): EndpointRef => {
  *   free endpoints and waypoints hold absolute coordinates and must be translated to
  *   keep the connector congruent).
  * - All parentId / childIds / connector endpoint references are remapped to the new IDs.
- * - A nested canvas gets a copy of its document with every object in it under a
- *   fresh ID as well (reissueNestedDocIds), so no ID of the file repeats.
+ * - An embedded canvas gets a copy of its document with every object in it under a
+ *   fresh ID as well (reissueEmbeddedDocIds), so no ID of the file repeats.
  * - `allObjects` must also include the descendants of `topLevelIds`.
  *
  * Even when the input is not a closed forest (e.g. via an external clipboard, where a child
@@ -141,17 +141,17 @@ export function cloneObjects(
 			} as ConnectorState;
 		}
 
-		// The nested objects are no entries of `allObjects`, so their IDs are
+		// The embedded objects are no entries of `allObjects`, so their IDs are
 		// drawn here, from the same source as the ones above.
-		if (isNestedCanvasState(srcObj)) {
+		if (isEmbeddedCanvasState(srcObj)) {
 			clone = {
 				...clone,
-				doc: reissueNestedDocIds(
+				doc: reissueEmbeddedDocIds(
 					srcObj.doc,
 					() => crypto.randomUUID(),
-					NESTED_DOC_TREE_DEFINITIONS,
+					EMBEDDED_DOC_TREE_DEFINITIONS,
 				),
-			} as NestedCanvasState;
+			} as EmbeddedCanvasState;
 		}
 
 		clonedObjects[clonedId] = clone;

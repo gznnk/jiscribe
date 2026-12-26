@@ -30,7 +30,7 @@ import type {
 	OpenReferenceHandler,
 } from "./ObjectMenuTypes";
 import { resolveOpenReference } from "./utils/resolveOpenReference";
-import { isNestedCanvasState } from "../../../../states/objects/primitives/canvas/NestedCanvasState";
+import { isEmbeddedCanvasState } from "../../../../states/objects/primitives/canvas/EmbeddedCanvasState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { OpenCanvasCommand } from "../../../commands/view/OpenCanvasCommand";
 import { useSelectionStyleReader } from "../../../hooks/useSelectionStyleReader";
@@ -180,7 +180,7 @@ const buildSystemSections = (
 	if (
 		hasOpenCanvasCommand &&
 		objectIds.length === 1 &&
-		isNestedCanvasState(canvasState.objects[objectIds[0]])
+		isEmbeddedCanvasState(canvasState.objects[objectIds[0]])
 	) {
 		systemSections.push({
 			id: "system-open-canvas",

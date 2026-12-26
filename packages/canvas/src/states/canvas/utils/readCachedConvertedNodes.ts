@@ -15,7 +15,7 @@ export type ConvertedNode = {
  * object holds. A save of an edit made in an opened canvas object converts both,
  * one after the other.
  */
-export type ConvertedDocumentKind = "file" | "nested";
+export type ConvertedDocumentKind = "file" | "embedded";
 
 /** The nodes of the last conversion of each kind per mapper registry. Weak, so they go with the registry. */
 const convertedNodesByKind: Record<
@@ -23,7 +23,7 @@ const convertedNodesByKind: Record<
 	WeakMap<ObjectMapperRegistry, ReadonlyMap<ObjectState, ConvertedNode>>
 > = {
 	file: new WeakMap(),
-	nested: new WeakMap(),
+	embedded: new WeakMap(),
 };
 
 const NO_NODES: ReadonlyMap<ObjectState, ConvertedNode> = new Map();

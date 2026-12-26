@@ -1133,20 +1133,25 @@ describe("ObjectEventHandler — a double-click on a canvas object", () => {
 			selection: selectionOf(["rect-1", "frame"]),
 			objectMenuOpenId: "fill",
 		});
-		expect(state.fileRequest).toEqual({ kind: "openCanvas", frameId: "frame" });
+		expect(state.crossDocumentRequest).toEqual({
+			kind: "openCanvas",
+			canvasId: "frame",
+		});
 		expect(state.selection).toEqual(selectionOf(["frame"]));
 		expect(state.multiSelectGroup).toBeNull();
 		expect(state.objectMenuOpenId).toBeNull();
 	});
 
 	it("asks for nothing in an opened canvas", () => {
-		expect(doubleClickFrame({ isNestedCanvas: true }).fileRequest).toBeNull();
+		expect(
+			doubleClickFrame({ isOpenedCanvas: true }).crossDocumentRequest,
+		).toBeNull();
 	});
 
 	it("asks for nothing on a canvas whose host left the command out", () => {
 		expect(
 			doubleClickFrame({}, createCanvasRegistries({ commands: ["undo"] }))
-				.fileRequest,
+				.crossDocumentRequest,
 		).toBeNull();
 	});
 });

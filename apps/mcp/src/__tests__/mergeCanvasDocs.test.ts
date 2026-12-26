@@ -500,11 +500,11 @@ describe("mergeCanvasDocs", () => {
 		it("keeps an edit in it and a move of its frame, whichever side made which", () => {
 			const base = doc([canvasObject("c", [rect("a")])]);
 			const editedInside = doc([canvasObject("c", [rect("a", 50)])]);
-			const movedFrame = doc([canvasObject("c", [rect("a")], { x: 300 })]);
+			const movedCanvas = doc([canvasObject("c", [rect("a")], { x: 300 })]);
 			const both = [canvasObject("c", [rect("a", 50)], { x: 300 })];
 			for (const [mine, theirs] of [
-				[editedInside, movedFrame],
-				[movedFrame, editedInside],
+				[editedInside, movedCanvas],
+				[movedCanvas, editedInside],
 			]) {
 				const result = merge(base, mine!, theirs!);
 				expect(result.doc.root).toEqual(both);

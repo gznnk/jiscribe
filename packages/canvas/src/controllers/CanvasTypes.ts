@@ -44,17 +44,17 @@ export type SaveRequest = {
 // ---------------------------------------------------------------------------
 
 /**
- * What the reducer of one document hands up to canvasFileReducer, which holds the
+ * What the reducer of one document hands up to canvasDocumentsReducer, which holds the
  * file's own document and the opened one together.
  *
- * - `openCanvas`: open the `canvas` object `frameId` names. From the file's own document
- * - `closeCanvas`: go back to the file's own document. From an opened one
+ * - `openCanvas`: open the `canvas` object `canvasId` names. From the main document
+ * - `closeCanvas`: go back to the main document. From an opened one
  * - `undo` / `redo` / `revertHistory`: move the history, which is the file's. From an
- *   opened one; the file's own document moves it itself. `entry` as in
+ *   opened one; the main document moves it itself. `entry` as in
  *   RevertHistoryAction
  */
-export type FileRequest =
-	| { kind: "openCanvas"; frameId: string }
+export type CrossDocumentRequest =
+	| { kind: "openCanvas"; canvasId: string }
 	| { kind: "closeCanvas" }
 	| { kind: "undo" }
 	| { kind: "redo" }
@@ -836,22 +836,22 @@ export type CanvasControllerState = CanvasState & {
 
 	/**
 	 * Whether the document is the one a `canvas` object holds, opened on a screen of
-	 * its own, rather than the file's (see CanvasFileState). Settled when the state is
+	 * its own, rather than the file's (see CanvasDocumentsState). Settled when the state is
 	 * built and never changed.
 	 */
-	isNestedCanvas: boolean;
+	isOpenedCanvas: boolean;
 
 	/**
 	 * Something this action asked for that one document cannot do alone (see
-	 * {@link FileRequest}). Raised by a command or a gesture handler and carried
-	 * out by canvasFileReducer within the same action, so it is null in every state
+	 * {@link CrossDocumentRequest}). Raised by a command or a gesture handler and carried
+	 * out by canvasDocumentsReducer within the same action, so it is null in every state
 	 * a render sees.
 	 */
-	fileRequest: FileRequest | null;
+	crossDocumentRequest: CrossDocumentRequest | null;
 
 	/**
 	 * Advanced by the writer that confirms an edit of the document (commitEdit).
-	 * Read by recordHistoryIfNeeded, and by canvasFileReducer to tell that an opened
+	 * Read by recordHistoryIfNeeded, and by canvasDocumentsReducer to tell that an opened
 	 * canvas object's document has to go into the file.
 	 */
 	commitVersion: number;

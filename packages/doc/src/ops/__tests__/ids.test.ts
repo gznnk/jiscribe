@@ -105,7 +105,7 @@ describe("createIdAllocator", () => {
 		);
 	});
 
-	it("sees the ids inside a nested canvas's document", () => {
+	it("sees the ids inside an embedded canvas's document", () => {
 		const doc: CanvasDoc = {
 			version: 1,
 			root: [

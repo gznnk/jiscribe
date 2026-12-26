@@ -10,10 +10,10 @@ import {
 	TEXT_STYLE_FALLBACK,
 } from "@jiscribe/doc";
 
-import type { NestedCanvasContentReader } from "../../rendering/objects/NestedCanvasContentReaderContext";
+import type { EmbeddedCanvasContentReader } from "../../rendering/objects/EmbeddedCanvasContentReaderContext";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isTextStyleState } from "../../states/objects/base/TextStyleState";
-import { isNestedCanvasState } from "../../states/objects/primitives/canvas/NestedCanvasState";
+import { isEmbeddedCanvasState } from "../../states/objects/primitives/canvas/EmbeddedCanvasState";
 
 /** One face a document draws in, in the three fields the CSS font shorthand names it by. */
 type DocFontFace = {
@@ -52,9 +52,9 @@ const buildFaceKey = (face: DocFontFace): string =>
  *
  * @param objects - The state's object map (`state.objects`); every entry is read, groups included, and children are entries of their own so nothing recurses
  * @param textStyleDefaults - The per-type text-style defaults, resolved into each slot the same way the drawing and the measuring sides resolve it
- * @param readNestedCanvasContent - Maps a nested canvas's document as the canvas
+ * @param readEmbeddedCanvasContent - Maps an embedded canvas's document as the canvas
  *   draws it, so the faces its objects draw in are requested with the rest
- * @returns One request per distinct face, in first-seen order (a nested canvas's
+ * @returns One request per distinct face, in first-seen order (an embedded canvas's
  *   right after the objects before it); `[]` for a document that draws no text
  */
 export const collectDocFontRequests = (
@@ -63,7 +63,7 @@ export const collectDocFontRequests = (
 		ObjectTextStyleDefaultsRegistry,
 		"resolveTextSlotStyle"
 	>,
-	readNestedCanvasContent: NestedCanvasContentReader,
+	readEmbeddedCanvasContent: EmbeddedCanvasContentReader,
 ): DocFontRequest[] => {
 	const entryByFaceKey = new Map<
 		string,
@@ -123,8 +123,8 @@ export const collectDocFontRequests = (
 
 	const addObjects = (drawnObjects: Record<string, ObjectState>): void => {
 		for (const object of Object.values(drawnObjects)) {
-			if (isNestedCanvasState(object)) {
-				addObjects(readNestedCanvasContent(object.doc).objects);
+			if (isEmbeddedCanvasState(object)) {
+				addObjects(readEmbeddedCanvasContent(object.doc).objects);
 				continue;
 			}
 			if (!isTextStyleState(object) || object.text === undefined) {

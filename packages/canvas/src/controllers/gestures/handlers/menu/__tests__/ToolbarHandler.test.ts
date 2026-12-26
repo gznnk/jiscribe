@@ -129,14 +129,14 @@ describe("ToolbarHandler", () => {
 			const next = ToolbarHandler.handle(
 				{
 					...makeState(),
-					isNestedCanvas: true,
+					isOpenedCanvas: true,
 					drag: null,
 					pendingBusyCommandId: null,
 				},
 				makeEvent(type, "close-canvas", "command:closeCanvas"),
 				registries,
 			);
-			expect(next.fileRequest).toEqual({ kind: "closeCanvas" });
+			expect(next.crossDocumentRequest).toEqual({ kind: "closeCanvas" });
 		},
 	);
 

@@ -15,7 +15,7 @@ export const GO_BACK_CLAUSE = "go back (Escape, or the button beside undo)";
  * across an await.
  *
  * @param handleControl - The way in to the canvas on screen
- * @returns The id of the canvas object; null while the outer canvas is on
+ * @returns The id of the canvas object; null while the main canvas is on
  *   screen, and with no canvas at all
  */
 export const readOpenCanvasId = (
@@ -24,7 +24,7 @@ export const readOpenCanvasId = (
 
 /**
  * Adds to a screen tool's answer that it is about the document of a canvas
- * object, which nothing else in it tells apart from one about the outer canvas.
+ * object, which nothing else in it tells apart from one about the main canvas.
  *
  * @param outcome - The answer, a failure included; an answer that is not about
  *   the document on screen (no canvas, a refusal that says as much itself) is not
@@ -42,5 +42,5 @@ export const appendOpenCanvasNote = <Outcome extends AiCanvasOpOutcome>(
 		? outcome
 		: {
 				...outcome,
-				text: `${outcome.text}\nThe user has canvas "${openCanvasId}" open: ${OPEN_CANVAS_CLAUSE}, so this is about it, in its own coordinates. Ask the user to ${GO_BACK_CLAUSE} to work on the outer canvas.`,
+				text: `${outcome.text}\nThe user has canvas "${openCanvasId}" open: ${OPEN_CANVAS_CLAUSE}, so this is about it, in its own coordinates. Ask the user to ${GO_BACK_CLAUSE} to work on the main canvas.`,
 			};

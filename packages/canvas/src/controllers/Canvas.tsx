@@ -12,9 +12,9 @@ import {
 
 import type { CanvasProps } from "./CanvasProps";
 import { CanvasScreen, type CanvasScreenHandle } from "./CanvasScreen";
-import { CanvasStack } from "./CanvasStyled";
-import { createCanvasFileHandle } from "./handles/createCanvasFileHandle";
-import { useCanvasFileReducer } from "./hooks/useCanvasFileReducer";
+import { ScreensContainer } from "./CanvasStyled";
+import { createCanvasDocumentsHandle } from "./handles/createCanvasDocumentsHandle";
+import { useCanvasDocumentsReducer } from "./hooks/useCanvasDocumentsReducer";
 import { useCanvasFocusScope } from "./hooks/useCanvasFocusScope";
 import { useCanvasNotices } from "./hooks/useCanvasNotices";
 import { useClipboardWrite } from "./hooks/useClipboardWrite";
@@ -27,16 +27,16 @@ import { useNotifyViewportChange } from "./hooks/useNotifyViewportChange";
 import { usePressRunGuard } from "./hooks/usePressRunGuard";
 import { useSelfSaveNonceTracker } from "./hooks/useSelfSaveNonceTracker";
 import { useSyncExternalDoc } from "./hooks/useSyncExternalDoc";
-import { createNestedCanvasContentCache } from "./hooks/utils/createNestedCanvasContentCache";
+import { createEmbeddedCanvasContentCache } from "./hooks/utils/createEmbeddedCanvasContentCache";
 import { createCanvasRegistries, defaultCanvasRegistries } from "./registries";
-import { deriveNestedCanvasRegistries } from "./registries/deriveNestedCanvasRegistries";
+import { deriveEmbeddedCanvasRegistries } from "./registries/deriveEmbeddedCanvasRegistries";
 import { collectDocFontRequests } from "./utils/collectDocFontRequests";
 import { useLatestRef } from "../foundation/hooks/useLatestRef";
 import { resolveCanvasMessages } from "../foundation/i18n/CanvasMessages";
 import { darkCanvasTheme } from "../foundation/theme/themePresets";
 import type { CanvasState } from "../states/canvas/CanvasState";
 import { isSameJsonValue } from "../states/canvas/utils/isSameJsonValue";
-import { isNestedCanvasState } from "../states/objects/primitives/canvas/NestedCanvasState";
+import { isEmbeddedCanvasState } from "../states/objects/primitives/canvas/EmbeddedCanvasState";
 
 /** Throws rather than answering null, so a reset or a handle never goes missing silently. */
 const readScreenHandle = (
@@ -87,47 +87,47 @@ const CanvasComponent = ({
 			? createCanvasRegistries(initialConfig)
 			: defaultCanvasRegistries,
 	);
-	const [nestedRegistries] = useState(() =>
-		deriveNestedCanvasRegistries(registries),
+	const [embeddedRegistries] = useState(() =>
+		deriveEmbeddedCanvasRegistries(registries),
 	);
 
-	// The nested canvases' documents, mapped and measured with this canvas's
+	// The embedded canvases' documents, mapped and measured with this canvas's
 	// registries; read by their drawing, by opening one and by the font and image
 	// enumerators.
-	const [nestedCanvasContentCache] = useState(() =>
-		createNestedCanvasContentCache(registries),
+	const [embeddedCanvasContentCache] = useState(() =>
+		createEmbeddedCanvasContentCache(registries),
 	);
 
 	// initialConfig.viewport seeds the initial viewport so the first paint is already at
-	// the host's pan/zoom (see useCanvasFileReducer for the mount handoff).
-	const { file, dispatchFile, dispatchOuter, dispatchOpened } =
-		useCanvasFileReducer(
+	// the host's pan/zoom (see useCanvasDocumentsReducer for the mount handoff).
+	const { documents, dispatchDocuments, dispatchMain, dispatchOpened } =
+		useCanvasDocumentsReducer(
 			doc,
 			registries,
-			nestedRegistries,
-			nestedCanvasContentCache.readState,
+			embeddedRegistries,
+			embeddedCanvasContentCache.readState,
 			initialConfig?.viewport,
 			initialConfig?.scrollBounds,
 			initialConfig?.sidebars,
 			viewOnly,
 		);
-	const { outer, opened } = file;
-	const shownState = opened?.state ?? outer;
+	const { main, opened } = documents;
+	const shownState = opened?.state ?? main;
 
-	const nestedCanvasContentReader = nestedCanvasContentCache.readContent;
+	const embeddedCanvasContentReader = embeddedCanvasContentCache.readContent;
 	// Ahead of whatever reads the document an edit in the opened canvas just made: the
 	// enumerators below, and the frame once it is drawn again. Filling the cache is no
 	// side effect a render may not have: they would fill it themselves, only with
 	// objects made anew.
-	const openedFrame = opened && outer.objects[opened.frameId];
+	const openedEmbeddedCanvas = opened && main.objects[opened.canvasId];
 	if (
 		opened !== null &&
-		isNestedCanvasState(openedFrame) &&
+		isEmbeddedCanvasState(openedEmbeddedCanvas) &&
 		opened.committed.textMeasurementGeneration ===
 			readTextMeasurementGeneration()
 	) {
-		nestedCanvasContentCache.adoptState(
-			openedFrame.doc,
+		embeddedCanvasContentCache.adoptState(
+			openedEmbeddedCanvas.doc,
 			opened.committed.source,
 		);
 	}
@@ -138,14 +138,14 @@ const CanvasComponent = ({
 	const { fontsNonce, isContentHidden } = useDocFonts({
 		collectRequests: () =>
 			collectDocFontRequests(
-				outer.objects,
+				main.objects,
 				registries.objectTextStyleDefaults,
-				nestedCanvasContentReader,
+				embeddedCanvasContentReader,
 			),
 		// The generation is already advanced (useDocFonts), so the re-measure is
 		// not answered from a measurement cached against the fallback face.
 		onFacesChanged: () => {
-			dispatchFile({ type: "REMEASURE_TEXT" });
+			dispatchDocuments({ type: "REMEASURE_TEXT" });
 		},
 	});
 
@@ -153,48 +153,48 @@ const CanvasComponent = ({
 	// synchronous, so the awaiting happens here and reaches the rendering layer as
 	// a lookup (see useDocImages).
 	const { lookupResolvedImage, resolveImageBlob } = useDocImages(
-		outer.objects,
+		main.objects,
 		resolveImage,
-		nestedCanvasContentReader,
+		embeddedCanvasContentReader,
 	);
 
 	const { noticeEntries, dispatchNotices, notifyError } = useCanvasNotices();
 
-	useClipboardWrite(outer.internalClipboard, notifyError);
+	useClipboardWrite(main.internalClipboard, notifyError);
 
-	const stackRef = useRef<HTMLDivElement>(null);
-	const outerScreenRef = useRef<CanvasScreenHandle>(null);
+	const screensContainerRef = useRef<HTMLDivElement>(null);
+	const mainScreenRef = useRef<CanvasScreenHandle>(null);
 	const openedScreenRef = useRef<CanvasScreenHandle>(null);
 	const readShownScreen = useCallback(
 		(): CanvasScreenHandle =>
-			openedScreenRef.current ?? readScreenHandle(outerScreenRef),
+			openedScreenRef.current ?? readScreenHandle(mainScreenRef),
 		[],
 	);
 	const resetGestureState = useCallback(() => {
-		readScreenHandle(outerScreenRef).resetGestureState();
+		readScreenHandle(mainScreenRef).resetGestureState();
 		openedScreenRef.current?.resetGestureState();
 	}, []);
-	const fileRef = useLatestRef(file);
+	const documentsRef = useLatestRef(documents);
 	// An opened canvas the incoming document leaves alone keeps what the person is in
 	// the middle of there.
 	const resetGestureStateForDocument = useCallback(
 		(nextState: CanvasState | null) => {
-			const { outer: currentOuter, opened: currentOpened } = fileRef.current;
+			const { main: currentMain, opened: currentOpened } = documentsRef.current;
 			if (nextState !== null && currentOpened !== null) {
-				const frame = currentOuter.objects[currentOpened.frameId];
-				const nextFrame = nextState.objects[currentOpened.frameId];
+				const embeddedCanvas = currentMain.objects[currentOpened.canvasId];
+				const nextEmbeddedCanvas = nextState.objects[currentOpened.canvasId];
 				if (
-					isNestedCanvasState(frame) &&
-					isNestedCanvasState(nextFrame) &&
-					isSameJsonValue(frame.doc, nextFrame.doc)
+					isEmbeddedCanvasState(embeddedCanvas) &&
+					isEmbeddedCanvasState(nextEmbeddedCanvas) &&
+					isSameJsonValue(embeddedCanvas.doc, nextEmbeddedCanvas.doc)
 				) {
-					readScreenHandle(outerScreenRef).resetGestureState();
+					readScreenHandle(mainScreenRef).resetGestureState();
 					return;
 				}
 			}
 			resetGestureState();
 		},
-		[fileRef, resetGestureState],
+		[documentsRef, resetGestureState],
 	);
 
 	// Shared between the save-delivery and external-sync hooks so overlapping saves that
@@ -204,24 +204,24 @@ const CanvasComponent = ({
 	useNotifySelectionChange(shownState.selection.objectIds, onSelectionChange);
 
 	// The file's own camera alone: a host keeps it and hands it back at the next mount,
-	// which opens on the file's own document.
-	useNotifyViewportChange(outer.viewport, onViewportChange);
+	// which opens on the main document.
+	useNotifyViewportChange(main.viewport, onViewportChange);
 
 	useNotifySidebarsChange(
-		outer.isChromeExpanded,
-		outer.stencilLibraryPanel,
-		outer.propertyPanel,
+		main.isChromeExpanded,
+		main.stencilLibraryPanel,
+		main.propertyPanel,
 		onSidebarsChange,
 	);
 
-	useNotifySaveRequest(outer, onCommit, selfSaveNonceTracker, registries);
+	useNotifySaveRequest(main, onCommit, selfSaveNonceTracker, registries);
 
 	useSyncExternalDoc({
 		canvasDoc: doc,
 		syncNonce,
 		docLoadId,
-		canvasState: outer,
-		dispatch: dispatchOuter,
+		canvasState: main,
+		dispatch: dispatchMain,
 		resetGestureState: resetGestureStateForDocument,
 		selfSaveNonceTracker,
 		registries,
@@ -230,20 +230,20 @@ const CanvasComponent = ({
 	// The prop can flip mid-drag, so the recognizer lets go of the pointer
 	// first, as for a doc sync. The mount value is already in the state. A
 	// layout effect, so the chrome the flip hides is never painted for a frame.
-	const isHostPreview = outer.previewOwner === "host";
+	const isHostPreview = main.previewOwner === "host";
 	useLayoutEffect(() => {
 		if (viewOnly === isHostPreview) {
 			return;
 		}
 		resetGestureState();
-		dispatchOuter({ type: "SET_HOST_VIEW_ONLY", isViewOnly: viewOnly });
-	}, [viewOnly, isHostPreview, resetGestureState, dispatchOuter]);
+		dispatchMain({ type: "SET_HOST_VIEW_ONLY", isViewOnly: viewOnly });
+	}, [viewOnly, isHostPreview, resetGestureState, dispatchMain]);
 
 	// The press that opened a canvas belongs to the screen it covers now.
 	const openKey = opened?.openKey ?? null;
 	useLayoutEffect(() => {
 		if (openKey !== null) {
-			readScreenHandle(outerScreenRef).resetGestureState();
+			readScreenHandle(mainScreenRef).resetGestureState();
 		}
 	}, [openKey]);
 
@@ -251,30 +251,30 @@ const CanvasComponent = ({
 		() => readShownScreen().readRootElement(),
 		[readShownScreen],
 	);
-	useCanvasFocusScope(stackRef, readShownRootElement, autoFocus);
+	useCanvasFocusScope(screensContainerRef, readShownRootElement, autoFocus);
 
 	const pressRunGuardHandlers = usePressRunGuard(openKey ?? 0, (commandId) => {
-		const dispatchShown = opened === null ? dispatchOuter : dispatchOpened;
+		const dispatchShown = opened === null ? dispatchMain : dispatchOpened;
 		dispatchShown({ type: "COMMAND", commandId });
 	});
 
 	// Counted before the host hears of it, which may answer at once.
 	const handleOpenedUndo = () => {
-		dispatchFile({ type: "HOST_HISTORY_REQUESTED" });
+		dispatchDocuments({ type: "HOST_HISTORY_REQUESTED" });
 		onUndo?.();
 	};
 	const handleOpenedRedo = () => {
-		dispatchFile({ type: "HOST_HISTORY_REQUESTED" });
+		dispatchDocuments({ type: "HOST_HISTORY_REQUESTED" });
 		onRedo?.();
 	};
 
-	// The outer screen's handle is in place by now: a child's refs attach ahead of its
+	// The main screen's handle is in place by now: a child's refs attach ahead of its
 	// parent's. It stays the same object for the canvas's lifetime.
 	useImperativeHandle(
 		ref,
 		() =>
-			createCanvasFileHandle(
-				readScreenHandle(outerScreenRef).canvasHandle,
+			createCanvasDocumentsHandle(
+				readScreenHandle(mainScreenRef).canvasHandle,
 				() => readShownScreen().canvasHandle,
 			),
 		[readShownScreen],
@@ -282,7 +282,7 @@ const CanvasComponent = ({
 
 	const screenProps = {
 		messages: mergedMessages,
-		nestedCanvasContentReader,
+		embeddedCanvasContentReader,
 		fontsNonce,
 		isContentHidden,
 		lookupResolvedImage,
@@ -303,12 +303,12 @@ const CanvasComponent = ({
 	};
 
 	return (
-		<CanvasStack ref={stackRef} {...pressRunGuardHandlers}>
+		<ScreensContainer ref={screensContainerRef} {...pressRunGuardHandlers}>
 			<CanvasScreen
 				{...screenProps}
-				ref={outerScreenRef}
-				state={outer}
-				dispatch={dispatchOuter}
+				ref={mainScreenRef}
+				state={main}
+				dispatch={dispatchMain}
 				openCanvasId={null}
 				isHidden={opened !== null}
 				backgroundBelow={undefined}
@@ -323,15 +323,15 @@ const CanvasComponent = ({
 					ref={openedScreenRef}
 					state={opened.state}
 					dispatch={dispatchOpened}
-					openCanvasId={opened.frameId}
+					openCanvasId={opened.canvasId}
 					isHidden={false}
-					backgroundBelow={outer.background}
-					registries={nestedRegistries}
+					backgroundBelow={main.background}
+					registries={embeddedRegistries}
 					onUndo={onUndo && handleOpenedUndo}
 					onRedo={onRedo && handleOpenedRedo}
 				/>
 			)}
-		</CanvasStack>
+		</ScreensContainer>
 	);
 };
 export const Canvas = memo(CanvasComponent);

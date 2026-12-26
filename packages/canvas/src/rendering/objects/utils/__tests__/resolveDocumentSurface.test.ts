@@ -31,7 +31,7 @@ describe("resolveDocumentSurface", () => {
 		},
 	);
 
-	it("is the surface below for a nested document with none of its own, or a see-through one", () => {
+	it("is the surface below for an embedded document with none of its own, or a see-through one", () => {
 		expect(resolveDocumentSurface(undefined, "#123456")).toBe("#123456");
 		expect(resolveDocumentSurface("transparent", "#123456")).toBe("#123456");
 		expect(resolveDocumentSurface("#0b1220", "#123456")).toBe("#0b1220");

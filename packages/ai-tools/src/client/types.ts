@@ -180,7 +180,7 @@ export type AiHandleControl = {
 	 * under way, which text is open for editing, whether a modal is open, whether
 	 * the canvas is in preview, and which canvas object they have open. The last
 	 * decides what every other method here is about: that object's document, not the
-	 * outer one.
+	 * main one.
 	 *
 	 * @returns A snapshot of that instant; null when there is no canvas
 	 */

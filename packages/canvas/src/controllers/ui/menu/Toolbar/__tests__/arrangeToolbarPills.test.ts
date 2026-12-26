@@ -17,7 +17,7 @@ const arrange = (sections: ToolbarSection[]): ToolbarPills => {
 		resolveToolbarSections(sections, {
 			stencil: registries.stencil,
 			command: registries.command,
-			isNestedCanvas: false,
+			isOpenedCanvas: false,
 		}),
 	);
 };
