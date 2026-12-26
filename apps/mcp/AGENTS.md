@@ -136,13 +136,14 @@ they hold.
   throwaway per call.
 - **A canvas object's embedded document is one value of it to the change log**
   (a known limit): `get_changes` and undo compare objects of the file's own
-  document only (`diffCanvasDocs`), so an edit inside a canvas object reads as
-  that canvas object changing its `doc`. Undo puts the whole embedded document
-  back, and is refused when anyone else has changed anything inside the same
-  canvas object since. The viewer's merge does go inside: `mergeCanvasDocs`
-  merges the frame as one value and the document it holds object by object,
-  and names what it dropped there by the inner object's own id, or for the
-  document's stacking order and fields by the canvas object's.
+  document only (`diffCanvasDocs`), so an edit inside a canvas object, or
+  inside one nested in it, reads as the canvas object of the file's own
+  document changing its `doc`. Undo puts the whole embedded document back, and
+  is refused when anyone else has changed anything inside that one since. The
+  viewer's merge does go inside: `mergeCanvasDocs` merges the frame as one
+  value and the document it holds object by object, and names what it dropped
+  there by the inner object's own id, or for the document's stacking order and
+  fields by the canvas object's.
 - **The change log (`canvasChangeLog.ts`) behind `get_changes` is observed
   under the file's lock only**: after a tool's load (anything changed since is
   an `outside` write), after its save (the written text parsed again, not the
