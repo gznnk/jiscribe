@@ -159,9 +159,6 @@ export const ALL_COMMANDS: Command[] = [
  * pass through the same `commandIds` filter, so a host still narrows the
  * built-in and the contributed set with one list. A contributed id that is
  * already taken throws (`CommandRegistry.register`).
- *
- * Throws when `openCanvas` ends up registered without `closeCanvas`, whose buttons
- * are the way back on every device.
  */
 export const initializeCommands = (
 	registries: CanvasRegistries,
@@ -181,12 +178,4 @@ export const initializeCommands = (
 			[createRouteConnectorsCommand(registries, plugins)].filter(isEnabled),
 		)
 		.registerAll(contributed.filter(isEnabled), "contributed");
-	if (
-		registries.command.get(OpenCanvasCommand.id) !== undefined &&
-		registries.command.get(CloseCanvasCommand.id) === undefined
-	) {
-		throw new Error(
-			`the command "${OpenCanvasCommand.id}" is enabled without "${CloseCanvasCommand.id}": a person who opened a canvas object would have no way back`,
-		);
-	}
 };
