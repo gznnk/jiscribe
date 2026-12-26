@@ -596,7 +596,7 @@ export class CanvasDriver {
 	 *   the whole file
 	 */
 	async exportedSvgText(
-		options: { document?: "file" | "open" } = {},
+		options: { document?: "main" | "open" } = {},
 	): Promise<string> {
 		const svgText = await this.page.evaluate((exportOptions) => {
 			const handle = (
@@ -627,7 +627,7 @@ export class CanvasDriver {
 	 * @param options As for {@link exportedSvgText}
 	 */
 	async savedDoc(
-		options: { document?: "file" | "open" } = {},
+		options: { document?: "main" | "open" } = {},
 	): Promise<CanvasDoc> {
 		// Loaded here rather than at the top: every suite's workers read this file,
 		// and the package root would bring the parser and the ops along with it.

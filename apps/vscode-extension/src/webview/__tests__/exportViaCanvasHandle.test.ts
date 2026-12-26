@@ -101,7 +101,7 @@ describe("exportImageAsBase64", () => {
 			...toSvgString.mock.calls,
 			...capturePng.mock.calls,
 		]) {
-			expect(options?.document ?? "file").toBe("file");
+			expect(options?.document ?? "main").toBe("main");
 		}
 	});
 
