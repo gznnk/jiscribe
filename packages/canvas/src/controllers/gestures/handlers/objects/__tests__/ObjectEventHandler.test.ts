@@ -1148,6 +1148,16 @@ describe("ObjectEventHandler — a double-click on a canvas object", () => {
 		).toEqual({ kind: "openCanvas", canvasId: "frame" });
 	});
 
+	it("does nothing while no canvas may be opened", () => {
+		const selection = selectionOf(["rect-1", "frame"]);
+		const state = doubleClickFrame({
+			selection,
+			pendingBusyCommandId: "exportPng",
+		});
+		expect(state.crossDocumentRequest).toBeNull();
+		expect(state.selection).toBe(selection);
+	});
+
 	it("asks for nothing on a canvas whose host left the command out", () => {
 		expect(
 			doubleClickFrame({}, createCanvasRegistries({ commands: ["undo"] }))
