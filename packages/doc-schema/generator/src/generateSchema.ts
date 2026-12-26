@@ -13,7 +13,7 @@ import {
 	FILL_STYLE_KEYS,
 	hasLabelFill,
 	holdsChildren,
-	holdsNestedDoc,
+	holdsEmbeddedDoc,
 	OPACITY_MAX,
 	OPACITY_MIN,
 	STROKE_STYLE_KEYS,
@@ -930,36 +930,36 @@ const UNION_COMMENT =
 	'Branches are tagged by the "type" field; each branch pins it with a const, which is what selects the matching branch.';
 
 /** The $def of the document a `canvas` object holds under `doc`. */
-const NESTED_DOCUMENT_DEF_NAME = "NestedDocument";
+const EMBEDDED_DOCUMENT_DEF_NAME = "EmbeddedDocument";
 
-/** {@link NESTED_DOCUMENT_DEF_NAME}'s counterpart of AnyObjectDoc. */
-const NESTED_ANY_OBJECT_DEF_NAME = "NestedAnyObjectDoc";
+/** {@link EMBEDDED_DOCUMENT_DEF_NAME}'s counterpart of AnyObjectDoc. */
+const EMBEDDED_ANY_OBJECT_DEF_NAME = "EmbeddedAnyObjectDoc";
 
-/** {@link NESTED_DOCUMENT_DEF_NAME}'s counterpart of GroupChildDoc. */
-const NESTED_GROUP_CHILD_DEF_NAME = "NestedGroupChildDoc";
+/** {@link EMBEDDED_DOCUMENT_DEF_NAME}'s counterpart of GroupChildDoc. */
+const EMBEDDED_GROUP_CHILD_DEF_NAME = "EmbeddedGroupChildDoc";
 
 /**
- * The $def a type is referred to by inside a nested document: a type holding
- * children has a counterpart whose children are the nested document's (see
- * {@link buildNestedParentDef}), so a `canvas` is refused at every depth there.
+ * The $def a type is referred to by inside an embedded document: a type holding
+ * children has a counterpart whose children are the embedded document's (see
+ * {@link buildEmbeddedParentDef}), so a `canvas` is refused at every depth there.
  */
-function nestedDocDefName(
+function embeddedDocDefName(
 	type: CanonicalType,
 	definition: ObjectDocDefinition,
 ): string {
 	return holdsChildren(definition.features)
-		? `Nested${docDefName(type)}`
+		? `Embedded${docDefName(type)}`
 		: docDefName(type);
 }
 
 /**
- * A type holding children, as a nested document holds it: the same $def with its
- * children taken from {@link NESTED_GROUP_CHILD_DEF_NAME} instead of GroupChildDoc.
+ * A type holding children, as an embedded document holds it: the same $def with its
+ * children taken from {@link EMBEDDED_GROUP_CHILD_DEF_NAME} instead of GroupChildDoc.
  *
  * @param defName - The $def it is copied from, which must take its children from GroupChildDoc
  * @param def - That $def
  */
-function buildNestedParentDef(
+function buildEmbeddedParentDef(
 	defName: string,
 	def: JsonSchemaNode,
 ): JsonSchemaNode {
@@ -970,7 +970,7 @@ function buildNestedParentDef(
 		"#/$defs/GroupChildDoc"
 	) {
 		throw new Error(
-			`The $def "${defName}" holds children but takes them from somewhere other than GroupChildDoc, so its nested-document counterpart cannot be derived`,
+			`The $def "${defName}" holds children but takes them from somewhere other than GroupChildDoc, so its embedded-document counterpart cannot be derived`,
 		);
 	}
 	return {
@@ -979,7 +979,7 @@ function buildNestedParentDef(
 			...properties,
 			children: {
 				...children,
-				items: { $ref: `#/$defs/${NESTED_GROUP_CHILD_DEF_NAME}` },
+				items: { $ref: `#/$defs/${EMBEDDED_GROUP_CHILD_DEF_NAME}` },
 			},
 		},
 	};
@@ -987,14 +987,14 @@ function buildNestedParentDef(
 
 /**
  * The document a `canvas` object holds: the root template's own structure, its
- * `root` taking {@link NESTED_ANY_OBJECT_DEF_NAME} instead of AnyObjectDoc.
+ * `root` taking {@link EMBEDDED_ANY_OBJECT_DEF_NAME} instead of AnyObjectDoc.
  */
-function buildNestedDocumentDef(): JsonSchemaNode {
+function buildEmbeddedDocumentDef(): JsonSchemaNode {
 	const properties = rootTemplate.properties as Record<string, JsonSchemaNode>;
 	const root = properties.root;
 	if ((root.items as JsonSchemaNode).$ref !== "#/$defs/AnyObjectDoc") {
 		throw new Error(
-			"The root template's `root` takes its items from somewhere other than AnyObjectDoc, so the nested document cannot be derived (templates/rootTemplate.json)",
+			"The root template's `root` takes its items from somewhere other than AnyObjectDoc, so the embedded document cannot be derived (templates/rootTemplate.json)",
 		);
 	}
 	return {
@@ -1007,7 +1007,7 @@ function buildNestedDocumentDef(): JsonSchemaNode {
 			...properties,
 			root: {
 				...root,
-				items: { $ref: `#/$defs/${NESTED_ANY_OBJECT_DEF_NAME}` },
+				items: { $ref: `#/$defs/${EMBEDDED_ANY_OBJECT_DEF_NAME}` },
 			},
 		},
 	};
@@ -1053,34 +1053,34 @@ export function generateSchema(
 	}
 
 	// The document a `canvas` holds, with unions of their own that leave out every
-	// type holding a nested document, and a counterpart of each type holding
-	// children whose children are those of the nested document.
-	const nestedDocumentTypes = CANONICAL_TYPE_ORDER.filter(
-		(type) => !holdsNestedDoc(manifest.get(type)!.features),
+	// type holding an embedded document, and a counterpart of each type holding
+	// children whose children are those of the embedded document.
+	const embeddedDocumentTypes = CANONICAL_TYPE_ORDER.filter(
+		(type) => !holdsEmbeddedDoc(manifest.get(type)!.features),
 	);
-	defs[NESTED_DOCUMENT_DEF_NAME] = buildNestedDocumentDef();
-	defs[NESTED_ANY_OBJECT_DEF_NAME] = {
+	defs[EMBEDDED_DOCUMENT_DEF_NAME] = buildEmbeddedDocumentDef();
+	defs[EMBEDDED_ANY_OBJECT_DEF_NAME] = {
 		description:
-			"Any placeable object at the top level of a nested document's 'root': what AnyObjectDoc allows, less a `canvas`.",
-		oneOf: nestedDocumentTypes.map((type) => ({
-			$ref: `#/$defs/${nestedDocDefName(type, manifest.get(type)!)}`,
+			"Any placeable object at the top level of an embedded document's 'root': what AnyObjectDoc allows, less a `canvas`.",
+		oneOf: embeddedDocumentTypes.map((type) => ({
+			$ref: `#/$defs/${embeddedDocDefName(type, manifest.get(type)!)}`,
 		})),
 		$comment: UNION_COMMENT,
 	};
-	defs[NESTED_GROUP_CHILD_DEF_NAME] = {
+	defs[EMBEDDED_GROUP_CHILD_DEF_NAME] = {
 		description:
-			"Objects allowed inside a group's children in a nested document: what GroupChildDoc allows, less a `canvas`.",
-		oneOf: nestedDocumentTypes
+			"Objects allowed inside a group's children in an embedded document: what GroupChildDoc allows, less a `canvas`.",
+		oneOf: embeddedDocumentTypes
 			.filter((type) => type !== "connector")
 			.map((type) => ({
-				$ref: `#/$defs/${nestedDocDefName(type, manifest.get(type)!)}`,
+				$ref: `#/$defs/${embeddedDocDefName(type, manifest.get(type)!)}`,
 			})),
 		$comment: UNION_COMMENT,
 	};
-	for (const type of nestedDocumentTypes) {
+	for (const type of embeddedDocumentTypes) {
 		const definition = manifest.get(type)!;
 		if (holdsChildren(definition.features)) {
-			defs[nestedDocDefName(type, definition)] = buildNestedParentDef(
+			defs[embeddedDocDefName(type, definition)] = buildEmbeddedParentDef(
 				docDefName(type),
 				defs[docDefName(type)],
 			);

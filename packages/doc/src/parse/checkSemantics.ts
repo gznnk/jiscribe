@@ -31,12 +31,12 @@ type DocumentIndex = {
  * Checks consistency that can only be determined by traversing the whole document.
  * (Per-node types and required fields are handled by checkStructure / each validateXxxDoc.)
  *
- * The file is a set of documents: its own, and the one each nested canvas holds
- * (ObjectFeatures.nestedDoc). Ids are unique across all of them; a connector end
+ * The file is a set of documents: its own, and the one each embedded canvas holds
+ * (ObjectFeatures.embeddedDoc). Ids are unique across all of them; a connector end
  * resolves only within the connector's own document.
  *
  * - A. ID uniqueness: IDs must not be duplicated across the root tree (including connectors)
- *   and the nested documents, nor be among `usedElsewhereIds`.
+ *   and the embedded documents, nor be among `usedElsewhereIds`.
  *   Because CanvasDoc is a nested tree, a parent/child cycle cannot occur structurally;
  *   any case that looks like a cycle is really "a different object with the same ID" = an ID duplicate.
  * - B. Connector referential integrity:
@@ -53,15 +53,15 @@ type DocumentIndex = {
  * toward the opposite end, which for a self-loop collapses to null (adjustToOutline fails), leaving
  * the connector silently undrawn. So a self-loop with a center anchor is rejected here.
  *
- * @param doc - A document that passed checkStructure, the file's own or a nested
- *   canvas's checked on its own; a nested document is read off an object of a
+ * @param doc - A document that passed checkStructure, the file's own or an embedded
+ *   canvas's checked on its own; an embedded document is read off an object of a
  *   type the registry says holds one, in `doc`'s own `root` and groups only
  * @param registry - Decides which types are known, connectable, and hold
- *   children or a nested document
+ *   children or an embedded document
  * @param usedElsewhereIds - Ids already taken outside `doc` in the file it is to
  *   join, each an error where `doc` uses it again; omit when `doc` is the whole file
  * @returns The errors, in document order: the file's own document first, then each
- *   nested one in the order its canvas is met
+ *   embedded one in the order its canvas is met
  */
 export function checkSemantics(
 	doc: CanvasDoc,
@@ -77,7 +77,7 @@ export function checkSemantics(
 		holderId: string | null,
 		root: readonly ObjectDoc[],
 		rootPath: string,
-		isNested: boolean,
+		isEmbedded: boolean,
 	): void => {
 		const index: DocumentIndex = {
 			holderId,
@@ -89,7 +89,7 @@ export function checkSemantics(
 		documents.push(index);
 		// Walked once this document is done, so the documents are indexed in the
 		// order the file lists them: its own first.
-		const nestedDocuments: Array<{
+		const embeddedDocuments: Array<{
 			holderId: string;
 			doc: CanvasDoc;
 			path: string;
@@ -129,8 +129,8 @@ export function checkSemantics(
 					}
 				}
 
-				if (!isNested && registry.holdsNestedDoc(obj.type)) {
-					nestedDocuments.push({
+				if (!isEmbedded && registry.holdsEmbeddedDoc(obj.type)) {
+					embeddedDocuments.push({
 						holderId: obj.id,
 						doc: (obj as ObjectRecord).doc as CanvasDoc,
 						path: `${objPath}.doc`,
@@ -140,11 +140,11 @@ export function checkSemantics(
 		};
 		traverse(root, rootPath);
 
-		nestedDocuments.forEach((nested) => {
+		embeddedDocuments.forEach((embedded) => {
 			indexDocument(
-				nested.holderId,
-				nested.doc.root,
-				`${nested.path}.root`,
+				embedded.holderId,
+				embedded.doc.root,
+				`${embedded.path}.root`,
 				true,
 			);
 		});

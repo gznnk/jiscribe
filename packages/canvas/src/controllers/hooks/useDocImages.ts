@@ -6,7 +6,7 @@ import {
 } from "./utils/collectStateImageSources";
 import { useLatestRef } from "../../foundation/hooks/useLatestRef";
 import type { ResolveImageBlob } from "../../rendering/export";
-import type { NestedCanvasContentReader } from "../../rendering/objects/NestedCanvasContentReaderContext";
+import type { EmbeddedCanvasContentReader } from "../../rendering/objects/EmbeddedCanvasContentReaderContext";
 import type {
 	ResolvedImage,
 	ResolvedImageLookup,
@@ -65,13 +65,13 @@ type DocImages = {
  *
  * @param objects - The state's object map, re-read on every change so an image added or removed after mount is picked up
  * @param resolveImage - The host's resolver, or undefined to resolve nothing at all — every image then stays `loading`, i.e. draws its placeholder
- * @param readNestedCanvasContent - The canvas's reader of nested documents, through which the images a nested canvas draws are listed too; a new one lists the sources again, so pass one whose identity holds (`<Canvas>` keeps its own for its lifetime)
+ * @param readEmbeddedCanvasContent - The canvas's reader of embedded documents, through which the images an embedded canvas draws are listed too; a new one lists the sources again, so pass one whose identity holds (`<Canvas>` keeps its own for its lifetime)
  * @returns `lookupResolvedImage`, the lookup to publish through `ResolvedImagesContext`, and `resolveImageBlob`, the same lookup reduced to the bytes an export carries; both change identity on every resolution, and only then
  */
 export const useDocImages = (
 	objects: Record<string, ObjectState>,
 	resolveImage: ResolveImage | undefined,
-	readNestedCanvasContent: NestedCanvasContentReader,
+	readEmbeddedCanvasContent: EmbeddedCanvasContentReader,
 ): DocImages => {
 	// Read only from the effects below, so the callback does not have to hold its
 	// identity across renders.
@@ -116,7 +116,10 @@ export const useDocImages = (
 		}
 
 		const resolvedBySrc = resolvedBySrcRef.current;
-		const sources = collectStateImageSources(objects, readNestedCanvasContent);
+		const sources = collectStateImageSources(
+			objects,
+			readEmbeddedCanvasContent,
+		);
 		const wantedSources = new Set(sources);
 
 		// A src the document no longer draws takes its blob URL with it; nothing
@@ -175,7 +178,7 @@ export const useDocImages = (
 		// A resolver arriving after the document (a host that learns the file's
 		// directory late) has to start the fetches the earlier run skipped; a
 		// change of function alone does not, hence the boolean rather than the function.
-	}, [objects, hasResolver, resolveImageRef, readNestedCanvasContent]);
+	}, [objects, hasResolver, resolveImageRef, readEmbeddedCanvasContent]);
 
 	const lookupResolvedImage = useMemo<ResolvedImageLookup>(
 		() => (src: string) =>

@@ -63,11 +63,11 @@ export type ObjectFeatures = {
 	 * coordinate space; omitted = false. The objects of that document are not the
 	 * object's children: the walks over the object tree treat it as a leaf, and
 	 * only what works across a whole file (the parser, id allocation) reads the
-	 * nested document as one more document of it (readNestedDoc). One level only: no
-	 * such object may sit inside a nested document. Open to built-in types only,
+	 * embedded document as one more document of it (readEmbeddedDoc). One level only: no
+	 * such object may sit inside an embedded document. Open to built-in types only,
 	 * the way `children` is (checkPluginObjectDefinition).
 	 */
-	nestedDoc?: boolean;
+	embeddedDoc?: boolean;
 };
 
 /** Boolean flag keys of ObjectFeatures (excludes the structural `type` / `geometry`, and `transform`, which takes an object form as well). */

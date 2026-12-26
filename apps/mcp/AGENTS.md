@@ -134,11 +134,11 @@ they hold.
   refused undo of a fix to a far-off shape would block every undo before it. Its depth is what the record still holds of the session's
   writes, so `reset` and the caps end it. `applyCanvasOp`'s own history is a
   throwaway per call.
-- **A canvas object's nested document is one value of it** (a known limit):
+- **A canvas object's embedded document is one value of it** (a known limit):
   the change log, `get_changes`, undo and the viewer's merge compare objects
   of the file's own document only (`diffCanvasDocs` / `mergeCanvasDocs`), so
   an edit inside a canvas object reads as that canvas object changing its
-  `doc`. Undo puts the whole nested document back, and is refused when anyone
+  `doc`. Undo puts the whole embedded document back, and is refused when anyone
   else has changed anything inside the same canvas object since. In a merge,
   a person's edit inside a canvas object and a different one the file brought
   inside the same canvas object are a conflict on it: the file's wins and the

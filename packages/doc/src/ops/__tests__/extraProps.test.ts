@@ -98,7 +98,7 @@ describe("setExtraProps", () => {
 		expect(readObject(doc, groupId).children).toHaveLength(2);
 	});
 
-	it("refuses a canvas's doc, a whole nested document only the parser's stages check", () => {
+	it("refuses a canvas's doc, a whole embedded document only the parser's stages check", () => {
 		const doc = emptyDoc();
 		const canvasId = docOps.addObject(doc, "canvas", { x: 0, y: 0 });
 		const unchecked = {

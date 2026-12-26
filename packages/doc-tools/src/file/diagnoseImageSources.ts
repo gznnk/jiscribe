@@ -214,7 +214,7 @@ const placeFinding = (
  * Kept apart from `diagnoseDoc`, which reads no file; the CLI's `diagnose` and
  * the MCP `diagnose_canvas` run this after it on a document that validated.
  *
- * @param doc - A parsed document, as `validateDoc` returns; images inside groups and inside canvas objects' nested documents are checked along with the ones at the root
+ * @param doc - A parsed document, as `validateDoc` returns; images inside groups and inside canvas objects' embedded documents are checked along with the ones at the root
  * @param canvasFilePath - Absolute path of the `.jis` the document was read from (as `toCanvasFilePath` resolves it, say); only its directory is used, and no message quotes it or anything resolved from it
  * @returns At most one diagnostic per image, in drawing order, each on the image's id (and the canvas object's, `canvasId`, for one inside a canvas object); empty when every image's file is in place and opens as an image
  */

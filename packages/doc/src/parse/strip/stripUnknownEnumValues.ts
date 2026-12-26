@@ -32,8 +32,8 @@ const pureEnumFields: ReadonlyMap<string, (value: unknown) => boolean> =
 	]);
 
 /**
- * Keys the strip never enters: `children` is walked by the tree walk, `doc` is a
- * nested canvas's document, which the strip walks as a document of its own so a
+ * Keys the strip never enters: `children` is walked by the tree walk, `doc` is an
+ * embedded canvas's document, which the strip walks as a document of its own so a
  * warning names the object inside it rather than the canvas (stripUnknownContent),
  * and `meta` is the host's own record (see `MetaDoc`), whose values may share a
  * name with an enum field without being one.
@@ -162,7 +162,7 @@ const stripRecordEnumFields = (
 /**
  * Removes unknown pure-enum values at any depth of one object node (flat fields, the
  * connector label, text slots, …). Structural recursion into group children and
- * into a nested canvas's document is owned by the tree walk, so `children` and
+ * into an embedded canvas's document is owned by the tree walk, so `children` and
  * `doc` are passed through untouched, and so is the host-owned `meta`.
  *
  * @param node - The object node to strip; its `children` and `doc` are not read

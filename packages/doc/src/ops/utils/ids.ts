@@ -1,9 +1,9 @@
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
-import { NestedCanvasFeatures } from "../../model/objects/primitives/NestedCanvasDoc";
+import { EmbeddedCanvasFeatures } from "../../model/objects/primitives/EmbeddedCanvasDoc";
 
 /**
- * Hands out a `${prefix}-N` id, N being the lowest number free in the file — its nested
+ * Hands out a `${prefix}-N` id, N being the lowest number free in the file — its embedded
  * canvases' documents included — and among the ids this allocator has already handed
  * out or reserved.
  */
@@ -17,7 +17,7 @@ export type IdAllocator = AllocateId & {
 	/**
 	 * Counts ids as used from now on, so the allocator never hands one of them
 	 * out: the ids of objects an op is about to store that the document did not
-	 * hold when the allocator read it (a nested canvas's document supplied whole).
+	 * hold when the allocator read it (an embedded canvas's document supplied whole).
 	 *
 	 * @param ids - Ids of any form, a `${prefix}-N` one or not; one already used is
 	 *   passed over
@@ -37,9 +37,9 @@ export type IdAllocator = AllocateId & {
  * before pushing any never repeats one. The scan for each prefix resumes where the last
  * one stopped, which finds the same id a scan from 1 would, as used ids only ever grow.
  *
- * The ids inside each nested canvas's document count as used too, ids being unique
+ * The ids inside each embedded canvas's document count as used too, ids being unique
  * across the whole file: an id handed out for one document never collides with
- * another's. A nested document is told by its shape alone, needing no type table:
+ * another's. An embedded document is told by its shape alone, needing no type table:
  * an object of type `"canvas"` whose `doc` is an object with a `root` array.
  *
  * @param doc - The file's own document, read once, now; an object pushed to it
@@ -68,23 +68,25 @@ export const createIdAllocator = (doc: CanvasDoc): IdAllocator => {
 	});
 };
 
-/** The nested document an object holds, told by shape alone (see createIdAllocator). */
-const readNestedRoot = (object: Record<string, unknown>): unknown[] | null => {
-	if (object.type !== NestedCanvasFeatures.type) {
+/** The embedded document an object holds, told by shape alone (see createIdAllocator). */
+const readEmbeddedRoot = (
+	object: Record<string, unknown>,
+): unknown[] | null => {
+	if (object.type !== EmbeddedCanvasFeatures.type) {
 		return null;
 	}
-	const nestedDoc = object.doc;
+	const embeddedDoc = object.doc;
 	if (
-		typeof nestedDoc !== "object" ||
-		nestedDoc === null ||
-		!Array.isArray((nestedDoc as { root?: unknown }).root)
+		typeof embeddedDoc !== "object" ||
+		embeddedDoc === null ||
+		!Array.isArray((embeddedDoc as { root?: unknown }).root)
 	) {
 		return null;
 	}
-	return (nestedDoc as { root: unknown[] }).root;
+	return (embeddedDoc as { root: unknown[] }).root;
 };
 
-/** Collect existing ids, recursing through group children and nested canvases' documents. */
+/** Collect existing ids, recursing through group children and embedded canvases' documents. */
 const collectIds = (objects: ObjectDoc[]): Set<string> => {
 	const ids = new Set<string>();
 	const visitAll = (entries: readonly unknown[]): void => {
@@ -101,9 +103,9 @@ const collectIds = (objects: ObjectDoc[]): Set<string> => {
 		if (Array.isArray(object.children)) {
 			visitAll(object.children);
 		}
-		const nestedRoot = readNestedRoot(object);
-		if (nestedRoot !== null) {
-			visitAll(nestedRoot);
+		const embeddedRoot = readEmbeddedRoot(object);
+		if (embeddedRoot !== null) {
+			visitAll(embeddedRoot);
 		}
 	};
 	visitAll(objects);

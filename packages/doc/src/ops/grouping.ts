@@ -73,7 +73,7 @@ export type GroupObjectsResult = {
  *   another (a group cannot span two different parents). Repeats are counted once
  * @param definitions - Type table deciding which objects' children the lookup descends into
  * @param allocateId - Built from the file's own document (createIdAllocator), so the
- *   group's id is unique across the whole file, nested canvases' documents included
+ *   group's id is unique across the whole file, embedded canvases' documents included
  * @returns The new group's id and the groups the grouping dissolved
  * @throws {@link DocOperationError} for fewer than 2 distinct ids, an id that is missing, a
  *   connector, or a set spread across different parents — before anything is moved

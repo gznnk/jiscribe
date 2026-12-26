@@ -2,8 +2,8 @@ import type { ObjectOverlap } from "@jiscribe/canvas";
 import { describe, expect, it, vi } from "vitest";
 
 import { applyHandleOp } from "../applyHandleOp";
+import { createEmbeddedDrawnDoc, EMPTY_DOC } from "./embeddedDrawnDoc";
 import { createFakeHandleControl } from "./fakeHandleControl";
-import { createNestedDrawnDoc, EMPTY_DOC } from "./nestedDrawnDoc";
 
 describe("applyHandleOp", () => {
 	it("fails when no canvas is on screen", async () => {
@@ -28,7 +28,7 @@ describe("applyHandleOp", () => {
 		expect(result.text).toBe('selected "rect-1", "rect-2"');
 	});
 
-	it("refuses an id inside a nested canvas without reaching the canvas on screen", async () => {
+	it("refuses an id inside an embedded canvas without reaching the canvas on screen", async () => {
 		const selectObjects = vi.fn(() => ({
 			selectedIds: ["rect-2"],
 			ignoredIds: [],
@@ -36,21 +36,21 @@ describe("applyHandleOp", () => {
 		const result = await applyHandleOp(
 			{ kind: "selectObjects", ids: ["rect-1", "rect-2"] },
 			createFakeHandleControl({ selectObjects }),
-			createNestedDrawnDoc(),
+			createEmbeddedDrawnDoc(),
 		);
 
 		expect(result.ok).toBe(false);
 		expect(result.text).toContain('"rect-2" inside canvas "canvas-1"');
-		expect(result.text).toContain("screen tools reach only the outer canvas");
+		expect(result.text).toContain("screen tools reach only the main canvas");
 		expect(result.text).not.toContain('"rect-1"');
 		expect(selectObjects).not.toHaveBeenCalled();
 	});
 
-	it("refuses a single nested id given as id, as measureText takes it", async () => {
+	it("refuses a single embedded id given as id, as measureText takes it", async () => {
 		const result = await applyHandleOp(
 			{ kind: "measureText", id: "rect-2" },
 			createFakeHandleControl(),
-			createNestedDrawnDoc(),
+			createEmbeddedDrawnDoc(),
 		);
 
 		expect(result.ok).toBe(false);

@@ -93,8 +93,8 @@ the same way (`insertSelectionDuplicates`; see "Alt-dragging a selection copies 
 > **Validating untrusted input**: JSON coming from outside via the clipboard cannot be trusted, so it is validated
 > at the paste boundary (see "Defense at the boundary" in [Design Philosophy](./01-design-philosophy.md)).
 > `useClipboardPaste` passes the JSON it read through `isClipboardData` (`commands/selection/ClipboardData.ts`, which
-> validates each object with the `ObjectStateValidatorRegistry`) and does not take anything that fails. A nested
+> validates each object with the `ObjectStateValidatorRegistry`) and does not take anything that fails. An embedded
 > canvas's document then gets the full document check against the canvas's own shape set
-> (`normalizeClipboardNestedDocs`), and the payload is refused if one fails. `handlePaste`
+> (`normalizeClipboardEmbeddedDocs`), and the payload is refused if one fails. `handlePaste`
 > re-stamps each pasted object's `features` from the canvas's own registry instead of trusting the carried value.
 > Related issues: **#40 / #46**.

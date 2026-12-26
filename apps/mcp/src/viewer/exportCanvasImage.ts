@@ -3,7 +3,7 @@
 // the scale asked for and comes back as bytes for the host to write.
 
 import {
-	findNestedCanvasRefusal,
+	findEmbeddedCanvasRefusal,
 	formatNumber,
 	formatRect,
 	quoteIds,
@@ -49,9 +49,9 @@ const planExport = (
 		}
 		return { ok: true, region: "content", subject: "the whole drawing" };
 	}
-	const nestedRefusal = findNestedCanvasRefusal(op.ids, drawnDoc);
-	if (nestedRefusal !== null) {
-		return { ok: false, text: nestedRefusal.text };
+	const embeddedRefusal = findEmbeddedCanvasRefusal(op.ids, drawnDoc);
+	if (embeddedRefusal !== null) {
+		return { ok: false, text: embeddedRefusal.text };
 	}
 	// The canvas rejects ids that draw nothing; caught here first so the answer
 	// says so rather than passing on the canvas's own error
@@ -96,8 +96,8 @@ const describePngExport = (
  * @param handleControl The way in to the canvas on screen, read to check that
  *   there is something to draw before drawing it
  * @param drawnDoc The document on screen: its top-level ids decide whether the
- *   whole drawing draws anything, and an id it holds inside a nested canvas is
- *   refused (findNestedCanvasRefusal)
+ *   whole drawing draws anything, and an id it holds inside an embedded canvas is
+ *   refused (findEmbeddedCanvasRefusal)
  * @returns On success the bytes as base64 and, for a PNG, a text naming its
  *   pixel size and the world rect it covers; otherwise the reason
  */

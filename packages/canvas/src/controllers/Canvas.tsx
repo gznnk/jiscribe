@@ -22,7 +22,7 @@ import { useNotifySidebarsChange } from "./hooks/useNotifySidebarsChange";
 import { useNotifyViewportChange } from "./hooks/useNotifyViewportChange";
 import { useSelfSaveNonceTracker } from "./hooks/useSelfSaveNonceTracker";
 import { useSyncExternalDoc } from "./hooks/useSyncExternalDoc";
-import { createNestedCanvasContentReader } from "./hooks/utils/createNestedCanvasContentReader";
+import { createEmbeddedCanvasContentReader } from "./hooks/utils/createEmbeddedCanvasContentReader";
 import { createCanvasRegistries, defaultCanvasRegistries } from "./registries";
 import { collectDocFontRequests } from "./utils/collectDocFontRequests";
 import { resolveCanvasMessages } from "../foundation/i18n/CanvasMessages";
@@ -89,10 +89,10 @@ const CanvasComponent = ({
 		viewOnly,
 	);
 
-	// The nested canvases' documents, mapped and measured with this canvas's
+	// The embedded canvases' documents, mapped and measured with this canvas's
 	// registries; read by their drawing and by the font and image enumerators.
-	const [nestedCanvasContentReader] = useState(() =>
-		createNestedCanvasContentReader(registries),
+	const [embeddedCanvasContentReader] = useState(() =>
+		createEmbeddedCanvasContentReader(registries),
 	);
 
 	// Boxes derived from their content are re-measured through the reducer, the
@@ -103,7 +103,7 @@ const CanvasComponent = ({
 			collectDocFontRequests(
 				state.objects,
 				registries.objectTextStyleDefaults,
-				nestedCanvasContentReader,
+				embeddedCanvasContentReader,
 			),
 		// The generation is already advanced (useDocFonts), so the re-measure is
 		// not answered from a measurement cached against the fallback face.
@@ -118,7 +118,7 @@ const CanvasComponent = ({
 	const { lookupResolvedImage, resolveImageBlob } = useDocImages(
 		state.objects,
 		resolveImage,
-		nestedCanvasContentReader,
+		embeddedCanvasContentReader,
 	);
 
 	const { noticeEntries, dispatchNotices, notifyError } = useCanvasNotices();
@@ -181,7 +181,7 @@ const CanvasComponent = ({
 			dispatch={dispatch}
 			registries={registries}
 			messages={mergedMessages}
-			nestedCanvasContentReader={nestedCanvasContentReader}
+			embeddedCanvasContentReader={embeddedCanvasContentReader}
 			fontsNonce={fontsNonce}
 			isContentHidden={isContentHidden}
 			lookupResolvedImage={lookupResolvedImage}

@@ -262,7 +262,7 @@ const writeImage = async (
 };
 
 /** The document an image on disk carries, parsed */
-const readEmbeddedDoc = async (
+const readImageDoc = async (
 	imagePath: string,
 	format: CanvasImageFormat,
 ): Promise<CanvasDoc> => {
@@ -394,7 +394,7 @@ describe("a document tool on a .jis.png / .jis.svg", () => {
 			expect(added.text).not.toContain("placeholder");
 			const after = await readFile(imagePath);
 			expect(after.equals(before)).toBe(false);
-			const written = await readEmbeddedDoc(imagePath, format);
+			const written = await readImageDoc(imagePath, format);
 			expect(JSON.stringify(written)).toContain('"added"');
 			// The document as edited, not as drawn: the white the drawing is laid
 			// on is not written into it
@@ -532,7 +532,7 @@ describe("a document tool on a .jis.png / .jis.svg", () => {
 		expect(added.text).toContain("drawn into the image as placeholders");
 		expect(ellipses.text).toMatch(/^added 1 ellipse\(s\): /);
 		expect(ellipses.text).toContain("drawn into the image as placeholders");
-		expect(JSON.stringify(await readEmbeddedDoc(imagePath, "png"))).toContain(
+		expect(JSON.stringify(await readImageDoc(imagePath, "png"))).toContain(
 			'"ellipse"',
 		);
 	});
@@ -550,7 +550,7 @@ describe("a document tool on a .jis.png / .jis.svg", () => {
 		);
 
 		expect(replies.every(({ text }) => !text.includes("error:"))).toBe(true);
-		expect((await readEmbeddedDoc(imagePath, "png")).root).toHaveLength(6);
+		expect((await readImageDoc(imagePath, "png")).root).toHaveLength(6);
 		expect(launchViewer).toHaveBeenCalledTimes(1);
 	});
 
@@ -566,7 +566,7 @@ describe("a document tool on a .jis.png / .jis.svg", () => {
 
 		expect(JSON.parse(changes.text)).toMatchObject({ ownWrites: 1 });
 		expect(undone.text).toBe("undid your last change");
-		expect((await readEmbeddedDoc(imagePath, "png")).root).toEqual(
+		expect((await readImageDoc(imagePath, "png")).root).toEqual(
 			startDoc().root,
 		);
 		expect(drawRequests(windowsOf("drawer")[0])).toHaveLength(2);
@@ -586,7 +586,7 @@ describe("a document tool on a .jis.png / .jis.svg", () => {
 
 		expect(fixed.text).not.toContain("error:");
 		expect(undone.text).toBe("undid your last change");
-		expect((await readEmbeddedDoc(imagePath, "png")).root).toEqual(farDoc.root);
+		expect((await readImageDoc(imagePath, "png")).root).toEqual(farDoc.root);
 	});
 
 	it("diagnoses the document an image carries, reading image files beside the image", async () => {
@@ -636,7 +636,7 @@ describe("a document tool on a .jis.png / .jis.svg", () => {
 		});
 
 		expect(added.text).not.toContain("error:");
-		expect(JSON.stringify(await readEmbeddedDoc(imagePath, "png"))).toContain(
+		expect(JSON.stringify(await readImageDoc(imagePath, "png"))).toContain(
 			'"added"',
 		);
 	});
@@ -942,7 +942,7 @@ describe("open_canvas on an image", () => {
 			expect(opened.text).toBe(
 				`created and opened new.jis.${format} — viewer: ${origin}`,
 			);
-			expect(await readEmbeddedDoc(imagePath, format)).toEqual({
+			expect(await readImageDoc(imagePath, format)).toEqual({
 				version: 1,
 				root: [],
 			});
@@ -966,9 +966,9 @@ describe("open_canvas on an image", () => {
 				objects: [{ type: "rect", x: 40, y: 40, text: "added" }],
 			});
 			expect(added.text).not.toContain("error:");
-			expect(
-				JSON.stringify(await readEmbeddedDoc(imagePath, format)),
-			).toContain('"added"');
+			expect(JSON.stringify(await readImageDoc(imagePath, format))).toContain(
+				'"added"',
+			);
 		},
 	);
 
@@ -981,7 +981,7 @@ describe("open_canvas on an image", () => {
 		});
 
 		expect(opened.text).toMatch(/^created and opened new\.jis\.png in /);
-		expect((await readEmbeddedDoc(imagePath, "png")).root).toEqual([]);
+		expect((await readImageDoc(imagePath, "png")).root).toEqual([]);
 		expect(runtime.getHost()?.workspaceRoot).toBe(
 			join(imageDir, "nested", "deeper"),
 		);
@@ -1010,7 +1010,7 @@ describe("open_canvas on an image", () => {
 		const opened = await client.callTool("open_canvas", { path: imagePath });
 
 		expect(opened.text).toMatch(/^opened new\.jis\.png — viewer: /);
-		expect(await readEmbeddedDoc(imagePath, "png")).toEqual(startDoc());
+		expect(await readImageDoc(imagePath, "png")).toEqual(startDoc());
 	});
 
 	it("refuses an image carrying no document, or one that is not valid, starting no host", async () => {
@@ -1084,7 +1084,7 @@ describe("open_canvas on an image", () => {
 
 		expect(added.text).not.toContain("error:");
 		expect(opened.text).toMatch(/^opened fig\.jis\.png — viewer: /);
-		expect(JSON.stringify(await readEmbeddedDoc(imagePath, "png"))).toContain(
+		expect(JSON.stringify(await readImageDoc(imagePath, "png"))).toContain(
 			'"added"',
 		);
 	});
@@ -1601,7 +1601,7 @@ describe("the drawer's idle close", () => {
 		const added = await adding;
 
 		expect(added.text).not.toContain("error:");
-		expect(JSON.stringify(await readEmbeddedDoc(imagePath, "png"))).toContain(
+		expect(JSON.stringify(await readImageDoc(imagePath, "png"))).toContain(
 			'"late"',
 		);
 		expect(windowsOf("drawer")[1].socket.readyState).toBe(WebSocket.OPEN);
@@ -1790,7 +1790,7 @@ describe("export_image to a .jis.png / .jis.svg", () => {
 			expect(exported.text).toBe(
 				`wrote ${outputPath} (${format.toUpperCase()}, ${written.length} bytes), carrying the diagram; open_canvas and the document tools can edit it`,
 			);
-			expect(await readEmbeddedDoc(outputPath, format)).toEqual(shownDoc());
+			expect(await readImageDoc(outputPath, format)).toEqual(shownDoc());
 			if (format === "png") {
 				expect(readPngTextChunk(written, DRAWN_BY_KEYWORD)).toBe("fake-drawer");
 			}
@@ -1805,9 +1805,9 @@ describe("export_image to a .jis.png / .jis.svg", () => {
 				objects: [{ type: "rect", x: 400, y: 40, text: "added" }],
 			});
 			expect(added.text).not.toContain("error:");
-			expect(
-				JSON.stringify(await readEmbeddedDoc(outputPath, format)),
-			).toContain('"added"');
+			expect(JSON.stringify(await readImageDoc(outputPath, format))).toContain(
+				'"added"',
+			);
 			// The file on display is left as it was
 			expect(runtime.getHost()?.getOpenPath()).toBe("shown.jis.json");
 		},
@@ -1822,8 +1822,8 @@ describe("export_image to a .jis.png / .jis.svg", () => {
 		});
 
 		expect(exported.text).toMatch(/^wrote .* \(SVG, \d+ bytes\), carrying/);
-		expect(await readEmbeddedDoc(outputPath, "svg")).toEqual(
-			await readEmbeddedDoc(imagePath, "png"),
+		expect(await readImageDoc(outputPath, "svg")).toEqual(
+			await readImageDoc(imagePath, "png"),
 		);
 	});
 
@@ -1836,7 +1836,7 @@ describe("export_image to a .jis.png / .jis.svg", () => {
 		});
 
 		expect(exported.text).toMatch(/^wrote /);
-		expect(await readEmbeddedDoc(outputPath, "png")).toEqual(shownDoc());
+		expect(await readImageDoc(outputPath, "png")).toEqual(shownDoc());
 	});
 
 	it("refuses to write over the file on display, drawing nothing", async () => {
@@ -1898,7 +1898,7 @@ describe("export_image to a .jis.png / .jis.svg", () => {
 		await expect(exporting).rejects.toThrow(
 			`${outputPath} is the file on display, which export_image does not write over`,
 		);
-		expect((await readEmbeddedDoc(outputPath, "png")).root).toHaveLength(2);
+		expect((await readImageDoc(outputPath, "png")).root).toHaveLength(2);
 	});
 
 	it.each([

@@ -57,7 +57,7 @@ import { BusyIndicator } from "./ui/feedback/BusyIndicator";
 import { NoticeStack } from "./ui/feedback/NoticeStack";
 import { ContextMenu } from "./ui/menu/ContextMenu";
 import { ObjectMenu } from "./ui/menu/ObjectMenu";
-import type { NestedCanvasContentReader } from "../rendering/objects/NestedCanvasContentReaderContext";
+import type { EmbeddedCanvasContentReader } from "../rendering/objects/EmbeddedCanvasContentReaderContext";
 import type { ResolvedImageLookup } from "../rendering/objects/ResolvedImagesContext";
 import type { OpenReferenceHandler } from "./ui/menu/ObjectMenu/ObjectMenuTypes";
 import { PreviewExitButton } from "./ui/menu/PreviewExitButton";
@@ -118,8 +118,8 @@ type CanvasScreenProps = CanvasScreenHostProps & {
 	registries: CanvasRegistries;
 	/** The dictionary `CanvasProps.locale` and `CanvasProps.messages` resolve to. */
 	messages: CanvasMessages;
-	/** The reader handed to the nested canvases' drawing. */
-	nestedCanvasContentReader: NestedCanvasContentReader;
+	/** The reader handed to the embedded canvases' drawing. */
+	embeddedCanvasContentReader: EmbeddedCanvasContentReader;
 	/** The counter from `useDocFonts`. */
 	fontsNonce: number;
 	/** Whether the objects are kept unpainted while their fonts load (see `useDocFonts`). */
@@ -158,7 +158,7 @@ const CanvasScreenComponent = ({
 	dispatch,
 	registries,
 	messages,
-	nestedCanvasContentReader,
+	embeddedCanvasContentReader,
 	fontsNonce,
 	isContentHidden,
 	lookupResolvedImage,
@@ -500,7 +500,7 @@ const CanvasScreenComponent = ({
 			labelBackdropStore={labelBackdropStore}
 			lookupResolvedImage={lookupResolvedImage}
 			documentSurface={documentSurface}
-			nestedCanvasContentReader={nestedCanvasContentReader}
+			embeddedCanvasContentReader={embeddedCanvasContentReader}
 			viewportElementRef={canvasRef}
 		>
 			<CanvasRoot

@@ -98,7 +98,7 @@ covers that.
   canvas object since. The document tools themselves reach the objects inside
   (`add_objects` with `parentCanvasId`, and the other changes listed in the
   engine's changelog); the screen tools, `capture_canvas` and `export_image`
-  given `ids` refuse an object inside a canvas object, reaching only the outer
+  given `ids` refuse an object inside a canvas object, reaching only the main
   canvas for now.
 - **A screen tool call on a large file is faster.** Before each call the server
   checks that the file on display is not caught half written, and it ran the

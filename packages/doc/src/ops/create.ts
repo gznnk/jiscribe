@@ -2,6 +2,7 @@ import { calcPolyBoundingBox, type PolyVertex } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
+import { requireStorableEmbeddedDoc } from "./utils/embeddedDocFields";
 import { quoteNames } from "./utils/errorText";
 import {
 	applyExtraProps,
@@ -9,7 +10,6 @@ import {
 	isBlockLayoutText,
 } from "./utils/extraFields";
 import { createIdAllocator, type IdAllocator } from "./utils/ids";
-import { requireStorableNestedDoc } from "./utils/nestedDocFields";
 import { placeRectObjectCenter } from "./utils/objectGeometry";
 import { requireValidObjectDoc } from "./utils/objectValidation";
 import { requirePolyPoints, writeDocPoints } from "./utils/polyFields";
@@ -45,7 +45,7 @@ import {
 	roundDocSize,
 } from "../rules/rounding/roundDocNumbers";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
-import { holdsNestedDoc } from "../rules/tree/holdsNestedDoc";
+import { holdsEmbeddedDoc } from "../rules/tree/holdsEmbeddedDoc";
 import type { FileDocument } from "../rules/tree/readFileDocuments";
 
 /**
@@ -107,10 +107,10 @@ export type AddObjectParams = StyleParams & {
 	textLayout?: TextLayout;
 	/**
 	 * The whole document a `canvas` holds, in place of the empty one it is created
-	 * with. Checked as the parser checks a nested document (checkNestedDoc): a
+	 * with. Checked as the parser checks an embedded document (checkEmbeddedDoc): a
 	 * canvas anywhere in it, an id the file already uses, a connector end naming an
 	 * object outside it, and anything the next save would rewrite are refused.
-	 * Refused by a type holding no nested document.
+	 * Refused by a type holding no embedded document.
 	 */
 	doc?: unknown;
 	/**
@@ -368,15 +368,15 @@ const placeTopEdgeAnchoredCreation = (
 };
 
 /**
- * Refuse a canvas going into a nested canvas's document: canvases nest one level
- * deep, the parser refusing a canvas inside a nested document.
+ * Refuse a canvas going into an embedded canvas's document: canvases nest one level
+ * deep, the parser refusing a canvas inside an embedded document.
  */
 const requireCreatableIn = (
 	type: string,
 	target: FileDocument,
 	definition: ObjectDocDefinition,
 ): void => {
-	if (target.holderId !== null && holdsNestedDoc(definition.features)) {
+	if (target.holderId !== null && holdsEmbeddedDoc(definition.features)) {
 		throw new DocOperationError(
 			`cannot create "${type}" inside canvas ${target.holderId}: a canvas holds no canvas of its own, as canvases nest one level deep`,
 		);
@@ -385,11 +385,11 @@ const requireCreatableIn = (
 
 /**
  * The `doc` a creation call supplies, checked against every id the file and the
- * call have taken so far (requireStorableNestedDoc), its ids then reserved so the
+ * call have taken so far (requireStorableEmbeddedDoc), its ids then reserved so the
  * frame's own id and every later one keep clear of them; undefined when none is
  * supplied.
  */
-const requireSuppliedNestedDoc = (
+const requireSuppliedEmbeddedDoc = (
 	type: string,
 	params: AddObjectParams,
 	definition: ObjectDocDefinition,
@@ -399,12 +399,12 @@ const requireSuppliedNestedDoc = (
 	if (params.doc === undefined) {
 		return undefined;
 	}
-	if (!holdsNestedDoc(definition.features)) {
+	if (!holdsEmbeddedDoc(definition.features)) {
 		throw new DocOperationError(
-			`object type "${type}" holds no nested document and takes no doc`,
+			`object type "${type}" holds no embedded document and takes no doc`,
 		);
 	}
-	const nestedDoc = requireStorableNestedDoc(
+	const embeddedDoc = requireStorableEmbeddedDoc(
 		params.doc,
 		validatorRegistry,
 		allocateId.usedIds,
@@ -412,8 +412,8 @@ const requireSuppliedNestedDoc = (
 	);
 	// An allocator reads every id of the document it is built from, which is the
 	// set to reserve.
-	allocateId.reserveIds(createIdAllocator(nestedDoc).usedIds);
-	return nestedDoc;
+	allocateId.reserveIds(createIdAllocator(embeddedDoc).usedIds);
+	return embeddedDoc;
 };
 
 /**
@@ -461,7 +461,7 @@ const buildObject = (
 	requireTextSupport(type, params, definition);
 	requireLayoutSupport(type, params, definition);
 	requireApplicableStyle(type, params, definition);
-	const nestedDoc = requireSuppliedNestedDoc(
+	const embeddedDoc = requireSuppliedEmbeddedDoc(
 		type,
 		params,
 		definition,
@@ -563,8 +563,8 @@ const buildObject = (
 	if (points !== undefined) {
 		(created as ObjectRecord).points = points;
 	}
-	if (nestedDoc !== undefined) {
-		(created as ObjectRecord).doc = nestedDoc;
+	if (embeddedDoc !== undefined) {
+		(created as ObjectRecord).doc = embeddedDoc;
 	}
 	// After the factory, so an explicit colour wins over the type's own defaults.
 	requireAppliedStyle(
@@ -610,7 +610,7 @@ const buildObject = (
  * the canvas saves them at (roundDocNumbers).
  *
  * @param target - The document the created object is pushed onto the `root` of,
- *   mutated in place: the file's own or a nested canvas's (resolveOpDocument)
+ *   mutated in place: the file's own or an embedded canvas's (resolveOpDocument)
  * @param type - Object type name, which must be a key of `definitions` and carry a factory
  * @param params - Top-left position and optional size/text/styling/rotation, plus
  *   `extraProps` for the type's own properties; omitted width/height fall back to `calcDimensions`'
@@ -620,7 +620,7 @@ const buildObject = (
  * @param definitions - Type table the factory is looked up in; its keys bound what `type` accepts
  * @param validatorRegistry - Built from `definitions`; a supplied `doc` is checked against it
  * @param allocateId - Built from the file's own document (createIdAllocator), so the id
- *   is unique across the whole file, nested canvases' documents included
+ *   is unique across the whole file, embedded canvases' documents included
  * @returns The id assigned to the new object, `${type}-N` unique across the file
  * @throws {@link DocOperationError} for an unknown type, for one without a factory
  *   (group / connector / svg and the like), when a height, or a width other than a block
@@ -635,8 +635,8 @@ const buildObject = (
  *   no slot for) or one whose value is malformed, when
  *   `extraProps` carries a name this call already takes as a parameter or one the type
  *   does not declare, when the finished object fails the type's own `validateDoc`, for a
- *   `canvas` going into a nested canvas's document, or for a `doc` on a type holding
- *   none or one requireStorableNestedDoc refuses
+ *   `canvas` going into an embedded canvas's document, or for a `doc` on a type holding
+ *   none or one requireStorableEmbeddedDoc refuses
  */
 export const addObject = (
 	target: FileDocument,
