@@ -18,10 +18,7 @@ import {
 	readCachedConvertedNodes,
 	writeConvertedNodesCache,
 } from "./utils/readCachedConvertedNodes";
-import type {
-	ConvertedDocumentKind,
-	ConvertedNode,
-} from "./utils/readCachedConvertedNodes";
+import type { ConvertedNode } from "./utils/readCachedConvertedNodes";
 import { readChildDocs } from "./utils/readChildDocs";
 import { restoreOpaqueObjects } from "./utils/restoreOpaqueObjects";
 import { MetaMapper } from "../objects/base/MetaMapper";
@@ -387,15 +384,10 @@ const buildCanvasState = (
  * source) can be converted. The opaque objects go back where they sat
  * ({@link restoreOpaqueObjects}).
  *
- * An object node is the one the previous call with the same mapper and `kind`
- * built from the same state, and for a parent around the same child nodes in
- * order; so the documents of two successive states share every node their change
- * left alone, and no node may be written to.
- *
- * @param state - Any state carrying the fields above
- * @param mapper - The per-canvas object mapper registry
- * @param kind - Which document of the file `state` is; decides only which
- *   previous conversion the nodes are reused from, never what is written
+ * An object node is the one the previous call with the same mapper built from
+ * the same state, and for a parent around the same child nodes in order; so
+ * the documents of two successive states share every node their change left
+ * alone, and no node may be written to.
  */
 export const canvasToDoc = (
 	state: Pick<
@@ -403,9 +395,8 @@ export const canvasToDoc = (
 		"objects" | "rootIds" | "meta" | "background" | "view" | "opaqueObjects"
 	>,
 	mapper: ObjectMapperRegistry,
-	kind: ConvertedDocumentKind,
 ): CanvasDoc => {
-	const previousNodes = readCachedConvertedNodes(mapper, kind);
+	const previousNodes = readCachedConvertedNodes(mapper);
 	const convertedNodes = new Map<ObjectState, ConvertedNode>();
 
 	// Helper to reconstruct an object tree from an ID.
@@ -450,7 +441,7 @@ export const canvasToDoc = (
 
 	// Never kept: restoreOpaqueObjects rewrites it in place.
 	const rootDocs = state.rootIds.map((id) => reconstructObject(id));
-	writeConvertedNodesCache(mapper, kind, convertedNodes);
+	writeConvertedNodesCache(mapper, convertedNodes);
 
 	return {
 		version: 1,

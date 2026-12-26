@@ -150,7 +150,7 @@ const buildHistory = (
 
 		// What useNotifySaveRequest does on every commit when the host saves.
 		if (mode === "resolved") {
-			readCachedSnapshotDoc(present, mapper, "file");
+			readCachedSnapshotDoc(present, mapper);
 		}
 	}
 

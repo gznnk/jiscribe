@@ -73,7 +73,7 @@ export const createCanvasDocumentsReducer = (
 					documents.main,
 					opened.canvasId,
 					state,
-					registries.objectMapper,
+					embeddedRegistries.objectMapper,
 				)
 			: documents.main;
 		return {

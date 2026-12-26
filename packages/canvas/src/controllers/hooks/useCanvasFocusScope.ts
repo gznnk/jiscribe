@@ -24,15 +24,15 @@ import { type RefObject, useEffect, useRef } from "react";
  *   does not steal focus back when the user clicks host chrome outside the
  *   frame: focus leaves this document there, but stays within it on unmount.
  *
- * @param containerRef - The element around every screen (ScreensContainer); not
+ * @param screensContainerRef - The element around every screen (ScreensContainer); not
  *   focusable itself
- * @param readShownScreen - Gives the root element of the screen in sight; null while
+ * @param readShownRootElement - Gives the root element of the screen in sight; null while
  *   none is mounted. Read at call time, after each commit
  * @param autoFocus - Focus the screen on mount (Canvas prop, default true)
  */
 export const useCanvasFocusScope = (
-	containerRef: RefObject<HTMLElement | null>,
-	readShownScreen: () => HTMLElement | null,
+	screensContainerRef: RefObject<HTMLElement | null>,
+	readShownRootElement: () => HTMLElement | null,
 	autoFocus: boolean,
 ): void => {
 	// Focus-ownership flag. Declared BEFORE the autoFocus effect: mount effects
@@ -40,7 +40,7 @@ export const useCanvasFocusScope = (
 	// the initial focus() dispatches its focusin.
 	const hasFocusWithinRef = useRef(false);
 	useEffect(() => {
-		const container = containerRef.current;
+		const container = screensContainerRef.current;
 		if (!container) {
 			return;
 		}
@@ -69,7 +69,7 @@ export const useCanvasFocusScope = (
 			container.removeEventListener("focusin", handleFocusIn);
 			container.removeEventListener("focusout", handleFocusOut);
 		};
-	}, [containerRef]);
+	}, [screensContainerRef]);
 
 	// Initial focus so shortcuts work before the first click. Gated on
 	// document.hasFocus() for the same reason as the reclaim below: an embedded
@@ -80,9 +80,9 @@ export const useCanvasFocusScope = (
 	// focus, and autoFocus must not yank it into the freshly mounted Canvas.
 	useEffect(() => {
 		if (autoFocus && document.hasFocus()) {
-			readShownScreen()?.focus();
+			readShownRootElement()?.focus();
 		}
-	}, [autoFocus, readShownScreen]);
+	}, [autoFocus, readShownRootElement]);
 
 	// Reclaim focus lost to the silent unmount path. Deliberately NO dependency
 	// array: an unmount always happens in a React commit, so checking after every
@@ -100,10 +100,10 @@ export const useCanvasFocusScope = (
 		if (!hasFocusWithinRef.current || !document.hasFocus()) {
 			return;
 		}
-		const shownScreen = readShownScreen();
+		const shownScreen = readShownRootElement();
 		const { activeElement } = document;
 		const isLeftInAnotherScreen =
-			containerRef.current?.contains(activeElement) === true &&
+			screensContainerRef.current?.contains(activeElement) === true &&
 			shownScreen?.contains(activeElement) === false;
 		if (activeElement === document.body || isLeftInAnotherScreen) {
 			shownScreen?.focus();

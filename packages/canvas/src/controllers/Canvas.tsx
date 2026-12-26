@@ -1,22 +1,20 @@
 ﻿import { readTextMeasurementGeneration } from "@jiscribe/doc";
 import {
 	memo,
-	type RefObject,
 	useCallback,
 	useImperativeHandle,
 	useLayoutEffect,
 	useMemo,
-	useRef,
 	useState,
 } from "react";
 
 import type { CanvasProps } from "./CanvasProps";
-import { CanvasScreen, type CanvasScreenHandle } from "./CanvasScreen";
+import { CanvasScreen } from "./CanvasScreen";
 import { ScreensContainer } from "./CanvasStyled";
 import { createCanvasDocumentsHandle } from "./handles/createCanvasDocumentsHandle";
 import { useCanvasDocumentsReducer } from "./hooks/useCanvasDocumentsReducer";
-import { useCanvasFocusScope } from "./hooks/useCanvasFocusScope";
 import { useCanvasNotices } from "./hooks/useCanvasNotices";
+import { useCanvasScreens } from "./hooks/useCanvasScreens";
 import { useClipboardWrite } from "./hooks/useClipboardWrite";
 import { useDocFonts } from "./hooks/useDocFonts";
 import { useDocImages } from "./hooks/useDocImages";
@@ -37,16 +35,6 @@ import { darkCanvasTheme } from "../foundation/theme/themePresets";
 import type { CanvasState } from "../states/canvas/CanvasState";
 import { isSameJsonValue } from "../states/canvas/utils/isSameJsonValue";
 import { isEmbeddedCanvasState } from "../states/objects/primitives/canvas/EmbeddedCanvasState";
-
-/** Throws rather than answering null, so a reset or a handle never goes missing silently. */
-const readScreenHandle = (
-	screenRef: RefObject<CanvasScreenHandle | null>,
-): CanvasScreenHandle => {
-	if (screenRef.current === null) {
-		throw new Error("the canvas screen did not attach its handle");
-	}
-	return screenRef.current;
-};
 
 const CanvasComponent = ({
 	doc,
@@ -162,18 +150,15 @@ const CanvasComponent = ({
 
 	useClipboardWrite(main.internalClipboard, notifyError);
 
-	const screensContainerRef = useRef<HTMLDivElement>(null);
-	const mainScreenRef = useRef<CanvasScreenHandle>(null);
-	const openedScreenRef = useRef<CanvasScreenHandle>(null);
-	const readShownScreen = useCallback(
-		(): CanvasScreenHandle =>
-			openedScreenRef.current ?? readScreenHandle(mainScreenRef),
-		[],
-	);
-	const resetGestureState = useCallback(() => {
-		readScreenHandle(mainScreenRef).resetGestureState();
-		openedScreenRef.current?.resetGestureState();
-	}, []);
+	const openKey = opened?.openKey ?? null;
+	const {
+		screensContainerRef,
+		mainScreenRef,
+		openedScreenRef,
+		readMainScreen,
+		readShownScreen,
+		resetGestureState,
+	} = useCanvasScreens(openKey, autoFocus);
 	const documentsRef = useLatestRef(documents);
 	// An opened canvas the incoming document leaves alone keeps what the person is in
 	// the middle of there.
@@ -188,13 +173,13 @@ const CanvasComponent = ({
 					isEmbeddedCanvasState(nextEmbeddedCanvas) &&
 					isSameJsonValue(embeddedCanvas.doc, nextEmbeddedCanvas.doc)
 				) {
-					readScreenHandle(mainScreenRef).resetGestureState();
+					readMainScreen().resetGestureState();
 					return;
 				}
 			}
 			resetGestureState();
 		},
-		[documentsRef, resetGestureState],
+		[documentsRef, readMainScreen, resetGestureState],
 	);
 
 	// Shared between the save-delivery and external-sync hooks so overlapping saves that
@@ -239,20 +224,6 @@ const CanvasComponent = ({
 		dispatchMain({ type: "SET_HOST_VIEW_ONLY", isViewOnly: viewOnly });
 	}, [viewOnly, isHostPreview, resetGestureState, dispatchMain]);
 
-	// The press that opened a canvas belongs to the screen it covers now.
-	const openKey = opened?.openKey ?? null;
-	useLayoutEffect(() => {
-		if (openKey !== null) {
-			readScreenHandle(mainScreenRef).resetGestureState();
-		}
-	}, [openKey]);
-
-	const readShownRootElement = useCallback(
-		() => readShownScreen().readRootElement(),
-		[readShownScreen],
-	);
-	useCanvasFocusScope(screensContainerRef, readShownRootElement, autoFocus);
-
 	const pressRunGuardHandlers = usePressRunGuard(openKey ?? 0, (commandId) => {
 		const dispatchShown = opened === null ? dispatchMain : dispatchOpened;
 		dispatchShown({ type: "COMMAND", commandId });
@@ -274,10 +245,10 @@ const CanvasComponent = ({
 		ref,
 		() =>
 			createCanvasDocumentsHandle(
-				readScreenHandle(mainScreenRef).canvasHandle,
+				readMainScreen().canvasHandle,
 				() => readShownScreen().canvasHandle,
 			),
-		[readShownScreen],
+		[readMainScreen, readShownScreen],
 	);
 
 	const screenProps = {

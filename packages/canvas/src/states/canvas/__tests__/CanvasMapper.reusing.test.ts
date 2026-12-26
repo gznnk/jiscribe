@@ -85,11 +85,7 @@ const createDoc = (
 /** Builds `doc` reusing what `state` holds, as useSyncExternalDoc does. */
 const buildReusing = (state: CanvasControllerState, doc: CanvasDoc) =>
 	canvasToStateReusing(doc, objectMapper, objectContentResizer, {
-		referenceDoc: readCachedSnapshotDoc(
-			state.history.present,
-			objectMapper,
-			"file",
-		),
+		referenceDoc: readCachedSnapshotDoc(state.history.present, objectMapper),
 		committedObjects: state.history.present.source.objects,
 		liveObjects: state.objects,
 		remeasure: false,
@@ -193,7 +189,6 @@ describe("canvasToStateReusing", () => {
 				referenceDoc: readCachedSnapshotDoc(
 					opened.history.present,
 					objectMapper,
-					"file",
 				),
 				committedObjects: opened.history.present.source.objects,
 				liveObjects: opened.objects,

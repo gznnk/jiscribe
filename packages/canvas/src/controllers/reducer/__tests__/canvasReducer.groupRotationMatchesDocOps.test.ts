@@ -85,11 +85,11 @@ const expectSameAsDocOps = (
 	expect(viaCanvas.commitVersion).toBe(state.commitVersion + 1);
 	expect(
 		indexWithoutConnectorPoints(
-			canvasToDoc(viaCanvas, registries.objectMapper, "file"),
+			canvasToDoc(viaCanvas, registries.objectMapper),
 		),
 	).toEqual(
 		indexWithoutConnectorPoints(
-			canvasToDoc(docOpsState, registries.objectMapper, "file"),
+			canvasToDoc(docOpsState, registries.objectMapper),
 		),
 	);
 	// The reducer moves a route's two outer corners onto the drawn ends, so the doc

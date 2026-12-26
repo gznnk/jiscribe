@@ -111,16 +111,8 @@ const expectSameAsDocOps = (
 	const docOpsState = createInitialControllerState(viaDocOps, layoutRegistries);
 
 	expect(viaCommand.commitVersion).toBe(state.commitVersion + 1);
-	const commandDoc = canvasToDoc(
-		viaCommand,
-		layoutRegistries.objectMapper,
-		"file",
-	);
-	const docOpsDoc = canvasToDoc(
-		docOpsState,
-		layoutRegistries.objectMapper,
-		"file",
-	);
+	const commandDoc = canvasToDoc(viaCommand, layoutRegistries.objectMapper);
+	const docOpsDoc = canvasToDoc(docOpsState, layoutRegistries.objectMapper);
 	expect(indexWithoutPoints(commandDoc)).toEqual(indexWithoutPoints(docOpsDoc));
 	expect(stackingOf(commandDoc)).toEqual(stackingOf(docOpsDoc));
 	// The reducer moves a route's two outer corners onto the drawn ends, so the doc
@@ -238,7 +230,6 @@ describe("the layout commands write what the doc op writes", () => {
 		const { x, y } = canvasToDoc(
 			result,
 			layoutRegistries.objectMapper,
-			"file",
 		).root.find(({ id }) => id === "text-1") as ObjectDoc & {
 			x: number;
 			y: number;

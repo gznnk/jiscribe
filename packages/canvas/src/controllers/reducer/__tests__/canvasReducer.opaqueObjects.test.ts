@@ -44,7 +44,7 @@ const docWithUnknownObject: CanvasDoc = {
 
 /** The document the canvas would hand the host on save. */
 const savedDoc = (state: CanvasControllerState): CanvasDoc =>
-	readCachedSnapshotDoc(state.history.present, registries.objectMapper, "file");
+	readCachedSnapshotDoc(state.history.present, registries.objectMapper);
 
 const rootIdsOf = (doc: CanvasDoc): string[] =>
 	doc.root.map((object) => object.id);
@@ -112,11 +112,7 @@ describe("canvasReducer: objects of a type the canvas does not carry", () => {
 		// what has to hold the opaque objects
 		expect(
 			rootIdsOf(
-				canvasToDoc(
-					synced.history.present.source,
-					registries.objectMapper,
-					"file",
-				),
+				canvasToDoc(synced.history.present.source, registries.objectMapper),
 			),
 		).toEqual(rootIdsOf(docWithUnknownObject));
 

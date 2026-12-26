@@ -82,7 +82,6 @@ describe("a document that states no height, brought into the canvas", () => {
 		const [object] = canvasToDoc(
 			{ objects: { auto: state }, rootIds: ["auto"] },
 			registries.objectMapper,
-			"file",
 		).root as unknown as Record<string, unknown>[];
 
 		expect(object.height).toBeUndefined();
@@ -307,7 +306,6 @@ describe("a turned or flipped document stating no height, brought into the canva
 		const [object] = canvasToDoc(
 			{ objects: { auto: state }, rootIds: ["auto"] },
 			registries.objectMapper,
-			"file",
 		).root as unknown as Record<string, unknown>[];
 
 		expect(object.height).toBeUndefined();

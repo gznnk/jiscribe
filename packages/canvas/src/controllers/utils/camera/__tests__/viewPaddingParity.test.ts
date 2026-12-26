@@ -140,7 +140,6 @@ const measureThreeWays = (
 		{
 			...state,
 			viewport: { ...viewportSize, ...camera },
-			isOpenedCanvas: false,
 		},
 		registries.objectMapper,
 		visualExtentRegistries,

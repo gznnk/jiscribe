@@ -98,11 +98,7 @@ export const syncOpenedCanvas = (
 	});
 
 	const { objectMapper, objectContentResizer } = embeddedRegistries;
-	const committedDoc = readCachedSnapshotDoc(
-		opened.committed,
-		objectMapper,
-		"embedded",
-	);
+	const committedDoc = readCachedSnapshotDoc(opened.committed, objectMapper);
 	const reused =
 		embeddedCanvas.doc === committedDoc
 			? null

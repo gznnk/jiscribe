@@ -72,6 +72,20 @@ export class ObjectMapperRegistry {
 		return this.entries.get(type)?.features;
 	}
 
+	/**
+	 * Returns another registry holding the same types, mapped by the very same
+	 * functions and with the same features. Its identity is what sets it apart: the
+	 * nodes canvasToDoc reuses are kept per registry instance (readCachedConvertedNodes).
+	 * A type registered on either afterwards is not known to the other.
+	 */
+	copy(): ObjectMapperRegistry {
+		const copiedRegistry = new ObjectMapperRegistry();
+		for (const [type, entry] of this.entries) {
+			copiedRegistry.entries.set(type, entry);
+		}
+		return copiedRegistry;
+	}
+
 	clear(): void {
 		this.entries.clear();
 	}

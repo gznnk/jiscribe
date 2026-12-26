@@ -134,7 +134,6 @@ describe("CanvasMapper", () => {
 			const roundTripped = canvasToDoc(
 				canvasToState(doc, objectMapperRegistry, contentResizerRegistry),
 				objectMapperRegistry,
-				"file",
 			);
 			expect(roundTripped.root.map((o) => o.id)).toEqual([
 				"rect-1",
@@ -158,7 +157,7 @@ describe("CanvasMapper", () => {
 			);
 			expect(state.meta).toEqual(doc.meta);
 
-			const roundTripped = canvasToDoc(state, objectMapperRegistry, "file");
+			const roundTripped = canvasToDoc(state, objectMapperRegistry);
 			expect(roundTripped.meta).toEqual(doc.meta);
 			expect(Object.keys(roundTripped)).toEqual(["version", "meta", "root"]);
 		});
@@ -176,9 +175,7 @@ describe("CanvasMapper", () => {
 			);
 			expect("meta" in state).toBe(true);
 			expect(state.meta).toBeUndefined();
-			expect("meta" in canvasToDoc(state, objectMapperRegistry, "file")).toBe(
-				false,
-			);
+			expect("meta" in canvasToDoc(state, objectMapperRegistry)).toBe(false);
 		});
 
 		it("carries a doc-authored background through the round trip", () => {
@@ -195,7 +192,7 @@ describe("CanvasMapper", () => {
 			);
 			expect(state.background).toBe("#0f172a");
 
-			const roundTripped = canvasToDoc(state, objectMapperRegistry, "file");
+			const roundTripped = canvasToDoc(state, objectMapperRegistry);
 			expect(roundTripped.background).toBe("#0f172a");
 		});
 
@@ -208,7 +205,6 @@ describe("CanvasMapper", () => {
 			const roundTripped = canvasToDoc(
 				canvasToState(doc, objectMapperRegistry, contentResizerRegistry),
 				objectMapperRegistry,
-				"file",
 			);
 			expect("background" in roundTripped).toBe(false);
 		});
@@ -238,7 +234,7 @@ describe("CanvasMapper", () => {
 				scroll: "content",
 			});
 
-			const roundTripped = canvasToDoc(state, objectMapperRegistry, "file");
+			const roundTripped = canvasToDoc(state, objectMapperRegistry);
 			expect(roundTripped.view?.scroll).toBe("content");
 			expect(roundTripped.view).toEqual(doc.view);
 		});
@@ -252,7 +248,6 @@ describe("CanvasMapper", () => {
 			const roundTripped = canvasToDoc(
 				canvasToState(doc, objectMapperRegistry, contentResizerRegistry),
 				objectMapperRegistry,
-				"file",
 			);
 			expect("view" in roundTripped).toBe(false);
 		});
@@ -380,7 +375,7 @@ describe("CanvasMapper", () => {
 				},
 			};
 
-			const doc = canvasToDoc(state, objectMapperRegistry, "file");
+			const doc = canvasToDoc(state, objectMapperRegistry);
 
 			expect(doc.root).toHaveLength(2);
 			const r1 = doc.root[0] as RectDoc;
@@ -432,7 +427,7 @@ describe("CanvasMapper", () => {
 				},
 			};
 
-			const doc = canvasToDoc(state, objectMapperRegistry, "file");
+			const doc = canvasToDoc(state, objectMapperRegistry);
 			const rect = doc.root[0] as RectDoc;
 
 			expect(rect.x).toBe(83.4333);
