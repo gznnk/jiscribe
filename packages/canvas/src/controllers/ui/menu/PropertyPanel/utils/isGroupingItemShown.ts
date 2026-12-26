@@ -6,7 +6,7 @@ import { isGroupingOffered } from "../../utils/isGroupingOffered";
 /**
  * Whether the sidebar's Arrange section holds the group / ungroup button.
  *
- * Offered on the ObjectMenu's terms (isGroupingOffered), and taken away by the
+ * Offered for the selections the ObjectMenu offers it for (isGroupingOffered), and taken away by the
  * same picked part that takes the menu's grouping away: what a narrowing part is
  * offered is what it receives (readPickedPartStyleIntentKinds), and grouping acts
  * on the selection as a whole.
