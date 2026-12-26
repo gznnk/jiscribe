@@ -25,13 +25,13 @@ import { ONE_PIXEL_PNG, readPngWidth } from "../support/pngFixtures";
 const NUDGE_STEP = 10;
 
 /** The x of the first shape in the document a .jis.png carries, or null */
-const readEmbeddedFirstX = (png: Buffer): number | null => {
-	const embeddedText = readCanvasImageSource(png, "png");
-	if (embeddedText === null) {
+const readImageFirstX = (png: Buffer): number | null => {
+	const imageDocText = readCanvasImageSource(png, "png");
+	if (imageDocText === null) {
 		return null;
 	}
-	const embeddedDoc = JSON.parse(embeddedText) as { root: { x?: number }[] };
-	return embeddedDoc.root[0]?.x ?? null;
+	const imageDoc = JSON.parse(imageDocText) as { root: { x?: number }[] };
+	return imageDoc.root[0]?.x ?? null;
 };
 
 // The save is drawn by the drawer the host launches window-less
@@ -62,7 +62,7 @@ test("redraws a .jis.png on display with an edit made in the page", async ({
 	// Polled rather than waited out: the write goes out after the save debounce
 	// and a draw, and the image is what says it arrived
 	await expect
-		.poll(async () => readEmbeddedFirstX(await readFile(imagePath)), {
+		.poll(async () => readImageFirstX(await readFile(imagePath)), {
 			message: "the nudge reaches the image's document once it is drawn",
 		})
 		.toBe(SINGLE_RECT.x + NUDGE_STEP);

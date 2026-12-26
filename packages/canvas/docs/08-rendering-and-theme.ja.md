@@ -95,7 +95,7 @@ foreignObject に `display="none"` を付ける。テキストオーバーレイ
   画像にも入る。state から箱が読めないときは印も描かない。
 - `useDrawFailureNotice`（`controllers/hooks/`）は、例外を出した state のまま描いている図形がある間、個数と理由の
   通知を出し続ける。state が替われば描き直すので、編集や元に戻す操作で直れば印も通知も消える。
-- 通知は、いま見えている画面（ファイル自身の文書か、開いた canvas オブジェクト）の分だけを出す。枠の中に描いた
+- 通知は、いま見えている画面（メインの文書か、開いた canvas オブジェクト）の分だけを出す。枠の中に描いた
   図形には、その場所に印だけが付き、通知はそのキャンバスを開いたときに出る。
 - 同じ state で型のコードを呼ぶほかの場所も、例外を外へ出してはならない。`ObjectPartKindRegistry.resolvePlacement` は
   `place` / `region` が例外を出した部位に null を返し（文字のエディタは開かない）、選択中のコントロールは
@@ -159,7 +159,7 @@ foreignObject に `display="none"` を付ける。テキストオーバーレイ
 `resolveLabelFill`（`rendering/objects/utils/resolveLabelFill.ts`）が auto と
 未指定を文書の面の色へ解決する（背後の線を抜くため）。これは文書の `background` が不透明ならその色、
 そうでなければ透けて見える下の色になる。ページ自身の文書ならテーマのキャンバス色 `theme.canvasBg` で、
-こちらは CSS 変数のままなのでテーマに追従する。埋め込んだキャンバスが持つ文書なら、枠の中に描くときも開いたときも、その枠の周りの面の色。
+こちらは CSS 変数のままなのでテーマに追従する。埋め込みキャンバスが持つ文書なら、枠の中に描くときも開いたときも、その枠の周りの面の色。
 `CanvasScreen` が `state.background` からこれを求め（`rendering/objects/utils/resolveDocumentSurface.ts`）、
 `DocumentSurfaceContext`（`rendering/objects/DocumentSurfaceContext.ts`）で配る。読むのは両方のラベルと
 ラベル背景のスウォッチで、画像エクスポートはラベルの computed style を
@@ -169,7 +169,7 @@ foreignObject に `display="none"` を付ける。テキストオーバーレイ
 透けて見えるのはそちらだから。透ける `background`（`transparent`・どの書き方でも alpha 1 未満）、要素ごとに
 解決されるもの（`var()`・`currentColor`）、ブラウザが別の色空間のまま保つもの（`oklch()`・`color-mix()`）、
 ブラウザが色と解釈しない値が当たる（`foundation/color/isOpaqueCssColor.ts`）。
-埋め込んだキャンバスのラベルには下の枠の層（次段落）を付けない。そのため `background` を持たない埋め込んだ文書から
+埋め込みキャンバスのラベルには下の枠の層（次段落）を付けない。そのため `background` を持たない埋め込み文書から
 外側の枠の塗りが透けて見える所でも、内側の auto のラベルは外側の文書の面の色で抜く。
 
 枠の上にある auto のラベルは、その枠の塗りの上にも描き、ページ色で浮かずに枠に馴染ませる。枠に数えるのは
@@ -260,7 +260,7 @@ style」という 2 方式混在を解消）。
   - **内容を字面の到着まで見せない理由**: nonce はレイアウトを直すが、直る過程が見えてしまう —
     最初のフレームはフォールバックで描かれ、少し後にガクッと収まる。そこで canvas は、何かを
     見せる前に、その doc が描く字面を要求する。`collectDocFontRequests` がマウント時の state を
-    走査し、テキストスロットとコネクターのラベルを埋め込んだキャンバスが持つ doc の中まで降りて集め
+    走査し、テキストスロットとコネクターのラベルを埋め込みキャンバスが持つ doc の中まで降りて集め
     （スロットは描画側と同じ型の既定値を通して解決し、ファミリ・ウェイト・スタイルを上書きする run はそれ自体を 1 つの字面として数える）、
     字面ごとに「その字面が描かねばならない文字」を添えた要求を 1 件ずつ返す。
     `useDocFontsPreload` はそれを `document.fonts.load` へ渡す。文字を添えることこそが肝で、

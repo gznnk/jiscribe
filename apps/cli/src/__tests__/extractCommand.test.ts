@@ -13,7 +13,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { runExtractCommand } from "../extractCommand";
 import {
 	BLANK_PNG,
-	EMBEDDED_DOC_TEXT,
+	IMAGE_DOC_TEXT,
 	svgTextWithDoc,
 	writePngWithDoc,
 } from "./docImageFixtures";
@@ -52,7 +52,7 @@ describe("extract", () => {
 	it("writes the document in a PNG out in the saved form of a canvas file", async () => {
 		const image = join(workDir, "fig.jis.png");
 		const output = join(workDir, "from-png.jis.json");
-		writePngWithDoc(image, EMBEDDED_DOC_TEXT);
+		writePngWithDoc(image, IMAGE_DOC_TEXT);
 
 		const { code, stdout, stderr } = await capture(() =>
 			runExtractCommand([image, "-o", output]),
@@ -60,19 +60,19 @@ describe("extract", () => {
 		expect(stderr).toBe("");
 		expect(code).toBe(0);
 		expect(stdout).toBe(`extracted ${image} -> ${output}\n`);
-		expect(readFileSync(output, "utf8")).toBe(savedForm(EMBEDDED_DOC_TEXT));
+		expect(readFileSync(output, "utf8")).toBe(savedForm(IMAGE_DOC_TEXT));
 	});
 
 	it("writes the document in an SVG out, into a directory it creates", async () => {
 		const image = join(workDir, "fig.jis.svg");
 		const output = join(workDir, "nested/dir/from-svg.jis");
-		writeFileSync(image, svgTextWithDoc(EMBEDDED_DOC_TEXT));
+		writeFileSync(image, svgTextWithDoc(IMAGE_DOC_TEXT));
 
 		const { code } = await capture(() =>
 			runExtractCommand([image, "--out", output]),
 		);
 		expect(code).toBe(0);
-		expect(readFileSync(output, "utf8")).toBe(savedForm(EMBEDDED_DOC_TEXT));
+		expect(readFileSync(output, "utf8")).toBe(savedForm(IMAGE_DOC_TEXT));
 	});
 
 	it("reports what the parser left out of the file it wrote", async () => {
@@ -80,7 +80,7 @@ describe("extract", () => {
 		const output = join(workDir, "unknown-property.jis.json");
 		writePngWithDoc(
 			image,
-			JSON.stringify({ ...JSON.parse(EMBEDDED_DOC_TEXT), fromTheFuture: 1 }),
+			JSON.stringify({ ...JSON.parse(IMAGE_DOC_TEXT), fromTheFuture: 1 }),
 		);
 
 		const { code, stdout } = await capture(() =>
@@ -88,7 +88,7 @@ describe("extract", () => {
 		);
 		expect(code).toBe(0);
 		expect(stdout).toMatch(/^warning .*fromTheFuture/m);
-		expect(readFileSync(output, "utf8")).toBe(savedForm(EMBEDDED_DOC_TEXT));
+		expect(readFileSync(output, "utf8")).toBe(savedForm(IMAGE_DOC_TEXT));
 	});
 
 	it("writes out a document holding a shape past the coordinate bound, which the image already carried", async () => {
@@ -125,7 +125,7 @@ describe("extract", () => {
 		expect(existsSync(output)).toBe(false);
 	});
 
-	it("exits 1 and writes nothing when the embedded document does not validate", async () => {
+	it("exits 1 and writes nothing when the document the image carries does not validate", async () => {
 		const image = join(workDir, "invalid.png");
 		const output = join(workDir, "from-invalid.jis.json");
 		writePngWithDoc(image, '{"version":1,"root":[{"id":"a","type":"rect"}]}');
@@ -162,7 +162,7 @@ describe("extract", () => {
 
 	it("exits 2 rather than write the document over a file that is not a canvas file", async () => {
 		const image = join(workDir, "keep.jis.png");
-		writePngWithDoc(image, EMBEDDED_DOC_TEXT);
+		writePngWithDoc(image, IMAGE_DOC_TEXT);
 		const imageBytes = readFileSync(image);
 
 		const { code, stderr } = await capture(() =>

@@ -130,7 +130,7 @@ export const openedStateOf = (
 	return documents.opened.state;
 };
 
-/** The document the frame holds in the file's own state. */
+/** The document the frame holds in the main state. */
 export const embeddedDocOf = (documents: CanvasDocumentsState): CanvasDoc =>
 	(documents.main.objects[CANVAS_ID] as EmbeddedCanvasState).doc;
 

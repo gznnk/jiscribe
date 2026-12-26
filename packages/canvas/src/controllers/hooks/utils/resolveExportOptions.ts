@@ -76,9 +76,9 @@ export type CanvasExportIdsRegion = {
 export type CanvasExportOptions = {
 	/**
 	 * Which document to export while the person has a `canvas` object opened:
-	 * `"file"` (the default), the file's own, whatever is opened, so a host writing the
+	 * `"file"` (the default), the main one, whatever is opened, so a host writing the
 	 * image out as the file loses nothing; `"open"`, the opened one alone, embedded
-	 * source included. With nothing opened both are the file's own. `region` is read in
+	 * source included. With nothing opened both are the main one. `region` is read in
 	 * the document picked, `"viewport"` with its own camera, so pass `"open"` along with
 	 * ids or coordinates taken from the other namespaces of the handle.
 	 */

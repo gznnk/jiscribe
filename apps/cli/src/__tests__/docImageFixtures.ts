@@ -9,7 +9,7 @@ export const BLANK_PNG = Buffer.from(
 );
 
 /** A valid document whose text needs both UTF-8 and XML escaping to survive an embedding. */
-export const EMBEDDED_DOC_TEXT = JSON.stringify({
+export const IMAGE_DOC_TEXT = JSON.stringify({
 	version: 1,
 	root: [
 		{

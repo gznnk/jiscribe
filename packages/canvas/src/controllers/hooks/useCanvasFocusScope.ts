@@ -100,13 +100,13 @@ export const useCanvasFocusScope = (
 		if (!hasFocusWithinRef.current || !document.hasFocus()) {
 			return;
 		}
-		const shownScreen = readShownRootElement();
+		const shownRootElement = readShownRootElement();
 		const { activeElement } = document;
 		const isLeftInAnotherScreen =
 			screensContainerRef.current?.contains(activeElement) === true &&
-			shownScreen?.contains(activeElement) === false;
+			shownRootElement?.contains(activeElement) === false;
 		if (activeElement === document.body || isLeftInAnotherScreen) {
-			shownScreen?.focus();
+			shownRootElement?.focus();
 		}
 	});
 };

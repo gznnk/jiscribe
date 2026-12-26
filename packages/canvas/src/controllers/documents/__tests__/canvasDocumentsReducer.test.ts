@@ -136,7 +136,7 @@ describe("canvasDocumentsReducer: opening", () => {
 		expect(viewport.minY).toBeLessThan(0);
 	});
 
-	it("puts away what was under way on the file's own screen", () => {
+	it("puts away what was under way on the main document's screen", () => {
 		const documents = createDocuments();
 		const openedDocuments = reduceDocuments(
 			{
@@ -391,15 +391,15 @@ describe("canvasDocumentsReducer: the one history", () => {
 	});
 
 	it("reverts to an entry of the file's from inside", () => {
-		const twiceEditedFile = nudgeInner(
+		const twiceEditedDocuments = nudgeInner(
 			nudgeInner(openEmbeddedCanvas(createDocuments())),
 			"inner-2",
 		);
 		const revertedDocuments = reduceDocuments(
-			twiceEditedFile,
+			twiceEditedDocuments,
 			onOpened({
 				type: "REVERT_HISTORY",
-				entry: twiceEditedFile.main.history.past[0].source,
+				entry: twiceEditedDocuments.main.history.past[0].source,
 			}),
 		);
 		expect(cxOf(openedStateOf(revertedDocuments), "inner-1")).toBe(20);

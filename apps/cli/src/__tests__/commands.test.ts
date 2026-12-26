@@ -15,11 +15,7 @@ import { runCheckCommand } from "../checkCommand";
 import { runMeasureCommand } from "../measureCommand";
 import { runRenderCommand } from "../renderCommand";
 import { formatDiagnosticLine, formatWarningLine } from "../reportLines";
-import {
-	BLANK_PNG,
-	EMBEDDED_DOC_TEXT,
-	writePngWithDoc,
-} from "./docImageFixtures";
+import { BLANK_PNG, IMAGE_DOC_TEXT, writePngWithDoc } from "./docImageFixtures";
 
 const fixture = (name: string): string =>
 	fileURLToPath(
@@ -178,7 +174,7 @@ describe("a document embedded in an image", () => {
 		const dirPath = mkdtempSync(join(tmpdir(), "jiscribe-cli-embedded-"));
 		try {
 			const file = join(dirPath, "fig.jis.png");
-			writePngWithDoc(file, EMBEDDED_DOC_TEXT);
+			writePngWithDoc(file, IMAGE_DOC_TEXT);
 			const { code, stdout } = await captureAsync(() =>
 				runCheckCommand([file], false),
 			);

@@ -21,7 +21,7 @@ const USAGE =
  * edit one where no browser can redraw the image for `op`; `render` turns the
  * edited file back into the image.
  *
- * The embedded document is validated like any other input and written the way
+ * The document the image carries is validated like any other input and written the way
  * every canvas file is saved (`saveCanvasFile`), so what lands on disk is what
  * the parser read: a property it does not know is left out, and reported as a
  * warning.

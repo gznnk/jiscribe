@@ -4,7 +4,7 @@ import type { CanvasControllerState } from "../CanvasTypes";
 
 /**
  * The state a screen draws: the live one, or while nobody can see the screen, the one
- * it had as it went out of sight. An edit in an opened canvas changes the file's own
+ * it had as it went out of sight. An edit in an opened canvas changes the main
  * document under it, and drawing that anew each time would cost what drawing it in
  * sight does.
  *

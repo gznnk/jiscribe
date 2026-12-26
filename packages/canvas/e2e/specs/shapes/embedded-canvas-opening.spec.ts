@@ -7,8 +7,8 @@ import { flushFrames } from "../../support/cdpTouch";
 import { selectors } from "../../support/selectors";
 
 /**
- * A `canvas` object is opened over the file's own document, edited there as a canvas
- * of its own, and left again, on one undo history. The file's own screen stays on the
+ * A `canvas` object is opened over the main document, edited there as a canvas
+ * of its own, and left again, on one undo history. The main document's screen stays on the
  * page under it, inert, which is what the driver's locators leave out
  * (`inShownScreen`).
  */
@@ -169,7 +169,7 @@ test.describe("opening an embedded canvas", () => {
 		expect(box!.width).toBeCloseTo(162, 0);
 		expect((await interactionStatus(canvas)).openCanvasId).toBe("frame");
 
-		// Under it the file's own screen takes neither the pointer nor the keyboard, and
+		// Under it the main document's screen takes neither the pointer nor the keyboard, and
 		// is not seen.
 		await expect(mainScreen(canvas)).toHaveAttribute("inert", "");
 		await expect(mainScreen(canvas)).toHaveCSS("opacity", "0");
@@ -316,10 +316,10 @@ test.describe("opening an embedded canvas", () => {
 	test("the file exported meanwhile holds the edit, which its own screen draws on coming back", async ({
 		canvas,
 	}) => {
-		const inFile = mainScreen(canvas).locator(
+		const inMainScreen = mainScreen(canvas).locator(
 			'[data-embedded-canvas-drawing] [data-id="inner-a"]',
 		);
-		const matrixBefore = await inFile.getAttribute("transform");
+		const matrixBefore = await inMainScreen.getAttribute("transform");
 		await openEmbeddedCanvas(canvas);
 		await canvas.clickAt(await centerOf(canvas, "inner-a"));
 		await canvas.page.keyboard.press("Shift+ArrowDown");
@@ -327,7 +327,7 @@ test.describe("opening an embedded canvas", () => {
 			.objectById("inner-a")
 			.getAttribute("transform");
 		expect(matrixEdited).not.toBe(matrixBefore);
-		await expect(inFile).toHaveAttribute("transform", matrixBefore!);
+		await expect(inMainScreen).toHaveAttribute("transform", matrixBefore!);
 
 		const svgText = await canvas.exportedSvgText();
 		expect(svgText).toContain(`transform="${matrixEdited}"`);
@@ -342,7 +342,7 @@ test.describe("opening an embedded canvas", () => {
 		);
 
 		await closeButton(canvas).click();
-		await expect(inFile).toHaveAttribute("transform", matrixEdited!);
+		await expect(inMainScreen).toHaveAttribute("transform", matrixEdited!);
 	});
 
 	test("undoing past its own edits goes back to the file, where the edit shows", async ({
@@ -510,7 +510,7 @@ test.describe("opening an embedded canvas", () => {
 
 		await loadDoc(canvas, JSON.stringify({ version: 1, root: [] }));
 		await expect(openedScreen(canvas)).toHaveCount(0);
-		// The keyboard is on the file's own screen without a press there.
+		// The keyboard is on the main document's screen without a press there.
 		await canvas.page.keyboard.press("Control+z");
 		await expect(canvas.objectById("frame")).toHaveCount(1);
 	});

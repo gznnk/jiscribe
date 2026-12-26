@@ -209,7 +209,7 @@ export const createCanvasDocumentsReducer = (
 						break;
 					}
 					// The host's preview is of the file. What is open in the canvas is
-					// committed as it is on the file's own screen, before that one enters.
+					// committed as it is on the main document's screen, before that one enters.
 					const settledDocuments = adoptOpenedState(
 						documents,
 						opened,
