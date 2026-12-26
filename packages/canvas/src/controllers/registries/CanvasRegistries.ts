@@ -91,9 +91,9 @@ export type CanvasCapabilities = {
 	/** Enabled object types. Default: all registered types. */
 	objectTypes?: ObjectType[];
 	/**
-	 * Enabled command ids. Default: all registered commands. List `closeCanvas`
-	 * along with `openCanvas` (which opens a `canvas` object): its buttons are the way
-	 * back on a device without a keyboard.
+	 * Enabled command ids. Default: all registered commands. Along with
+	 * `openCanvas`, which opens a `canvas` object, list `closeCanvas` (the buttons that
+	 * lead back) and `escapeCanvas` (Escape): with neither there is no way back.
 	 */
 	commands?: string[];
 	/**
