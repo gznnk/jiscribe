@@ -23,7 +23,7 @@ export type CanvasInteractionStatus = {
 	drag: DragKind | null;
 	/**
 	 * Id of the `canvas` object opened on a screen of its own, or null while the
-	 * file's own document is on screen. Every other field is about the document on
+	 * main document is on screen. Every other field is about the document on
 	 * screen: with a canvas object opened, `editingTextId` names an object in it.
 	 */
 	openCanvasId: string | null;
@@ -129,7 +129,7 @@ const resolveEditedObjectId = (
  *   plus the selection and the objects an open text edit is resolved against
  *   (readOpenTextEdit), which are read and never written
  * @param openCanvasId - The canvas object whose document the state is; null for the
- *   file's own
+ *   main document's
  * @returns The status, derived fresh on every call
  */
 export const resolveInteractionStatus = (
@@ -169,7 +169,7 @@ export const resolveInteractionStatus = (
  * @param canvasState - Current controller state, read at call time (not at
  *   render time) so the handle stays referentially stable
  * @param openCanvasId - The canvas object whose document that is, fixed for the
- *   screen's lifetime; null for the file's own
+ *   screen's lifetime; null for the main document's
  */
 export const useInteractionHandle = (
 	canvasState: CanvasControllerState,

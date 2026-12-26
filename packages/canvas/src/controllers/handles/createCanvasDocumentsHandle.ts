@@ -2,7 +2,7 @@ import type { CanvasHandle } from "./CanvasHandle";
 
 /**
  * The handle `<Canvas>` gives its host, over the ones its screens have: that of the
- * file's own document, which lives as long as the canvas, and that of a canvas object
+ * main document, which lives as long as the canvas, and that of a canvas object
  * opened over it. `history` and `interaction` answer for the screen in sight; the rest
  * is the main document's, whatever is opened.
  *

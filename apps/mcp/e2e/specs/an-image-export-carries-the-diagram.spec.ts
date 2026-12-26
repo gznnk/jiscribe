@@ -14,7 +14,7 @@ import {
 import { readPngWidth } from "../support/pngFixtures";
 
 /** The document a .jis.png on disk carries, parsed */
-const readEmbeddedDoc = async (imagePath: string): Promise<CanvasDoc> => {
+const readImageDoc = async (imagePath: string): Promise<CanvasDoc> => {
 	const text = readCanvasImageSource(await readFile(imagePath), "png");
 	if (text === null) {
 		throw new Error(`${imagePath} carries no document`);
@@ -52,7 +52,7 @@ test.describe("an image carrying its diagram, made through the MCP tools", () =>
 		expect(exported.text).toMatch(
 			/^wrote .*drawing\.jis\.png \(PNG, \d+ bytes\), carrying the diagram; /,
 		);
-		const exportedDoc = await readEmbeddedDoc(imagePath);
+		const exportedDoc = await readImageDoc(imagePath);
 		expect(exportedDoc.root).toEqual(singleRectDoc().root);
 		// Drawn, not a placeholder of a pixel: the rectangle and the margin
 		const exportedWidth = readPngWidth(await readFile(imagePath));
@@ -64,9 +64,7 @@ test.describe("an image carrying its diagram, made through the MCP tools", () =>
 		});
 
 		expect(added.text).not.toContain("error:");
-		expect(JSON.stringify(await readEmbeddedDoc(imagePath))).toContain(
-			'"added"',
-		);
+		expect(JSON.stringify(await readImageDoc(imagePath))).toContain('"added"');
 		expect(readPngWidth(await readFile(imagePath))).toBeGreaterThan(
 			exportedWidth,
 		);
@@ -88,7 +86,7 @@ test.describe("an image carrying its diagram, made through the MCP tools", () =>
 		});
 
 		expect(opened.text).toMatch(/^created and opened new\.jis\.png in /);
-		expect(await readEmbeddedDoc(imagePath)).toEqual({ version: 1, root: [] });
+		expect(await readImageDoc(imagePath)).toEqual({ version: 1, root: [] });
 
 		const added = await mcp.callTool("add_objects", {
 			path: imagePath,
@@ -96,8 +94,6 @@ test.describe("an image carrying its diagram, made through the MCP tools", () =>
 		});
 
 		expect(added.text).not.toContain("error:");
-		expect(JSON.stringify(await readEmbeddedDoc(imagePath))).toContain(
-			'"added"',
-		);
+		expect(JSON.stringify(await readImageDoc(imagePath))).toContain('"added"');
 	});
 });

@@ -142,7 +142,7 @@ undo / redo / revert はその `source` をそのまま戻す（`restoreHistoryS
 `canvas` オブジェクトは、置かれている文書の上では表示だけである。開くと（ダブルクリック・Enter・
 選択メニューのボタン）、持っている文書が専用の画面に出て、普通のキャンバスとして編集できる。
 `canvasReducer` が知る文書は 1 つのままで、`<Canvas>` の根の reducer である `canvasDocumentsReducer`
-（`controllers/documents/canvasDocumentsReducer.ts`）が、おおもとの文書（`main`）と開いたもの
+（`controllers/documents/canvasDocumentsReducer.ts`）が、メインの文書（`main`）と開いたもの
 （`opened.state`）の 2 つの `CanvasControllerState` を持ち、アクションを対象の側の
 `canvasReducer` に通す。両方に関わることは同じ 1 アクションの中で済ませる。
 
@@ -152,11 +152,11 @@ undo / redo / revert はその `source` をそのまま戻す（`restoreHistoryS
   実行できるかどうかをそこで判定できる。実行すると `CanvasControllerState.crossDocumentRequest` を立て、
   ファイルの履歴が動く。開くことと戻ることも、1 つの文書だけではできないので同じ経路を通る。
 - **undo が変えたものを見せる。**開いている文書を変えた段なら開いたまま。それ以外だけを変えた段なら
-  閉じて、ファイル自身の文書に戻る。
+  閉じて、メインの文書に戻る。
 - **閉じた画面からのアクションは捨てる。**開くたびに `openKey` が変わるので、残ったタイマーやフレームが
   次に開いたものへ届くことはない。
 
-`<Canvas>` は文書ごとに `CanvasScreen` を描く。ファイル自身の画面は、開いた画面の下に `inert` かつ
+`<Canvas>` は文書ごとに `CanvasScreen` を描く。メインの画面は、開いた画面の下に `inert` かつ
 完全に透明なまま残す。戻っても何も読み込み直さず、開いている間もファイル全体を書き出せる。
 `visibility` や `display` では隠さない。両方の画面が同じ id で描く `<defs>` が隠れた側に解決され、
 寸法も測れなくなるためである。見えない間は描画を更新しない（`useDrawnState`）。開いた側での編集は、

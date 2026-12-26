@@ -102,7 +102,7 @@ export class CanvasDriver {
 
 	/**
 	 * Locator for what a selector matches on the screen in sight: with a `canvas`
-	 * object opened, the file's own screen stays on the page under it (see
+	 * object opened, the main document's screen stays on the page under it (see
 	 * {@link inShownScreen}).
 	 */
 	locate(selector: string): Locator {

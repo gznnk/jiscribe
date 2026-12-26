@@ -76,7 +76,7 @@ const docHolding = (...children: unknown[]): CanvasDoc =>
 		],
 	}) as unknown as CanvasDoc;
 
-const fileDoc = docHolding(rect("inner", 0));
+const mainDoc = docHolding(rect("inner", 0));
 
 /** Its `outlined` objects throw when drawn. */
 const undrawablePlugin: CanvasPlugin = {
@@ -99,7 +99,7 @@ const mountCanvas = (props: Partial<CanvasProps> = {}) => {
 	const ref = createRef<CanvasHandle>();
 	const render = (nextProps: Partial<CanvasProps>) => {
 		act(() => {
-			root.render(<Canvas doc={fileDoc} ref={ref} {...nextProps} />);
+			root.render(<Canvas doc={mainDoc} ref={ref} {...nextProps} />);
 		});
 	};
 	render(props);
@@ -135,7 +135,7 @@ const mountCanvas = (props: Partial<CanvasProps> = {}) => {
 };
 
 describe("Canvas with a canvas object opened", () => {
-	it("keeps the file's own screen mounted under the opened one, out of reach", () => {
+	it("keeps the main document's screen mounted under the opened one, out of reach", () => {
 		const canvas = mountCanvas();
 		const mainScreen = canvas.screen("main")!;
 		expect(mainScreen.hasAttribute("inert")).toBe(false);
@@ -257,7 +257,7 @@ describe("Canvas with a canvas object opened", () => {
 		).not.toBe(null);
 	});
 
-	it("reports the selection in sight, and no camera but the file's own", () => {
+	it("reports the selection in sight, and no camera but the main document's", () => {
 		const onSelectionChange = vi.fn<(ids: string[]) => void>();
 		const onViewportChange = vi.fn();
 		const canvas = mountCanvas({ onSelectionChange, onViewportChange });
@@ -286,22 +286,22 @@ describe("Canvas with a canvas object opened", () => {
 		expect(onCommit.mock.calls[0]![0]).toEqual(docHolding());
 	});
 
-	it("draws an edit in the file's own screen only once that is back in sight", () => {
+	it("draws an edit in the main document's screen only once that is back in sight", () => {
 		// jsdom measures the canvas at no size, so only what the camera's corner is on
 		// is drawn: here the frame.
 		const canvas = mountCanvas({
 			initialConfig: { viewport: { minX: 250, minY: 50, zoom: 1 } },
 		});
-		const readInnerInFile = () =>
+		const readInnerInMain = () =>
 			canvas.screen("main")!.querySelector('[data-id="inner"]');
 		canvas.open();
 		canvas.press("KeyA", { ctrlKey: true });
 		canvas.press("Delete");
-		expect(readInnerInFile()).not.toBeNull();
+		expect(readInnerInMain()).not.toBeNull();
 
 		canvas.press("Escape");
 		expect(canvas.screen("opened")).toBeNull();
-		expect(readInnerInFile()).toBeNull();
+		expect(readInnerInMain()).toBeNull();
 	});
 
 	it.each([
@@ -311,8 +311,8 @@ describe("Canvas with a canvas object opened", () => {
 		"asks the host for a $step pressed in it, and shows one that changed something else",
 		({ step, keys }) => {
 			const docMovedOutside = {
-				...fileDoc,
-				root: [rect("outside", 80), fileDoc.root[1]],
+				...mainDoc,
+				root: [rect("outside", 80), mainDoc.root[1]],
 			} as unknown as CanvasDoc;
 			const onHistoryKey = vi.fn();
 			const props = {
@@ -334,8 +334,8 @@ describe("Canvas with a canvas object opened", () => {
 		canvas.open();
 		canvas.render({
 			doc: {
-				...fileDoc,
-				root: [rect("outside", 80), fileDoc.root[1]],
+				...mainDoc,
+				root: [rect("outside", 80), mainDoc.root[1]],
 			} as unknown as CanvasDoc,
 		});
 		expect(canvas.screen("opened")).not.toBeNull();

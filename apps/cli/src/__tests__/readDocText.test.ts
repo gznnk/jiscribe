@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { isDocImagePath, readDocText } from "../readDocText";
 import {
 	BLANK_PNG,
-	EMBEDDED_DOC_TEXT,
+	IMAGE_DOC_TEXT,
 	svgTextWithDoc,
 	writePngWithDoc,
 } from "./docImageFixtures";
@@ -31,20 +31,20 @@ describe("isDocImagePath", () => {
 describe("readDocText", () => {
 	it("reads any other file whole", () => {
 		const file = join(workDir, "plain.jis.json");
-		writeFileSync(file, EMBEDDED_DOC_TEXT);
-		expect(readDocText(file)).toBe(EMBEDDED_DOC_TEXT);
+		writeFileSync(file, IMAGE_DOC_TEXT);
+		expect(readDocText(file)).toBe(IMAGE_DOC_TEXT);
 	});
 
 	it("takes the document out of a PNG", () => {
 		const file = join(workDir, "fig.jis.png");
-		writePngWithDoc(file, EMBEDDED_DOC_TEXT);
-		expect(readDocText(file)).toBe(EMBEDDED_DOC_TEXT);
+		writePngWithDoc(file, IMAGE_DOC_TEXT);
+		expect(readDocText(file)).toBe(IMAGE_DOC_TEXT);
 	});
 
 	it("takes the document out of an SVG, unescaped", () => {
 		const file = join(workDir, "fig.jis.SVG");
-		writeFileSync(file, svgTextWithDoc(EMBEDDED_DOC_TEXT));
-		expect(readDocText(file)).toBe(EMBEDDED_DOC_TEXT);
+		writeFileSync(file, svgTextWithDoc(IMAGE_DOC_TEXT));
+		expect(readDocText(file)).toBe(IMAGE_DOC_TEXT);
 	});
 
 	it("refuses a PNG that carries no document", () => {
@@ -57,13 +57,13 @@ describe("readDocText", () => {
 
 	it("refuses a .png that is not a PNG, without reading it as a document", () => {
 		const file = join(workDir, "renamed.png");
-		writeFileSync(file, EMBEDDED_DOC_TEXT);
+		writeFileSync(file, IMAGE_DOC_TEXT);
 		expect(() => readDocText(file)).toThrow(/no jiscribe document is embedded/);
 	});
 
 	it("refuses a PNG cut off inside the chunk holding the document", () => {
 		const whole = join(workDir, "whole.png");
-		writePngWithDoc(whole, EMBEDDED_DOC_TEXT);
+		writePngWithDoc(whole, IMAGE_DOC_TEXT);
 		const wholeBytes = readFileSync(whole);
 		const truncated = join(workDir, "truncated.png");
 		// IEND is 12 bytes, so 20 off the end stops 8 short of the iTXt chunk's own end

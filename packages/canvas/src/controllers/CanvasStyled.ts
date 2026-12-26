@@ -9,7 +9,7 @@ import { theme } from "../foundation/theme/themeTokens";
 
 type CanvasRootProps = {
 	gestureHandling: CanvasGestureHandling;
-	/** Whether this is an opened canvas's screen, laid over the file's own. */
+	/** Whether this is an opened canvas's screen, laid over the main document's. */
 	isOverlaid: boolean;
 };
 

@@ -26,8 +26,10 @@ export const dropDocCache = (snapshot: DocSnapshot): DocSnapshot =>
  * dropped by replacing the entry (dropDocCache), never by writing to it.
  *
  * `mapper` is only consulted on the first (unresolved) call; once a snapshot is
- * memoized the mapper is irrelevant, so passing the canvas's own mapper each
- * time is safe.
+ * memoized the mapper is irrelevant. It has to be the mapper of the document the
+ * snapshot belongs to: the main document's and an opened canvas's are different
+ * instances (deriveEmbeddedCanvasRegistries), and the nodes a conversion reuses
+ * are kept per instance (readCachedConvertedNodes).
  */
 export const readCachedSnapshotDoc = (
 	snapshot: DocSnapshot,

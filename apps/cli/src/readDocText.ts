@@ -20,12 +20,12 @@ export const isDocImagePath = (file: string): boolean =>
  * `.jis.png` / `.jis.svg`) or by an editor's export.
  *
  * The extension decides which, never the content: a `.png` / `.svg` is only ever
- * read for its embedded document, so a picture with none is an error instead of
+ * read for the document it carries, so a picture with none is an error instead of
  * being handed to the JSON parser as bytes.
  *
  * @param file - Path to read. `.png` is read for its `jiscribe` iTXt chunk, `.svg` for its `jiscribe:source` element; any other extension is read whole as UTF-8
- * @returns The document as text, not yet parsed or validated — an embedded document is outside input like any other
- * @throws When the file cannot be read (the `node:fs` error), or an image carries no embedded document
+ * @returns The document as text, not yet parsed or validated — a document an image carries is outside input like any other
+ * @throws When the file cannot be read (the `node:fs` error), or an image carries no document
  */
 export const readDocText = (file: string): string => {
 	const imageKind = imageFormatOfPath(file);

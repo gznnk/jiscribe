@@ -158,7 +158,7 @@ A `canvas` object is display-only in the document it sits in. Opened (a double-c
 Enter, or the button of its selection menu), its document is shown on a screen of its own
 and edited there as a canvas like any other. `canvasReducer` knows one document and stays
 that way: `canvasDocumentsReducer` (`controllers/documents/canvasDocumentsReducer.ts`), the root reducer of
-a `<Canvas>`, holds two `CanvasControllerState`s, the file's own (`main`) and the opened one
+a `<Canvas>`, holds two `CanvasControllerState`s, the main document's (`main`) and the opened one
 (`opened.state`), and passes each action through `canvasReducer` for the one it is for.
 What needs both happens within the same action:
 
@@ -173,7 +173,7 @@ What needs both happens within the same action:
 - **An action naming a closed screen is dropped**: each opening has its `openKey`, so a timer
   or a frame left behind never reaches the next one.
 
-`<Canvas>` renders a `CanvasScreen` per document. The file's own stays mounted under the
+`<Canvas>` renders a `CanvasScreen` per document. The main document's stays mounted under the
 opened one, `inert` and fully transparent, so coming back loads nothing again and the whole
 file can still be exported. It is not hidden with `visibility` or `display`: `<defs>` drawn
 under one id on both screens would resolve to hidden ones, and nothing could be measured.

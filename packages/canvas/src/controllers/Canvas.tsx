@@ -188,7 +188,7 @@ const CanvasComponent = ({
 
 	useNotifySelectionChange(shownState.selection.objectIds, onSelectionChange);
 
-	// The file's own camera alone: a host keeps it and hands it back at the next mount,
+	// The main document's camera alone: a host keeps it and hands it back at the next mount,
 	// which opens on the main document.
 	useNotifyViewportChange(main.viewport, onViewportChange);
 
