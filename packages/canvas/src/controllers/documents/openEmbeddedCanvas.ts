@@ -2,11 +2,11 @@ import { calcOpeningViewport } from "./calcOpeningViewport";
 import type {
 	CanvasDocumentsState,
 	EmbeddedCanvasStateReader,
+	OpenedCanvasStep,
 } from "./CanvasDocumentsTypes";
-import { shareAcrossDocuments } from "./shareAcrossDocuments";
-import { isEmbeddedCanvasState } from "../../states/objects/primitives/canvas/EmbeddedCanvasState";
+import { createOpenedCanvas } from "./createOpenedCanvas";
+import { readDocAtPath } from "./readDocAtPath";
 import type { CanvasControllerState } from "../CanvasTypes";
-import { createControllerStateFrom } from "../reducer/createInitialControllerState";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 import { closeStencilPopups } from "../utils/uiState/closeStencilPopups";
 import { NORMAL_MODE } from "../utils/uiState/normalMode";
@@ -32,14 +32,16 @@ const settleBehindOpenedCanvas = (
 
 /**
  * Opens a `canvas` object's document on a screen of its own, framed whole
- * (calcOpeningViewport) on a screen of the main one's size, which it lies over.
+ * (calcOpeningViewport) on a screen the size of the one in sight, which it takes the
+ * place of: the main document's stays under it, that of a canvas opened before is
+ * left, to be built anew on the way back (reopenOuterCanvas).
  *
- * @param documents - With nothing opened yet
- * @param canvasId - The object to open
+ * @param documents - What was committed in a canvas opened already is in `main`
+ * @param canvasId - The object to open, of the document in sight
  * @param embeddedRegistries - The registries the opened document is edited with
  *   (deriveEmbeddedCanvasRegistries)
  * @param readEmbeddedState - Gives the document mapped, as its frame has drawn it
- * @returns `documents` itself when the id names no `canvas` object
+ * @returns `documents` itself when the id names no `canvas` object of that document
  */
 export const openEmbeddedCanvas = (
 	documents: CanvasDocumentsState,
@@ -47,35 +49,43 @@ export const openEmbeddedCanvas = (
 	embeddedRegistries: CanvasRegistries,
 	readEmbeddedState: EmbeddedCanvasStateReader,
 ): CanvasDocumentsState => {
-	const embeddedCanvas = documents.main.objects[canvasId];
-	if (!isEmbeddedCanvasState(embeddedCanvas)) {
+	const { opened } = documents;
+	const leftViewport = (opened?.state ?? documents.main).viewport;
+	const outerSteps: readonly OpenedCanvasStep[] =
+		opened === null
+			? []
+			: opened.path.with(-1, {
+					canvasId: opened.path[opened.path.length - 1].canvasId,
+					viewport: leftViewport,
+				});
+	const path = [...outerSteps, { canvasId, viewport: null }];
+	const doc = readDocAtPath(
+		documents.main.objects,
+		path.map((step) => step.canvasId),
+		readEmbeddedState,
+	);
+	if (doc === null) {
 		return documents;
 	}
-	const main = settleBehindOpenedCanvas(documents.main);
-	const initialState = createControllerStateFrom(
-		readEmbeddedState(embeddedCanvas.doc),
-		embeddedCanvas.doc,
-		main.scrollLimit.hostConfig ?? undefined,
-	);
+	const main =
+		opened === null ? settleBehindOpenedCanvas(documents.main) : documents.main;
 	const openKey = documents.openCount + 1;
 	return {
 		main,
-		opened: {
-			canvasId,
+		opened: createOpenedCanvas(
+			main,
+			path,
 			openKey,
-			committed: initialState.history.present,
-			state: shareAcrossDocuments(main, {
-				...initialState,
-				isOpenedCanvas: true,
-				viewport: calcOpeningViewport(
-					embeddedCanvas.doc.view,
-					initialState.objects,
-					main.viewport,
+			doc,
+			(objects) =>
+				calcOpeningViewport(
+					doc.view,
+					objects,
+					leftViewport,
 					embeddedRegistries,
 				),
-				history: main.history,
-			}),
-		},
+			readEmbeddedState,
+		),
 		openCount: openKey,
 		awaitedHostHistoryCount: 0,
 	};

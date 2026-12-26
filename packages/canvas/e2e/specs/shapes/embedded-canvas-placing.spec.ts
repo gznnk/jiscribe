@@ -5,8 +5,8 @@ import type { CanvasDriver } from "../../support/CanvasDriver";
 import { selectors } from "../../support/selectors";
 
 /**
- * Placing an empty `canvas` object as any shape is placed, and that it is offered
- * nowhere while a person has one opened.
+ * Placing an empty `canvas` object as any shape is placed, on the main canvas and in
+ * an opened one alike.
  */
 
 const FRAME_START = { x: 300, y: 100 };
@@ -129,94 +129,49 @@ test.describe("placing a canvas object", () => {
 			).toBeGreaterThan(3);
 		});
 	}
-});
 
-test.describe("offering a canvas object", () => {
-	/** Draws a frame and opens it. */
-	const openNewFrame = async (canvas: CanvasDriver): Promise<void> => {
-		await canvas.drawShape("Canvas", FRAME_START, FRAME_END);
-		await openEmbeddedCanvas(canvas);
-	};
-
-	/** Presses the opened canvas's back button; the screen under it has none. */
-	const goBack = async (canvas: CanvasDriver): Promise<void> => {
-		await openedScreen(canvas)
-			.locator(selectors.toolbarCommand("closeCanvas"))
-			.click();
-		await expect(openedScreen(canvas)).toHaveCount(0);
-	};
-
-	test("the stencil bar and Other shapes offer one in the file, and none in an opened canvas", async ({
+	test("one is placed inside an opened one, opened in turn, and drawn in", async ({
 		canvas,
 	}) => {
-		const { page } = canvas;
-		const fileCanvasTool = page.locator(selectors.toolButton("Canvas"));
-		const fileOtherShapes = page.locator(selectors.stencilBarOtherShapes);
-		await fileOtherShapes.click();
-		await expect(
-			page.locator(selectors.otherShapesPopoverItem("canvas")),
-		).toBeVisible();
-		await fileOtherShapes.click();
-		await expect(
-			page.locator(selectors.otherShapesPopoverItem("rect")),
-		).toHaveCount(0);
+		await canvas.drawShape("Canvas", FRAME_START, FRAME_END);
+		await openEmbeddedCanvas(canvas);
+		const innerCanvasId = await canvas.drawShape(
+			"Canvas",
+			FRAME_START,
+			FRAME_END,
+		);
+		await openEmbeddedCanvas(canvas);
+		await expect(canvas.objectById(innerCanvasId)).toHaveCount(0);
+		const rectId = await canvas.drawShape(
+			"Rectangle",
+			{ x: 350, y: 150 },
+			{ x: 470, y: 230 },
+		);
 
-		await openNewFrame(canvas);
-		const opened = openedScreen(canvas);
-		await expect(
-			opened.locator(selectors.toolButton("Rectangle")),
-		).toBeVisible();
-		await expect(opened.locator(selectors.toolButton("Canvas"))).toHaveCount(0);
-		await opened.locator(selectors.stencilBarOtherShapes).click();
-		await expect(
-			opened.locator(selectors.otherShapesPopoverItem("rect")),
-		).toBeVisible();
-		await expect(
-			opened.locator(selectors.otherShapesPopoverItem("canvas")),
-		).toHaveCount(0);
-		await opened.locator(selectors.stencilBarOtherShapes).click();
-
-		await goBack(canvas);
-		await expect(fileCanvasTool).toBeVisible();
+		const outerCanvas = onlyEmbeddedCanvasOf(await canvas.savedDoc());
+		const innerCanvas = onlyEmbeddedCanvasOf(outerCanvas.doc);
+		expect(innerCanvas.id).toBe(innerCanvasId);
+		expect(innerCanvas.doc.root).toEqual([
+			expect.objectContaining({ id: rectId, width: 120, height: 80 }),
+		]);
 	});
 
 	for (const [library, search] of [
 		["the library a host declares", ""],
 		["the default library", "?noStencilLibrary"],
 	] as const) {
-		test(`${library} lists and finds one in the file, and none in an opened canvas`, async ({
+		test(`${library} offers one in an opened canvas too`, async ({
 			canvas,
 		}) => {
 			await canvas.goto(search);
-			const { page } = canvas;
-			await openNewFrame(canvas);
+			await canvas.drawShape("Canvas", FRAME_START, FRAME_END);
+			await openEmbeddedCanvas(canvas);
 			await canvas.openStencilLibrary();
-			const opened = openedScreen(canvas);
 			await expect(
-				opened.locator(selectors.stencilLibraryPanelItem("rect")),
+				openedScreen(canvas).locator(
+					selectors.stencilLibraryPanelItem("canvas"),
+				),
 			).toBeVisible();
-			await expect(
-				opened.locator(selectors.stencilLibraryPanelItem("canvas")),
-			).toHaveCount(0);
-			await opened.locator(selectors.stencilLibrarySearch).fill("canvas");
-			await expect(
-				opened.locator(selectors.stencilLibraryPanelItem("rect")),
-			).toHaveCount(0);
-			await expect(
-				opened.locator(selectors.stencilLibraryPanelItem("canvas")),
-			).toHaveCount(0);
-
-			// The library stays open on the way back, its search is each screen's own.
-			await goBack(canvas);
-			const fileCanvasItem = page.locator(
-				selectors.stencilLibraryPanelItem("canvas"),
-			);
-			await expect(fileCanvasItem).toBeVisible();
-			await page.locator(selectors.stencilLibrarySearch).fill("canvas");
-			await expect(
-				page.locator(selectors.stencilLibraryPanelItem("rect")),
-			).toHaveCount(0);
-			await expect(fileCanvasItem).toBeVisible();
 		});
 	}
 });

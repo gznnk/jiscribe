@@ -164,12 +164,17 @@ What needs both happens within the same action:
 
 - **An edit in the opened canvas is one edit of the file** (`recordOpenedCommit`): the
   frame's `doc` becomes the opened document, with one history entry and one save request.
+- **A canvas inside an opened one takes its place.** `opened.path` lists the `canvas` objects
+  opened one in another, and only the last has a state. Those around it keep their camera
+  alone: going back, one canvas at a time, builds the outer one anew from the main document,
+  which every edit is already in.
 - **There is one history, the file's.** The opened state carries the same `history` object,
   so undo and redo know whether they may run; running them there sets
   `CanvasControllerState.crossDocumentRequest`, and the file's history moves. So do opening and going
   back, the other things one document cannot do to itself.
 - **What an undo changed is shown.** A step that changed the opened document stays in it. One
-  that changed only something else closes it, back to the main document.
+  that changed only something else goes back, one canvas at a time, to the document it
+  changed, the main one at the furthest.
 - **An action naming a closed screen is dropped**: each opening has its `openKey`, so a timer
   or a frame left behind never reaches the next one.
 

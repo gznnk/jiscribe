@@ -79,6 +79,29 @@ describe("collectStateImageSources", () => {
 		).toEqual(["a.png", "inner.png"]);
 	});
 
+	it("lists the images of a canvas inside an embedded canvas", () => {
+		const outerDoc: CanvasDoc = { version: 1, root: [] };
+		const innerDoc: CanvasDoc = { version: 1, root: [] };
+		const contentOf = (object: ObjectState) => ({
+			objects: { [object.id]: object },
+			rootIds: [object.id],
+			paddedContentBox: null,
+		});
+		const readEmbeddedCanvasContent: EmbeddedCanvasContentReader = (doc) =>
+			contentOf(
+				doc === outerDoc
+					? embeddedCanvas("c2", innerDoc)
+					: image("deep", "deep.png"),
+			);
+
+		expect(
+			collectStateImageSources(
+				{ c1: embeddedCanvas("c1", outerDoc) },
+				readEmbeddedCanvasContent,
+			),
+		).toEqual(["deep.png"]);
+	});
+
 	it("passes a src the path rule would reject through untouched", () => {
 		const objects = { a: image("a", "../outside.png") };
 

@@ -1,3 +1,4 @@
+import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -53,6 +54,48 @@ describe("findOtherDocumentIdRefusal", () => {
 		);
 		expect(text).toContain("get_object / get_object_bounds");
 		expect(text).not.toContain("ask the user to go back");
+	});
+
+	it("sends the user back for what lies in a canvas around the open one, and for nothing beside it", () => {
+		const canvasObject = (id: string, root: unknown[]) => ({
+			id,
+			type: "canvas",
+			x: 0,
+			y: 0,
+			width: 100,
+			height: 100,
+			doc: { version: 1, root },
+		});
+		const shape = (id: string) => ({
+			id,
+			type: "rect",
+			x: 0,
+			y: 0,
+			width: 10,
+			height: 10,
+		});
+		const drawnDoc = {
+			version: 1,
+			root: [
+				shape("in-main"),
+				canvasObject("outer", [
+					shape("in-outer"),
+					canvasObject("inner", [shape("in-inner")]),
+					canvasObject("beside", [shape("in-beside")]),
+				]),
+			],
+		} as CanvasDoc;
+		const textOf = (ids: string[]) =>
+			findOtherDocumentIdRefusal(ids, drawnDoc, "inner")?.text;
+
+		expect(textOf(["in-inner"])).toBeUndefined();
+		expect(textOf(["in-outer"])).toContain(
+			'or for what is inside canvas "outer", ask the user to go back',
+		);
+		expect(textOf(["in-main", "in-outer"])).toContain(
+			'or for what is inside canvas "outer" or on the main canvas, ask the user to go back',
+		);
+		expect(textOf(["in-beside"])).not.toContain("ask the user to go back");
 	});
 
 	it("passes an id in no document on, whatever is open", () => {

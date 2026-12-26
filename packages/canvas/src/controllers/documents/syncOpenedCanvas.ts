@@ -1,13 +1,16 @@
-import { readTextMeasurementGeneration } from "@jiscribe/doc";
+import { type CanvasDoc, readTextMeasurementGeneration } from "@jiscribe/doc";
 
 import type {
 	CanvasDocumentsState,
+	EmbeddedCanvasStateCache,
 	OpenedCanvas,
 } from "./CanvasDocumentsTypes";
 import { closeOpenedCanvas } from "./closeOpenedCanvas";
-import { hasChangeOutsideEmbeddedCanvas } from "./hasChangeOutsideEmbeddedCanvas";
+import { hasChangeOutsideCanvasPath } from "./hasChangeOutsideCanvasPath";
+import { readDocAtPath } from "./readDocAtPath";
+import { reopenOuterCanvas } from "./reopenOuterCanvas";
+import { selectLeftCanvas } from "./selectLeftCanvas";
 import { canvasToStateReusing } from "../../states/canvas/CanvasMapper";
-import { isEmbeddedCanvasState } from "../../states/objects/primitives/canvas/EmbeddedCanvasState";
 import type {
 	CanvasControllerState,
 	DocSnapshot,
@@ -42,12 +45,14 @@ const historyOf = (present: DocSnapshot): HistoryState => ({
 /**
  * Brings the opened canvas in line with the main document after that one
  * changed under it: the opened screen takes over what its frame holds now, stays as
- * it is when that is the same, or closes.
+ * it is when that is the same, or is left.
  *
- * It closes when the frame is gone. It also closes when a step of the history
+ * It is left when the frame is gone. It is also left when a step of the history
  * changed something out of its sight and nothing in it, so that the person sees what
  * the step did; not in the middle of a drag or a text edit, which only a host's
- * answer can arrive in.
+ * answer can arrive in. Leaving goes one canvas out at a time, up to the main
+ * document: each is brought in line in turn, as it was before the change, and the
+ * first to stay is the one the change is in.
  *
  * @param documents - With `main` already changed, and a canvas opened
  * @param opened - The canvas opened in `documents`
@@ -57,6 +62,8 @@ const historyOf = (present: DocSnapshot): HistoryState => ({
  *   reveals what changed, a document from the host resets both, as on the main document's screen
  * @param embeddedRegistries - The registries the opened document is edited with
  * @param reduceOpened - The reducer of the opened document
+ * @param embeddedCanvasStateCache - Read for the documents around the opened one; takes in
+ *   the state the opened screen holds of its own, for its frame to draw the same objects
  */
 export const syncOpenedCanvas = (
 	documents: CanvasDocumentsState,
@@ -68,70 +75,112 @@ export const syncOpenedCanvas = (
 		state: CanvasControllerState,
 		action: CanvasAction,
 	) => CanvasControllerState,
+	embeddedCanvasStateCache: EmbeddedCanvasStateCache,
 ): CanvasDocumentsState => {
 	const { main } = documents;
-	const embeddedCanvas = main.objects[opened.canvasId];
-	if (!isEmbeddedCanvasState(embeddedCanvas)) {
-		return closeOpenedCanvas(documents);
+	const canvasIds = opened.path.map(({ canvasId }) => canvasId);
+
+	const leave = (): CanvasDocumentsState => {
+		const outerDocuments = reopenOuterCanvas(
+			documents,
+			opened,
+			previousMain,
+			embeddedCanvasStateCache.readState,
+		);
+		if (outerDocuments === null) {
+			return closeOpenedCanvas(documents);
+		}
+		const outer = outerDocuments.opened;
+		return syncOpenedCanvas(
+			outerDocuments,
+			cause === "history"
+				? {
+						...outer,
+						state: selectLeftCanvas(
+							outer.state,
+							canvasIds[canvasIds.length - 1],
+						),
+					}
+				: outer,
+			previousMain,
+			cause,
+			embeddedRegistries,
+			reduceOpened,
+			embeddedCanvasStateCache,
+		);
+	};
+
+	const embeddedDoc = readDocAtPath(
+		main.objects,
+		canvasIds,
+		embeddedCanvasStateCache.readState,
+	);
+	if (embeddedDoc === null) {
+		return leave();
 	}
 
 	const stayWith = (
+		doc: CanvasDoc,
 		state: CanvasControllerState,
 		committed: DocSnapshot,
-	): CanvasDocumentsState => ({
-		...documents,
-		// The person is not looking at it: a history step that pans to what it changed
-		// would leave the view elsewhere on coming back.
-		main:
-			main.viewport === previousMain.viewport
-				? main
-				: { ...main, viewport: previousMain.viewport },
-		opened: {
-			...opened,
-			committed,
-			state:
-				state.history === main.history
-					? state
-					: { ...state, history: main.history },
-		},
-	});
+	): CanvasDocumentsState => {
+		if (
+			committed.textMeasurementGeneration === readTextMeasurementGeneration()
+		) {
+			embeddedCanvasStateCache.adoptState(doc, committed.source);
+		}
+		return {
+			...documents,
+			// The person is not looking at it: a history step that pans to what it changed
+			// would leave the view elsewhere on coming back.
+			main:
+				main.viewport === previousMain.viewport
+					? main
+					: { ...main, viewport: previousMain.viewport },
+			opened: {
+				...opened,
+				committed,
+				state:
+					state.history === main.history
+						? state
+						: { ...state, history: main.history },
+			},
+		};
+	};
 
 	const { objectMapper, objectContentResizer } = embeddedRegistries;
 	const committedDoc = readCachedSnapshotDoc(opened.committed, objectMapper);
 	const reused =
-		embeddedCanvas.doc === committedDoc
+		embeddedDoc === committedDoc
 			? null
-			: canvasToStateReusing(
-					embeddedCanvas.doc,
-					objectMapper,
-					objectContentResizer,
-					{
-						referenceDoc: committedDoc,
-						committedObjects: opened.committed.source.objects,
-						liveObjects: opened.state.objects,
-						remeasure:
-							opened.committed.textMeasurementGeneration !==
-							readTextMeasurementGeneration(),
-					},
-				);
+			: canvasToStateReusing(embeddedDoc, objectMapper, objectContentResizer, {
+					referenceDoc: committedDoc,
+					committedObjects: opened.committed.source.objects,
+					liveObjects: opened.state.objects,
+					remeasure:
+						opened.committed.textMeasurementGeneration !==
+						readTextMeasurementGeneration(),
+				});
 
 	if (reused === null || reused.isSameAsReference) {
 		const isOutOfSight =
 			cause !== "document" &&
 			canNavigateHistory(opened.state) &&
-			hasChangeOutsideEmbeddedCanvas(
+			hasChangeOutsideCanvasPath(
 				previousMain.history.present.source,
 				main.history.present.source,
-				opened.canvasId,
+				canvasIds,
+				embeddedCanvasStateCache.readState,
 			);
 		if (isOutOfSight) {
-			return closeOpenedCanvas(documents);
+			return leave();
 		}
 		return stayWith(
+			embeddedDoc,
 			opened.state,
 			reused === null
 				? opened.committed
-				: { ...opened.committed, openedDoc: embeddedCanvas.doc, doc: null },
+				: { ...opened.committed, openedDoc: embeddedDoc, doc: null },
 		);
 	}
 
@@ -139,19 +188,17 @@ export const syncOpenedCanvas = (
 		const syncedState = reduceOpened(opened.state, {
 			type: "SYNC_EXTERNAL",
 			payload: reused.state,
-			doc: embeddedCanvas.doc,
+			doc: embeddedDoc,
 		});
-		return stayWith(syncedState, syncedState.history.present);
+		return stayWith(embeddedDoc, syncedState, syncedState.history.present);
 	}
-	const committed = createDocSnapshotFromState(
-		reused.state,
-		embeddedCanvas.doc,
-	);
+	const committed = createDocSnapshotFromState(reused.state, embeddedDoc);
 	const previousState: CanvasControllerState = {
 		...opened.state,
 		history: historyOf(opened.committed),
 	};
 	return stayWith(
+		embeddedDoc,
 		settleTransition(
 			restoreHistorySnapshot(
 				previousState,

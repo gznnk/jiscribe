@@ -2,7 +2,7 @@ import type { ExecutableCommand } from "../CommandTypes";
 import { closeOpenEdits } from "./utils/closeOpenEdits";
 
 /**
- * Goes back from an opened `canvas` object to the main document
+ * Goes back from an opened `canvas` object to the document it is in
  * (`crossDocumentRequest`, carried out by canvasDocumentsReducer), whatever is selected or open
  * in it: a text being edited is committed first (closeOpenEdits). What the
  * toolbar's back button runs; without a shortcut, since Escape has the selection

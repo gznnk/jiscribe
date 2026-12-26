@@ -12,8 +12,6 @@ import {
 	DEFAULT_STROKE_WIDTH,
 	FILL_STYLE_KEYS,
 	hasLabelFill,
-	holdsChildren,
-	holdsEmbeddedDoc,
 	OPACITY_MAX,
 	OPACITY_MIN,
 	STROKE_STYLE_KEYS,
@@ -932,84 +930,18 @@ const UNION_COMMENT =
 /** The $def of the document a `canvas` object holds under `doc`. */
 const EMBEDDED_DOCUMENT_DEF_NAME = "EmbeddedDocument";
 
-/** {@link EMBEDDED_DOCUMENT_DEF_NAME}'s counterpart of AnyObjectDoc. */
-const EMBEDDED_ANY_OBJECT_DEF_NAME = "EmbeddedAnyObjectDoc";
-
-/** {@link EMBEDDED_DOCUMENT_DEF_NAME}'s counterpart of GroupChildDoc. */
-const EMBEDDED_GROUP_CHILD_DEF_NAME = "EmbeddedGroupChildDoc";
-
 /**
- * The $def a type is referred to by inside an embedded document: a type holding
- * children has a counterpart whose children are the embedded document's (see
- * {@link buildEmbeddedParentDef}), so a `canvas` is refused at every depth there.
- */
-function embeddedDocDefName(
-	type: CanonicalType,
-	definition: ObjectDocDefinition,
-): string {
-	return holdsChildren(definition.features)
-		? `Embedded${docDefName(type)}`
-		: docDefName(type);
-}
-
-/**
- * A type holding children, as an embedded document holds it: the same $def with its
- * children taken from {@link EMBEDDED_GROUP_CHILD_DEF_NAME} instead of GroupChildDoc.
- *
- * @param defName - The $def it is copied from, which must take its children from GroupChildDoc
- * @param def - That $def
- */
-function buildEmbeddedParentDef(
-	defName: string,
-	def: JsonSchemaNode,
-): JsonSchemaNode {
-	const properties = def.properties as Record<string, JsonSchemaNode>;
-	const children = properties.children;
-	if (
-		(children?.items as JsonSchemaNode | undefined)?.$ref !==
-		"#/$defs/GroupChildDoc"
-	) {
-		throw new Error(
-			`The $def "${defName}" holds children but takes them from somewhere other than GroupChildDoc, so its embedded-document counterpart cannot be derived`,
-		);
-	}
-	return {
-		...def,
-		properties: {
-			...properties,
-			children: {
-				...children,
-				items: { $ref: `#/$defs/${EMBEDDED_GROUP_CHILD_DEF_NAME}` },
-			},
-		},
-	};
-}
-
-/**
- * The document a `canvas` object holds: the root template's own structure, its
- * `root` taking {@link EMBEDDED_ANY_OBJECT_DEF_NAME} instead of AnyObjectDoc.
+ * The document a `canvas` object holds: the root template's own structure, so what an
+ * embedded document may hold, a `canvas` included, is what the file's own may.
  */
 function buildEmbeddedDocumentDef(): JsonSchemaNode {
-	const properties = rootTemplate.properties as Record<string, JsonSchemaNode>;
-	const root = properties.root;
-	if ((root.items as JsonSchemaNode).$ref !== "#/$defs/AnyObjectDoc") {
-		throw new Error(
-			"The root template's `root` takes its items from somewhere other than AnyObjectDoc, so the embedded document cannot be derived (templates/rootTemplate.json)",
-		);
-	}
 	return {
 		description:
-			"A whole document held by a `canvas` object: the same fields as the file's own document, in a coordinate space of its own. Its `root` holds no `canvas`, at any depth (one level only). `view.open` and `view.scroll` are accepted and ignored while it is shown in its frame.",
+			"A whole document held by a `canvas` object: the same fields as the file's own document, in a coordinate space of its own. Its `root` may hold a `canvas` in turn. `view.open` and `view.scroll` are accepted and ignored while it is shown in its frame.",
 		type: rootTemplate.type,
 		required: rootTemplate.required,
 		additionalProperties: rootTemplate.additionalProperties,
-		properties: {
-			...properties,
-			root: {
-				...root,
-				items: { $ref: `#/$defs/${EMBEDDED_ANY_OBJECT_DEF_NAME}` },
-			},
-		},
+		properties: rootTemplate.properties,
 	};
 }
 
@@ -1052,40 +984,7 @@ export function generateSchema(
 		defs[defName] = buildShapeDef(type, manifest.get(type)!);
 	}
 
-	// The document a `canvas` holds, with unions of their own that leave out every
-	// type holding an embedded document, and a counterpart of each type holding
-	// children whose children are those of the embedded document.
-	const embeddedDocumentTypes = CANONICAL_TYPE_ORDER.filter(
-		(type) => !holdsEmbeddedDoc(manifest.get(type)!.features),
-	);
 	defs[EMBEDDED_DOCUMENT_DEF_NAME] = buildEmbeddedDocumentDef();
-	defs[EMBEDDED_ANY_OBJECT_DEF_NAME] = {
-		description:
-			"Any placeable object at the top level of an embedded document's 'root': what AnyObjectDoc allows, less a `canvas`.",
-		oneOf: embeddedDocumentTypes.map((type) => ({
-			$ref: `#/$defs/${embeddedDocDefName(type, manifest.get(type)!)}`,
-		})),
-		$comment: UNION_COMMENT,
-	};
-	defs[EMBEDDED_GROUP_CHILD_DEF_NAME] = {
-		description:
-			"Objects allowed inside a group's children in an embedded document: what GroupChildDoc allows, less a `canvas`.",
-		oneOf: embeddedDocumentTypes
-			.filter((type) => type !== "connector")
-			.map((type) => ({
-				$ref: `#/$defs/${embeddedDocDefName(type, manifest.get(type)!)}`,
-			})),
-		$comment: UNION_COMMENT,
-	};
-	for (const type of embeddedDocumentTypes) {
-		const definition = manifest.get(type)!;
-		if (holdsChildren(definition.features)) {
-			defs[embeddedDocDefName(type, definition)] = buildEmbeddedParentDef(
-				docDefName(type),
-				defs[docDefName(type)],
-			);
-		}
-	}
 
 	const connectables = CANONICAL_TYPE_ORDER.filter(
 		(type) => manifest.get(type)!.features.connectable,

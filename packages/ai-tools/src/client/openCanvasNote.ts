@@ -6,7 +6,8 @@ export const OPEN_CANVAS_CLAUSE =
 	"the canvas on screen is that object's own document alone";
 
 /** How the user leaves the canvas object they have open, for the texts that ask them to. */
-export const GO_BACK_CLAUSE = "go back (Escape, or the button beside undo)";
+export const GO_BACK_CLAUSE =
+	"go back (Escape, or the button beside undo; one canvas at a time when one is open inside another)";
 
 /**
  * Reads which canvas object the user has open, which decides whose document a

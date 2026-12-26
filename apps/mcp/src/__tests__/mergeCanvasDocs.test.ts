@@ -561,6 +561,32 @@ describe("mergeCanvasDocs", () => {
 			]);
 		});
 
+		it("names the innermost canvas a dropped field or order is in", () => {
+			const nested = (rootIds: string[], background?: string) =>
+				doc([
+					canvasObject("outer", [
+						canvasObject(
+							"inner",
+							rootIds.map((id) => rect(id)),
+							{ fields: background === undefined ? {} : { background } },
+						),
+					]),
+				]);
+			expect(
+				merge(
+					nested(["a", "b", "d"]),
+					nested(["b", "a", "d"], "red"),
+					nested(["a", "d", "b"], "blue"),
+				),
+			).toEqual({
+				doc: nested(["a", "d", "b"], "blue"),
+				conflicts: [
+					{ kind: "order", id: "inner" },
+					{ kind: "field", key: "background", canvasId: "inner" },
+				],
+			});
+		});
+
 		it("names a frame both sides changed and moved into different groups once", () => {
 			const base = doc([
 				canvasObject("c", [rect("a")]),

@@ -10,7 +10,7 @@ import { createCanvasDocumentsReducer } from "../documents/canvasDocumentsReduce
 import type {
 	CanvasDocumentsAction,
 	CanvasDocumentsState,
-	EmbeddedCanvasStateReader,
+	EmbeddedCanvasStateCache,
 } from "../documents/CanvasDocumentsTypes";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import { createInitialControllerState } from "../reducer/createInitialControllerState";
@@ -38,7 +38,7 @@ export type CanvasDocumentsStore = {
  *   (via `createCanvasDocumentsReducer`) and used to build the initial state.
  * @param embeddedRegistries - The bundle an opened canvas object is edited with
  *   (deriveEmbeddedCanvasRegistries of the same one)
- * @param readEmbeddedState - Maps the document of a canvas object being opened (see
+ * @param embeddedCanvasStateCache - The embedded documents as mapped so far (see
  *   createCanvasDocumentsReducer). Its identity is fixed for the canvas's lifetime
  * @param initialCamera - Seeds the initial viewport so the first paint lands at
  *   the host's pan/zoom instead of flashing the default (only read at mount time;
@@ -59,7 +59,7 @@ export const useCanvasDocumentsReducer = (
 	canvasDoc: CanvasDoc,
 	registries: CanvasRegistries,
 	embeddedRegistries: CanvasRegistries,
-	readEmbeddedState: EmbeddedCanvasStateReader,
+	embeddedCanvasStateCache: EmbeddedCanvasStateCache,
 	initialCamera?: Camera,
 	scrollBoundsConfig?: ScrollBoundsConfig,
 	initialSidebars?: CanvasInitialSidebars,
@@ -70,9 +70,9 @@ export const useCanvasDocumentsReducer = (
 			createCanvasDocumentsReducer(
 				registries,
 				embeddedRegistries,
-				readEmbeddedState,
+				embeddedCanvasStateCache,
 			),
-		[registries, embeddedRegistries, readEmbeddedState],
+		[registries, embeddedRegistries, embeddedCanvasStateCache],
 	);
 	const [documents, dispatchDocuments] = useReducer(
 		reducer,

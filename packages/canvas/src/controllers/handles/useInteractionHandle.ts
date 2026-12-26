@@ -22,9 +22,10 @@ export type CanvasInteractionStatus = {
 	 */
 	drag: DragKind | null;
 	/**
-	 * Id of the `canvas` object opened on a screen of its own, or null while the
-	 * main document is on screen. Every other field is about the document on
-	 * screen: with a canvas object opened, `editingTextId` names an object in it.
+	 * Id of the `canvas` object opened on a screen of its own (of one opened inside
+	 * another, the inner one's), or null while the main document is on screen. Every
+	 * other field is about the document on screen: with a canvas object opened,
+	 * `editingTextId` names an object in it.
 	 */
 	openCanvasId: string | null;
 	/** Whether the view is still coasting from a released pan (inertial scrolling). */

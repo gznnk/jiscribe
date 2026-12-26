@@ -160,13 +160,16 @@ const mergeValue = <T>(
 	return { value: theirsValue, isConflict: true };
 };
 
-/** A conflict found in the document a canvas object holds, as one of the file's */
+/**
+ * A conflict found in the document a canvas object holds, as one of the file's. One
+ * from a canvas further in names that one already and keeps it.
+ */
 const toFileConflict = (
 	conflict: CanvasMergeConflict,
 	canvasId: string,
 ): CanvasMergeConflict => {
 	if (conflict.kind === "field") {
-		return { ...conflict, canvasId };
+		return { ...conflict, canvasId: conflict.canvasId ?? canvasId };
 	}
 	return conflict.kind === "order" && conflict.id === null
 		? { ...conflict, id: canvasId }

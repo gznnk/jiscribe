@@ -223,8 +223,7 @@ export type CanvasProps = {
 	 * The shape library sidebar. Omit for the default library: one section,
 	 * headed by `messages.stencilLibraryAllShapes`, listing the first few
 	 * dozen registered presets in registration order and reaching every other
-	 * one through the sidebar's search. Whichever library it is, it leaves the
-	 * `canvas` preset out while the person has a `canvas` object opened.
+	 * one through the sidebar's search.
 	 */
 	stencilLibrary?: {
 		/**

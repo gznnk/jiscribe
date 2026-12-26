@@ -1,12 +1,14 @@
 import type {
 	CanvasDocumentsAction,
 	CanvasDocumentsState,
-	EmbeddedCanvasStateReader,
+	EmbeddedCanvasStateCache,
 	OpenedCanvas,
 } from "./CanvasDocumentsTypes";
 import { closeOpenedCanvas } from "./closeOpenedCanvas";
 import { openEmbeddedCanvas } from "./openEmbeddedCanvas";
 import { recordOpenedCommit } from "./recordOpenedCommit";
+import { reopenOuterCanvas } from "./reopenOuterCanvas";
+import { selectLeftCanvas } from "./selectLeftCanvas";
 import { shareAcrossDocuments } from "./shareAcrossDocuments";
 import { type MainChangeCause, syncOpenedCanvas } from "./syncOpenedCanvas";
 import type {
@@ -50,13 +52,14 @@ const hasPersonActed = (
  * @param registries - The canvas's registry bundle
  * @param embeddedRegistries - The bundle an opened canvas is edited with
  *   (deriveEmbeddedCanvasRegistries of the same one)
- * @param readEmbeddedState - Maps the document an opened canvas starts from. The same
- *   objects for the same document, or an edit in it renders its whole frame anew
+ * @param embeddedCanvasStateCache - Maps the document an opened canvas starts from: the same
+ *   objects for the same document, or an edit in it renders its whole frame anew. For
+ *   the same reason it is handed the state of each document an edit makes
  */
 export const createCanvasDocumentsReducer = (
 	registries: CanvasRegistries,
 	embeddedRegistries: CanvasRegistries,
-	readEmbeddedState: EmbeddedCanvasStateReader,
+	embeddedCanvasStateCache: EmbeddedCanvasStateCache,
 ) => {
 	const reduceMain = createCanvasReducer(registries);
 	const reduceOpened = createCanvasReducer(embeddedRegistries);
@@ -71,9 +74,10 @@ export const createCanvasDocumentsReducer = (
 		const main = hasCommitted
 			? recordOpenedCommit(
 					documents.main,
-					opened.canvasId,
+					opened.path.map(({ canvasId }) => canvasId),
 					state,
 					embeddedRegistries.objectMapper,
+					embeddedCanvasStateCache,
 				)
 			: documents.main;
 		return {
@@ -107,6 +111,7 @@ export const createCanvasDocumentsReducer = (
 						cause,
 						embeddedRegistries,
 						reduceOpened,
+						embeddedCanvasStateCache,
 					);
 		if (syncedDocuments.opened === null) {
 			return syncedDocuments;
@@ -133,6 +138,32 @@ export const createCanvasDocumentsReducer = (
 			: adoptMainState(documents, opened, main, "history");
 	};
 
+	/** Leaves the opened canvas for the document it is in, where it is then selected. */
+	const goBack = (
+		documents: CanvasDocumentsState,
+		opened: OpenedCanvas,
+	): CanvasDocumentsState => {
+		const { canvasId } = opened.path[opened.path.length - 1];
+		const outerDocuments = reopenOuterCanvas(
+			documents,
+			opened,
+			documents.main,
+			embeddedCanvasStateCache.readState,
+		);
+		if (outerDocuments === null) {
+			return closeOpenedCanvas({
+				...documents,
+				main: selectLeftCanvas(documents.main, canvasId),
+			});
+		}
+		const outer = outerDocuments.opened;
+		return {
+			...outerDocuments,
+			opened: { ...outer, state: selectLeftCanvas(outer.state, canvasId) },
+			awaitedHostHistoryCount: 0,
+		};
+	};
+
 	const carryOutOpenedRequest = (
 		documents: CanvasDocumentsState,
 		opened: OpenedCanvas,
@@ -140,15 +171,7 @@ export const createCanvasDocumentsReducer = (
 	): CanvasDocumentsState => {
 		switch (request.kind) {
 			case "closeCanvas":
-				return closeOpenedCanvas({
-					...documents,
-					main: {
-						...documents.main,
-						selection: { objectIds: [opened.canvasId], part: null },
-						multiSelectGroup: null,
-						selectionPolyRotation: null,
-					},
-				});
+				return goBack(documents, opened);
 			case "undo":
 			case "redo":
 				return moveHistory(documents, opened, {
@@ -161,8 +184,12 @@ export const createCanvasDocumentsReducer = (
 					entry: request.entry,
 				});
 			case "openCanvas":
-				// An opened canvas holds none to open.
-				return documents;
+				return openEmbeddedCanvas(
+					documents,
+					request.canvasId,
+					embeddedRegistries,
+					embeddedCanvasStateCache.readState,
+				);
 		}
 	};
 
@@ -258,7 +285,7 @@ export const createCanvasDocumentsReducer = (
 				{ ...documents, main },
 				request.canvasId,
 				embeddedRegistries,
-				readEmbeddedState,
+				embeddedCanvasStateCache.readState,
 			);
 		}
 		return main === documents.main ? documents : { ...documents, main };

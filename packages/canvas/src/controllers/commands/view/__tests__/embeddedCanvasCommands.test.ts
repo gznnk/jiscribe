@@ -63,6 +63,15 @@ describe("OpenCanvasCommand", () => {
 		});
 	});
 
+	it("opens one inside an opened canvas as well", () => {
+		expect(
+			OpenCanvasCommand.canExecute(
+				frameSelected({ isOpenedCanvas: true }),
+				registries,
+			),
+		).toBe(true);
+	});
+
 	it.each([
 		["nothing", []],
 		["another shape", ["rect-1"]],
@@ -75,7 +84,6 @@ describe("OpenCanvasCommand", () => {
 	it.each([
 		...midway,
 		["a command waiting to run", { pendingBusyCommandId: "autoLayout" }],
-		["an opened canvas, which holds none to open", { isOpenedCanvas: true }],
 	] as [string, Partial<CanvasControllerState>][])(
 		"is refused during %s",
 		(_label, overrides) => {
