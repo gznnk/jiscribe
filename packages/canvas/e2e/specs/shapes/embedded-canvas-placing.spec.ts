@@ -114,7 +114,7 @@ test.describe("placing a canvas object", () => {
 		["dark", ""],
 		["light", "?lightTheme"],
 	] as const) {
-		test(`an empty embeddedCanvas's outline, all there is of it, can be seen on the ${theme} preset's page`, async ({
+		test(`an empty embedded canvas's outline, all there is of it, can be seen on the ${theme} preset's page`, async ({
 			canvas,
 		}) => {
 			await canvas.goto(search);
