@@ -16,14 +16,14 @@ import { validateMetaFields } from "../validators/fieldGroups/validateMetaFields
  * Every id the file uses outside the embedded document a canvas holds now, the
  * canvas's own included: what its replacement `doc` may not use.
  *
- * @param doc - The document holding the canvas, which is the file's own
+ * @param fileDoc - The file's own document, whichever one the canvas sits in
  */
 const collectIdsOutsideCanvas = (
-	doc: CanvasDoc,
+	fileDoc: CanvasDoc,
 	canvas: ObjectDoc,
 	definitions: DocDefinitions,
 ): Set<string> => {
-	const outsideIds = new Set(createIdAllocator(doc).usedIds);
+	const outsideIds = new Set(createIdAllocator(fileDoc).usedIds);
 	const currentEmbeddedDoc = readEmbeddedDoc(canvas, definitions);
 	if (currentEmbeddedDoc !== null) {
 		for (const id of createIdAllocator(currentEmbeddedDoc).usedIds) {
@@ -43,14 +43,15 @@ const collectIdsOutsideCanvas = (
  * being free for the replacement to use again.
  *
  * @param doc - The document holding the object, mutated in place, and only once every
- *   check has passed; for a canvas the file's own, whose ids the replacement's `doc`
- *   is checked against
+ *   check has passed
  * @param id - The object to replace; group children are reached too
  * @param replacement - The new doc. Copied before it goes in, so the caller keeps no
  *   handle on the document's own object. References to other objects (a connector's
  *   endpoints) are not checked against the document
  * @param validatorRegistry - Built from `definitions`
  * @param definitions - Type table deciding which objects' children the lookup descends into
+ * @param fileDoc - The file's own document, whose ids a canvas's replacement `doc` is
+ *   checked against: `doc` itself, or the one holding it at some depth
  * @throws {@link DocOperationError} for a missing id, a replacement whose id or type
  *   differs, an object holding children (ObjectFeatures.children; they carry ids of their
  *   own), a type the definitions do not know, or any diagnostic the checks above raise,
@@ -62,6 +63,7 @@ export const replaceObject = (
 	replacement: ObjectDoc,
 	validatorRegistry: ObjectDocValidatorRegistry,
 	definitions: DocDefinitions,
+	fileDoc: CanvasDoc,
 ): void => {
 	const { object, siblings, index } = requireObject(doc, id, definitions);
 	if (replacement.id !== id) {
@@ -111,7 +113,7 @@ export const replaceObject = (
 		candidate.doc = requireStorableEmbeddedDoc(
 			candidate.doc,
 			validatorRegistry,
-			collectIdsOutsideCanvas(doc, object, definitions),
+			collectIdsOutsideCanvas(fileDoc, object, definitions),
 			`cannot replace "${id}"`,
 		);
 	}
