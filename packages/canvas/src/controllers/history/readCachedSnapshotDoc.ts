@@ -1,7 +1,6 @@
 import type { CanvasDoc } from "@jiscribe/doc";
 
 import { canvasToDoc } from "../../states/canvas/CanvasMapper";
-import type { ConvertedDocumentKind } from "../../states/canvas/utils/readCachedConvertedNodes";
 import type { ObjectMapperRegistry } from "../../states/registry/ObjectMapperRegistry";
 import type { DocSnapshot } from "../CanvasTypes";
 
@@ -28,13 +27,11 @@ export const dropDocCache = (snapshot: DocSnapshot): DocSnapshot =>
  *
  * `mapper` is only consulted on the first (unresolved) call; once a snapshot is
  * memoized the mapper is irrelevant, so passing the canvas's own mapper each
- * time is safe. `kind` says which document of the file the entry is of, and is
- * only consulted on that first call too (see canvasToDoc).
+ * time is safe.
  */
 export const readCachedSnapshotDoc = (
 	snapshot: DocSnapshot,
 	mapper: ObjectMapperRegistry,
-	kind: ConvertedDocumentKind,
 ): CanvasDoc => {
 	if (snapshot.openedDoc !== null) {
 		return snapshot.openedDoc;
@@ -42,7 +39,7 @@ export const readCachedSnapshotDoc = (
 	if (snapshot.doc !== null) {
 		return snapshot.doc;
 	}
-	const resolvedDoc = canvasToDoc(snapshot.source, mapper, kind);
+	const resolvedDoc = canvasToDoc(snapshot.source, mapper);
 	snapshot.doc = resolvedDoc;
 	return resolvedDoc;
 };

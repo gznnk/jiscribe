@@ -17,7 +17,8 @@ const OPENED_CANVAS_COALESCE_PREFIX = "openedCanvas";
  * @param canvasId - The `canvas` object the edit was made in
  * @param openedState - The opened document right after the edit; its
  *   `history.present` is the entry the edit made
- * @param objectMapper - The canvas's own mapper, for the document's saved form
+ * @param objectMapper - The opened document's mapper (deriveEmbeddedCanvasRegistries),
+ *   not the main document's: each reuses the nodes of its own last conversion
  */
 export const recordOpenedCommit = (
 	main: CanvasControllerState,
@@ -28,11 +29,7 @@ export const recordOpenedCommit = (
 	const { recorded } = openedState.historyCoalesce;
 	const embeddedCanvas: EmbeddedCanvasState = {
 		...(main.objects[canvasId] as EmbeddedCanvasState),
-		doc: readCachedSnapshotDoc(
-			openedState.history.present,
-			objectMapper,
-			"embedded",
-		),
+		doc: readCachedSnapshotDoc(openedState.history.present, objectMapper),
 	};
 	const committedMain: CanvasControllerState = {
 		...main,

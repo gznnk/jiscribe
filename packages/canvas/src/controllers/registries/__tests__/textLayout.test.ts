@@ -105,7 +105,6 @@ describe("toggleTextLayout", () => {
 		const [object] = canvasToDoc(
 			{ objects: { t: blocked }, rootIds: ["t"] },
 			registries.objectMapper,
-			"file",
 		).root as unknown as Record<string, unknown>[];
 
 		expect(object.textLayout).toBe("block");
@@ -139,7 +138,6 @@ describe("toggleTextLayout", () => {
 		const [object] = canvasToDoc(
 			{ objects: { t: measured }, rootIds: ["t"] },
 			registries.objectMapper,
-			"file",
 		).root as unknown as Record<string, unknown>[];
 
 		expect(object).toMatchObject({ x: 40, y: 20 });

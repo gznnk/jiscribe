@@ -35,7 +35,6 @@ const savedDocOf = (documents: CanvasDocumentsState): CanvasDoc =>
 	readCachedSnapshotDoc(
 		documents.main.history.present,
 		mainTestRegistries.objectMapper,
-		"file",
 	);
 
 const nudgeInner = (
@@ -194,6 +193,24 @@ describe("canvasDocumentsReducer: editing the opened canvas", () => {
 		expect(objects["main-rect"]).toBe(
 			openedDocuments.main.objects["main-rect"],
 		);
+	});
+
+	it("saves what an edit left alone as the same nodes, in the file and in the canvas", () => {
+		// Saved between the edits, so that the two documents are converted in turn.
+		const first = nudgeInner(openEmbeddedCanvas(createDocuments()));
+		const firstSavedDoc = savedDocOf(first);
+		const second = nudgeInner(first);
+		const secondSavedDoc = savedDocOf(second);
+		const innerNodeOf = (documents: CanvasDocumentsState, id: string) =>
+			embeddedDocOf(documents).root.find((node) => node.id === id);
+
+		expect(innerNodeOf(second, "inner-1")).not.toBe(
+			innerNodeOf(first, "inner-1"),
+		);
+		expect(innerNodeOf(second, "inner-2")).toBeDefined();
+		expect(innerNodeOf(second, "inner-2")).toBe(innerNodeOf(first, "inner-2"));
+		expect(secondSavedDoc.root[0].id).toBe("main-rect");
+		expect(secondSavedDoc.root[0]).toBe(firstSavedDoc.root[0]);
 	});
 
 	it("keeps a run of nudges one entry", () => {

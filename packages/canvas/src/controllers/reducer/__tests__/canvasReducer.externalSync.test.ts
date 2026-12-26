@@ -126,11 +126,7 @@ describe("canvasReducer (integration)", () => {
 			});
 
 			expect(
-				readCachedSnapshotDoc(
-					undone.history.present,
-					registries.objectMapper,
-					"file",
-				),
+				readCachedSnapshotDoc(undone.history.present, registries.objectMapper),
 			).toBe(hostDoc);
 		});
 	});
