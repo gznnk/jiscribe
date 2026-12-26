@@ -472,8 +472,10 @@ const redrawContainerConnectors = (
  * connector gets room for its label, which is moved onto the line at that spot. A shape
  * hanging a caption below its box (`features.text: "label"`) takes the caption's room
  * as well; a connector whose route runs through its own end's caption is moved to just
- * beneath that shape in the stacking order, so the caption reads over the line. The
- * arrangement keeps the top-left corner the objects' boxes occupied together, so the
+ * beneath that shape in the stacking order, so the caption reads over the line. An object
+ * no connector joins to another placed one goes in the first ranks, or in a row beside the
+ * rest where it would spread them apart and that takes less room (see
+ * computeLayeredLayout). The arrangement keeps the top-left corner the objects' boxes occupied together, so the
  * drawing stays where it was.
  *
  * @param doc - Mutated in place

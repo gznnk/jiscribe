@@ -106,6 +106,13 @@ export type LayoutGraphEdge = {
 	targetArrowhead?: LayoutArrowhead;
 };
 
+/** What a layout is computed from, as computeLayeredLayout takes it. */
+export type LayeredGraph = {
+	nodes: readonly LayoutGraphNode[];
+	containers: readonly LayoutGraphContainer[];
+	edges: readonly LayoutGraphEdge[];
+};
+
 export type LayeredLayoutOptions = {
 	/** Defaults to {@link LAYERED_LAYOUT_DEFAULTS}. */
 	direction?: LayoutDirection;

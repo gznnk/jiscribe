@@ -14,3 +14,7 @@ export const LayoutDirections = [
 /** True when ranks are stacked along y, so x is the axis nodes of one rank spread on. */
 export const isVerticalFlow = (direction: LayoutDirection): boolean =>
 	direction === "TB" || direction === "BT";
+
+/** True when the first rank is at the far end of the axis ranks are stacked along: the bottom or the right. */
+export const isReversedFlow = (direction: LayoutDirection): boolean =>
+	direction === "BT" || direction === "RL";

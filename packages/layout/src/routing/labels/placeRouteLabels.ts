@@ -15,6 +15,7 @@ import {
 	LABEL_CORNER_CLEARANCE,
 	type LabelPlacement,
 } from "../../shared/labelClearances";
+import { toSegmentRect } from "../../shared/toSegmentRect";
 import type { LayoutArrowhead } from "../../shared/types";
 import { EDGE_ROUTE_MARGIN } from "../edgeRoutingCosts";
 
@@ -68,14 +69,6 @@ const calcOverlapArea = (first: Rect, second: Rect): number =>
 		Math.min(first.y + first.height, second.y + second.height) -
 			Math.max(first.y, second.y),
 	);
-
-/** The rect a segment covers: no wider than a line, so only crossing a box counts. */
-const toSegmentRect = (start: Point, end: Point): Rect => ({
-	x: Math.min(start.x, end.x),
-	y: Math.min(start.y, end.y),
-	width: Math.abs(end.x - start.x),
-	height: Math.abs(end.y - start.y),
-});
 
 const toBorderSides = ({ x, y, width, height }: Rect): Rect[] => [
 	{ x, y, width, height: 0 },

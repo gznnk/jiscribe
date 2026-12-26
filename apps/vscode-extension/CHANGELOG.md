@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   **Rightward** put the shapes along the longest way through the flow on one
   line with the branches beside them, where the line used to step aside at
   every branch, and close up flows no line joins to each other.
+- **Auto layout of a selection keeps the layers together beside a tall title,
+  legend or list.** A selected shape no line joins to another one went in the
+  first layer and pushed the next past its own end; where it is well longer than
+  the flow's shapes there, it now stands beside the flow, unless that takes more
+  room. With nothing selected, such shapes stay where they are, as before.
 
 ### Fixed
 

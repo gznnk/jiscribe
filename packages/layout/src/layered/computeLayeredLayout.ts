@@ -5,6 +5,14 @@ import { type OwnMarginLengths, calcLabelPosition } from "./calcLabelPosition";
 import { calcOrthogonalPath } from "./calcOrthogonalPath";
 import { calcRankFacingSides } from "./calcRankFacingSides";
 import { type EdgeToAnchor, chooseEdgeAnchors } from "./chooseEdgeAnchors";
+import { canLoosePartsStretchRanks } from "./looseParts/canLoosePartsStretchRanks";
+import { listDrawnBoxes, listPlacedBoxes } from "./looseParts/listDrawnBoxes";
+import {
+	type PlacedGraph,
+	calcPlacedBounds,
+	setLoosePartsBeside,
+} from "./looseParts/setLoosePartsBeside";
+import { type LooseSplit, splitLooseParts } from "./looseParts/splitLooseParts";
 import { straightenMainLines } from "./mainLines/straightenMainLines";
 import { pinToOrigin } from "./pinToOrigin";
 import { reserveTitleBands } from "./reserveTitleBands";
@@ -25,7 +33,10 @@ import {
 } from "./spreadGapLanes";
 import {
 	LAYERED_LAYOUT_DEFAULTS,
+	type LaidOutContainer,
 	type LaidOutEdge,
+	type LaidOutNode,
+	type LayeredGraph,
 	type LayeredLayoutOptions,
 	type LayeredLayoutResult,
 	type LayoutGraphContainer,
@@ -178,21 +189,19 @@ const toRightAngledPath = (path: readonly Point[], axis: LayoutAxis): Point[] =>
 	});
 
 /**
- * All the stages of computeLayeredLayout, run once.
+ * The stages of computeLayeredLayout that place the boxes, run once.
  *
  * @param rooms - Room to keep beside boxes in their ranks, on top of their visual
  *   margins: it counts for where the boxes are placed and for nothing after that
  */
-const layOutOnce = (
-	nodes: readonly LayoutGraphNode[],
-	edges: readonly LayoutGraphEdge[],
+const placeBoxes = (
+	{ nodes, containers, edges }: LayeredGraph,
 	options: Required<LayeredLayoutOptions>,
-	containers: readonly LayoutGraphContainer[],
 	rooms: SideRooms,
 	axis: LayoutAxis,
-): LayoutPass => {
+): DagreResult => {
 	const nodesToPlace = growVisualMargins(nodes, rooms, axis);
-	const placed = pinToOrigin(
+	return pinToOrigin(
 		straightenMainLines(
 			runDagre(nodesToPlace, edges, options, containers),
 			nodesToPlace,
@@ -200,6 +209,20 @@ const layOutOnce = (
 			axis,
 		),
 	);
+};
+
+/**
+ * The stages of computeLayeredLayout after the boxes are placed, run once.
+ *
+ * @param placed - What placeBoxes gave for the graph; not to be used again, since the
+ *   boxes in it are moved to make the edges room
+ */
+const routeEdges = (
+	placed: DagreResult,
+	{ nodes, containers, edges }: LayeredGraph,
+	options: Required<LayeredLayoutOptions>,
+	axis: LayoutAxis,
+): LayoutPass => {
 	const rows = createRowIndex(placed.nodes, placed.containers, axis);
 	const boundsById = new Map(
 		placed.nodes.map(({ id, bounds }) => [id, bounds] as const),
@@ -435,6 +458,159 @@ const layOutOnce = (
 	};
 };
 
+/** Place a graph's boxes with no more room beside them than the arrowheads there need. */
+const placeBoxesUnwidened = (
+	graph: LayeredGraph,
+	options: Required<LayeredLayoutOptions>,
+	axis: LayoutAxis,
+): DagreResult =>
+	placeBoxes(
+		graph,
+		options,
+		calcArrowheadRooms(graph.edges, options.nodeSpacing, axis),
+		axis,
+	);
+
+/**
+ * Finish a layout from where its boxes were placed, laying it out again as long as boxes
+ * of a rank stand too near each other for the routes between them (see computeLayeredLayout).
+ *
+ * @param firstPlaced - What placeBoxesUnwidened gave for the graph; not to be used again (see routeEdges)
+ */
+const finishLayout = (
+	firstPlaced: DagreResult,
+	graph: LayeredGraph,
+	options: Required<LayeredLayoutOptions>,
+	axis: LayoutAxis,
+): LayeredLayoutResult => {
+	let rooms = calcArrowheadRooms(graph.edges, options.nodeSpacing, axis);
+	let pass = routeEdges(firstPlaced, graph, options, axis);
+	for (
+		let count = 0;
+		count < WIDENING_PASSES &&
+		pass.routingWorkCount !== undefined &&
+		pass.routingWorkCount <= WIDENING_WORK_LIMIT;
+		count += 1
+	) {
+		const lackingRooms = calcLackingRooms(
+			pass.result,
+			pass.ranks,
+			graph.nodes,
+			graph.edges,
+			axis,
+		);
+		if (lackingRooms.size === 0) {
+			break;
+		}
+		rooms = addSideRooms(rooms, lackingRooms);
+		pass = routeEdges(
+			placeBoxes(graph, options, rooms, axis),
+			graph,
+			options,
+			axis,
+		);
+	}
+	return pass.result;
+};
+
+/**
+ * Lay the flow out without the loose parts and set those beside it, where that makes the
+ * drawing cover less. That is judged before the edges are routed, so where their routes
+ * then widen the gaps it may still come out larger.
+ *
+ * @param togetherBounds - The box around the graph with all of it in the ranks, as placeBoxesUnwidened has it
+ * @returns The layout, in the order of `graph`; undefined where it would not cover less
+ */
+const layOutLooseApart = (
+	graph: LayeredGraph,
+	{ flow, before, after }: LooseSplit,
+	togetherBounds: Rect,
+	options: Required<LayeredLayoutOptions>,
+	axis: LayoutAxis,
+): LayeredLayoutResult | undefined => {
+	const layOutLoose = (part: LayeredGraph): PlacedGraph => {
+		const [{ id, width, height }] = part.nodes;
+		// There may be hundreds of single boxes, and dagre has nothing to place in one.
+		const laidOut =
+			part.nodes.length === 1 && part.containers.length === 0
+				? {
+						nodes: [{ id, bounds: { x: 0, y: 0, width, height } }],
+						containers: [],
+						edges: [],
+					}
+				: finishLayout(
+						placeBoxesUnwidened(part, options, axis),
+						part,
+						options,
+						axis,
+					);
+		return {
+			...laidOut,
+			drawnBoxes: listDrawnBoxes(part, laidOut, options.nodeSpacing, axis),
+		};
+	};
+	const looseBefore = before.map(layOutLoose);
+	const looseAfter = after.map(layOutLoose);
+
+	const flowPlaced = placeBoxesUnwidened(flow, options, axis);
+	const apartBounds = calcPlacedBounds(
+		setLoosePartsBeside(
+			{
+				...flowPlaced,
+				drawnBoxes: listPlacedBoxes(
+					flow,
+					flowPlaced,
+					options.nodeSpacing,
+					axis,
+				),
+			},
+			looseBefore,
+			looseAfter,
+			options,
+			axis,
+		),
+	);
+	if (
+		apartBounds.width * apartBounds.height >=
+		togetherBounds.width * togetherBounds.height
+	) {
+		return undefined;
+	}
+
+	const laidOutFlow = finishLayout(flowPlaced, flow, options, axis);
+	const { flowMove, ...boxes } = setLoosePartsBeside(
+		{
+			...laidOutFlow,
+			drawnBoxes: listDrawnBoxes(flow, laidOutFlow, options.nodeSpacing, axis),
+		},
+		looseBefore,
+		looseAfter,
+		options,
+		axis,
+	);
+	const nodeById = new Map(boxes.nodes.map((node) => [node.id, node] as const));
+	const containerById = new Map(
+		boxes.containers.map((container) => [container.id, container] as const),
+	);
+	const routedIds = new Set(laidOutFlow.edges.map(({ id }) => id));
+	return {
+		nodes: graph.nodes.map(({ id }) => nodeById.get(id) as LaidOutNode),
+		containers: graph.containers.map(
+			({ id }) => containerById.get(id) as LaidOutContainer,
+		),
+		edges: laidOutFlow.edges.map((edge) => ({
+			...edge,
+			points: edge.points.map(({ x, y }) => ({
+				x: x + flowMove.x,
+				y: y + flowMove.y,
+			})),
+		})),
+		unroutedEdgeIds: graph.edges.flatMap(({ id }) =>
+			routedIds.has(id) ? [] : [id],
+		),
+	};
+};
+
 /**
  * Arrange a directed graph in layers (the Sugiyama scheme dagre implements): nodes are
  * ranked so edges point one way, ordered within each rank to reduce crossings, then
@@ -449,6 +625,12 @@ const layOutOnce = (
  * routes crossing one gap take lanes, and a gap too narrow for them is widened
  * (spreadGapLanes); every container's title band is kept clear (reserveTitleBands);
  * each label is placed on its route (calcLabelPosition).
+ *
+ * The loose parts of the graph (see splitLooseParts: a title, a legend, a list no edge
+ * joins to anything) go in the first ranks with the flow. Where that spreads the ranks for
+ * the sake of a loose part (canLoosePartsStretchRanks), the flow is laid out without them and they stand in a row on
+ * either side of it, level with its first rank, if the whole covers less for it
+ * (layOutLooseApart).
  *
  * An edge tied to places of its boxes (see {@link LayoutEndTie}) goes through the same
  * stages when it can be met there on the sides facing each other along the rank axis.
@@ -496,30 +678,24 @@ export const computeLayeredLayout = (
 	edges.forEach((edge) => {
 		requireEdgeEnds(edge, `edge ${edge.id}`);
 	});
-	const layOutWith = (rooms: SideRooms): LayoutPass =>
-		layOutOnce(nodes, edges, resolvedOptions, containers, rooms, axis);
-
-	let rooms = calcArrowheadRooms(edges, resolvedOptions.nodeSpacing, axis);
-	let pass = layOutWith(rooms);
-	for (
-		let count = 0;
-		count < WIDENING_PASSES &&
-		pass.routingWorkCount !== undefined &&
-		pass.routingWorkCount <= WIDENING_WORK_LIMIT;
-		count += 1
-	) {
-		const lackingRooms = calcLackingRooms(
-			pass.result,
-			pass.ranks,
-			nodes,
-			edges,
+	const graph: LayeredGraph = { nodes, containers, edges };
+	const placed = placeBoxesUnwidened(graph, resolvedOptions, axis);
+	const split = splitLooseParts(graph);
+	const laidOutApart =
+		split !== undefined &&
+		canLoosePartsStretchRanks(
+			placed.ranks,
+			split,
+			resolvedOptions.rankSpacing,
 			axis,
-		);
-		if (lackingRooms.size === 0) {
-			break;
-		}
-		rooms = addSideRooms(rooms, lackingRooms);
-		pass = layOutWith(rooms);
-	}
-	return pass.result;
+		)
+			? layOutLooseApart(
+					graph,
+					split,
+					calcPlacedBounds(placed),
+					resolvedOptions,
+					axis,
+				)
+			: undefined;
+	return laidOutApart ?? finishLayout(placed, graph, resolvedOptions, axis);
 };

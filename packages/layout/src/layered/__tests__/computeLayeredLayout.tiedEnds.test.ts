@@ -485,7 +485,8 @@ describe("computeLayeredLayout with tied ends", () => {
 			});
 
 			it("keeps off the label of one", () => {
-				const schema = schemaOf("a5 b3 c2 d2", "c>b c1>d1");
+				// e is as tall as the loose a, which so stays in the first rank.
+				const schema = schemaOf("a5 b3 c2 d2 e5 f2", "c>b c1>d1 e>f");
 				const turnOf = ({ nodes, edges }: Schema): number =>
 					layOut({ nodes, edges }).paths["c1>d1"][3][0];
 
@@ -575,10 +576,10 @@ describe("computeLayeredLayout with tied ends", () => {
 		describe("the room beside a box in its rank", () => {
 			it("holds an arrowhead and the bend past it from the start", () => {
 				// 80 and the 5 the arrowhead takes over its half.
-				expect(layOut(schemaOf("a2 b4 c5", "a1>c2")).corners).toEqual({
-					a: [0, 25],
+				expect(layOut(schemaOf("a2 b2 c5", "a1>c2")).corners).toEqual({
+					a: [0, 0],
 					b: [245, 0],
-					c: [0, 208],
+					c: [0, 158],
 				});
 			});
 

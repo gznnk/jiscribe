@@ -70,7 +70,7 @@ export type DagreResult = {
  * (every later stage tells rows apart by them, see RowIndex). At least 1px each way,
  * since dagre cannot clip an edge to a box with no extent and throws.
  */
-const calcDagreNodeSize = (
+export const calcDagreNodeSize = (
 	node: LayoutGraphNode,
 	axis: LayoutAxis,
 ): { width: number; height: number } => {

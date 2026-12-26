@@ -97,6 +97,10 @@ covers that.
   where the line used to step aside at every branch, and flows no line joins
   close up to each other. The arguments are as before (which way it takes is in
   the engine's changelog).
+- **`layout_objects` keeps the layers together beside a tall title, legend or
+  list.** A shape no connector joins to another one went in the first layer and
+  pushed the next past its own end; where it is well longer than the flow's
+  shapes there, it now stands beside the flow, unless that takes more room.
 - **A screen tool call on a large file is faster.** Before each call the server
   checks that the file on display is not caught half written, and it ran the
   whole document parser to find that out. It now checks the JSON syntax alone:

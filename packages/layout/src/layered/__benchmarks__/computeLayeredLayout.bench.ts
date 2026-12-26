@@ -77,10 +77,21 @@ const steps = (count: number): Graph => ({
 	}),
 });
 
+/** The dag with five boxes no edge joins, one of them tall enough to spread the first rank. */
+const dagBesideTallBox = (count: number): Graph => {
+	const { nodes, edges } = dag(count);
+	const looseNodes = Array.from({ length: 5 }, (_, i) => ({
+		...box(`loose${i}`),
+		height: i === 0 ? 900 : 80,
+	}));
+	return { nodes: [...nodes, ...looseNodes], edges };
+};
+
 for (const [name, build] of [
 	["chain", chain],
 	["tree", tree],
 	["dag", dag],
+	["dag beside a tall box", dagBesideTallBox],
 	["steps", steps],
 ] as const) {
 	describe(name, () => {

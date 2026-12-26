@@ -7,7 +7,7 @@ import type { LayoutSide } from "./types";
  * The two axes of a layered layout, named by their role rather than by x / y: `along`
  * is the rank axis (y in a top-to-bottom flow), `across` the axis the nodes of one
  * rank spread on. Every stage reads coordinates through this, so none of them has to
- * branch on the direction itself.
+ * tell x from y itself. It does not say at which end the first rank is (see isReversedFlow).
  */
 export type LayoutAxis = {
 	/** The rank-axis coordinate of a point. */

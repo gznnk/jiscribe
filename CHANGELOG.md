@@ -307,10 +307,24 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   joins, and boxes with no line, then close up to each other as far as the node
   spacing allows, each keeping its shape, so the room a straightened flow gives
   up is not left beside it; those that stand before each other on different
-  layers move as one. The layers and the order within each are as before, and so
-  is a drawing with no way of three boxes to follow. A line with an end on a
+  layers move as one. The layers and the order within each are as before (but see
+  the next entry), and so is a drawing with no way of three boxes to follow. A line with an end on a
   connect point its shape's type declares (an ER entity's column) is not
   followed. There is no option for any of this.
+- **A box with no line no longer spreads the layers of an auto layout apart
+  (`@jiscribe/layout`).** A title, a legend or a list that no line joins to
+  another box went in the first layer, and a tall one (a wide one in a sideways
+  flow) pushed the next layer past its own end. Where one is longer than the
+  flow's boxes of its layer by more than half the layer spacing, the flow is now
+  laid out by itself and the boxes with no line stand in a row on either side of
+  it, level with its first layer: those given before the flow's first box on the
+  one side, the others on the other. So it is wherever there is a frame none of
+  whose boxes has a line, which goes with them as a whole. An entity diagram of
+  20 tables beside a list of them came out 1653px tall instead of 2610px. The
+  drawing is as before with neither such a box nor such a frame, and where it
+  would cover a larger area that way; a box with no line in a frame the flow runs
+  through still spreads its layer. Laying out a drawing the change applies to
+  takes up to about twice as long.
 - **`calcLabelTextBoxSize` (`@jiscribe/doc`) measures on every call.** It used to
   keep the size on the body it was given, which its name did not say. The size is
   the same. The cached form is the new `readCachedLabelTextBoxSize`, with the same
