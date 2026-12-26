@@ -59,8 +59,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   document stays mounted underneath, `inert`, so an export taken meanwhile is
   still of the whole file. New commands `openCanvas`, `closeCanvas` and
   `escapeCanvas`: a host listing `CanvasConfig.commands` names them to have
-  this, and without `openCanvas` a canvas object stays display-only (with it but
-  without `closeCanvas` the canvas throws at mount). New
+  this, and without `openCanvas` a canvas object stays display-only (list
+  `closeCanvas` with it: its buttons are the way back without a keyboard). New
   toolbar item `closeCanvas` (in `DEFAULT_TOOLBAR_HISTORY_SECTION`; put before
   a host's sections holding none), and a floating button in its place while
   `toolbar.show` is false. `interaction.getStatus()` gains `openCanvasId` and,

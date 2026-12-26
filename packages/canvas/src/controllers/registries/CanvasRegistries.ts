@@ -91,8 +91,9 @@ export type CanvasCapabilities = {
 	/** Enabled object types. Default: all registered types. */
 	objectTypes?: ObjectType[];
 	/**
-	 * Enabled command ids. Default: all registered commands. Listing `openCanvas`
-	 * (which opens a `canvas` object) without `closeCanvas` throws at mount.
+	 * Enabled command ids. Default: all registered commands. List `closeCanvas`
+	 * along with `openCanvas` (which opens a `canvas` object): its buttons are the way
+	 * back on a device without a keyboard.
 	 */
 	commands?: string[];
 	/**
