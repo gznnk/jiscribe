@@ -590,12 +590,12 @@ describe("computeLayeredLayout with tied ends", () => {
 				// Two lanes between a and d: 45 past either box and 16 between them.
 				expect(corners).toEqual({
 					a: [0, 233],
-					b: [10.5, 25],
+					b: [10.5, 0],
 					c: [255.5, 0],
-					d: [266, 258],
+					d: [266, 233],
 				});
-				expect(paths["c1>d1"][1][0]).toBe(194);
-				expect(paths["c3>a4"][1][0]).toBe(210);
+				expect(paths["c1>d1"][1][0]).toBe(210);
+				expect(paths["d2>c0"][1][0]).toBe(194);
 			});
 
 			it("is looked at once more where making it moved the boxes", () => {
@@ -604,9 +604,9 @@ describe("computeLayeredLayout with tied ends", () => {
 					layOut(schemaOf("a4 b2 c5 d3", "b1>c0 a1>c3 a1>d0")).corners,
 				).toEqual({
 					a: [8.125, 0],
-					b: [273.75, 25],
+					b: [273.75, 0],
 					c: [261.875, 208],
-					d: [0, 233],
+					d: [0, 208],
 				});
 			});
 

@@ -21,10 +21,11 @@ export type LayoutGraphNode = {
 	 * edges' routes stay out of the box grown by it. An edge ending on a side it grows
 	 * runs straight through that much before its first bend, and its label is not put
 	 * there. The box is still what is placed and what edges end on, and the box's centre
-	 * is what a rank is lined up on. An edge routed around the boxes (see
-	 * computeLayeredLayout) heeds the part below the box alone, as a caption: with no
-	 * margin at the bottom, it may run through the others. Each side must be a finite
-	 * number of 0 or more; left out, the node is its box.
+	 * is what a rank is lined up on (its top edge, on a rank of a flow running up or down
+	 * that holds a box with a tied edge: see computeLayeredLayout). An edge routed around
+	 * the boxes (see computeLayeredLayout) heeds the part below the box alone, as a caption:
+	 * with no margin at the bottom, it may run through the others. Each side must be a
+	 * finite number of 0 or more; left out, the node is its box.
 	 */
 	visualMargin?: LayoutVisualMargin;
 	/** Id of the container the node sits inside, when it does; must be among the containers. */

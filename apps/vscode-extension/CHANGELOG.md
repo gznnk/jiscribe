@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   first layer and pushed the next past its own end; where it is well longer than
   the flow's shapes there, it now stands beside the flow, unless that takes more
   room. With nothing selected, such shapes stay where they are, as before.
+- **Auto layout lines ER entities up on their top edges.** Laid out top to
+  bottom, entities of different heights in one layer were centred on it; where
+  their lines end on columns, their title bars now stand in one line.
 
 ### Fixed
 

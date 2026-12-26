@@ -58,7 +58,8 @@ export type DagreResult = {
 	/**
 	 * What dagre has on each rank, in its order across the ranks. The ranks go from an
 	 * edge's source to its target, except where the edge closes a loop; the boxes of one
-	 * are centred on one coordinate along the flow. A rank may be empty.
+	 * are centred on one coordinate along the flow until alignTiedTops lines them up on their
+	 * top edges. A rank may be empty.
 	 */
 	ranks: readonly (readonly DagreRankItem[])[];
 };
@@ -67,8 +68,8 @@ export type DagreResult = {
  * The size dagre places a node by: its box grown by its visual margin, along the rank
  * axis by the larger of the two margins there on both sides, so that dagre's centre is
  * the box's centre on that axis and a rank's boxes stay lined up on their centres
- * (every later stage tells rows apart by them, see RowIndex). At least 1px each way,
- * since dagre cannot clip an edge to a box with no extent and throws.
+ * (every stage up to alignTiedTops tells rows apart by them, see RowIndex). At least 1px
+ * each way, since dagre cannot clip an edge to a box with no extent and throws.
  */
 export const calcDagreNodeSize = (
 	node: LayoutGraphNode,

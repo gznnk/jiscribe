@@ -1,5 +1,6 @@
 import type { Point, Rect } from "@jiscribe/geometry";
 
+import { alignTiedTops } from "./alignTiedTops";
 import { calcLabelBox } from "./calcLabelBox";
 import { type OwnMarginLengths, calcLabelPosition } from "./calcLabelPosition";
 import { calcOrthogonalPath } from "./calcOrthogonalPath";
@@ -53,6 +54,8 @@ import {
 } from "../shared/edgeEnds";
 import type { LabelPlacement } from "../shared/labelClearances";
 import { type LayoutAxis, createLayoutAxis } from "../shared/LayoutAxis";
+import { isVerticalFlow } from "../shared/LayoutDirection";
+import { toSegmentRect } from "../shared/toSegmentRect";
 import type { LayoutArrowhead, LayoutSide } from "../shared/types";
 
 /** Length of a right-angled route in px. */
@@ -401,6 +404,38 @@ const routeEdges = (
 		};
 	});
 
+	const drawnPaths = paths.map((path) => toRightAngledPath(path, axis));
+	const labelBoxes = edgesBetweenRanks.flatMap(
+		({ labelPosition, labelOffset = 0 }, index) => {
+			const { label } = routes[index].edge;
+			return label === undefined || labelPosition === undefined
+				? []
+				: [
+						calcLabelBox(
+							paths[index],
+							{ position: labelPosition, offset: labelOffset },
+							label,
+						),
+					];
+		},
+	);
+	if (isVerticalFlow(options.direction)) {
+		alignTiedTops(
+			placed,
+			nodeById,
+			routes.map(({ edge }) => edge),
+			otherEdges,
+			[
+				...drawnPaths.flatMap((path) =>
+					path
+						.slice(1)
+						.map((point, index) => toSegmentRect(path[index], point)),
+				),
+				...labelBoxes,
+			],
+		);
+	}
+
 	const placedResult = {
 		nodes: placed.nodes,
 		containers: placed.containers.map(({ id, bounds }) => ({ id, bounds })),
@@ -423,24 +458,11 @@ const routeEdges = (
 		workCount,
 	} = routeTiedEdges(otherEdges, placedResult, nodeById, containers, {
 		paths: routes.map(({ edge }, index) => ({
-			points: toRightAngledPath(paths[index], axis),
+			points: drawnPaths[index],
 			sourceArrowhead: edge.sourceArrowhead,
 			targetArrowhead: edge.targetArrowhead,
 		})),
-		labelBoxes: edgesBetweenRanks.flatMap(
-			({ labelPosition, labelOffset = 0 }, index) => {
-				const { label } = routes[index].edge;
-				return label === undefined || labelPosition === undefined
-					? []
-					: [
-							calcLabelBox(
-								paths[index],
-								{ position: labelPosition, offset: labelOffset },
-								label,
-							),
-						];
-			},
-		),
+		labelBoxes,
 	});
 	const laidOutById = new Map(
 		[...edgesBetweenRanks, ...edgesAroundBoxes].map(
@@ -628,19 +650,21 @@ const layOutLooseApart = (
  *
  * The loose parts of the graph (see splitLooseParts: a title, a legend, a list no edge
  * joins to anything) go in the first ranks with the flow. Where that spreads the ranks for
- * the sake of a loose part (canLoosePartsStretchRanks), the flow is laid out without them and they stand in a row on
- * either side of it, level with its first rank, if the whole covers less for it
- * (layOutLooseApart).
+ * the sake of a loose part (canLoosePartsStretchRanks), the flow is laid out without them
+ * and they stand in a row on either side of it, level with its first rank, if the whole
+ * covers less for it (layOutLooseApart).
  *
  * An edge tied to places of its boxes (see {@link LayoutEndTie}) goes through the same
  * stages when it can be met there on the sides facing each other along the rank axis.
  * One that cannot is left out from the choice of the ends on, and routed around the
- * boxes, the other routes and their labels once those are finished (routeTiedEdges). As
- * long as boxes of a rank then stand too near each other for the routes between them,
- * everything is laid out again with that much room added there (calcLackingRooms),
- * WIDENING_PASSES times at the most, and not once a pass took more work than
- * WIDENING_WORK_LIMIT. A self loop is given no route, but the arrowheads of its tied ends
- * are kept clear all the same, on every side its ties give.
+ * boxes, the other routes and their labels once those are finished (routeTiedEdges). Just
+ * before that, where the ranks run up or down, the boxes of a rank with such an edge are
+ * lined up on their top edges instead of their centres (alignTiedTops). As long as boxes of
+ * a rank then stand too near each other for the routes between them, everything is laid
+ * out again with that much room added there (calcLackingRooms), WIDENING_PASSES times at
+ * the most, and not once a pass took more work than WIDENING_WORK_LIMIT. A self loop is
+ * given no route, but the arrowheads of its tied ends are kept clear all the same, on every
+ * side its ties give.
  *
  * An arrowhead given for an end is kept off throughout: lanes and routes turn past it, and
  * a gap too narrow for that is widened.

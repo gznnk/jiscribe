@@ -13,7 +13,8 @@ export const toRowKey = (along: number): number => Math.round(along * 1000);
 /**
  * The rows of a layout along the rank axis, which the routing has to tell apart from
  * the gaps between them: dagre's interior points sit either in the middle of a gap or
- * in the slot a dummy node holds on a row.
+ * in the slot a dummy node holds on a row. To be made from the boxes as dagre centres them
+ * on their ranks, before alignTiedTops moves any.
  */
 export type RowIndex = {
 	/** Whether the coordinate is a row nodes sit on (every node of a rank shares one). */

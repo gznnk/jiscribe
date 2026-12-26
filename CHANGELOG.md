@@ -325,6 +325,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   would cover a larger area that way; a box with no line in a frame the flow runs
   through still spreads its layer. Laying out a drawing the change applies to
   takes up to about twice as long.
+- **Auto layout lines an ER diagram's entities up on their top edges
+  (`@jiscribe/layout`).** In a flow running down or up, the boxes of a layer were
+  centred on it, so the title bars of entities of different heights stood out of
+  line. A layer with a line on an entity's column (a connect point its shape's
+  type declares) now has its boxes level at the top, the ones with no line
+  included. A box stays centred where a line is attached to it elsewhere than on
+  such a point, and where it would come to stand on another line or a label.
+  Sideways flows, and layers with no such line, are as before.
 - **`calcLabelTextBoxSize` (`@jiscribe/doc`) measures on every call.** It used to
   keep the size on the body it was given, which its name did not say. The size is
   the same. The cached form is the new `readCachedLabelTextBoxSize`, with the same
