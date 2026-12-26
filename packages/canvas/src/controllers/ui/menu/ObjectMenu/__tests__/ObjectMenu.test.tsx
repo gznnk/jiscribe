@@ -7,6 +7,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { createTestState } from "../../../../reducer/__tests__/support/createTestState";
+import type { CanvasRegistries } from "../../../../registries/CanvasRegistries";
+import { CanvasRegistriesContext } from "../../../../registries/CanvasRegistriesContext";
+import {
+	createCanvasRegistries,
+	defaultCanvasRegistries,
+} from "../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import type { createSelectionStyleReader } from "../../../../style/walk/readSelectionStyle";
 import { ObjectMenu } from "../ObjectMenu";
@@ -41,7 +47,10 @@ let root: ReturnType<typeof createRoot> | null = null;
 const doNothing = () => {};
 
 /** Mounts the menu for `canvasState`, or re-renders the mounted one with it. */
-const renderMenu = (canvasState: CanvasControllerState): HTMLDivElement => {
+const renderMenu = (
+	canvasState: CanvasControllerState,
+	registries: CanvasRegistries = defaultCanvasRegistries,
+): HTMLDivElement => {
 	if (container === null) {
 		container = document.createElement("div");
 		document.body.appendChild(container);
@@ -50,7 +59,9 @@ const renderMenu = (canvasState: CanvasControllerState): HTMLDivElement => {
 	const mounted = root;
 	act(() => {
 		mounted?.render(
-			<ObjectMenu canvasState={canvasState} onStyleIntent={doNothing} />,
+			<CanvasRegistriesContext.Provider value={registries}>
+				<ObjectMenu canvasState={canvasState} onStyleIntent={doNothing} />
+			</CanvasRegistriesContext.Provider>,
 		);
 	});
 	return container;
@@ -147,6 +158,71 @@ describe("ObjectMenu style items", () => {
 					`[data-action="toggle:${sectionId}"]`,
 				),
 			).not.toBeNull();
+		},
+	);
+});
+
+// A `canvas` object has no style item, so the command buttons are the whole menu.
+describe("ObjectMenu command buttons", () => {
+	const canvasObject = (id: string) => ({
+		id,
+		type: "canvas",
+		x: 0,
+		y: 0,
+		width: 80,
+		height: 40,
+		doc: { version: 1, root: [] },
+	});
+	const embeddedCanvasDoc = {
+		version: 1,
+		root: [
+			canvasObject("canvas-1"),
+			canvasObject("canvas-2"),
+			{
+				id: "group-1",
+				type: "group",
+				children: [canvasObject("canvas-3"), canvasObject("canvas-4")],
+			},
+		],
+	} as unknown as CanvasDoc;
+
+	const cases = [
+		{ commandId: "openCanvas", selectedIds: ["canvas-1"] },
+		{ commandId: "group", selectedIds: ["canvas-1", "canvas-2"] },
+		{ commandId: "ungroup", selectedIds: ["group-1"] },
+	];
+
+	it.each(cases)(
+		"offers $commandId for $selectedIds",
+		({ commandId, selectedIds }) => {
+			const menu = renderMenu(
+				createTestState(embeddedCanvasDoc, {
+					selection: selectionOf(selectedIds),
+				}),
+			);
+
+			expect(
+				[...menu.querySelectorAll("button")].map((button) =>
+					button.getAttribute("data-action"),
+				),
+			).toEqual([`command:${commandId}`]);
+		},
+	);
+
+	it.each(cases)(
+		"draws no menu at all for $selectedIds where the host left $commandId out",
+		({ commandId, selectedIds }) => {
+			const commands = ["openCanvas", "group", "ungroup"].filter(
+				(enabledId) => enabledId !== commandId,
+			);
+			const menu = renderMenu(
+				createTestState(embeddedCanvasDoc, {
+					selection: selectionOf(selectedIds),
+				}),
+				createCanvasRegistries({ commands }),
+			);
+
+			expect(menu.childElementCount).toBe(0);
 		},
 	);
 });
