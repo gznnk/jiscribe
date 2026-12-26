@@ -11,11 +11,11 @@ import { CanvasThemeContext } from "../foundation/theme/CanvasThemeContext";
 import type { CanvasZoomStore } from "../rendering/objects/CanvasZoomStoreContext";
 import { CanvasZoomStoreContext } from "../rendering/objects/CanvasZoomStoreContext";
 import { DocumentSurfaceContext } from "../rendering/objects/DocumentSurfaceContext";
+import type { EmbeddedCanvasContentReader } from "../rendering/objects/EmbeddedCanvasContentReaderContext";
+import { EmbeddedCanvasContentReaderContext } from "../rendering/objects/EmbeddedCanvasContentReaderContext";
 import { FontsLoadedNonceContext } from "../rendering/objects/FontsLoadedNonceContext";
 import type { LabelBackdropStore } from "../rendering/objects/LabelBackdropStoreContext";
 import { LabelBackdropStoreContext } from "../rendering/objects/LabelBackdropStoreContext";
-import type { NestedCanvasContentReader } from "../rendering/objects/NestedCanvasContentReaderContext";
-import { NestedCanvasContentReaderContext } from "../rendering/objects/NestedCanvasContentReaderContext";
 import { RenderingRegistriesProvider } from "../rendering/objects/registry/RenderingRegistriesProvider";
 import type { ResolvedImageLookup } from "../rendering/objects/ResolvedImagesContext";
 import { ResolvedImagesContext } from "../rendering/objects/ResolvedImagesContext";
@@ -35,8 +35,8 @@ type CanvasProvidersProps = {
 	lookupResolvedImage: ResolvedImageLookup;
 	/** The color from `resolveDocumentSurface`, handed to the default connector label knockout. */
 	documentSurface: string;
-	/** The reader from `createNestedCanvasContentReader`, handed to the nested canvases. */
-	nestedCanvasContentReader: NestedCanvasContentReader;
+	/** The reader from `createEmbeddedCanvasContentReader`, handed to the embedded canvases. */
+	embeddedCanvasContentReader: EmbeddedCanvasContentReader;
 	viewportElementRef: RefObject<HTMLDivElement | null>;
 	children: ReactNode;
 };
@@ -44,7 +44,7 @@ type CanvasProvidersProps = {
 /**
  * Aggregates the context providers a live `<Canvas>` needs (theme, locale,
  * messages, the registry bundle, its rendering registries, the
- * fonts-loaded counter, the zoom store, the label backdrop store, the resolved images, the document surface, the nested canvas content reader, and the viewport element ref) into one node, so
+ * fonts-loaded counter, the zoom store, the label backdrop store, the resolved images, the document surface, the embedded canvas content reader, and the viewport element ref) into one node, so
  * CanvasScreen.tsx renders its tree without the deep provider nesting.
  */
 export function CanvasProviders({
@@ -57,7 +57,7 @@ export function CanvasProviders({
 	labelBackdropStore,
 	lookupResolvedImage,
 	documentSurface,
-	nestedCanvasContentReader,
+	embeddedCanvasContentReader,
 	viewportElementRef,
 	children,
 }: CanvasProvidersProps) {
@@ -83,15 +83,15 @@ export function CanvasProviders({
 									<LabelBackdropStoreContext value={labelBackdropStore}>
 										<ResolvedImagesContext value={lookupResolvedImage}>
 											<DocumentSurfaceContext value={documentSurface}>
-												<NestedCanvasContentReaderContext
-													value={nestedCanvasContentReader}
+												<EmbeddedCanvasContentReaderContext
+													value={embeddedCanvasContentReader}
 												>
 													<CanvasViewportElementRefContext
 														value={viewportElementRef}
 													>
 														{children}
 													</CanvasViewportElementRefContext>
-												</NestedCanvasContentReaderContext>
+												</EmbeddedCanvasContentReaderContext>
 											</DocumentSurfaceContext>
 										</ResolvedImagesContext>
 									</LabelBackdropStoreContext>

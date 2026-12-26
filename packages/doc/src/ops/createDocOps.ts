@@ -133,7 +133,7 @@ import type {
  * every object is given once (`setStyle`, `setRotation`), while one that differs per object
  * is given as a list of `entries` (`addObjects`, `setPositions`, `resizeObjects`).
  *
- * A file is a set of documents: its own, and the nested one each `canvas` object holds
+ * A file is a set of documents: its own, and the embedded one each `canvas` object holds
  * (readFileDocuments). Every `doc` handed to an op is the file's own, and an op works on
  * one of its documents at a time: the one holding the ids it is given, or the one a
  * trailing `canvasId` names where an op adds to a document, writes a document's own
@@ -149,7 +149,7 @@ import type {
 export type DocOps = {
 	/**
 	 * Add an object of `type`, mutating `doc` in place and returning the new id: to the
-	 * file's own document, or to the nested one of the canvas `canvasId` names.
+	 * file's own document, or to the embedded one of the canvas `canvasId` names.
 	 * Throws `DocOperationError` for a type this instance's definitions cannot create, a
 	 * `canvasId` naming no canvas, or a canvas going into a canvas.
 	 */
@@ -267,9 +267,9 @@ export type DocOps = {
 	 * and a part given as null is dropped; the field goes away once nothing is left.
 	 * Returns the declaration as it now stands (null once nothing is), which is not always
 	 * what was asked for — an all-zero padding declares nothing. Given `canvasId`, the
-	 * declaration of that canvas's nested document, which takes the padding alone.
+	 * declaration of that canvas's embedded document, which takes the padding alone.
 	 * Throws `DocOperationError` when no part is given, a value is out of range, or an
-	 * `open` / `scroll` value is given for a nested canvas.
+	 * `open` / `scroll` value is given for an embedded canvas.
 	 */
 	setView(
 		doc: CanvasDoc,
@@ -280,7 +280,7 @@ export type DocOps = {
 	 * Write a name and description (the `meta`) on the document itself, or on the object
 	 * `params.id` names. Only the fields given are written, and one given as null or `""`
 	 * is dropped; other `meta` members are kept, and the field goes away once nothing is
-	 * left. Given `canvasId` and no id, the note of that canvas's nested document.
+	 * left. Given `canvasId` and no id, the note of that canvas's embedded document.
 	 * Returns the note as it now stands, null once there is none.
 	 * Throws `DocOperationError` when neither field is given, for a missing id, or for an
 	 * id outside the canvas `canvasId` names.
@@ -552,7 +552,7 @@ export type DocOps = {
 	getObjectBounds(doc: CanvasDoc, id: string): Rect | null;
 	/**
 	 * Summarize every object, group children included and flattened, in drawing order, a
-	 * canvas's nested objects following it with their `canvasId`. What a
+	 * canvas's embedded objects following it with their `canvasId`. What a
 	 * caller reads instead of the whole doc when it only needs to know what is there. An object
 	 * of a type this instance does not know is listed too, flagged `unknownType`.
 	 */

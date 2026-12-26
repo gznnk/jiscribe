@@ -10,7 +10,7 @@ import { readEnabledBuiltinObjectTypes } from "./readEnabledBuiltinObjectTypes";
 /**
  * The doc validators for the object types one `<Canvas>` maps: the built-ins
  * it enables (readEnabledBuiltinObjectTypes), then the plugins' types. What a
- * document arriving inside the canvas (a pasted nested canvas's `doc`) is
+ * document arriving inside the canvas (a pasted embedded canvas's `doc`) is
  * checked against, the way the host's parser checks the file: a type the canvas
  * maps but this left out would pass unchecked and be mapped all the same. A
  * built-in the canvas leaves out passes as an opaque object, kept and not

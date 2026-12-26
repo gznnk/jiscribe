@@ -393,7 +393,7 @@ const readKeptReason = (
  * @param definitions - Type table the boxes, `layoutContainer` (the title band), the
  *   captions of `features.text: "label"` types and the `outline` / `anchorRegion` an
  *   end is kept on are read from
- * @param canvasId - A canvas whose nested document to work on, so its connectors can
+ * @param canvasId - A canvas whose embedded document to work on, so its connectors can
  *   be redrawn with no ids named; omitted, the document holding `ids`, or the file's
  *   own when `ids` is omitted too
  * @returns Which connectors were redrawn, which were left as they were and why, and

@@ -170,7 +170,7 @@ describe("exportCanvasImage", () => {
 		expect(svgOptions).toEqual([]);
 	});
 
-	it("refuses an id inside a nested canvas before drawing", async () => {
+	it("refuses an id inside an embedded canvas before drawing", async () => {
 		const { exportHandle, svgOptions } = createRecordingExportHandle();
 		const drawnDoc: CanvasDoc = {
 			version: 1,

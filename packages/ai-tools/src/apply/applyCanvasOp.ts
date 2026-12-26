@@ -19,7 +19,7 @@ import {
 import {
 	MAX_DESCRIBE_CHARS,
 	MAX_SUMMARY_CHARS,
-	NESTED_CANVAS_COORDINATES_NOTE,
+	EMBEDDED_CANVAS_COORDINATES_NOTE,
 } from "../canvasOps";
 import type {
 	AiCanvasOpOutcome,
@@ -171,12 +171,12 @@ const zOrderPlaceNote = (index: number, total: number): string => {
 
 /**
  * The note a summary list carries when some of it sits inside a canvas object;
- * empty otherwise. Their bounds read as the outer canvas's would put them in the
+ * empty otherwise. Their bounds read as the main canvas's would put them in the
  * wrong place
  */
-const nestedCanvasNote = (summaries: readonly ObjectSummary[]): string =>
+const embeddedCanvasNote = (summaries: readonly ObjectSummary[]): string =>
 	summaries.some((summary) => summary.canvasId !== undefined)
-		? `, and each canvas object by the objects inside it (their canvasId; ${NESTED_CANVAS_COORDINATES_NOTE})`
+		? `, and each canvas object by the objects inside it (their canvasId; ${EMBEDDED_CANVAS_COORDINATES_NOTE})`
 		: "";
 
 /** The document an op on a document's own properties wrote, as a result names it */
@@ -185,8 +185,8 @@ const describeDocument = (canvasId: string | undefined): string =>
 		? "the document"
 		: `the document of canvas "${canvasId}"`;
 
-/** The note a measurement of a nested canvas's whole drawing carries; empty for the outer canvas */
-const nestedCoordinatesNote = (canvasId: string | undefined): string =>
+/** The note a measurement of an embedded canvas's whole drawing carries; empty for the main canvas */
+const embeddedCoordinatesNote = (canvasId: string | undefined): string =>
 	canvasId === undefined ? "" : `, in that canvas's own coordinates`;
 
 /**
@@ -209,14 +209,14 @@ const applyDocRead = (
 			const summaries = docOps.listObjects(doc);
 			return summaries.length === 0
 				? "the canvas is empty: it holds no objects at all"
-				: `${summaries.length} object(s), in drawing order (back to front), each group followed by what it holds${nestedCanvasNote(summaries)}${unknownTypeNote(summaries)}:\n${describeSummaries(summaries)}`;
+				: `${summaries.length} object(s), in drawing order (back to front), each group followed by what it holds${embeddedCanvasNote(summaries)}${unknownTypeNote(summaries)}:\n${describeSummaries(summaries)}`;
 		}
 		case "findObjects": {
 			const { kind: _kind, ...filter } = op;
 			const summaries = docOps.findObjects(doc, filter);
 			return summaries.length === 0
 				? `no object matches: the canvas holds ${docOps.listObjects(doc).length} object(s), and every condition you gave has to hold at once, so drop one of them or widen it`
-				: `${summaries.length} match(es), in drawing order (back to front)${nestedCanvasNote(summaries)}${unknownTypeNote(summaries)}:\n${describeSummaries(summaries)}`;
+				: `${summaries.length} match(es), in drawing order (back to front)${embeddedCanvasNote(summaries)}${unknownTypeNote(summaries)}:\n${describeSummaries(summaries)}`;
 		}
 		case "getObject":
 			return `"${op.id}" in full:\n${JSON.stringify(docOps.getObject(doc, op.id))}`;
@@ -238,7 +238,7 @@ const applyDocRead = (
 					: `nothing among ${quoteIds(op.ids)} has a box to measure: they are connectors or types this canvas cannot measure`;
 			}
 			return op.ids === undefined
-				? `${wholeDrawing} occupies ${describeRectEdges(bounds)}${nestedCoordinatesNote(op.canvasId)}`
+				? `${wholeDrawing} occupies ${describeRectEdges(bounds)}${embeddedCoordinatesNote(op.canvasId)}`
 				: `${quoteIds(op.ids)} together occupy ${describeRectEdges(bounds)}`;
 		}
 		case "getText": {
@@ -291,7 +291,7 @@ const applyDocRead = (
 
 /**
  * The canvas object add_objects adds into: the one it names, or the one holding
- * the group it names. Undefined adds to the outer canvas.
+ * the group it names. Undefined adds to the main canvas.
  *
  * @throws {@link DocOperationError} when it names a canvas and a group held
  *   elsewhere
@@ -317,7 +317,7 @@ const resolveAddCanvasId = (
 	) {
 		const groupPlace =
 			groupSummary.canvasId === undefined
-				? "on the outer canvas"
+				? "on the main canvas"
 				: `inside canvas "${groupSummary.canvasId}"`;
 		throw new DocOperationError(
 			`parentGroupId "${op.parentGroupId}" sits ${groupPlace}, not inside canvas "${op.parentCanvasId}": give a group inside that canvas, or only one of the two`,

@@ -1,10 +1,10 @@
 import { quoteNames } from "./errorText";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { TEXT_BODY_KEYS } from "../../model/objects/base/TextStyleDoc";
+import { EMBEDDED_CANVAS_EXTRA_KEYS } from "../../model/objects/primitives/EmbeddedCanvasDoc";
 import { GROUP_EXTRA_KEYS } from "../../model/objects/primitives/GroupDoc";
-import { NESTED_CANVAS_EXTRA_KEYS } from "../../model/objects/primitives/NestedCanvasDoc";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
-import { holdsNestedDoc } from "../../rules/tree/holdsNestedDoc";
+import { holdsEmbeddedDoc } from "../../rules/tree/holdsEmbeddedDoc";
 import { DocOperationError } from "../errors";
 
 /** Whether a type stores a field of this name beyond the ones its features imply. */
@@ -33,14 +33,14 @@ export const isBlockLayoutText = (
  * Names a type declares that are structure rather than properties: a group's
  * `children` is built by grouping and checked as a tree (checkStructure), so
  * handing one to `extraProps` would put an unchecked object list into the
- * document. A canvas's `doc` is the same: a whole nested document, checked only
- * by the parser's stages (checkNestedDoc). Subtracted here because a definition
+ * document. A canvas's `doc` is the same: a whole embedded document, checked only
+ * by the parser's stages (checkEmbeddedDoc). Subtracted here because a definition
  * has no declaration separating "names the type holds" from "names that may be
  * written".
  */
 const STRUCTURAL_EXTRA_KEYS: readonly string[] = [
 	...GROUP_EXTRA_KEYS,
-	...NESTED_CANVAS_EXTRA_KEYS,
+	...EMBEDDED_CANVAS_EXTRA_KEYS,
 ];
 
 /**
@@ -119,12 +119,12 @@ export const applyExtraProps = (
 			);
 		}
 		// A canvas's own document gets a pointer to where it is edited instead.
-		const nestedDocKeys = unknown.filter((key) =>
-			(NESTED_CANVAS_EXTRA_KEYS as readonly string[]).includes(key),
+		const embeddedDocKeys = unknown.filter((key) =>
+			(EMBEDDED_CANVAS_EXTRA_KEYS as readonly string[]).includes(key),
 		);
-		if (holdsNestedDoc(definition.features) && nestedDocKeys.length > 0) {
+		if (holdsEmbeddedDoc(definition.features) && embeddedDocKeys.length > 0) {
 			throw new DocOperationError(
-				`extraProps on "${subjectName}" must not carry ${quoteNames(nestedDocKeys)}: it is the canvas's whole document, so edit the objects inside it by their ids, and add to it by naming the canvas as the place to add`,
+				`extraProps on "${subjectName}" must not carry ${quoteNames(embeddedDocKeys)}: it is the canvas's whole document, so edit the objects inside it by their ids, and add to it by naming the canvas as the place to add`,
 			);
 		}
 		throw new DocOperationError(

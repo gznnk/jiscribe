@@ -3,7 +3,7 @@ import type { ObjectDocDefinition } from "@jiscribe/doc";
 /**
  * Table cells for the special types whose cells cannot be derived from features
  * (poly / route / none geometry, the opaque boxes of svg / image, and the frame
- * holding a nested document). Every type not
+ * holding an embedded document). Every type not
  * listed here is
  * derived from features + summary.
  */

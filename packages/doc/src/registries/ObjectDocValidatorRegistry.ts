@@ -15,7 +15,7 @@ import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
 import type { ObjectDocValidator } from "../plugin/ObjectDocValidator";
 import { collectStyleKeys } from "../rules/style/collectStyleKeys";
 import { holdsChildren } from "../rules/tree/holdsChildren";
-import { holdsNestedDoc } from "../rules/tree/holdsNestedDoc";
+import { holdsEmbeddedDoc } from "../rules/tree/holdsEmbeddedDoc";
 import { collectGeometryKeys } from "../validators/fieldGroups/validateGeometryFields";
 
 /**
@@ -152,9 +152,9 @@ class ObjectDocValidatorRegistry {
 		return holdsChildren(this.entries.get(type as ObjectType)?.features);
 	}
 
-	/** Returns whether the type holds a nested document under `doc` (see holdsNestedDoc). Unregistered types return false. */
-	holdsNestedDoc(type: string): boolean {
-		return holdsNestedDoc(this.entries.get(type as ObjectType)?.features);
+	/** Returns whether the type holds an embedded document under `doc` (see holdsEmbeddedDoc). Unregistered types return false. */
+	holdsEmbeddedDoc(type: string): boolean {
+		return holdsEmbeddedDoc(this.entries.get(type as ObjectType)?.features);
 	}
 }
 

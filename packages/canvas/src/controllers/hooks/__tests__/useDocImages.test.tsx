@@ -9,7 +9,7 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import type { ResolveImage } from "../useDocImages";
 import { useDocImages } from "../useDocImages";
-import { createNestedCanvasContentReader } from "../utils/createNestedCanvasContentReader";
+import { createEmbeddedCanvasContentReader } from "../utils/createEmbeddedCanvasContentReader";
 
 /**
  * The resolving side of the image shape. jsdom has no object URLs and decodes no
@@ -20,7 +20,7 @@ import { createNestedCanvasContentReader } from "../utils/createNestedCanvasCont
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const readNestedCanvasContent = createNestedCanvasContentReader(
+const readEmbeddedCanvasContent = createEmbeddedCanvasContentReader(
 	createTestRegistries(),
 );
 
@@ -102,7 +102,7 @@ const renderHook = (
 		latestLookup = useDocImages(
 			currentObjects,
 			resolveImage,
-			readNestedCanvasContent,
+			readEmbeddedCanvasContent,
 		).lookupResolvedImage;
 		return null;
 	};

@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "https://schema.jiscribe.dev/v1/jiscribe.schema.json",
 	"title": "CanvasDoc",
-	"description": "Root document format for a .jis file used by canvas.\n\nCoordinate system: every position and size (x/y, cx/cy, width/height, rx/ry, points, waypoints) is expressed in CSS pixels (px) within the coordinate space of the document that holds the object: the file's own, or the nested document of a `canvas` object, which has a space of its own. The origin (0,0) is the top-left corner; X increases to the right and Y increases downward (screen convention, NOT math convention). Angles (rotation) are in degrees and turn clockwise. There is no fixed canvas boundary and coordinates may be negative, but for a new document keep the primary content near the origin — roughly x in [0, 1600] and y in [0, 1200] — so it lands inside the initial viewport.",
+	"description": "Root document format for a .jis file used by canvas.\n\nCoordinate system: every position and size (x/y, cx/cy, width/height, rx/ry, points, waypoints) is expressed in CSS pixels (px) within the coordinate space of the document that holds the object: the file's own, or the embedded document of a `canvas` object, which has a space of its own. The origin (0,0) is the top-left corner; X increases to the right and Y increases downward (screen convention, NOT math convention). Angles (rotation) are in degrees and turn clockwise. There is no fixed canvas boundary and coordinates may be negative, but for a new document keep the primary content near the origin — roughly x in [0, 1600] and y in [0, 1200] — so it lands inside the initial viewport.",
 	"type": "object",
 	"required": ["version", "root"],
 	"additionalProperties": false,
@@ -4294,7 +4294,7 @@
 			}
 		},
 		"CanvasDoc": {
-			"description": "A frame holding a whole nested document, drawn scaled to fit inside it: a second diagram shown within the first (a detail, a zoom-in, a sub-process). `x` / `y` / `width` / `height` are the frame on this canvas; `doc` is a complete document with its own coordinate space — the objects inside it are positioned in that space, not this one. The frame shows the nested content's bounds grown by `doc.view.padding`, scaled down uniformly until it fits (never up) and centred. Ids are unique across the whole file, nested documents included. A connector may end on the frame itself; a connector inside `doc` joins only objects of that same nested document, and none crosses the frame. One level only: `doc` may hold no `canvas`, at any depth. The frame is never rotated or flipped, and has no text, stroke or fill of its own.",
+			"description": "A frame holding a whole embedded document, drawn scaled to fit inside it: a second diagram shown within the first (a detail, a zoom-in, a sub-process). `x` / `y` / `width` / `height` are the frame on this canvas; `doc` is a complete document with its own coordinate space — the objects inside it are positioned in that space, not this one. The frame shows the embedded content's bounds grown by `doc.view.padding`, scaled down uniformly until it fits (never up) and centred. Ids are unique across the whole file, embedded documents included. A connector may end on the frame itself; a connector inside `doc` joins only objects of that same embedded document, and none crosses the frame. One level only: `doc` may hold no `canvas`, at any depth. The frame is never rotated or flipped, and has no text, stroke or fill of its own.",
 			"type": "object",
 			"required": ["id", "type", "x", "y", "width", "height", "doc"],
 			"additionalProperties": false,
@@ -4330,7 +4330,7 @@
 					"minimum": 0
 				},
 				"doc": {
-					"$ref": "#/$defs/NestedDocument"
+					"$ref": "#/$defs/EmbeddedDocument"
 				}
 			}
 		},
@@ -4494,7 +4494,7 @@
 				}
 			}
 		},
-		"NestedDocument": {
+		"EmbeddedDocument": {
 			"description": "A whole document held by a `canvas` object: the same fields as the file's own document, in a coordinate space of its own. Its `root` holds no `canvas`, at any depth (one level only). `view.open` and `view.scroll` are accepted and ignored while it is shown in its frame.",
 			"type": "object",
 			"required": ["version", "root"],
@@ -4565,13 +4565,13 @@
 					"description": "All objects on the canvas (shapes, polylines, groups, connectors) in z-order (back to front). Connectors are mixed in among the objects; array order is the stacking order.",
 					"type": "array",
 					"items": {
-						"$ref": "#/$defs/NestedAnyObjectDoc"
+						"$ref": "#/$defs/EmbeddedAnyObjectDoc"
 					}
 				}
 			}
 		},
-		"NestedAnyObjectDoc": {
-			"description": "Any placeable object at the top level of a nested document's 'root': what AnyObjectDoc allows, less a `canvas`.",
+		"EmbeddedAnyObjectDoc": {
+			"description": "Any placeable object at the top level of an embedded document's 'root': what AnyObjectDoc allows, less a `canvas`.",
 			"oneOf": [
 				{
 					"$ref": "#/$defs/RectDoc"
@@ -4742,7 +4742,7 @@
 					"$ref": "#/$defs/PolygonDoc"
 				},
 				{
-					"$ref": "#/$defs/NestedGroupDoc"
+					"$ref": "#/$defs/EmbeddedGroupDoc"
 				},
 				{
 					"$ref": "#/$defs/ContainerDoc"
@@ -4765,8 +4765,8 @@
 			],
 			"$comment": "Branches are tagged by the \"type\" field; each branch pins it with a const, which is what selects the matching branch."
 		},
-		"NestedGroupChildDoc": {
-			"description": "Objects allowed inside a group's children in a nested document: what GroupChildDoc allows, less a `canvas`.",
+		"EmbeddedGroupChildDoc": {
+			"description": "Objects allowed inside a group's children in an embedded document: what GroupChildDoc allows, less a `canvas`.",
 			"oneOf": [
 				{
 					"$ref": "#/$defs/RectDoc"
@@ -4937,7 +4937,7 @@
 					"$ref": "#/$defs/PolygonDoc"
 				},
 				{
-					"$ref": "#/$defs/NestedGroupDoc"
+					"$ref": "#/$defs/EmbeddedGroupDoc"
 				},
 				{
 					"$ref": "#/$defs/ContainerDoc"
@@ -4957,7 +4957,7 @@
 			],
 			"$comment": "Branches are tagged by the \"type\" field; each branch pins it with a const, which is what selects the matching branch."
 		},
-		"NestedGroupDoc": {
+		"EmbeddedGroupDoc": {
 			"description": "A group containing child objects. It has no position or size of its own: both follow from the children, so there are no x/y/width/height fields to write here.",
 			"type": "object",
 			"required": ["id", "type", "children"],
@@ -4980,7 +4980,7 @@
 					"type": "array",
 					"minItems": 2,
 					"items": {
-						"$ref": "#/$defs/NestedGroupChildDoc"
+						"$ref": "#/$defs/EmbeddedGroupChildDoc"
 					}
 				},
 				"rotation": {

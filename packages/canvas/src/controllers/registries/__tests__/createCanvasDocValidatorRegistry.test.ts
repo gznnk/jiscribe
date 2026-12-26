@@ -1,4 +1,4 @@
-import { checkNestedDoc } from "@jiscribe/doc";
+import { checkEmbeddedDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -8,7 +8,7 @@ import {
 import { createCanvasDocValidatorRegistry } from "../createCanvasDocValidatorRegistry";
 import { readEnabledBuiltinObjectTypes } from "../readEnabledBuiltinObjectTypes";
 
-const nestedDocHolding = (object: Record<string, unknown>) => ({
+const embeddedDocHolding = (object: Record<string, unknown>) => ({
 	version: 1,
 	root: [object],
 });
@@ -28,8 +28,8 @@ describe("createCanvasDocValidatorRegistry", () => {
 			plugins: [checkedPlugin],
 		});
 
-		const result = checkNestedDoc(
-			nestedDocHolding(REJECTED_CHECKED_DOC),
+		const result = checkEmbeddedDoc(
+			embeddedDocHolding(REJECTED_CHECKED_DOC),
 			registry,
 			new Set(),
 		);
@@ -40,8 +40,8 @@ describe("createCanvasDocValidatorRegistry", () => {
 	it("passes a plugin's type as an opaque object when the canvas lacks that plugin", () => {
 		const registry = createCanvasDocValidatorRegistry(undefined);
 
-		const result = checkNestedDoc(
-			nestedDocHolding(REJECTED_CHECKED_DOC),
+		const result = checkEmbeddedDoc(
+			embeddedDocHolding(REJECTED_CHECKED_DOC),
 			registry,
 			new Set(),
 		);
@@ -56,11 +56,14 @@ describe("createCanvasDocValidatorRegistry", () => {
 		});
 
 		expect(
-			checkNestedDoc(nestedDocHolding(invalidEllipse), allBuiltins, new Set())
-				.kind,
+			checkEmbeddedDoc(
+				embeddedDocHolding(invalidEllipse),
+				allBuiltins,
+				new Set(),
+			).kind,
 		).not.toBe("ok");
 		expect(
-			checkNestedDoc(nestedDocHolding(invalidEllipse), rectOnly, new Set())
+			checkEmbeddedDoc(embeddedDocHolding(invalidEllipse), rectOnly, new Set())
 				.kind,
 		).toBe("ok");
 	});

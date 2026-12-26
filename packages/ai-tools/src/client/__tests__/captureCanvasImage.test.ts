@@ -7,8 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import { captureCanvasImage } from "../captureCanvasImage";
 import type { CapturePng } from "../types";
+import { createEmbeddedDrawnDoc, EMPTY_DOC } from "./embeddedDrawnDoc";
 import { createFakeHandleControl } from "./fakeHandleControl";
-import { createNestedDrawnDoc, EMPTY_DOC } from "./nestedDrawnDoc";
 
 /** PNG bytes standing in for a capture (they need not be real data) */
 const fakePngBytes = Uint8Array.from(
@@ -155,13 +155,13 @@ describe("captureCanvasImage", () => {
 		expect(passedOptions).toEqual([]);
 	});
 
-	it("refuses an id inside a nested canvas without capturing", async () => {
+	it("refuses an id inside an embedded canvas without capturing", async () => {
 		const { capturePng, passedOptions } = createRecordingCapturePng();
 		const result = await captureCanvasImage(
 			{ kind: "captureCanvas", ids: ["rect-1", "rect-2"] },
 			capturePng,
 			createFakeHandleControl(),
-			createNestedDrawnDoc(),
+			createEmbeddedDrawnDoc(),
 		);
 
 		expect(result.ok).toBe(false);
