@@ -85,7 +85,7 @@ describe("dropDocumentHolders", () => {
 		const kept = dropDocumentHolders(
 			clipboardOf(
 				rect("a", 0),
-				group("outer", group("inner", canvasObject("frame", 100))),
+				group("main", group("inner", canvasObject("frame", 100))),
 			),
 			registries,
 		)!;

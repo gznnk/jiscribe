@@ -83,7 +83,7 @@ see [Data Model and Persistence](./03-data-model-and-persistence.md) and [Design
 
 The host passes and is passed the whole file, whatever is opened. An incoming doc goes to the
 file's own document, and the opened canvas is brought in line with it (`syncOpenedCanvas`,
-`controllers/file/`): it takes over what its frame holds now, stays untouched (a drag or a text
+`controllers/documents/`): it takes over what its frame holds now, stays untouched (a drag or a text
 edit in it included) when that is the same, and closes when the frame is gone. `LOAD_DOCUMENT` and
 a host entering `viewOnly` close it too.
 

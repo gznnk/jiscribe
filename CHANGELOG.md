@@ -24,29 +24,29 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   objects of that same document. One level only: a `canvas` inside a `doc`, at
   any depth, is refused as "a canvas inside a canvas is not supported". The
   frame is never turned or flipped and has no text, stroke or fill; a new one
-  is 320×200 with an empty document. Every parse stage reads the nested
+  is 320×200 with an empty document. Every parse stage reads the embedded
   document as it reads the file's own, and reports its errors with full paths
   (`root[0].doc.root[1].x`), save the nesting depth, which is counted through the
-  whole file. `ObjectFeatures.nestedDoc` declares the type;
+  whole file. `ObjectFeatures.embeddedDoc` declares the type;
   a plugin may not declare it or use `doc` as an extra key. `@jiscribe/doc`
-  exports `readNestedDoc`, `readFileDocuments` (`FileDocument`),
-  `reissueNestedDocIds`, `calcNestedCanvasFit` (`NestedCanvasFit`),
-  `checkNestedDoc` (`DocDataParseResult`), `holdsNestedDoc`, and the
-  `NestedCanvasDoc` model with its defaults. The JSON schema describes the
-  nested document as `NestedDocument`, whose `root` and groups admit no
+  exports `readEmbeddedDoc`, `readFileDocuments` (`FileDocument`),
+  `reissueEmbeddedDocIds`, `calcEmbeddedCanvasFit` (`EmbeddedCanvasFit`),
+  `checkEmbeddedDoc` (`DocDataParseResult`), `holdsEmbeddedDoc`, and the
+  `EmbeddedCanvasDoc` model with its defaults. The JSON schema describes the
+  embedded document as `EmbeddedDocument`, whose `root` and groups admit no
   `canvas`.
 - **The canvas draws a `canvas` object's document inside its frame
-  (`@jiscribe/canvas`).** The nested document is scaled down to fit the frame,
+  (`@jiscribe/canvas`).** The embedded document is scaled down to fit the frame,
   never up, centered and clipped to it, over its own `background` (the page's
   color shows through where it has none). A text too small to read at the
-  fitted size is left undrawn as elsewhere, and a label knocks out the nested
+  fitted size is left undrawn as elsewhere, and a label knocks out the embedded
   surface. A thin outline marks the frame on screen and is left out of an
   export. The frame is picked, moved, resized freely, deleted, ordered, grouped
   and connected to like a shape, and offers no rotation knob, no flip and no
   text; the property panel shows its position and size only. Paste, Duplicate
   and an Alt-drag give the copied document fresh ids throughout; a pasted
-  nested document is checked in full against the canvas's shape set and the
-  paste refused if it fails. The fonts and images the nested document draws are
+  embedded document is checked in full against the canvas's shape set and the
+  paste refused if it fails. The fonts and images the embedded document draws are
   loaded with the page's own.
 - **A `canvas` object is opened on a screen of its own and edited there
   (`@jiscribe/canvas`).** A double-click, Enter or the new button in its
@@ -75,11 +75,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   coordinates; ids from two documents at once are refused, naming where each
   sits. New ids are unique across the whole file. `DocOps` methods that add,
   connect, route, lay out, measure the whole drawing or set a document's
-  background, view or meta take an optional trailing `canvasId` (a nested
+  background, view or meta take an optional trailing `canvasId` (an embedded
   document's view takes a padding only), and `addObject` takes a `doc` for a
   `canvas`, checked as the parser checks one. `replaceObject` checks a
   canvas's replacement `doc` the same way, and `setExtraProps` refuses `doc`.
-  `listObjects` and `findObjects` walk the whole file, a nested object's
+  `listObjects` and `findObjects` walk the whole file, an embedded object's
   summary carrying `canvasId` straight after its canvas, and
   `ObjectFilter.inCanvas` keeps one document's objects.
   The tools follow: `add_objects` takes `parentCanvasId`, `find_objects`

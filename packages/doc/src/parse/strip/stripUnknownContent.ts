@@ -8,7 +8,7 @@ import type { DocumentPlace } from "../utils/documentPlace";
 import {
 	FILE_DOCUMENT_PLACE,
 	joinDocumentPath,
-	readNestedDocumentToWalk,
+	readEmbeddedDocumentToWalk,
 } from "../utils/documentPlace";
 import type { ObjectTreeNode } from "../utils/mapObjectTree";
 import { createChildrenDescend, mapObjectTree } from "../utils/mapObjectTree";
@@ -51,10 +51,10 @@ const findRemovedOwnerId = (
  *   - a document's `view.open` / `view.scroll` naming a mode outside the known
  *     set (see {@link stripUnknownViewFields})
  *
- * The nested document of a canvas in the file's own document is stripped the
+ * The embedded document of a canvas in the file's own document is stripped the
  * same way, as a document of its own (see DocumentPlace): its warnings name the
  * objects inside it, and its connector cascade reaches its own connectors only.
- * One inside a nested document is left as it is.
+ * One inside an embedded document is left as it is.
  *
  * "Unknown" always means a member outside a closed set, never a value of the wrong
  * type: one of those is left in place for its own validator to reject, so
@@ -127,26 +127,26 @@ export function stripUnknownContent(
 				if (stripped.node.type === "connector") {
 					pathByKeptConnector.set(stripped.node, path);
 				}
-				const nested = readNestedDocumentToWalk(
+				const embedded = readEmbeddedDocumentToWalk(
 					stripped.node,
 					path,
 					place,
 					registry,
 				);
-				if (nested === null) {
+				if (embedded === null) {
 					return stripped.node;
 				}
-				const strippedNested = stripUnknownContent(
-					nested.doc,
+				const strippedEmbedded = stripUnknownContent(
+					embedded.doc,
 					registry,
-					nested.place,
+					embedded.place,
 				);
-				for (const warning of strippedNested.warnings) {
+				for (const warning of strippedEmbedded.warnings) {
 					warnings.push(warning);
 				}
-				return strippedNested.data === nested.doc
+				return strippedEmbedded.data === embedded.doc
 					? stripped.node
-					: { ...stripped.node, doc: strippedNested.data };
+					: { ...stripped.node, doc: strippedEmbedded.data };
 			},
 			descend: createChildrenDescend(registry),
 		},

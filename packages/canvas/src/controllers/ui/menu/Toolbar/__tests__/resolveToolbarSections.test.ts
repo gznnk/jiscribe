@@ -21,7 +21,7 @@ import {
 
 const createContext = (
 	commandsConfig?: string[],
-	isNestedCanvas = false,
+	isOpenedCanvas = false,
 ): ToolbarResolutionContext => {
 	const registries = createCanvasRegistries(
 		commandsConfig ? { commands: commandsConfig } : undefined,
@@ -29,7 +29,7 @@ const createContext = (
 	return {
 		stencil: registries.stencil,
 		command: registries.command,
-		isNestedCanvas,
+		isOpenedCanvas,
 	};
 };
 

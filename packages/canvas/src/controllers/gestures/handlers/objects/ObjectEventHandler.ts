@@ -25,7 +25,7 @@ import { OpenCanvasCommand } from "../../../commands/view/OpenCanvasCommand";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
 import { selectTextSlot } from "../../../selection/writers/selectTextSlot";
-import { canOpenNestedCanvas } from "../../../utils/canOpenNestedCanvas";
+import { canOpenEmbeddedCanvas } from "../../../utils/canOpenEmbeddedCanvas";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
 import { moveSelection } from "../../../utils/move/moveSelection";
 import { readAllowedSelectionTransforms } from "../../../utils/readAllowedSelectionTransforms";
@@ -535,7 +535,7 @@ export const ObjectEventHandler: GestureHandler = {
 			// offers no way in here either.
 			if (
 				registries.command.get(OpenCanvasCommand.id) !== undefined &&
-				canOpenNestedCanvas(nextState, targetObject.id)
+				canOpenEmbeddedCanvas(nextState, targetObject.id)
 			) {
 				return {
 					...nextState,
@@ -544,7 +544,10 @@ export const ObjectEventHandler: GestureHandler = {
 					multiSelectGroup: null,
 					objectMenuOpenId: null,
 					...closeStencilPopups(),
-					fileRequest: { kind: "openCanvas", frameId: targetObject.id },
+					crossDocumentRequest: {
+						kind: "openCanvas",
+						canvasId: targetObject.id,
+					},
 				};
 			}
 			// Start text editing only for shapes that have text (features.text, in

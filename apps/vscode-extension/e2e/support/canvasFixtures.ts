@@ -94,9 +94,11 @@ export function compactCanvasDocJson(objectIds: readonly string[]): string {
  * A canvas document holding one `canvas` object, itself holding a document of rects:
  * the shape of what is committed while the person has that object open.
  *
- * @param innerObjectIds - one rect per id in the nested document, in z-order
+ * @param innerObjectIds - one rect per id in the embedded document, in z-order
  */
-export function nestedCanvasDocJson(innerObjectIds: readonly string[]): string {
+export function embeddedCanvasDocJson(
+	innerObjectIds: readonly string[],
+): string {
 	return JSON.stringify(
 		{
 			version: 1,

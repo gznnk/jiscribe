@@ -4,7 +4,7 @@ import type { DocumentPlace } from "./utils/documentPlace";
 import {
 	FILE_DOCUMENT_PLACE,
 	joinDocumentPath,
-	readNestedDocumentToWalk,
+	readEmbeddedDocumentToWalk,
 } from "./utils/documentPlace";
 import type { ObjectTreeNode } from "./utils/mapObjectTree";
 import { mapObjectTree } from "./utils/mapObjectTree";
@@ -28,7 +28,7 @@ export type SettleGroupTreeResult = {
  * group the settling of its members leaves with fewer than two is caught in the same
  * walk. An object of a type the registry does not know counts as a member like any
  * other. The doc ops keep the same rule on the documents they write
- * (ops/utils/settleGroupStructure.ts). The nested document of a canvas in the
+ * (ops/utils/settleGroupStructure.ts). The embedded document of a canvas in the
  * file's own document is settled the same way, as a document of its own.
  *
  * @param doc - A document that passed checkStructure and checkSemantics, so every object
@@ -48,21 +48,21 @@ export const settleGroupTree = (
 	const warnings: SemanticDiagnostic[] = [];
 	const root = mapObjectTree(doc.root, joinDocumentPath(place, "root"), {
 		enter: (node, path) => {
-			const nested = readNestedDocumentToWalk(node, path, place, registry);
-			if (nested === null) {
+			const embedded = readEmbeddedDocumentToWalk(node, path, place, registry);
+			if (embedded === null) {
 				return node;
 			}
-			const settledNested = settleGroupTree(
-				nested.doc as CanvasDoc,
+			const settledEmbedded = settleGroupTree(
+				embedded.doc as CanvasDoc,
 				registry,
-				nested.place,
+				embedded.place,
 			);
-			for (const warning of settledNested.warnings) {
+			for (const warning of settledEmbedded.warnings) {
 				warnings.push(warning);
 			}
-			return settledNested.doc === nested.doc
+			return settledEmbedded.doc === embedded.doc
 				? node
-				: { ...node, doc: settledNested.doc };
+				: { ...node, doc: settledEmbedded.doc };
 		},
 		// Every parent is walked, an empty one included, so `leave` sees an empty group.
 		descend: (node) =>

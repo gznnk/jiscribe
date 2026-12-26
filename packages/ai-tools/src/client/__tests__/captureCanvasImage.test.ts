@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { captureCanvasImage } from "../captureCanvasImage";
 import type { CapturePng } from "../types";
 import { createFakeHandleControl, createIdleStatus } from "./fakeHandleControl";
-import { createNestedDrawnDoc, EMPTY_DOC } from "./nestedDrawnDoc";
+import { createEmbeddedDrawnDoc, EMPTY_DOC } from "./embeddedDrawnDoc";
 
 /** PNG bytes standing in for a capture (they need not be real data) */
 const fakePngBytes = Uint8Array.from(
@@ -160,13 +160,13 @@ describe("captureCanvasImage", () => {
 		expect(passedOptions).toEqual([]);
 	});
 
-	it("refuses an id inside a nested canvas without capturing", async () => {
+	it("refuses an id inside an embedded canvas without capturing", async () => {
 		const { capturePng, passedOptions } = createRecordingCapturePng();
 		const result = await captureCanvasImage(
 			{ kind: "captureCanvas", ids: ["rect-1", "rect-2"] },
 			capturePng,
 			createFakeHandleControl(),
-			createNestedDrawnDoc(),
+			createEmbeddedDrawnDoc(),
 		);
 
 		expect(result.ok).toBe(false);
@@ -395,7 +395,7 @@ describe("captureCanvasImage while the user has a canvas object open", () => {
 			{ kind: "captureCanvas" },
 			async () => createFakeCapture(),
 			createOpenedControl(),
-			createNestedDrawnDoc(),
+			createEmbeddedDrawnDoc(),
 		);
 
 		expect(result.ok).toBe(true);
@@ -403,11 +403,11 @@ describe("captureCanvasImage while the user has a canvas object open", () => {
 		expect(result.text).toContain(OPEN_NOTE);
 	});
 
-	it("captures an id of that document and the selection made in it, and refuses an outer id", async () => {
+	it("captures an id of that document and the selection made in it, and refuses a main id", async () => {
 		const { capturePng, passedOptions } = createRecordingCapturePng();
 		const control = createOpenedControl({ getSelectedIds: () => ["rect-2"] });
 		const capture = (op: Parameters<typeof captureCanvasImage>[0]) =>
-			captureCanvasImage(op, capturePng, control, createNestedDrawnDoc());
+			captureCanvasImage(op, capturePng, control, createEmbeddedDrawnDoc());
 
 		const named = await capture({ kind: "captureCanvas", ids: ["rect-2"] });
 		const selected = await capture({
@@ -425,7 +425,7 @@ describe("captureCanvasImage while the user has a canvas object open", () => {
 
 		const refused = await capture({ kind: "captureCanvas", ids: ["rect-1"] });
 		expect(refused.ok).toBe(false);
-		expect(refused.text).toContain('"rect-1" on the outer canvas');
+		expect(refused.text).toContain('"rect-1" on the main canvas');
 		expect(refused.text).not.toContain(OPEN_NOTE);
 		expect(passedOptions).toHaveLength(2);
 	});
@@ -443,7 +443,7 @@ describe("captureCanvasImage while the user has a canvas object open", () => {
 			createOpenedControl({
 				getInteractionStatus: () => createIdleStatus(openCanvasId),
 			}),
-			createNestedDrawnDoc(),
+			createEmbeddedDrawnDoc(),
 		);
 
 		expect(result.text).toContain(OPEN_NOTE);
@@ -454,7 +454,7 @@ describe("captureCanvasImage while the user has a canvas object open", () => {
 			{ kind: "captureCanvas", ids: ["drawn-a-moment-ago"] },
 			async () => createFakeCapture(),
 			createOpenedControl({ measureVisualBounds: () => null }),
-			createNestedDrawnDoc(),
+			createEmbeddedDrawnDoc(),
 		);
 
 		expect(result.ok).toBe(false);

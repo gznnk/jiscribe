@@ -22,7 +22,7 @@ import type {
 import { Connector } from "../../rendering/objects/connector/Connector";
 import { Ellipse } from "../../rendering/objects/primitives/Ellipse";
 import { Image } from "../../rendering/objects/primitives/Image";
-import { NestedCanvas } from "../../rendering/objects/primitives/NestedCanvas";
+import { EmbeddedCanvas } from "../../rendering/objects/primitives/EmbeddedCanvas";
 import { Polygon } from "../../rendering/objects/primitives/Polygon";
 import { Polyline } from "../../rendering/objects/primitives/Polyline";
 import { Rect } from "../../rendering/objects/primitives/Rect";
@@ -40,11 +40,11 @@ import {
 import type { ConnectorState } from "../../states/objects/connector/ConnectorState";
 import { isValidConnectorState } from "../../states/objects/connector/validateConnectorState";
 import {
-	nestedCanvasToDoc,
-	nestedCanvasToState,
-} from "../../states/objects/primitives/canvas/NestedCanvasMapper";
-import type { NestedCanvasState } from "../../states/objects/primitives/canvas/NestedCanvasState";
-import { isValidNestedCanvasState } from "../../states/objects/primitives/canvas/validateNestedCanvasState";
+	embeddedCanvasToDoc,
+	embeddedCanvasToState,
+} from "../../states/objects/primitives/canvas/EmbeddedCanvasMapper";
+import type { EmbeddedCanvasState } from "../../states/objects/primitives/canvas/EmbeddedCanvasState";
+import { isValidEmbeddedCanvasState } from "../../states/objects/primitives/canvas/validateEmbeddedCanvasState";
 import {
 	ellipseToDoc,
 	ellipseToState,
@@ -451,10 +451,10 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 	// doc ops create one.
 	canvas: defineObject({
 		...builtinObjectDocDefinitions.canvas,
-		mapper: { toDoc: nestedCanvasToDoc, toState: nestedCanvasToState },
-		stateValidator: isValidNestedCanvasState,
-		component: NestedCanvas,
-		behavior: createFrameBehavior<NestedCanvasState>(),
+		mapper: { toDoc: embeddedCanvasToDoc, toState: embeddedCanvasToState },
+		stateValidator: isValidEmbeddedCanvasState,
+		component: EmbeddedCanvas,
+		behavior: createFrameBehavior<EmbeddedCanvasState>(),
 	}),
 };
 

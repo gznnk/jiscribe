@@ -44,8 +44,8 @@ const clipboardText = (group: Record<string, unknown>): string =>
 		},
 	});
 
-/** A clipboard holding one nested canvas, whose `doc` is `nestedDoc`. */
-const nestedCanvasClipboardText = (nestedDoc: unknown): string =>
+/** A clipboard holding one embedded canvas, whose `doc` is `embeddedDoc`. */
+const embeddedCanvasClipboardText = (embeddedDoc: unknown): string =>
 	JSON.stringify({
 		__type: "jiscribe-canvas-clipboard",
 		version: 1,
@@ -59,7 +59,7 @@ const nestedCanvasClipboardText = (nestedDoc: unknown): string =>
 				cy: 0,
 				width: 320,
 				height: 200,
-				doc: nestedDoc,
+				doc: embeddedDoc,
 			},
 		},
 	});
@@ -102,9 +102,9 @@ describe("pasting from the OS clipboard through enqueueClipboardPaste", () => {
 		expect(dispatched).toEqual([{ type: "CLOSE_CONTEXT_MENU" }]);
 	});
 
-	it("pastes nothing for a nested canvas whose document fails the full check", async () => {
+	it("pastes nothing for an embedded canvas whose document fails the full check", async () => {
 		const dispatched = await pasteFromOsClipboard(
-			nestedCanvasClipboardText({
+			embeddedCanvasClipboardText({
 				version: 1,
 				root: [{ id: "inner", type: "rect" }],
 			}),
@@ -113,9 +113,9 @@ describe("pasting from the OS clipboard through enqueueClipboardPaste", () => {
 		expect(dispatched).toEqual([{ type: "CLOSE_CONTEXT_MENU" }]);
 	});
 
-	it("pastes a nested canvas with its document normalized", async () => {
+	it("pastes an embedded canvas with its document normalized", async () => {
 		const dispatched = await pasteFromOsClipboard(
-			nestedCanvasClipboardText({
+			embeddedCanvasClipboardText({
 				version: 1,
 				root: [
 					{ id: "inner", type: "rect", x: 0, y: 0, width: 10, height: 10 },

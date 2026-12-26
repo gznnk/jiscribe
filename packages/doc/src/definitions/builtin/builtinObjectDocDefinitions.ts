@@ -1,5 +1,5 @@
-import { NestedCanvasObjectFactory } from "./canvas/NestedCanvasObjectFactory";
-import { validateNestedCanvasDoc } from "./canvas/validateNestedCanvasDoc";
+import { EmbeddedCanvasObjectFactory } from "./canvas/EmbeddedCanvasObjectFactory";
+import { validateEmbeddedCanvasDoc } from "./canvas/validateEmbeddedCanvasDoc";
 import { validateConnectorDoc } from "./connector/validateConnectorDoc";
 import { calcEllipseTextRegion } from "./ellipse/calcEllipseTextRegion";
 import { EllipseObjectFactory } from "./ellipse/EllipseObjectFactory";
@@ -36,10 +36,10 @@ import {
 	ImageFeatures,
 } from "../../model/objects/primitives/ImageDoc";
 import {
-	NESTED_CANVAS_DOC_DEFAULTS,
-	NESTED_CANVAS_EXTRA_KEYS,
-	NestedCanvasFeatures,
-} from "../../model/objects/primitives/NestedCanvasDoc";
+	EMBEDDED_CANVAS_DOC_DEFAULTS,
+	EMBEDDED_CANVAS_EXTRA_KEYS,
+	EmbeddedCanvasFeatures,
+} from "../../model/objects/primitives/EmbeddedCanvasDoc";
 import {
 	POLYGON_DOC_DEFAULTS,
 	PolygonFeatures,
@@ -185,11 +185,11 @@ export const builtinObjectDocDefinitions = {
 			"picture file (raster or SVG) under the .jis directory (opaque box)",
 	},
 	canvas: {
-		features: NestedCanvasFeatures,
-		validateDoc: validateNestedCanvasDoc,
-		extraKeys: NESTED_CANVAS_EXTRA_KEYS,
-		factory: NestedCanvasObjectFactory,
-		defaults: NESTED_CANVAS_DOC_DEFAULTS,
-		summary: "frame holding a whole nested document, drawn scaled to fit",
+		features: EmbeddedCanvasFeatures,
+		validateDoc: validateEmbeddedCanvasDoc,
+		extraKeys: EMBEDDED_CANVAS_EXTRA_KEYS,
+		factory: EmbeddedCanvasObjectFactory,
+		defaults: EMBEDDED_CANVAS_DOC_DEFAULTS,
+		summary: "frame holding a whole embedded document, drawn scaled to fit",
 	},
 } satisfies Readonly<Record<string, ObjectDocDefinition>>;

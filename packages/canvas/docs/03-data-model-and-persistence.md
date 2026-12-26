@@ -163,7 +163,7 @@ Every later stage walks the tree by recursion, and so do the hosts, down to the 
 `checkNestingDepth` therefore refuses a document nested past `MAX_NESTING_DEPTH` before any of them runs, rather
 than letting it open and then fail to be drawn or saved. It judges the document as written, so content a later
 stage would have removed or flattened counts too, and it counts straight through the documents `canvas` objects
-hold, naming the entry of the file's own `root`. `checkNestedDoc` counts the one document it is given from that
+hold, naming the entry of the file's own `root`. `checkEmbeddedDoc` counts the one document it is given from that
 document's own top.
 
 1. **Migrating an old form `migrateDoc`** — Rewrites a field written in a form the format no longer writes: a
@@ -202,7 +202,7 @@ document's own top.
    document that will not open has nothing to save.
 4. **Semantic validation `checkSemantics`** — Validates consistency that can only be judged by
    traversing the entire document.
-   - **Uniqueness of IDs**: IDs must not be duplicated across the whole file: the root tree (including connectors) and the nested document of every `canvas` object together.
+   - **Uniqueness of IDs**: IDs must not be duplicated across the whole file: the root tree (including connectors) and the embedded document of every `canvas` object together.
      Because `CanvasDoc` is a nested tree, a "parent-child cycle" cannot occur structurally; any case that looks like a cycle is effectively "different objects sharing the same ID" — that is, nothing more than an ID duplication.
    - **Referential integrity of connectors**: an owner's `id` must exist in the connector's own document (an owner in another document of the file — across a `canvas` frame — is an error), and the referenced target must be of a connectable type (decided by the type's `features.connectable`; e.g. group and connector are not). An id of an opaque object, or inside its `children`, only has to exist: its type cannot be judged.
    - **Self-loop ends**: a self-loop, where source and target point to the same object, is permitted, but a `center` anchor on either end is a semantic error (both ends must be pinned to a connectPoint). While its `points` are empty, a self-loop is drawn as a rectangular loop via a dedicated orthogonal route; vertices replace that fixed ring with the authored path (see `resolveConnectorPoints` / `routeSelfLoop`).

@@ -1371,7 +1371,7 @@
 		}
 	},
 	"CanvasDoc": {
-		"description": "A frame holding a whole nested document, drawn scaled to fit inside it: a second diagram shown within the first (a detail, a zoom-in, a sub-process). `x` / `y` / `width` / `height` are the frame on this canvas; `doc` is a complete document with its own coordinate space — the objects inside it are positioned in that space, not this one. The frame shows the nested content's bounds grown by `doc.view.padding`, scaled down uniformly until it fits (never up) and centred. Ids are unique across the whole file, nested documents included. A connector may end on the frame itself; a connector inside `doc` joins only objects of that same nested document, and none crosses the frame. One level only: `doc` may hold no `canvas`, at any depth. The frame is never rotated or flipped, and has no text, stroke or fill of its own.",
+		"description": "A frame holding a whole embedded document, drawn scaled to fit inside it: a second diagram shown within the first (a detail, a zoom-in, a sub-process). `x` / `y` / `width` / `height` are the frame on this canvas; `doc` is a complete document with its own coordinate space — the objects inside it are positioned in that space, not this one. The frame shows the embedded content's bounds grown by `doc.view.padding`, scaled down uniformly until it fits (never up) and centred. Ids are unique across the whole file, embedded documents included. A connector may end on the frame itself; a connector inside `doc` joins only objects of that same embedded document, and none crosses the frame. One level only: `doc` may hold no `canvas`, at any depth. The frame is never rotated or flipped, and has no text, stroke or fill of its own.",
 		"type": "object",
 		"required": ["id", "type", "x", "y", "width", "height", "doc"],
 		"additionalProperties": false,
@@ -1407,7 +1407,7 @@
 				"minimum": 0
 			},
 			"doc": {
-				"$ref": "#/$defs/NestedDocument"
+				"$ref": "#/$defs/EmbeddedDocument"
 			}
 		}
 	},

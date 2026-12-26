@@ -1,6 +1,6 @@
 import { DocOperationError } from "./errors";
 import { createIdAllocator } from "./utils/ids";
-import { requireStorableNestedDoc } from "./utils/nestedDocFields";
+import { requireStorableEmbeddedDoc } from "./utils/embeddedDocFields";
 import { requireObject } from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
@@ -9,11 +9,11 @@ import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import { validateDocKeys } from "../parse/validateDocKeys";
 import type { DocDefinitions } from "../plugin/DocDefinitions";
 import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
-import { readNestedDoc } from "../rules/tree/readNestedDoc";
+import { readEmbeddedDoc } from "../rules/tree/readEmbeddedDoc";
 import { validateMetaFields } from "../validators/fieldGroups/validateMetaFields";
 
 /**
- * Every id the file uses outside the nested document a canvas holds now, the
+ * Every id the file uses outside the embedded document a canvas holds now, the
  * canvas's own included: what its replacement `doc` may not use.
  *
  * @param doc - The document holding the canvas, which is the file's own
@@ -24,9 +24,9 @@ const collectIdsOutsideCanvas = (
 	definitions: DocDefinitions,
 ): Set<string> => {
 	const outsideIds = new Set(createIdAllocator(doc).usedIds);
-	const currentNestedDoc = readNestedDoc(canvas, definitions);
-	if (currentNestedDoc !== null) {
-		for (const id of createIdAllocator(currentNestedDoc).usedIds) {
+	const currentEmbeddedDoc = readEmbeddedDoc(canvas, definitions);
+	if (currentEmbeddedDoc !== null) {
+		for (const id of createIdAllocator(currentEmbeddedDoc).usedIds) {
 			outsideIds.delete(id);
 		}
 	}
@@ -39,7 +39,7 @@ const collectIdsOutsideCanvas = (
  * parser would not keep as written: a value the type's `validateDoc` rejects, a malformed
  * `meta`, and a name the type does not hold (which the parser would only warn about and
  * then drop on the next save, so here it is an error instead). A canvas's `doc` is checked
- * as the parser checks a nested document (requireStorableNestedDoc), the ids it holds now
+ * as the parser checks an embedded document (requireStorableEmbeddedDoc), the ids it holds now
  * being free for the replacement to use again.
  *
  * @param doc - The document holding the object, mutated in place, and only once every
@@ -107,8 +107,8 @@ export const replaceObject = (
 		);
 	}
 
-	if (validatorRegistry.holdsNestedDoc(object.type)) {
-		candidate.doc = requireStorableNestedDoc(
+	if (validatorRegistry.holdsEmbeddedDoc(object.type)) {
+		candidate.doc = requireStorableEmbeddedDoc(
 			candidate.doc,
 			validatorRegistry,
 			collectIdsOutsideCanvas(doc, object, definitions),

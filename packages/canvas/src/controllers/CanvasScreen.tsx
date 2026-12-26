@@ -58,7 +58,7 @@ import { NoticeStack } from "./ui/feedback/NoticeStack";
 import { CloseCanvasButton } from "./ui/menu/CloseCanvasButton";
 import { ContextMenu } from "./ui/menu/ContextMenu";
 import { ObjectMenu } from "./ui/menu/ObjectMenu";
-import type { NestedCanvasContentReader } from "../rendering/objects/NestedCanvasContentReaderContext";
+import type { EmbeddedCanvasContentReader } from "../rendering/objects/EmbeddedCanvasContentReaderContext";
 import type { ResolvedImageLookup } from "../rendering/objects/ResolvedImagesContext";
 import type { OpenReferenceHandler } from "./ui/menu/ObjectMenu/ObjectMenuTypes";
 import { PreviewExitButton } from "./ui/menu/PreviewExitButton";
@@ -115,7 +115,7 @@ type CanvasScreenProps = CanvasScreenHostProps & {
 	dispatch: Dispatch<CanvasAction>;
 	/**
 	 * Id of the `canvas` object whose document this is, opened over the file's own
-	 * screen; null for the file's own document. Fixed for the screen's lifetime.
+	 * screen; null for the main document. Fixed for the screen's lifetime.
 	 */
 	openCanvasId: string | null;
 	/**
@@ -126,15 +126,15 @@ type CanvasScreenProps = CanvasScreenHostProps & {
 	isHidden: boolean;
 	/**
 	 * The background the document's frame lies on, showing where the document has none
-	 * of its own; undefined on the file's own document, and where that has none.
+	 * of its own; undefined on the main document, and where that has none.
 	 */
 	backgroundBelow: string | undefined;
 	/** Fixed for the screen's lifetime (see `CanvasProps.initialConfig`). */
 	registries: CanvasRegistries;
 	/** The dictionary `CanvasProps.locale` and `CanvasProps.messages` resolve to. */
 	messages: CanvasMessages;
-	/** The reader handed to the nested canvases' drawing. */
-	nestedCanvasContentReader: NestedCanvasContentReader;
+	/** The reader handed to the embedded canvases' drawing. */
+	embeddedCanvasContentReader: EmbeddedCanvasContentReader;
 	/** The counter from `useDocFonts`. */
 	fontsNonce: number;
 	/** Whether the objects are kept unpainted while their fonts load (see `useDocFonts`). */
@@ -178,7 +178,7 @@ const CanvasScreenComponent = ({
 	backgroundBelow,
 	registries,
 	messages,
-	nestedCanvasContentReader,
+	embeddedCanvasContentReader,
 	fontsNonce,
 	isContentHidden,
 	lookupResolvedImage,
@@ -531,7 +531,7 @@ const CanvasScreenComponent = ({
 					isStencilLibraryPanelShown={isStencilLibraryPanelShown(state)}
 					isPropertyPanelShown={isPropertyPanelShown(state)}
 					isChromeExpanded={isChromeExpanded}
-					isNestedCanvas={state.isNestedCanvas}
+					isOpenedCanvas={state.isOpenedCanvas}
 					isScreenHidden={isHidden}
 				/>
 			</ToolbarCommandStateContext>
@@ -555,7 +555,7 @@ const CanvasScreenComponent = ({
 			labelBackdropStore={labelBackdropStore}
 			lookupResolvedImage={lookupResolvedImage}
 			documentSurface={documentSurface}
-			nestedCanvasContentReader={nestedCanvasContentReader}
+			embeddedCanvasContentReader={embeddedCanvasContentReader}
 			viewportElementRef={canvasRef}
 		>
 			<CanvasRoot
@@ -563,7 +563,7 @@ const CanvasScreenComponent = ({
 				gestureHandling={gestureHandling}
 				isOverlaid={openCanvasId !== null}
 				tabIndex={0}
-				data-canvas-screen={openCanvasId === null ? "file" : "opened"}
+				data-canvas-screen={openCanvasId === null ? "main" : "opened"}
 				// Neither `visibility: hidden`, which leaves the defs both documents carry
 				// under one id resolving to a hidden one and is inherited by what an export
 				// clones, nor `display: none`, which leaves nothing to measure.
@@ -673,7 +673,7 @@ const CanvasScreenComponent = ({
 						    placed here for the same reasons as the stencil bar */}
 						{!isFullWidthToolbarShown && toolbarElement}
 						{isPreviewExitShown && <PreviewExitButton />}
-						{state.isNestedCanvas && toolbar?.show === false && (
+						{state.isOpenedCanvas && toolbar?.show === false && (
 							<CloseCanvasButton />
 						)}
 						<ViewportOverlay>

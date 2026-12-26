@@ -4,11 +4,11 @@ import {
 	findOtherDocumentIdRefusal,
 	findOnScreenDoc,
 } from "../otherDocumentIdRefusal";
-import { createNestedDrawnDoc } from "./nestedDrawnDoc";
+import { createEmbeddedDrawnDoc } from "./embeddedDrawnDoc";
 
 /**
  * Which ids a screen tool may name, given the document on screen. In the drawn
- * doc rect-1 lies on the outer canvas, rect-2 inside canvas-1 and rect-3 inside
+ * doc rect-1 lies on the main canvas, rect-2 inside canvas-1 and rect-3 inside
  * canvas-2.
  */
 
@@ -16,17 +16,17 @@ const refusalTextOf = (
 	ids: readonly string[],
 	openCanvasId: string | null,
 ): string | undefined =>
-	findOtherDocumentIdRefusal(ids, createNestedDrawnDoc(), openCanvasId)?.text;
+	findOtherDocumentIdRefusal(ids, createEmbeddedDrawnDoc(), openCanvasId)?.text;
 
 describe("findOtherDocumentIdRefusal", () => {
-	it("passes the ids of the outer canvas outside, a canvas object's own among them", () => {
+	it("passes the ids of the main canvas outside, a canvas object's own among them", () => {
 		expect(refusalTextOf(["rect-1", "canvas-1"], null)).toBeUndefined();
 	});
 
-	it("refuses the nested ids outside, each with the canvas holding it", () => {
+	it("refuses the embedded ids outside, each with the canvas holding it", () => {
 		const text = refusalTextOf(["rect-1", "rect-2", "rect-3"], null);
 		expect(text).toContain(
-			'"rect-2" inside canvas "canvas-1", "rect-3" inside canvas "canvas-2": the canvas on screen is the outer one',
+			'"rect-2" inside canvas "canvas-1", "rect-3" inside canvas "canvas-2": the canvas on screen is the main one',
 		);
 		expect(text).toContain("name the canvas object itself");
 		expect(text).not.toContain('"rect-1"');
@@ -36,10 +36,10 @@ describe("findOtherDocumentIdRefusal", () => {
 		expect(refusalTextOf(["rect-2"], "canvas-1")).toBeUndefined();
 	});
 
-	it("refuses the outer ids while one is open, its own included, and says how to reach them", () => {
+	it("refuses the main ids while one is open, its own included, and says how to reach them", () => {
 		const text = refusalTextOf(["canvas-1", "rect-1", "rect-2"], "canvas-1");
 		expect(text).toContain(
-			'"rect-1" on the outer canvas, "canvas-1" on the outer canvas: the user has canvas "canvas-1" open',
+			'"rect-1" on the main canvas, "canvas-1" on the main canvas: the user has canvas "canvas-1" open',
 		);
 		expect(text).toContain("get_object / get_object_bounds");
 		expect(text).toContain("ask the user to go back");
@@ -69,7 +69,7 @@ describe("findOtherDocumentIdRefusal", () => {
 });
 
 describe("findOnScreenDoc", () => {
-	const drawnDoc = createNestedDrawnDoc();
+	const drawnDoc = createEmbeddedDrawnDoc();
 
 	it("is the file's own document, or the open object's", () => {
 		expect(findOnScreenDoc(drawnDoc, null)).toBe(drawnDoc);

@@ -7,7 +7,7 @@ import { OVER_ARGUMENT_LIMIT } from "../../../ops/__tests__/support/overArgument
 import { getObjectBounds, unionBounds } from "../objectBounds";
 
 describe("getObjectBounds", () => {
-	it("measures a nested canvas by its frame, whatever its document holds", () => {
+	it("measures an embedded canvas by its frame, whatever its document holds", () => {
 		const frame = {
 			id: "c1",
 			type: "canvas",

@@ -228,20 +228,20 @@ describe("resolveDocDefinitions: what only a built-in type may declare", () => {
 		},
 	);
 
-	it("refuses a plugin's type declaring nestedDoc", () => {
+	it("refuses a plugin's type declaring embeddedDoc", () => {
 		expect(() =>
 			resolveDocDefinitions({
 				plugins: [
 					{
 						id: "stacks",
 						objects: {
-							column: shapeDefinition({ geometry: "rect", nestedDoc: true }),
+							column: shapeDefinition({ geometry: "rect", embeddedDoc: true }),
 						},
 					},
 				],
 			}),
 		).toThrow(
-			'ObjectDocDefinition "column": a plugin\'s type cannot declare features.nestedDoc, holding a nested document being open to built-in types only',
+			'ObjectDocDefinition "column": a plugin\'s type cannot declare features.embeddedDoc, holding an embedded document being open to built-in types only',
 		);
 	});
 
@@ -258,14 +258,14 @@ describe("resolveDocDefinitions: what only a built-in type may declare", () => {
 				],
 			}),
 		).toThrow(
-			'ObjectDocDefinition "column": a plugin\'s type cannot declare "doc" in extraKeys, the name the core keeps a nested document under',
+			'ObjectDocDefinition "column": a plugin\'s type cannot declare "doc" in extraKeys, the name the core keeps an embedded document under',
 		);
 	});
 
-	it("accepts the built-in canvas, which declares nestedDoc and doc", () => {
+	it("accepts the built-in canvas, which declares embeddedDoc and doc", () => {
 		const canvasDefinition = resolveDocDefinitions(undefined).get("canvas");
 
-		expect(canvasDefinition?.features).toMatchObject({ nestedDoc: true });
+		expect(canvasDefinition?.features).toMatchObject({ embeddedDoc: true });
 		expect(canvasDefinition?.extraKeys).toContain("doc");
 	});
 

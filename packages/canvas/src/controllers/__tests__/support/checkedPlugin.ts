@@ -38,7 +38,7 @@ export const checkedPlugin: CanvasPlugin = {
 	},
 };
 
-/** A `checked` object its plugin's validator refuses, as a nested document holds it. */
+/** A `checked` object its plugin's validator refuses, as an embedded document holds it. */
 export const REJECTED_CHECKED_DOC = {
 	id: "inner",
 	type: "checked",

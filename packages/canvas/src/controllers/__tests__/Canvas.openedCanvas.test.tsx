@@ -19,7 +19,7 @@ import {
  * What the host and the browser see of a `canvas` object being opened: two screens,
  * of which the one under is out of reach, one handle, one of each host node, and the
  * keyboard on the screen in sight. What opening does to the documents is
- * canvasFileReducer's.
+ * canvasDocumentsReducer's.
  */
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -104,11 +104,11 @@ const mountCanvas = (props: Partial<CanvasProps> = {}) => {
 	};
 	render(props);
 
-	const screen = (kind: "file" | "opened") =>
+	const screen = (kind: "main" | "opened") =>
 		container.querySelector<HTMLElement>(`[data-canvas-screen="${kind}"]`);
 	const press = (code: string, init: KeyboardEventInit = {}) => {
 		act(() => {
-			(screen("opened") ?? screen("file"))!.dispatchEvent(
+			(screen("opened") ?? screen("main"))!.dispatchEvent(
 				new KeyboardEvent("keydown", {
 					code,
 					bubbles: true,
@@ -137,37 +137,37 @@ const mountCanvas = (props: Partial<CanvasProps> = {}) => {
 describe("Canvas with a canvas object opened", () => {
 	it("keeps the file's own screen mounted under the opened one, out of reach", () => {
 		const canvas = mountCanvas();
-		const fileScreen = canvas.screen("file")!;
-		expect(fileScreen.hasAttribute("inert")).toBe(false);
+		const mainScreen = canvas.screen("main")!;
+		expect(mainScreen.hasAttribute("inert")).toBe(false);
 
 		canvas.open();
-		expect(canvas.screen("file")).toBe(fileScreen);
-		expect(fileScreen.hasAttribute("inert")).toBe(true);
-		expect(fileScreen.style.opacity).toBe("0");
+		expect(canvas.screen("main")).toBe(mainScreen);
+		expect(mainScreen.hasAttribute("inert")).toBe(true);
+		expect(mainScreen.style.opacity).toBe("0");
 		expect(canvas.screen("opened")!.hasAttribute("inert")).toBe(false);
 
 		canvas.press("Escape");
 		expect(canvas.screen("opened")).toBeNull();
-		expect(fileScreen.hasAttribute("inert")).toBe(false);
-		expect(fileScreen.style.opacity).toBe("");
+		expect(mainScreen.hasAttribute("inert")).toBe(false);
+		expect(mainScreen.style.opacity).toBe("");
 	});
 
 	it("moves the keyboard to the screen in sight, on opening, on going back and when a document closes it", () => {
 		const canvas = mountCanvas();
-		expect(document.activeElement).toBe(canvas.screen("file"));
+		expect(document.activeElement).toBe(canvas.screen("main"));
 
 		canvas.open();
 		expect(document.activeElement).toBe(canvas.screen("opened"));
 
 		canvas.press("Escape");
-		expect(document.activeElement).toBe(canvas.screen("file"));
+		expect(document.activeElement).toBe(canvas.screen("main"));
 
 		canvas.open();
 		canvas.render({
 			doc: { version: 1, root: [] } as unknown as CanvasDoc,
 		});
 		expect(canvas.screen("opened")).toBeNull();
-		expect(document.activeElement).toBe(canvas.screen("file"));
+		expect(document.activeElement).toBe(canvas.screen("main"));
 	});
 
 	it("leaves the focus of the page alone when it was not on the canvas", () => {
@@ -331,7 +331,7 @@ describe("Canvas with a canvas object opened", () => {
 			initialConfig: { viewport: { minX: 250, minY: 50, zoom: 1 } },
 		});
 		const readInnerInFile = () =>
-			canvas.screen("file")!.querySelector('[data-id="inner"]');
+			canvas.screen("main")!.querySelector('[data-id="inner"]');
 		canvas.open();
 		canvas.press("KeyA", { ctrlKey: true });
 		canvas.press("Delete");
@@ -382,17 +382,17 @@ describe("Canvas with a canvas object opened", () => {
 	it("offers no way in, nor an empty menu, to a host that left the command out", () => {
 		const objectMenu = (canvas: ReturnType<typeof mountCanvas>) =>
 			canvas.container.querySelector('[data-id="object-menu"]');
-		const selectFrame = (canvas: ReturnType<typeof mountCanvas>) => {
+		const selectEmbeddedCanvas = (canvas: ReturnType<typeof mountCanvas>) => {
 			act(() => {
 				canvas.handle().selection.select(["frame"]);
 			});
 		};
 		const offered = mountCanvas();
-		selectFrame(offered);
+		selectEmbeddedCanvas(offered);
 		expect(objectMenu(offered)).not.toBeNull();
 
 		const restricted = mountCanvas({ initialConfig: { commands: ["undo"] } });
-		selectFrame(restricted);
+		selectEmbeddedCanvas(restricted);
 		expect(objectMenu(restricted)).toBeNull();
 	});
 
@@ -426,7 +426,7 @@ describe("Canvas with a canvas object opened", () => {
 		canvas.press("Escape");
 		expect(notices()).toHaveLength(2);
 		for (const notice of notices()) {
-			expect(canvas.screen("file")!.contains(notice)).toBe(true);
+			expect(canvas.screen("main")!.contains(notice)).toBe(true);
 		}
 	});
 

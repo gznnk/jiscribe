@@ -5,7 +5,7 @@ import * as vscode from "vscode";
 import {
 	canvasDocJson,
 	compactCanvasDocJson,
-	nestedCanvasDocJson,
+	embeddedCanvasDocJson,
 } from "./support/canvasFixtures";
 import {
 	CANVAS_EDITOR_VIEW_TYPE,
@@ -305,17 +305,17 @@ describe("canvas editor and a commit from the Webview", () => {
 	});
 
 	it("saves a commit made inside a canvas object, and hands the document before it back on undo", async () => {
-		const openedText = nestedCanvasDocJson(["r1"]);
+		const openedText = embeddedCanvasDocJson(["r1"]);
 		const uri = await writeFixtureFile(
 			fixtureDirectory,
-			"commit-nested.jis",
+			"commit-embedded.jis",
 			openedText,
 		);
 		const editor = await openCanvasEditor(bridge, uri);
 
 		// A person working in an opened canvas object commits the whole file, whose only
 		// difference is in the document that object holds.
-		const committedText = nestedCanvasDocJson(["r1", "r2"]);
+		const committedText = embeddedCanvasDocJson(["r1", "r2"]);
 		editor.commit(committedText);
 		await waitFor(
 			() => editor.document.getText() === committedText,
@@ -325,7 +325,7 @@ describe("canvas editor and a commit from the Webview", () => {
 		assert.equal(
 			new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)),
 			committedText,
-			"the nested edit is not in the saved file",
+			"the embedded edit is not in the saved file",
 		);
 
 		// The history is VSCode's own, so the canvas asks for an undo and takes the

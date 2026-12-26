@@ -6,7 +6,7 @@ import type { ObjectStateValidatorRegistry } from "../../states/registry/ObjectS
 import {
 	type ClipboardData,
 	isClipboardData,
-	normalizeClipboardNestedDocs,
+	normalizeClipboardEmbeddedDocs,
 } from "../commands/selection/ClipboardData";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type {
@@ -25,8 +25,8 @@ import { createCanvasDocValidatorRegistry } from "../registries/createCanvasDocV
  * pinning dispatch order to invocation order without dropping any paste.
  *
  * The OS clipboard is untrusted: a payload is taken only once isClipboardData
- * accepts it and every nested canvas's document in it passes
- * normalizeClipboardNestedDocs, whose normalized copy is what gets pasted.
+ * accepts it and every embedded canvas's document in it passes
+ * normalizeClipboardEmbeddedDocs, whose normalized copy is what gets pasted.
  *
  * Exported for unit tests; production code uses it via useClipboardPaste.
  */
@@ -44,7 +44,7 @@ export const enqueueClipboardPaste = (
 			const text = await navigator.clipboard.readText();
 			const parsed: unknown = JSON.parse(text);
 			if (isClipboardData(parsed, objectStateValidator, objectMapper)) {
-				data = normalizeClipboardNestedDocs(parsed, readDocValidatorRegistry);
+				data = normalizeClipboardEmbeddedDocs(parsed, readDocValidatorRegistry);
 			}
 		} catch {
 			// clipboard read failure or parse error
@@ -79,7 +79,7 @@ export const enqueueClipboardPaste = (
  * @param registries - Passed in explicitly (not read via context) because CanvasScreen
  *   renders the provider of the registries context and so cannot consume it via a hook
  * @param capabilities - The capability set `registries` was built from, read once:
- *   the types a pasted nested canvas's document is checked against
+ *   the types a pasted embedded canvas's document is checked against
  *   (createCanvasDocValidatorRegistry); undefined for the full built-in set
  * @returns The paste handler callback (used by the keyboard shortcut and the context menu)
  */
@@ -93,7 +93,7 @@ export const useClipboardPaste = (
 	// (internalClipboard changes remake the callback, but the chain must span them).
 	const pasteChainRef = useRef<Promise<void>>(Promise.resolve());
 	const { objectStateValidator, objectMapper } = registries;
-	// Built on the first paste holding a nested canvas, then kept for the
+	// Built on the first paste holding an embedded canvas, then kept for the
 	// canvas's lifetime, as the capability set is.
 	const docValidatorRegistryRef = useRef<ObjectDocValidatorRegistry | null>(
 		null,

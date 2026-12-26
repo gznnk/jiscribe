@@ -30,7 +30,7 @@ import {
 	diffCanvasDocs,
 	isSameJsonFieldsExcept,
 	isSameJsonValue,
-	readNestedDoc,
+	readEmbeddedDoc,
 	type CanvasDocDiff,
 } from "@jiscribe/doc";
 
@@ -44,7 +44,7 @@ const CHILDREN_KEY = "children";
 const ROOT_KEY = "root";
 
 /** The key a canvas object holds its document under */
-const NESTED_DOC_KEY = "doc";
+const EMBEDDED_DOC_KEY = "doc";
 
 /** A container's key in the maps below: an object's id, or null for the root */
 type ContainerId = string | null;
@@ -187,17 +187,17 @@ const mergeCanvasObject = (
 	{ base, mine, theirs }: Record<"base" | "mine" | "theirs", JsonRecord>,
 ): { object: JsonRecord; conflicts: CanvasMergeConflict[] } | null => {
 	const [baseDoc, mineDoc, theirsDoc] = [base, mine, theirs].map((object) =>
-		readNestedDoc(object as ObjectDoc, BUILT_IN_DEFINITIONS),
+		readEmbeddedDoc(object as ObjectDoc, BUILT_IN_DEFINITIONS),
 	);
 	if (!baseDoc || !mineDoc || !theirsDoc) {
 		return null;
 	}
-	const { value: frame, isConflict } = mergeValue(mine, theirs, {
-		isChangedInMine: !isSameJsonFieldsExcept(base, mine, NESTED_DOC_KEY),
-		isChangedInTheirs: !isSameJsonFieldsExcept(base, theirs, NESTED_DOC_KEY),
-		isSameOnBoth: isSameJsonFieldsExcept(mine, theirs, NESTED_DOC_KEY),
+	const { value: embeddedCanvas, isConflict } = mergeValue(mine, theirs, {
+		isChangedInMine: !isSameJsonFieldsExcept(base, mine, EMBEDDED_DOC_KEY),
+		isChangedInTheirs: !isSameJsonFieldsExcept(base, theirs, EMBEDDED_DOC_KEY),
+		isSameOnBoth: isSameJsonFieldsExcept(mine, theirs, EMBEDDED_DOC_KEY),
 	});
-	const nested = mergeCanvasDocs({
+	const embedded = mergeCanvasDocs({
 		base: baseDoc,
 		mine: mineDoc,
 		theirs: theirsDoc,
@@ -206,10 +206,10 @@ const mergeCanvasObject = (
 		? [{ kind: "object", id, reason: "changed-on-both" }]
 		: [];
 	return {
-		object: { ...frame, [NESTED_DOC_KEY]: nested.doc },
+		object: { ...embeddedCanvas, [EMBEDDED_DOC_KEY]: embedded.doc },
 		conflicts: [
 			...frameConflicts,
-			...nested.conflicts.map((conflict) => toFileConflict(conflict, id)),
+			...embedded.conflicts.map((conflict) => toFileConflict(conflict, id)),
 		],
 	};
 };

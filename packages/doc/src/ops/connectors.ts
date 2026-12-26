@@ -252,7 +252,7 @@ const buildConnector = (
  *   straight line
  * @param definitions - Type table whose `features.connectable` decides which endpoints are legal
  * @param allocateId - Built from the file's own document (createIdAllocator), so the id is
- *   unique across the whole file, nested canvases' documents included
+ *   unique across the whole file, embedded canvases' documents included
  * @returns The id assigned to the new connector, `connector-N` unique across the file
  * @throws {@link DocOperationError} with a user-facing message when an end names both an object
  *   and a point or neither, when an object is missing from the root tree, is not connectable,
