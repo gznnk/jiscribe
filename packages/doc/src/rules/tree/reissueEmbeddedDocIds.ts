@@ -1,4 +1,5 @@
 import { readChildren } from "./readChildren";
+import { readEmbeddedDoc } from "./readEmbeddedDoc";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
@@ -26,11 +27,42 @@ const remapEndpointOwner = (
 	}
 };
 
+/** {@link reissueEmbeddedDocIds} on a document that is the caller's own, written in place. */
+const reissueIdsInPlace = (
+	doc: CanvasDoc,
+	allocateId: (prefix: string) => string,
+	definitions: DocDefinitions,
+): void => {
+	const idRemap = new Map<string, string>();
+	const reissue = (objects: readonly ObjectDoc[]): void => {
+		objects.forEach((object) => {
+			const reissuedId = allocateId(object.type);
+			idRemap.set(object.id, reissuedId);
+			object.id = reissuedId;
+			const embeddedDoc = readEmbeddedDoc(object, definitions);
+			if (embeddedDoc !== null) {
+				reissueIdsInPlace(embeddedDoc, allocateId, definitions);
+			}
+			reissue(readChildren(object, definitions));
+		});
+	};
+	reissue(doc.root);
+	doc.root.forEach((object) => {
+		if (object.type !== "connector") {
+			return;
+		}
+		const connector = object as ObjectRecord;
+		remapEndpointOwner(connector.source, idRemap);
+		remapEndpointOwner(connector.target, idRemap);
+	});
+};
+
 /**
  * A copy of an embedded canvas's document with every object id replaced by a fresh
- * one, groups' children included, and each connector end owned by one of them
- * moved to its new id — what a copied canvas needs for its objects not to repeat
- * the original's. An end owned by an id that is not among them is left as it is.
+ * one, groups' children and the documents of the canvases in it included, and each
+ * connector end owned by an object of its own document moved to the new id — what a
+ * copied canvas needs for its objects not to repeat the original's. An end owned by
+ * an id that is not among them is left as it is.
  * An object of a type `definitions` does not know gets a new id of its own, but
  * what it holds is copied untouched, ids inside it included (OpaqueObjectDoc).
  *
@@ -39,7 +71,7 @@ const remapEndpointOwner = (
  *   order with the object's `type` as the prefix; every id it returns must be
  *   unused in the file the copy is to join
  * @param definitions - The type table the document is read against, which says
- *   which types hold children to descend into
+ *   which types hold children or a document of their own to descend into
  * @returns The copy; its `root` and every object in it are new objects
  */
 export const reissueEmbeddedDocIds = (
@@ -48,23 +80,6 @@ export const reissueEmbeddedDocIds = (
 	definitions: DocDefinitions,
 ): CanvasDoc => {
 	const copiedDoc = structuredClone(doc);
-	const idRemap = new Map<string, string>();
-	const reissue = (objects: readonly ObjectDoc[]): void => {
-		objects.forEach((object) => {
-			const reissuedId = allocateId(object.type);
-			idRemap.set(object.id, reissuedId);
-			object.id = reissuedId;
-			reissue(readChildren(object, definitions));
-		});
-	};
-	reissue(copiedDoc.root);
-	copiedDoc.root.forEach((object) => {
-		if (object.type !== "connector") {
-			return;
-		}
-		const connector = object as ObjectRecord;
-		remapEndpointOwner(connector.source, idRemap);
-		remapEndpointOwner(connector.target, idRemap);
-	});
+	reissueIdsInPlace(copiedDoc, allocateId, definitions);
 	return copiedDoc;
 };

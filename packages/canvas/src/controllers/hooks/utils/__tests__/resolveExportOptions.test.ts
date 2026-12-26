@@ -50,7 +50,11 @@ const createStateWithRects = (...rects: RectDoc[]) => {
 
 const createStateWithRect = () => createStateWithRects(createRectDoc("rect-1"));
 
-const emptyState = { objects: {}, rootIds: [], viewport: testViewport };
+const emptyState = {
+	objects: {},
+	rootIds: [],
+	viewport: testViewport,
+};
 
 describe("resolveExportOptions", () => {
 	it("applies EXPORT_FIT_PADDING as the default margin around the content bounds", () => {

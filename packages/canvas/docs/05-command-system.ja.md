@@ -66,7 +66,9 @@ Command パターンで一元管理するしくみ。
 
 `Undo` / `Redo` は通常のコマンドで、他のコマンドと同様に `COMMAND` アクション（`handleCommand`）
 経由で実行され、その `execute` が `past` / `future` から `present` を復元する（専用の
-`UNDO` / `REDO` アクションは存在しない）。
+`UNDO` / `REDO` アクションは存在しない）。開いた `canvas` オブジェクトの上では、代わりにファイルへ
+依頼する。履歴はファイルの 1 本だけだからである（[状態更新フロー](./06-state-update-flow.ja.md)の
+「ファイルの上に開いた canvas オブジェクト」）。
 
 ### path を開いている間のキー
 

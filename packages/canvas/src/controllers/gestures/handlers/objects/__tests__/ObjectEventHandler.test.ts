@@ -1,3 +1,4 @@
+import type { CanvasDoc } from "@jiscribe/doc";
 import { RectFeatures } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
@@ -6,7 +7,11 @@ import { textSlotPart } from "../../../../../rendering/objects/utils/partAddress
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { registerTextSlotParts } from "../../../../parts/kinds/__tests__/support/textSlotPartRegistry";
-import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
+import { createInitialControllerState } from "../../../../reducer/createInitialControllerState";
+import {
+	createCanvasRegistries,
+	createTestRegistries,
+} from "../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../../../selection/__tests__/support/textSlotPartSelection";
 import type { ObjectPartSelection } from "../../../../selection/CanvasSelection";
@@ -1083,5 +1088,70 @@ describe("ObjectEventHandler - a drag frame that moves nothing", () => {
 
 		expect(second.objects).not.toBe(first.objects);
 		expect(movedRect(second)).toMatchObject({ cx: 31, cy: 12 });
+	});
+});
+
+describe("ObjectEventHandler — a double-click on a canvas object", () => {
+	const doc = {
+		version: 1,
+		root: [
+			{ id: "rect-1", type: "rect", x: 0, y: 0, width: 40, height: 40 },
+			{
+				id: "frame",
+				type: "canvas",
+				x: 100,
+				y: 0,
+				width: 200,
+				height: 100,
+				doc: { version: 1, root: [] },
+			},
+		],
+	} as unknown as CanvasDoc;
+
+	const doubleClickFrame = (
+		overrides: Partial<CanvasControllerState> = {},
+		handlerRegistries = registries,
+	): CanvasControllerState =>
+		ObjectEventHandler.handle(
+			{
+				...createInitialControllerState(doc, handlerRegistries),
+				selection: selectionOf(["frame"]),
+				...overrides,
+			},
+			{
+				type: "doubleClick",
+				targetKind: "object",
+				targetId: "frame",
+				button: 0,
+				mods: { shift: false, alt: false, ctrl: false, meta: false },
+			} as unknown as CanvasEvent,
+			handlerRegistries,
+		);
+
+	it("asks for it to be opened, and leaves it alone selected", () => {
+		const state = doubleClickFrame({
+			selection: selectionOf(["rect-1", "frame"]),
+			objectMenuOpenId: "fill",
+		});
+		expect(state.crossDocumentRequest).toEqual({
+			kind: "openCanvas",
+			canvasId: "frame",
+		});
+		expect(state.selection).toEqual(selectionOf(["frame"]));
+		expect(state.multiSelectGroup).toBeNull();
+		expect(state.objectMenuOpenId).toBeNull();
+	});
+
+	it("asks for it in an opened canvas as well", () => {
+		expect(
+			doubleClickFrame({ isOpenedCanvas: true }).crossDocumentRequest,
+		).toEqual({ kind: "openCanvas", canvasId: "frame" });
+	});
+
+	it("asks for nothing on a canvas whose host left the command out", () => {
+		expect(
+			doubleClickFrame({}, createCanvasRegistries({ commands: ["undo"] }))
+				.crossDocumentRequest,
+		).toBeNull();
 	});
 });

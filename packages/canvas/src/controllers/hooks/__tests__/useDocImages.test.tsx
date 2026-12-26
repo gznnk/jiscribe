@@ -9,7 +9,7 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import type { ResolveImage } from "../useDocImages";
 import { useDocImages } from "../useDocImages";
-import { createEmbeddedCanvasContentReader } from "../utils/createEmbeddedCanvasContentReader";
+import { createEmbeddedCanvasContentCache } from "../utils/createEmbeddedCanvasContentCache";
 
 /**
  * The resolving side of the image shape. jsdom has no object URLs and decodes no
@@ -20,9 +20,8 @@ import { createEmbeddedCanvasContentReader } from "../utils/createEmbeddedCanvas
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const readEmbeddedCanvasContent = createEmbeddedCanvasContentReader(
-	createTestRegistries(),
-);
+const { readContent: readEmbeddedCanvasContent } =
+	createEmbeddedCanvasContentCache(createTestRegistries());
 
 /**
  * Lets every pending turn run inside act. A resolution goes through the host's

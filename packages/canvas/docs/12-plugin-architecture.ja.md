@@ -240,6 +240,11 @@ CodeMirror の `EditorView`）。
 （`sticky-shadow`）。ホストの `objectTypes` が絞るのは組み込み型だけで、`plugins` に
 入れたプラグインの型とその `svgDefs` は常に登録される。エクスポートは live SVG の `cloneNode` なので、プラグイン提供分も自動で入る。
 
+**オブジェクトごとに描く id。**図形が自分の値で描く clip path や gradient の id は、
+オブジェクトの id からではなく React の `useId` から作る。それを持つ `canvas`
+オブジェクトを開いている間は、同じオブジェクトが枠の中と開いた画面の両方に、別の
+大きさで描かれることがある。
+
 **`textMeasurer`**（`features.text: "source"`）。`measure.textSlot` はスロットを
 `layoutVisualLines` で平文として測るが、型が自分で描く本体（Markdown: `em` 倍率の
 見出し・ブロックの margin・表）ではそれが外れる。そういう型は `textMeasurer`

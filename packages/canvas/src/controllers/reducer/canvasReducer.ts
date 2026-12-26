@@ -151,6 +151,16 @@ export const createCanvasReducer =
 				if (markIndex < 0 || !canNavigateHistory(state)) {
 					return state;
 				}
+				// The history is the file's, which one document cannot move alone.
+				if (state.isOpenedCanvas) {
+					return {
+						...state,
+						crossDocumentRequest: {
+							kind: "revertHistory",
+							entry: action.entry,
+						},
+					};
+				}
 				// The stacks the same number of undos would have left: everything
 				// after the target moves to the redo stack, oldest first, with the
 				// state being left behind on top of it.

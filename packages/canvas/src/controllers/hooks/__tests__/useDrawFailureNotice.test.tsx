@@ -46,6 +46,9 @@ type SceneProps = {
 	movePreview?: MovePreview;
 	textEditObjectId?: string | null;
 	renderedObjectIds?: ReadonlySet<string>;
+	isHidden?: boolean;
+	/** Objects of a second screen, drawn over the first as an opened canvas is. */
+	openedObjects?: Record<string, ObjectState>;
 };
 
 /** What the notices hook returned, one entry per render of the scene. */
@@ -59,13 +62,43 @@ const dispatchedActions: NoticesAction[] = [];
 
 const latestNotices = () => noticeResults[noticeResults.length - 1];
 
-/** The canvas as far as the notice is concerned: the objects drawn, and the hook beside them. */
-const Scene = ({
+type ScreenProps = Omit<SceneProps, "openedObjects"> & {
+	dispatchNotices: (action: NoticesAction) => void;
+};
+
+/** One screen as far as the notice is concerned: the objects drawn, and the hook beside them. */
+const Screen = ({
 	objects,
 	movePreview,
 	textEditObjectId = null,
 	renderedObjectIds,
-}: SceneProps) => {
+	isHidden = false,
+	dispatchNotices,
+}: ScreenProps) => {
+	const reportDrawFailure = useDrawFailureNotice({
+		objects,
+		movePreview,
+		textEditObjectId,
+		isHidden,
+		dispatchNotices,
+	});
+	reportResults.push(reportDrawFailure);
+	return (
+		<svg>
+			<ObjectsRenderer
+				objects={objects}
+				rootIds={Object.keys(objects)}
+				movePreview={movePreview}
+				textEditObjectId={textEditObjectId}
+				renderedObjectIds={renderedObjectIds}
+				onDrawFailure={reportDrawFailure}
+			/>
+		</svg>
+	);
+};
+
+/** The canvas: its notices, and a screen or two. */
+const Scene = ({ openedObjects, ...screenProps }: SceneProps) => {
 	const notices = useCanvasNotices();
 	noticeResults.push(notices);
 	const { dispatchNotices } = notices;
@@ -76,25 +109,12 @@ const Scene = ({
 		},
 		[dispatchNotices],
 	);
-	const reportDrawFailure = useDrawFailureNotice({
-		objects,
-		movePreview,
-		textEditObjectId,
-		dispatchNotices: recordAndDispatch,
-	});
-	reportResults.push(reportDrawFailure);
 	return (
 		<ObjectComponentRegistryContext value={registry}>
-			<svg>
-				<ObjectsRenderer
-					objects={objects}
-					rootIds={Object.keys(objects)}
-					movePreview={movePreview}
-					textEditObjectId={textEditObjectId}
-					renderedObjectIds={renderedObjectIds}
-					onDrawFailure={reportDrawFailure}
-				/>
-			</svg>
+			<Screen {...screenProps} dispatchNotices={recordAndDispatch} />
+			{openedObjects !== undefined && (
+				<Screen objects={openedObjects} dispatchNotices={recordAndDispatch} />
+			)}
 		</ObjectComponentRegistryContext>
 	);
 };
@@ -258,5 +278,53 @@ describe("useDrawFailureNotice", () => {
 
 		expect(readNotice().visibility).toBe("minimized");
 		expect(console.warn).toHaveBeenCalledTimes(1);
+	});
+
+	it("speaks of the screen in sight alone, and of the one under it again once that is closed", () => {
+		const objects = { a: makeRect("a", "x"), b: makeRect("b", "y") };
+		draw({ objects });
+
+		draw({
+			objects,
+			isHidden: true,
+			openedObjects: { c: makeRect("c", "z") },
+		});
+		expect(readNotice().notice).toMatchObject({ details: ["rect c: z"] });
+
+		draw({ objects });
+		expect(readNotice().notice).toMatchObject({
+			details: ["rect a: x", "rect b: y"],
+		});
+	});
+
+	it("says nothing of a screen that is covered", () => {
+		const objects = { a: makeRect("a", "x") };
+		draw({ objects });
+
+		draw({ objects, isHidden: true, openedObjects: { c: makeRect("c") } });
+
+		expect(readNotice()).toBeUndefined();
+	});
+
+	it("leaves the notice of the screen in sight alone when a covered one fails to draw", () => {
+		const openedObjects = { c: makeRect("c", "z") };
+		draw({ objects: { a: makeRect("a") }, isHidden: true, openedObjects });
+
+		draw({ objects: { a: makeRect("a", "x") }, isHidden: true, openedObjects });
+
+		expect(readNotice().notice).toMatchObject({ details: ["rect c: z"] });
+	});
+
+	it("goes down with the screen it speaks of", () => {
+		const objects = { a: makeRect("a") };
+		draw({
+			objects,
+			isHidden: true,
+			openedObjects: { c: makeRect("c", "z") },
+		});
+		expect(readNotice()).toBeDefined();
+
+		draw({ objects });
+		expect(readNotice()).toBeUndefined();
 	});
 });

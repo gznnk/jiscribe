@@ -129,9 +129,9 @@ export const handleGesture = (
 	}
 	canvasEvent = { ...canvasEvent, gestureHandling };
 	// In preview a press anywhere but on a menu pans, so it is routed as one on
-	// the background whatever it landed on. A menu keeps its own handler: the one
-	// mounted in preview is the exit (PreviewExitButton). A Space pan is routed
-	// the same way.
+	// the background whatever it landed on. A menu keeps its own handler: those
+	// mounted in preview are ways out (PreviewExitButton, CloseCanvasButton). A
+	// Space pan is routed the same way.
 	if (
 		isPreviewPanTarget(state, canvasEvent.targetKind) ||
 		isPanKeyPan(state, canvasEvent)

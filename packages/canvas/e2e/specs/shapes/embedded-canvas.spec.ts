@@ -62,8 +62,8 @@ const docText = JSON.stringify({
 	],
 });
 
-async function loadDoc(canvas: CanvasDriver) {
-	await canvas.page.evaluate((text) => {
+async function loadDoc(canvas: CanvasDriver, text: string = docText) {
+	await canvas.page.evaluate((loadedText) => {
 		const hook = (
 			window as unknown as { __setHarnessDoc?: (docText: string) => void }
 		).__setHarnessDoc;
@@ -72,8 +72,8 @@ async function loadDoc(canvas: CanvasDriver) {
 				"__setHarnessDoc is undefined (harness hook not installed)",
 			);
 		}
-		hook(text);
-	}, docText);
+		hook(loadedText);
+	}, text);
 	await expect(canvas.objectById("frame")).toHaveCount(1);
 }
 
@@ -132,6 +132,58 @@ test.describe("embedded canvas", () => {
 		expect(innerCenter.y).toBeCloseTo(FRAME.y + FRAME.height / 2, 0);
 	});
 
+	test("draws a canvas inside a canvas inside a canvas, each shrunk into its frame", async ({
+		canvas,
+	}) => {
+		const canvasHolding = (
+			id: string,
+			frame: typeof FRAME,
+			content: object,
+		) => ({
+			id,
+			type: "canvas",
+			...frame,
+			doc: { version: 1, root: [content] },
+		});
+		const content = { x: 0, y: 0, width: 400, height: 240 };
+		await loadDoc(
+			canvas,
+			JSON.stringify({
+				version: 1,
+				root: [
+					canvasHolding(
+						"frame",
+						FRAME,
+						canvasHolding(
+							"middle",
+							content,
+							canvasHolding("innermost", content, {
+								id: "deep",
+								type: "rect",
+								...content,
+								fill: "#ff0000",
+								strokeWidth: 0,
+							}),
+						),
+					),
+				],
+			}),
+		);
+
+		await expect(
+			canvas.page.locator("[data-embedded-canvas-drawing]"),
+		).toHaveCount(3);
+		const frameBox = await canvas.objectById("frame").boundingBox();
+		const deepBox = await canvas.page
+			.locator('[data-id="deep"]')
+			.first()
+			.boundingBox();
+		expect(deepBox?.width).toBeCloseTo(FRAME.width, 0);
+		expect(deepBox?.height).toBeCloseTo(FRAME.height, 0);
+		expect(deepBox?.x).toBeCloseTo(frameBox?.x ?? Number.NaN, 0);
+		expect(deepBox?.y).toBeCloseTo(frameBox?.y ?? Number.NaN, 0);
+	});
+
 	test("a press on the inner drawing selects the frame", async ({ canvas }) => {
 		const fit = await readFit(canvas);
 		await canvas.selectAt(toOuter(fit, { x: 80, y: 50 }));
@@ -158,11 +210,11 @@ test.describe("embedded canvas", () => {
 		const after = await readFit(canvas);
 		expect(after.scale).toBeLessThanOrEqual(1);
 		const saved = await canvas.savedDoc();
-		const frame = saved.root.find(
+		const embeddedCanvas = saved.root.find(
 			(object) => object.id === "frame",
 		) as EmbeddedCanvasDoc;
-		expect(frame.width).toBeGreaterThan(FRAME.width);
-		expect(frame.height).toBeGreaterThan(FRAME.height);
+		expect(embeddedCanvas.width).toBeGreaterThan(FRAME.width);
+		expect(embeddedCanvas.height).toBeGreaterThan(FRAME.height);
 	});
 
 	test("Duplicate gives a second frame whose document has fresh ids", async ({

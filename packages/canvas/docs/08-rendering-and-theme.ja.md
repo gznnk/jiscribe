@@ -95,6 +95,8 @@ foreignObject に `display="none"` を付ける。テキストオーバーレイ
   画像にも入る。state から箱が読めないときは印も描かない。
 - `useDrawFailureNotice`（`controllers/hooks/`）は、例外を出した state のまま描いている図形がある間、個数と理由の
   通知を出し続ける。state が替われば描き直すので、編集や元に戻す操作で直れば印も通知も消える。
+- 通知は、いま見えている画面（メインの文書か、開いた canvas オブジェクト）の分だけを出す。枠の中に描いた
+  図形には、その場所に印だけが付き、通知はそのキャンバスを開いたときに出る。
 - 同じ state で型のコードを呼ぶほかの場所も、例外を外へ出してはならない。`ObjectPartKindRegistry.resolvePlacement` は
   `place` / `region` が例外を出した部位に null を返し（文字のエディタは開かない）、選択中のコントロールは
   1 つずつ `SelectionControlBoundary` に入れる。
@@ -157,8 +159,8 @@ foreignObject に `display="none"` を付ける。テキストオーバーレイ
 `resolveLabelFill`（`rendering/objects/utils/resolveLabelFill.ts`）が auto と
 未指定を文書の面の色へ解決する（背後の線を抜くため）。これは文書の `background` が不透明ならその色、
 そうでなければ透けて見える下の色になる。ページ自身の文書ならテーマのキャンバス色 `theme.canvasBg` で、
-こちらは CSS 変数のままなのでテーマに追従する。埋め込みキャンバスが持つ文書なら、その枠の周りの面の色。
-`<Canvas>` が `state.background` からこれを求め（`rendering/objects/utils/resolveDocumentSurface.ts`）、
+こちらは CSS 変数のままなのでテーマに追従する。埋め込みキャンバスが持つ文書なら、枠の中に描くときも開いたときも、その枠の周りの面の色。
+`CanvasScreen` が `state.background` からこれを求め（`rendering/objects/utils/resolveDocumentSurface.ts`）、
 `DocumentSurfaceContext`（`rendering/objects/DocumentSurfaceContext.ts`）で配る。読むのは両方のラベルと
 ラベル背景のスウォッチで、画像エクスポートはラベルの computed style を
 焼き込むのでこれにも揃う。

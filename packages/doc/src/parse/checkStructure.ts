@@ -56,10 +56,6 @@ export type StructureValidationResult = {
 	unknownKeyRemovals: UnknownKeyRemoval[];
 };
 
-/** The error an embedded document's own object holding a document gets (ObjectFeatures.embeddedDoc: one level only). */
-const EMBEDDED_DOC_IN_EMBEDDED_DOC_MESSAGE =
-	"a canvas inside a canvas is not supported";
-
 /** Checks one entry of the tree and everything it holds, adding to `errors` and `unknownKeyRemovals`. */
 function validateObjectNode(
 	obj: unknown,
@@ -67,7 +63,6 @@ function validateObjectNode(
 	registry: ObjectDocValidatorRegistry,
 	errors: SemanticDiagnostic[],
 	unknownKeyRemovals: UnknownKeyRemoval[],
-	place: DocumentPlace,
 ): void {
 	if (!isObject(obj)) {
 		errors.push({ path, message: "must be an object", severity: "error" });
@@ -105,17 +100,6 @@ function validateObjectNode(
 	// so nothing past its id and type is ours to check, and its children — if it has
 	// any — are not walked either. The id was checked above.
 	if (!registry.hasType(o.type as string)) {
-		return;
-	}
-
-	// One level only. Reported without looking into it: what it holds is never
-	// walked, so a chain of embedded documents costs one level whatever its depth.
-	if (place.isEmbedded && registry.holdsEmbeddedDoc(o.type as string)) {
-		errors.push({
-			path,
-			message: EMBEDDED_DOC_IN_EMBEDDED_DOC_MESSAGE,
-			severity: "error",
-		});
 		return;
 	}
 
@@ -178,7 +162,6 @@ function validateObjectNode(
 					registry,
 					errors,
 					unknownKeyRemovals,
-					place,
 				);
 			});
 		}
@@ -361,7 +344,6 @@ function checkDocumentStructure(
 				registry,
 				errors,
 				unknownKeyRemovals,
-				place,
 			);
 		});
 	}
@@ -379,14 +361,13 @@ function checkDocumentStructure(
  *
  * The `doc` of a type declaring one (ObjectFeatures.embeddedDoc) is required and
  * checked as a document of its own by the same rules, connectors allowed in its
- * `root` and refused inside its groups as at the top. Inside an embedded document,
- * an object of such a type is an error and is not looked into.
+ * `root` and refused inside its groups as at the top; so is one inside that document,
+ * at any depth.
  *
  * @param doc - The candidate document, already stripped of unknown content; only read here
  * @param registry - Decides which types are known and holds each type's own validator
  * @param place - Where the document sits in the file; omit for the file's own.
- *   An embedded place checks `doc` as an embedded document, refusing any object in it
- *   that holds a document of its own
+ *   It sets the paths of the diagnostics and what they call the document, not the rules
  * @returns The diagnostics, errors and warnings alike, and the fields the
  *   unknown-key warnings among them ask to be removed. Both are empty when the
  *   document is structurally valid and holds nothing the types do not know.

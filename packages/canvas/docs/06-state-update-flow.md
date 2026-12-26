@@ -151,3 +151,40 @@ Fold-backs of the canvas's own save are filtered out before reaching the reducer
 Loading **another document** (`LOAD_DOCUMENT`) is the same adoption, except that
 `past` is not pushed but dropped along with `future`: keeping the previous document's
 entries would let an undo restore its contents under the new document's name.
+
+## A canvas object opened over the file
+
+A `canvas` object is display-only in the document it sits in. Opened (a double-click,
+Enter, or the button of its selection menu), its document is shown on a screen of its own
+and edited there as a canvas like any other. `canvasReducer` knows one document and stays
+that way: `canvasDocumentsReducer` (`controllers/documents/canvasDocumentsReducer.ts`), the root reducer of
+a `<Canvas>`, holds two `CanvasControllerState`s, the main document's (`main`) and the opened one
+(`opened.state`), and passes each action through `canvasReducer` for the one it is for.
+What needs both happens within the same action:
+
+- **An edit in the opened canvas is one edit of the file** (`recordOpenedCommit`): the
+  frame's `doc` becomes the opened document, with one history entry and one save request.
+- **A canvas inside an opened one takes its place.** `opened.path` lists the `canvas` objects
+  opened one in another, and only the last has a state. Those around it keep their camera
+  alone: going back, one canvas at a time, builds the outer one anew from the main document,
+  which every edit is already in.
+- **There is one history, the file's.** The opened state carries the same `history` object,
+  so undo and redo know whether they may run; running them there sets
+  `CanvasControllerState.crossDocumentRequest`, and the file's history moves. So do opening and going
+  back, the other things one document cannot do to itself.
+- **What an undo changed is shown.** A step that changed the opened document stays in it. One
+  that changed only something else goes back, one canvas at a time, to the document it
+  changed, the main one at the furthest.
+- **An action naming a closed screen is dropped**: each opening has its `openKey`, so a timer
+  or a frame left behind never reaches the next one.
+
+`<Canvas>` renders a `CanvasScreen` per document. The main document's stays mounted under the
+opened one, `inert` and fully transparent, so coming back loads nothing again and the whole
+file can still be exported. It is not hidden with `visibility` or `display`: `<defs>` drawn
+under one id on both screens would resolve to hidden ones, and nothing could be measured.
+While it is out of sight its drawing stands still (`useDrawnState`): an edit in the opened
+canvas is drawn in its frame when the screen comes back, or when the file is exported.
+
+The two screens do not have the same button at the same place, so a run of quick presses
+that switches the screen must not go on to press what is there now. `usePressRunGuard`
+continues a run on undo or redo as that command and refuses the rest of any other run.

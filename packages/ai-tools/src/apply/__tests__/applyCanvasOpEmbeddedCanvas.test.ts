@@ -144,6 +144,33 @@ describe("applyCanvasOp on a file with an embedded canvas", () => {
 		expect(readDoc()).toBe(before);
 	});
 
+	it("adds a canvas inside a canvas and an object inside that", () => {
+		const { apply, readDoc } = createEmbeddedApplier();
+
+		expect(
+			apply({
+				kind: "addObjects",
+				parentCanvasId: "canvas-1",
+				objects: [{ type: "canvas", x: 0, y: 200 }],
+			}),
+		).toMatchObject({ ok: true });
+		expect(
+			apply({
+				kind: "addObjects",
+				parentCanvasId: "canvas-2",
+				objects: [{ type: "ellipse", x: 0, y: 0 }],
+			}),
+		).toMatchObject({
+			ok: true,
+			text: 'added 1 objects in canvas "canvas-2" (in its own coordinates): ellipse "ellipse-1"',
+		});
+		expect(embeddedRootIds(readDoc())).toEqual([
+			"rect-2",
+			"rect-3",
+			"canvas-2",
+		]);
+	});
+
 	it("lists the embedded objects after their canvas, saying whose coordinates they are in", () => {
 		const { apply } = createEmbeddedApplier();
 

@@ -210,6 +210,8 @@ describe("the sections of the default bar", () => {
 		expect(DEFAULT_TOOLBAR_HISTORY_SECTION.align).toBeUndefined();
 		expect(itemNames(DEFAULT_TOOLBAR_HISTORY_SECTION)).toEqual([
 			"divider",
+			"closeCanvas",
+			"divider",
 			"undo",
 			"redo",
 		]);
@@ -237,6 +239,7 @@ describe("the sections of the default bar", () => {
 		const resolved = resolveToolbarSections(DEFAULT_TOOLBAR_SECTIONS, {
 			stencil,
 			command,
+			isOpenedCanvas: false,
 		});
 		expect(
 			resolved.map((section) => [section.id, section.collapsedAlign]),

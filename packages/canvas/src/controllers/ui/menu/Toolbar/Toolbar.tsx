@@ -22,10 +22,12 @@ import {
 	type ResolvedToolbarSection,
 } from "./utils/resolveToolbarSections";
 import { useCanvasMessages } from "../../../../foundation/i18n/CanvasMessagesContext";
+import { CloseCanvasCommand } from "../../../commands/view/CloseCanvasCommand";
 import { TogglePreviewCommand } from "../../../commands/view/TogglePreviewCommand";
 import { ToggleSidebarsCommand } from "../../../commands/view/ToggleSidebarsCommand";
 import { commandAction } from "../../../gestures/handlers/menu/utils/menuActions";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
+import { CloseCanvasIcon } from "../../icons/CloseCanvasIcon";
 import { PreviewIcon } from "../../icons/PreviewIcon";
 import { SidebarIcon } from "../../icons/SidebarIcon";
 import { StencilCategoryMenu } from "../StencilLibrary/StencilCategoryMenu";
@@ -59,6 +61,14 @@ type ToolbarProps = {
 	 * inside it for the pills.
 	 */
 	isChromeExpanded: boolean;
+	/** Whether this is the bar of an opened `canvas` object, which carries the way back */
+	isOpenedCanvas: boolean;
+	/**
+	 * Whether the bar is on a screen out of sight, under an opened canvas's: the
+	 * host's `slot` nodes are left to the bar in sight, so that no two of one are
+	 * mounted
+	 */
+	isScreenHidden: boolean;
 };
 
 /** Stable within a resolved bar; the index only serves the anonymous items. */
@@ -109,16 +119,19 @@ const ToolbarComponent: React.FC<ToolbarProps> = ({
 	isStencilLibraryPanelShown,
 	isPropertyPanelShown,
 	isChromeExpanded,
+	isOpenedCanvas,
+	isScreenHidden,
 }) => {
 	const messages = useCanvasMessages();
 	const { stencil, command } = useCanvasRegistries();
 
-	// Resolved once per (sections, registries) tuple, not inline in the render
+	// Resolved once per (sections, registries, isOpenedCanvas) tuple, not inline in the render
 	// map: the bar re-renders on every zoom step, and a per-render `presets`
 	// array would defeat StencilCategoryMenu's memo.
 	const resolvedSections = useMemo(
-		() => resolveToolbarSections(sections, { stencil, command }),
-		[sections, stencil, command],
+		() =>
+			resolveToolbarSections(sections, { stencil, command, isOpenedCanvas }),
+		[sections, stencil, command, isOpenedCanvas],
 	);
 
 	const pills = useMemo(
@@ -210,10 +223,17 @@ const ToolbarComponent: React.FC<ToolbarProps> = ({
 						<PreviewIcon />
 					</ToolbarToggleButton>
 				);
+			case "closeCanvas":
+				return (
+					<ToolbarCommandButton
+						commandId={CloseCanvasCommand.id}
+						icon={CloseCanvasIcon}
+					/>
+				);
 			case "divider":
 				return <ToolbarDivider />;
 			case "slot":
-				return (
+				return isScreenHidden ? null : (
 					<ToolbarHostSlot data-gesture="none">{item.node}</ToolbarHostSlot>
 				);
 		}

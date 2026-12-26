@@ -17,7 +17,6 @@ import { isGestureOptedOut } from "./gestures/recognizer/targeting/isGestureOpte
 import type { CanvasHandle } from "./handles/CanvasHandle";
 import { useCanvasHandle } from "./handles/useCanvasHandle";
 import { useBlockBrowserZoom } from "./hooks/useBlockBrowserZoom";
-import { useCanvasFocusScope } from "./hooks/useCanvasFocusScope";
 import type { NotifyError } from "./hooks/useCanvasNotices";
 import { useCanvasWheel } from "./hooks/useCanvasWheel";
 import { useCanvasZoomStore } from "./hooks/useCanvasZoomStore";
@@ -29,6 +28,7 @@ import { useCooperativeTouchClaim } from "./hooks/useCooperativeTouchClaim";
 import { useDevicePixelSnappedViewport } from "./hooks/useDevicePixelSnappedViewport";
 import { useDragCursorLock } from "./hooks/useDragCursorLock";
 import { useDrawFailureNotice } from "./hooks/useDrawFailureNotice";
+import { useDrawnState } from "./hooks/useDrawnState";
 import { useExitPreviewOnEscape } from "./hooks/useExitPreviewOnEscape";
 import { useExportDialog } from "./hooks/useExportDialog";
 import { useGestureRecognizer } from "./hooks/useGestureRecognizer";
@@ -55,6 +55,7 @@ import { CanvasControlLayers } from "./ui/controls/CanvasControlLayers";
 import { TextEditorLayer } from "./ui/editors/TextEditorLayer";
 import { BusyIndicator } from "./ui/feedback/BusyIndicator";
 import { NoticeStack } from "./ui/feedback/NoticeStack";
+import { CloseCanvasButton } from "./ui/menu/CloseCanvasButton";
 import { ContextMenu } from "./ui/menu/ContextMenu";
 import { ObjectMenu } from "./ui/menu/ObjectMenu";
 import type { EmbeddedCanvasContentReader } from "../rendering/objects/EmbeddedCanvasContentReaderContext";
@@ -105,15 +106,30 @@ type CanvasScreenHostProps = Pick<
 	| "stencilLibrary"
 	| "initialConfig"
 > &
-	Required<
-		Pick<CanvasProps, "theme" | "locale" | "autoFocus" | "gestureHandling">
-	>;
+	Required<Pick<CanvasProps, "theme" | "locale" | "gestureHandling">>;
 
 type CanvasScreenProps = CanvasScreenHostProps & {
 	/** The state of the document on this screen, owned by `<Canvas>`. */
 	state: CanvasControllerState;
 	/** Stable for the screen's lifetime; its actions reach `state` alone. */
 	dispatch: Dispatch<CanvasAction>;
+	/**
+	 * Id of the `canvas` object whose document this is, opened over the main document's
+	 * screen; null for the main document. Fixed for the screen's lifetime.
+	 */
+	openCanvasId: string | null;
+	/**
+	 * Whether a canvas object is opened over this screen. It stays mounted and laid
+	 * out, so nothing is loaded again on coming back and the whole file can still be
+	 * exported, but takes no input.
+	 */
+	isHidden: boolean;
+	/**
+	 * The background the document's frame lies on, showing where the document has none
+	 * of its own: that of the nearest document around it that has one
+	 * (readBackgroundBelow). Undefined on the main document, and where none has.
+	 */
+	backgroundBelow: string | undefined;
 	/** Fixed for the screen's lifetime (see `CanvasProps.initialConfig`). */
 	registries: CanvasRegistries;
 	/** The dictionary `CanvasProps.locale` and `CanvasProps.messages` resolve to. */
@@ -141,6 +157,8 @@ type CanvasScreenProps = CanvasScreenHostProps & {
 export type CanvasScreenHandle = {
 	/** The imperative handle on this screen's document; stable for the screen's lifetime. */
 	canvasHandle: CanvasHandle;
+	/** The screen's focusable root, which its keyboard shortcuts are scoped to. */
+	readRootElement: () => HTMLElement | null;
 	/** Makes the recognizer let go of the pointer; called ahead of an action that swaps what is being dragged. */
 	resetGestureState: () => void;
 };
@@ -156,6 +174,9 @@ const shouldEmitHover = (state: CanvasControllerState): boolean =>
 const CanvasScreenComponent = ({
 	state,
 	dispatch,
+	openCanvasId,
+	isHidden,
+	backgroundBelow,
 	registries,
 	messages,
 	embeddedCanvasContentReader,
@@ -176,7 +197,6 @@ const CanvasScreenComponent = ({
 	toolbar,
 	stencilBar,
 	stencilLibrary,
-	autoFocus,
 	gestureHandling,
 	initialConfig,
 	ref,
@@ -194,9 +214,28 @@ const CanvasScreenComponent = ({
 	const canvasRef = useRef<HTMLDivElement>(null);
 	const svgRef = useRef<SVGSVGElement>(null);
 
+	// The svg paints one color, so what a background of the opened document's own lies
+	// on is painted by the two elements around it: the background below on the nearer
+	// one, the theme's color on the other. Both as `background-color`, since a
+	// document's background is any string and nothing but a color passes there: an
+	// image in it would be fetched.
+	const isBackgroundBelowPainted =
+		state.background !== undefined && backgroundBelow !== undefined;
+	const containerStyle = useMemo(
+		() =>
+			isBackgroundBelowPainted
+				? { backgroundColor: backgroundBelow }
+				: undefined,
+		[isBackgroundBelowPainted, backgroundBelow],
+	);
+
 	const documentSurface = useMemo(
-		() => resolveDocumentSurface(state.background),
-		[state.background],
+		() =>
+			resolveDocumentSurface(
+				state.background,
+				resolveDocumentSurface(backgroundBelow),
+			),
+		[state.background, backgroundBelow],
 	);
 
 	const {
@@ -269,9 +308,13 @@ const CanvasScreenComponent = ({
 
 	// The document's own framing intent, applied only where the host expressed
 	// none: `initialConfig.viewport` is a camera the host already decided on, and
-	// it outranks whatever the document would have asked for.
+	// it outranks whatever the document would have asked for. An opened canvas is
+	// framed already, as it is opened (calcOpeningViewport).
 	useInitialViewOpen({
-		view: initialConfig?.viewport === undefined ? state.view : undefined,
+		view:
+			initialConfig?.viewport === undefined && openCanvasId === null
+				? state.view
+				: undefined,
 		containerRef: canvasRef,
 		viewportSize: state.viewport,
 		objects: state.objects,
@@ -308,10 +351,6 @@ const CanvasScreenComponent = ({
 	// After useKeyboardShortcuts, so a command bound to Space outranks the pan
 	// (see usePanKeyHold).
 	usePanKeyHold(rootRef, gestureHandling, dispatch, processPendingGestures);
-
-	// Initial focus plus reclaiming it when it silently falls to body because the focused
-	// element unmounted.
-	useCanvasFocusScope(rootRef, autoFocus);
 
 	const {
 		handleStyleIntent,
@@ -351,13 +390,26 @@ const CanvasScreenComponent = ({
 		[],
 	);
 
+	// Read by the text overlays, which stop drawing text too small to read; a
+	// snapshot lifts that for as long as it clones the SVG.
+	const canvasZoomStore = useCanvasZoomStore(state.viewport.zoom);
+	const { snapshotRenderScope, withSnapshotRenderScope } =
+		useSnapshotRenderScope(canvasZoomStore);
+	// From here on, the objects, what lies over them and the property panel read this
+	// one. The rest of the chrome, everything that acts on the canvas and the svg's own
+	// camera, which the viewport handle converts points through, read `state`.
+	const drawnState = useDrawnState(
+		state,
+		isHidden && snapshotRenderScope === null,
+	);
+
 	const {
 		draftObjects,
 		textEditObjectId,
 		editingTextSlotId,
 		menuCanvasState,
 		editorHandlers,
-	} = useTextEditSession({ canvasState: state, dispatch, registries });
+	} = useTextEditSession({ canvasState: drawnState, dispatch, registries });
 
 	// The sidebar stays on screen through every pan and drag, unlike the ObjectMenu,
 	// which hides itself while the view moves; so its memo is protected here instead,
@@ -365,11 +417,12 @@ const CanvasScreenComponent = ({
 	const propertyPanelState = usePropertyPanelState(menuCanvasState);
 
 	const movePreview =
-		state.drag?.kind === "move" ? state.drag.movePreview : undefined;
+		drawnState.drag?.kind === "move" ? drawnState.drag.movePreview : undefined;
 	const reportDrawFailure = useDrawFailureNotice({
 		objects: draftObjects,
 		movePreview,
 		textEditObjectId,
+		isHidden,
 		dispatchNotices,
 	});
 	const drawingPresetId =
@@ -377,18 +430,13 @@ const CanvasScreenComponent = ({
 	// Only objects intersecting the visible world rect are rendered (#212). Export clones
 	// the live SVG DOM, so it renders its own scope in place of that for the snapshot.
 	const culledObjectIds = useVisibleObjectIds(
-		state.objects,
-		state.rootIds,
-		state.viewport,
+		drawnState.objects,
+		drawnState.rootIds,
+		drawnState.viewport,
 		textEditObjectId,
 		registries,
 		movePreview,
 	);
-	// Read by the text overlays, which stop drawing text too small to read; a
-	// snapshot lifts that for as long as it clones the SVG.
-	const canvasZoomStore = useCanvasZoomStore(state.viewport.zoom);
-	const { snapshotRenderScope, withSnapshotRenderScope } =
-		useSnapshotRenderScope(canvasZoomStore);
 	const renderedObjectIds = resolveRenderedObjectIds(
 		snapshotRenderScope,
 		culledObjectIds,
@@ -398,10 +446,10 @@ const CanvasScreenComponent = ({
 	const labelBackdropStore = useLabelBackdropStore({
 		objects: draftObjects,
 		textEditObjectId,
-		rootIds: state.rootIds,
+		rootIds: drawnState.rootIds,
 		fontsNonce,
 		snapshotRenderScope,
-		drag: state.drag,
+		drag: drawnState.drag,
 		movePreview,
 		visibleIds: culledObjectIds,
 		registries,
@@ -411,6 +459,7 @@ const CanvasScreenComponent = ({
 		dispatch,
 		dispatchNotices,
 		canvasState: state,
+		openCanvasId,
 		registries,
 		svgRef,
 		withSnapshotRenderScope,
@@ -427,10 +476,15 @@ const CanvasScreenComponent = ({
 		resolveImageBlob,
 	});
 
-	useImperativeHandle(ref, () => ({ canvasHandle, resetGestureState }), [
-		canvasHandle,
-		resetGestureState,
-	]);
+	useImperativeHandle(
+		ref,
+		() => ({
+			canvasHandle,
+			readRootElement: () => rootRef.current,
+			resetGestureState,
+		}),
+		[canvasHandle, resetGestureState],
+	);
 
 	// Every layer that positions itself from the camera takes this one (see
 	// useDevicePixelSnappedViewport).
@@ -465,8 +519,8 @@ const CanvasScreenComponent = ({
 		resolveCommandState(state, registries, commandId);
 
 	// One element for either form of the bar; where it is mounted depends on the
-	// form (see the two places below). Not in preview, where the only control
-	// is the exit (PreviewExitButton).
+	// form (see the two places below). Not in preview, where the only controls
+	// are ways out (PreviewExitButton, CloseCanvasButton).
 	const toolbarElement =
 		toolbar?.show !== false && !isPreviewing ? (
 			<ToolbarCommandStateContext value={resolveToolbarCommandState}>
@@ -478,6 +532,8 @@ const CanvasScreenComponent = ({
 					isStencilLibraryPanelShown={isStencilLibraryPanelShown(state)}
 					isPropertyPanelShown={isPropertyPanelShown(state)}
 					isChromeExpanded={isChromeExpanded}
+					isOpenedCanvas={state.isOpenedCanvas}
+					isScreenHidden={isHidden}
 				/>
 			</ToolbarCommandStateContext>
 		) : null;
@@ -506,8 +562,14 @@ const CanvasScreenComponent = ({
 			<CanvasRoot
 				ref={rootRef}
 				gestureHandling={gestureHandling}
+				isOverlaid={openCanvasId !== null}
 				tabIndex={0}
-				style={themeCssVars}
+				data-canvas-screen={openCanvasId === null ? "main" : "opened"}
+				// Neither `visibility: hidden`, which leaves the defs both documents carry
+				// under one id resolving to a hidden one and is inherited by what an export
+				// clones, nor `display: none`, which leaves nothing to measure.
+				inert={isHidden}
+				style={isHidden ? { ...themeCssVars, opacity: 0 } : themeCssVars}
 				onContextMenu={handleContextMenu}
 				{...pointerHandlers}
 			>
@@ -530,11 +592,12 @@ const CanvasScreenComponent = ({
 						ref={canvasRef}
 						cursor={viewportCursor}
 						isGrabCursorForced={isPanKeyGrabShown}
+						isThemeColorPainted={isBackgroundBelowPainted}
 					>
-						<Container>
+						<Container style={containerStyle}>
 							<CanvasView
 								objects={draftObjects}
-								rootIds={state.rootIds}
+								rootIds={drawnState.rootIds}
 								viewport={drawnViewport}
 								svgRef={svgRef}
 								isContentHidden={isContentHidden}
@@ -546,12 +609,12 @@ const CanvasScreenComponent = ({
 								onDrawFailure={reportDrawFailure}
 								showGrid={grid?.show}
 								gridSize={grid?.size}
-								background={state.background}
+								background={state.background ?? backgroundBelow}
 								surfaceColor={theme.tokens.canvasBg}
 							>
 								{!isPreviewing && (
 									<CanvasControlLayers
-										canvasState={state}
+										canvasState={drawnState}
 										draftObjects={draftObjects}
 									/>
 								)}
@@ -565,8 +628,8 @@ const CanvasScreenComponent = ({
 								}}
 							>
 								<TextEditorLayer
-									mode={state.mode}
-									selection={state.selection}
+									mode={drawnState.mode}
+									selection={drawnState.selection}
 									objects={draftObjects}
 									{...editorHandlers}
 								/>
@@ -611,6 +674,9 @@ const CanvasScreenComponent = ({
 						    placed here for the same reasons as the stencil bar */}
 						{!isFullWidthToolbarShown && toolbarElement}
 						{isPreviewExitShown && <PreviewExitButton />}
+						{state.isOpenedCanvas && toolbar?.show === false && (
+							<CloseCanvasButton />
+						)}
 						<ViewportOverlay>
 							<BusyIndicator
 								busyLabel={
@@ -621,10 +687,15 @@ const CanvasScreenComponent = ({
 								}
 								isFullWidthToolbarShown={isFullWidthToolbarShown}
 							/>
-							<NoticeStack
-								entries={noticeEntries}
-								dispatchNotices={dispatchNotices}
-							/>
+							{/* The notices are the whole canvas's, and the screen in sight
+							    alone shows them: each would read them out and count them
+							    down */}
+							{!isHidden && (
+								<NoticeStack
+									entries={noticeEntries}
+									dispatchNotices={dispatchNotices}
+								/>
+							)}
 							<ContextMenu
 								position={state.contextMenuPosition}
 								canvasState={state}

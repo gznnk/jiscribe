@@ -68,7 +68,8 @@ recording and collapsing.
 
 `Undo` / `Redo` are ordinary commands: like every other command they run through the `COMMAND` action
 (`handleCommand`), and their `execute` restores `present` from `past` / `future` (there is no dedicated
-`UNDO` / `REDO` action).
+`UNDO` / `REDO` action). On an opened `canvas` object they ask the file to instead, whose history is the
+only one ("A canvas object opened over the file" in [State Update Flow](./06-state-update-flow.md)).
 
 ### Keys while a path is open
 

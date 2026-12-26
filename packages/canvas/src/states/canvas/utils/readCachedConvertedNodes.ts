@@ -22,7 +22,9 @@ const NO_NODES: ReadonlyMap<ObjectState, ConvertedNode> = new Map();
  * The nodes of the last canvasToDoc call per mapper registry, by the state each
  * was built from. Only that one conversion is kept, so a history entry's states
  * pin no node once the next conversion ran; the slot itself holds those states
- * and nodes for as long as the registry lives.
+ * and nodes for as long as the registry lives. Two documents alive at once, each
+ * converted again and again, therefore need a registry instance each
+ * (ObjectMapperRegistry.copy), or every conversion finds the other's nodes.
  *
  * A node stands for the state object it was built from, so a write in place to a
  * state goes unnoticed. It is fresh while a state is never written once handed out

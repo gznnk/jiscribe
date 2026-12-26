@@ -21,9 +21,11 @@ import type {
 	CanvasControllerState,
 	SnapFeedback,
 } from "../../../CanvasTypes";
+import { OpenCanvasCommand } from "../../../commands/view/OpenCanvasCommand";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
 import { selectTextSlot } from "../../../selection/writers/selectTextSlot";
+import { canOpenEmbeddedCanvas } from "../../../utils/canOpenEmbeddedCanvas";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
 import { moveSelection } from "../../../utils/move/moveSelection";
 import { readAllowedSelectionTransforms } from "../../../utils/readAllowedSelectionTransforms";
@@ -529,6 +531,25 @@ export const ObjectEventHandler: GestureHandler = {
 
 		// Handle the double-click event
 		if (event.type === "doubleClick") {
+			// Opens what OpenCanvasCommand opens, so a canvas without that command
+			// offers no way in here either.
+			if (
+				registries.command.get(OpenCanvasCommand.id) !== undefined &&
+				canOpenEmbeddedCanvas(nextState, targetObject.id)
+			) {
+				return {
+					...nextState,
+					// The preceding click leaves a multi-selection it lands in as it was.
+					selection: { objectIds: [targetObject.id], part: null },
+					multiSelectGroup: null,
+					objectMenuOpenId: null,
+					...closeStencilPopups(),
+					crossDocumentRequest: {
+						kind: "openCanvas",
+						canvasId: targetObject.id,
+					},
+				};
+			}
 			// Start text editing only for shapes that have text (features.text, in
 			// either shape). isTextStyleState is a loose guard that only checks whether
 			// the text attributes are consistent, so it also lets through shapes with no
