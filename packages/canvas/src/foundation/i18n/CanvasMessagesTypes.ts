@@ -203,6 +203,12 @@ export type CanvasMessageStrings = {
 	// Notices the canvas shows itself
 	clipboardWriteError: string;
 	exportImageError: string;
+	/** A dropped file is no image an `image` object may name, or its bytes do not decode. */
+	imageDropUnsupported: string;
+	/** The host found no such file in the document's directory. */
+	imageDropNotInFolder: string;
+	/** The dropped file could not be read, the host could not look for it, or the canvas went view-only meanwhile. */
+	imageDropError: string;
 	/** Up while some shapes cannot be drawn. `{count}` is replaced with how many. */
 	noticeUndrawnObjects: string;
 

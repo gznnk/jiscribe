@@ -48,6 +48,13 @@ export function isExtensionToWebviewMessage(
 				? typeof message.base64 === "string" &&
 						typeof message.mimeType === "string"
 				: message.ok === false && typeof message.error === "string";
+		case "imageSrcFound":
+			if (typeof message.requestId !== "string") {
+				return false;
+			}
+			return message.ok === true
+				? typeof message.src === "string" || message.src === null
+				: message.ok === false && typeof message.error === "string";
 		default:
 			return false;
 	}

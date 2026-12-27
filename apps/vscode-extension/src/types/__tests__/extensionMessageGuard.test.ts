@@ -41,6 +41,9 @@ const validMessages: ExtensionToWebviewMessage[] = [
 		ok: false,
 		error: "ENOENT",
 	},
+	{ type: "imageSrcFound", requestId: "req-3", ok: true, src: "a.png" },
+	{ type: "imageSrcFound", requestId: "req-4", ok: true, src: null },
+	{ type: "imageSrcFound", requestId: "req-5", ok: false, error: "no folder" },
 ];
 
 describe("isExtensionToWebviewMessage", () => {
@@ -201,6 +204,19 @@ describe("isExtensionToWebviewMessage", () => {
 				ok: "true",
 				base64: "QUJD",
 				mimeType: "image/png",
+			}),
+		).toBe(false);
+	});
+
+	it("rejects an imageSrcFound missing the fields its ok promises", () => {
+		const found = { type: "imageSrcFound", requestId: "req-1" };
+		expect(isExtensionToWebviewMessage({ ...found, ok: true })).toBe(false);
+		expect(isExtensionToWebviewMessage({ ...found, ok: false })).toBe(false);
+		expect(
+			isExtensionToWebviewMessage({
+				type: "imageSrcFound",
+				ok: true,
+				src: null,
 			}),
 		).toBe(false);
 	});

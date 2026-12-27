@@ -8,6 +8,8 @@
  * side (src/webview/index.tsx).
  */
 
+import { isDocImageFingerprint } from "@jiscribe/doc";
+
 import type { WebviewToExtensionMessage } from "./messages";
 
 /**
@@ -52,6 +54,11 @@ export function isWebviewToExtensionMessage(
 		case "resolveImage":
 			return (
 				typeof message.requestId === "string" && typeof message.src === "string"
+			);
+		case "findImageSrc":
+			return (
+				typeof message.requestId === "string" &&
+				isDocImageFingerprint(message.image)
 			);
 		default:
 			return false;

@@ -430,8 +430,9 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		behavior: createFrameBehavior<SvgState>(),
 	}),
 
-	// An image names a file the canvas cannot make, so it is placed the same way
-	// as svg (AI / direct .jis authoring) and registers no factory / stencils.
+	// An image names a file the canvas cannot make, so it registers no factory /
+	// stencils: it comes from AI / direct .jis authoring as svg does, or from a
+	// file dropped on the canvas (handlePlaceImages).
 	image: defineObject({
 		...builtinObjectDocDefinitions.image,
 		mapper: { toDoc: imageToDoc, toState: imageToState },

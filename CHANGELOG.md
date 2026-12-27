@@ -15,6 +15,23 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **Canvas: an image file dropped on the canvas is placed as an `image`
+  (`CanvasProps.findImageSrc`).** The host is handed the dropped `File` and answers
+  with the `src` the document names it by, or null when it has none
+  (`FindImageSrc`); the canvas adds the shape where the file was dropped, at the
+  picture's own size cut to 80% of what is in view, with its aspect ratio locked and
+  selected. Several files are placed as one undo step. A file that is no image, or
+  one the host has no `src` for, is said in a notice. Without the prop, or on a
+  canvas that does not take the `image` type, the canvas leaves a dropped file alone
+  as before. `messages` takes three new strings, `imageDropUnsupported`,
+  `imageDropNotInFolder` and `imageDropError`.
+- **`findDocImageSrc` (`@jiscribe/doc`).** Finds the file a document can name for an
+  image dropped on it, by its name and contents, in the document's directory and
+  those below it (2,000 at most, leaving out hidden ones, `node_modules` and links),
+  the nearest first. The host reads the directories (`DocImageDirectory`,
+  `DocDirectoryEntry`). `takeDocImageFingerprint` reduces the dropped file to what is
+  looked for (`DocImageFingerprint`: name, length and SHA-256), which is all a page
+  has to send to its host, and `isDocImageFingerprint` checks one that arrived.
 - **Canvas: a host can tell the user something over the drawing
   (`CanvasHandle.notices`).** `ref.current.notices.show(notice)` puts a short
   text at the bottom centre of the canvas area, and `clear(id)` takes it down;

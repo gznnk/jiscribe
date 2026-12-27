@@ -49,9 +49,17 @@ const resolveHarnessImage = async (src: string): Promise<Blob> => {
 	return response.blob();
 };
 
+/**
+ * Stands in for a host whose document folder holds the one file `ok.png`: by its
+ * name alone, a page having no folder to compare the bytes with.
+ */
+const findHarnessImageSrc = async (image: File): Promise<string | null> =>
+	image.name === OK_IMAGE_SRC ? OK_IMAGE_SRC : null;
+
 mountPluginHarness({
 	plugins: [specShapesPlugin],
 	resolveImage: resolveHarnessImage,
+	findImageSrc: findHarnessImageSrc,
 	toolbarItems: [
 		{ type: "stencilCategory", category: specShapesStencilCategory },
 	],

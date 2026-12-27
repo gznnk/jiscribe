@@ -50,6 +50,8 @@ import { useExitPreviewOnEscape } from "./hooks/useExitPreviewOnEscape";
 import type { CanvasExportImagePayload } from "./hooks/useExportDialog";
 import { useExportDialog } from "./hooks/useExportDialog";
 import { useGestureRecognizer } from "./hooks/useGestureRecognizer";
+import type { FindImageSrc } from "./hooks/useImageDrop";
+import { useImageDrop } from "./hooks/useImageDrop";
 import { useInitialViewOpen } from "./hooks/useInitialViewOpen";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useLabelBackdropStore } from "./hooks/useLabelBackdropStore";
@@ -219,6 +221,16 @@ type CanvasProps = {
 	 * change the `src`.
 	 */
 	resolveImage?: ResolveImage;
+	/**
+	 * Lets the user place an image by dropping its file on the canvas: called with
+	 * the file, it answers with the `src` the document is to name it by, or null
+	 * when the file is not in the document's directory, and the canvas tells the
+	 * user so. Omit it and the canvas leaves dragged files alone, for the page or
+	 * the browser to handle. A host that puts another document on a mounted canvas
+	 * has to say so through `docLoadId`, or an image still being looked for lands
+	 * in the wrong one. Read through a ref: only adding or removing it matters.
+	 */
+	findImageSrc?: FindImageSrc;
 
 	// ── Appearance & localization (live) ──
 	/**
@@ -419,6 +431,7 @@ const CanvasComponent = ({
 	onExportImage,
 	onOpenReference,
 	resolveImage,
+	findImageSrc,
 	theme = darkCanvasTheme,
 	grid,
 	locale = "en",
@@ -490,7 +503,7 @@ const CanvasComponent = ({
 	// The files the document names, fetched once each. A shape component is
 	// synchronous, so the awaiting happens here and reaches the rendering layer as
 	// a lookup (see useDocImages).
-	const { lookupResolvedImage, resolveImageBlob } = useDocImages(
+	const { lookupResolvedImage, resolveImageBlob, adoptImage } = useDocImages(
 		state.objects,
 		resolveImage,
 	);
@@ -632,6 +645,19 @@ const CanvasComponent = ({
 		() => ({ paste: handlePaste }),
 		[handlePaste],
 	);
+
+	useImageDrop({
+		rootRef,
+		canvasRef,
+		svgRef,
+		findImageSrc,
+		objectMapper: registries.objectMapper,
+		canvasState: state,
+		docLoadId,
+		dispatch,
+		adoptImage,
+		notifyError,
+	});
 
 	// Scoped to the focusable canvas root, so with several Canvases on a page only the
 	// focused one handles shortcuts.

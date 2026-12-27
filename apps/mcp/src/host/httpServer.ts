@@ -5,8 +5,9 @@
 // build time, and the fonts its CSS refers to (split by unicode-range, so the
 // browser only fetches the ranges it actually draws). On top of that it has an
 // endpoint for writing back what a person fixed, one for reading an image an
-// object points at, one handing out this host's session token along with the
-// actions the host's owner offers, and one those actions are asked through.
+// object points at, one saying which file beside the document an image a person
+// dropped is, one handing out this host's session token along with the actions the
+// host's owner offers, and one those actions are asked through.
 //
 // Reading is for images alone: the doc reaches the viewer over the WebSocket, while
 // the files an image shape's `src` names are on disk only. A read carrying a draw
@@ -19,7 +20,8 @@
 // rebinding attack cannot produce), an Origin header that is there has to be this
 // server's own, and a write has to carry the token only a same-origin page can read.
 // Asking for an action is guarded as a write is: it reaches into the process that
-// owns the host, which is further than the workspace.
+// owns the host, which is further than the workspace. So is asking after a dropped
+// image, whose answer tells what the workspace holds.
 //
 // What a write then does to the file is not decided here: the body is handed to
 // writeOpenFile, which takes the same per-file lock the AI's tools do and refuses a
@@ -32,10 +34,11 @@ import http from "node:http";
 import path from "node:path";
 import { pipeline } from "node:stream";
 
-import { resolveDocImageMimeType } from "@jiscribe/doc";
+import { isDocImageFingerprint, resolveDocImageMimeType } from "@jiscribe/doc";
 import { isErrnoWithCode } from "@jiscribe/doc-tools/file";
 
 import type { HostActions, WriteOpenFileOutcome } from "./canvasHostTypes";
+import { findImageSrc } from "./findImageSrc";
 import {
 	isAllowedHostHeader,
 	isAllowedOrigin,
@@ -67,6 +70,10 @@ import {
 	type HostActionName,
 	type SessionApiResponse,
 } from "../shared/hostActionsRoute";
+import {
+	IMAGE_SRC_API_PATHNAME,
+	type ImageSrcResponse,
+} from "../shared/imageSrcRoute";
 
 /**
  * Only what serving the fonts needs, which is everything there is to serve: the
@@ -199,7 +206,7 @@ const sendBodyTooLarge = (
  * Whether a request is from a page of this host's own, by its Origin and the
  * session token it carries, the refusal having been sent when it is not. It is
  * what stands before anything that reaches past serving the page (a write, an
- * action). A missing Origin is a client that is not a browser (curl, a test),
+ * action, a search for an image). A missing Origin is a client that is not a browser (curl, a test),
  * which the Host check has already placed on this machine; a browser always sends
  * one, so a foreign one is a page trying to act through the person looking at it.
  * The token is what a page left over from the host before this one on the same
@@ -332,6 +339,37 @@ const handleWriteFile = async (
 };
 
 /**
+ * Reads the request body as JSON, the refusal having been sent when it is not.
+ *
+ * @returns The value wrapped, so that a body of `null` is told from a refused one,
+ *   or null once the request has been answered: 413 for a body past the write's
+ *   cap, 400 for one that is not JSON
+ */
+const readJsonRequestBody = async (
+	request: http.IncomingMessage,
+	response: http.ServerResponse,
+): Promise<{ value: unknown } | null> => {
+	let body: Buffer;
+	try {
+		// The cap is the write's: a body that nobody could mean is cut off before it
+		// is held in full
+		body = await readRequestBody(request, MAX_WRITE_BODY_BYTES);
+	} catch (error) {
+		if (!(error instanceof RequestBodyTooLargeError)) {
+			throw error;
+		}
+		sendBodyTooLarge(request, response, error);
+		return null;
+	}
+	try {
+		return { value: JSON.parse(body.toString("utf8")) };
+	} catch {
+		sendJson(response, 400, { error: "the body is not JSON" });
+		return null;
+	}
+};
+
+/**
  * Runs the action the body names, once the guards have let the request through.
  * The body is JSON of the HostActionRequestBody shape; anything else is a 400, and
  * a name the owner handed no callback for a 404. A callback that throws is left to
@@ -343,25 +381,11 @@ const handleHostAction = async (
 	request: http.IncomingMessage,
 	response: http.ServerResponse,
 ): Promise<void> => {
-	let body: Buffer;
-	try {
-		// The cap is the write's: a body that nobody could mean as an action is cut
-		// off before it is held in full
-		body = await readRequestBody(request, MAX_WRITE_BODY_BYTES);
-	} catch (error) {
-		if (!(error instanceof RequestBodyTooLargeError)) {
-			throw error;
-		}
-		sendBodyTooLarge(request, response, error);
+	const requestBody = await readJsonRequestBody(request, response);
+	if (requestBody === null) {
 		return;
 	}
-	let parsedBody: unknown;
-	try {
-		parsedBody = JSON.parse(body.toString("utf8"));
-	} catch {
-		sendJson(response, 400, { error: "the body is not JSON" });
-		return;
-	}
+	const parsedBody = requestBody.value;
 	const actionName =
 		typeof parsedBody === "object" && parsedBody !== null
 			? (parsedBody as { action?: unknown }).action
@@ -382,6 +406,36 @@ const handleHostAction = async (
 	await action();
 	response.writeHead(HOST_ACTION_DONE_STATUS);
 	response.end();
+};
+
+/**
+ * Answers what `src` the document in the body is to name a dropped image by. The
+ * body is JSON of the ImageSrcRequestBody shape; anything else is a 400
+ */
+const handleFindImageSrc = async (
+	workspaceRoot: string,
+	request: http.IncomingMessage,
+	response: http.ServerResponse,
+): Promise<void> => {
+	const requestBody = await readJsonRequestBody(request, response);
+	if (requestBody === null) {
+		return;
+	}
+	const { value } = requestBody;
+	if (
+		!isDocImageFingerprint(value) ||
+		!("docPath" in value) ||
+		typeof value.docPath !== "string"
+	) {
+		sendJson(response, 400, {
+			error: "the body does not name a document and an image file",
+		});
+		return;
+	}
+	const answer: ImageSrcResponse = {
+		src: await findImageSrc(workspaceRoot, value.docPath, value),
+	};
+	sendJson(response, 200, answer);
 };
 
 /**
@@ -507,7 +561,8 @@ export const buildViewerContentSecurityPolicy = (
 export type ViewerHttpServerOptions = {
 	/**
 	 * What image reads are relative to (absolute path). Nothing outside it can be
-	 * read, and the write route checks a path against it before handing it on
+	 * read or searched, and the write route checks a path against it before handing
+	 * it on
 	 */
 	workspaceRoot: string;
 	/** The viewer's HTML, folded into one file and embedded at build time */
@@ -522,7 +577,7 @@ export type ViewerHttpServerOptions = {
 	assetRootPath: string;
 	/**
 	 * This host's session token, handed out at `/api/session` and demanded of every
-	 * write. One per host, so a page left over from a host that served another
+	 * write, action and image search. One per host, so a page left over from a host that served another
 	 * workspace on this port cannot write into this one
 	 */
 	sessionToken: string;
@@ -567,8 +622,8 @@ export type ViewerHttpServerOptions = {
  * Creates the HTTP server that serves the viewer. Listening is left to the caller.
  *
  * @param options Nothing outside workspaceRoot can be written or read. viewerHtml
- *   is returned as it is at `/`, and sessionToken is what a write or an action
- *   request has to carry
+ *   is returned as it is at `/`, and sessionToken is what a write, an action
+ *   request or an image search has to carry
  */
 export function createViewerHttpServer(
 	options: ViewerHttpServerOptions,
@@ -661,6 +716,21 @@ export function createViewerHttpServer(
 						return;
 					}
 					await handleHostAction(hostActions, request, response);
+				} else if (
+					requestUrl.pathname === IMAGE_SRC_API_PATHNAME &&
+					request.method === "POST"
+				) {
+					if (
+						!admitSameOriginTokenRequest(
+							request,
+							response,
+							listeningPort,
+							sessionToken,
+						)
+					) {
+						return;
+					}
+					await handleFindImageSrc(workspaceRoot, request, response);
 				} else if (requestUrl.pathname.startsWith("/api/")) {
 					sendJson(response, 404, { error: "unknown api" });
 				} else if (isReadMethod && requestUrl.pathname.startsWith("/assets/")) {

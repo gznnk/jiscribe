@@ -320,6 +320,17 @@ export { splitDocRelativePath } from "./file/docRelativePath";
 // The files an image `src` may name, and which a document names at all. Hosts
 // serving image bytes read the MIME type here rather than keeping a list each.
 export { resolveDocImageMimeType } from "./file/docImageMimeType";
+// The other way round: which `src` names an image file the user handed over.
+export {
+	type DocDirectoryEntry,
+	type DocImageDirectory,
+	findDocImageSrc,
+} from "./file/findDocImageSrc";
+export {
+	type DocImageFingerprint,
+	isDocImageFingerprint,
+	takeDocImageFingerprint,
+} from "./file/docImageFingerprint";
 export { collectDocImageSources } from "./ops/query";
 
 // ---------------------------------------------------------------------------

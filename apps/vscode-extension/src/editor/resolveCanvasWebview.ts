@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 
+import { findDocumentImageSrc } from "./findDocumentImageSrc";
 import { resolveDocImage } from "./resolveDocImage";
 import { saveExportedImage } from "./saveExportedImage";
 import type { WebviewBridgeRegistry } from "./webviewBridgeRegistry";
@@ -175,6 +176,16 @@ export function resolveCanvasWebview(
 					options.documentUri,
 					message.requestId,
 					message.src,
+				);
+				break;
+
+			case "findImageSrc":
+				// Look for a dropped image in the document's folder and post its src back.
+				void findDocumentImageSrc(
+					post,
+					options.documentUri,
+					message.requestId,
+					message.image,
 				);
 				break;
 		}

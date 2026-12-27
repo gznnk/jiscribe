@@ -7,6 +7,8 @@
  * compile time.
  */
 
+import type { DocImageFingerprint } from "@jiscribe/doc";
+
 /**
  * Kind of the edited document; decides how an update message's `data` is read.
  *
@@ -70,7 +72,17 @@ export type WebviewToExtensionMessage =
 	 * checks the rule and reads the file. Answered by imageResolved carrying the
 	 * same `requestId`.
 	 */
-	| { type: "resolveImage"; requestId: ImageRequestId; src: string };
+	| { type: "resolveImage"; requestId: ImageRequestId; src: string }
+	/**
+	 * Asks what `src` an image file dropped on the canvas is to be named by. The
+	 * Extension looks for the same file in the document's folder and below.
+	 * Answered by imageSrcFound carrying the same `requestId`.
+	 */
+	| {
+			type: "findImageSrc";
+			requestId: ImageRequestId;
+			image: DocImageFingerprint;
+	  };
 
 /** Messages sent Extension → Webview via webviewPanel.webview.postMessage(). */
 export type ExtensionToWebviewMessage =
@@ -105,13 +117,15 @@ export type ExtensionToWebviewMessage =
 	 */
 	| { type: "requestImageExport"; requestId: number; format: "png" | "svg" }
 	/** Answer to resolveImage; see {@link ImageResolvedMessage}. */
-	| ImageResolvedMessage;
+	| ImageResolvedMessage
+	/** Answer to findImageSrc; see {@link ImageSrcFoundMessage}. */
+	| ImageSrcFoundMessage;
 
 /**
- * Identifies one resolveImage round trip. A page-unique string rather than a
+ * Identifies one resolveImage or findImageSrc round trip. A page-unique string rather than a
  * counter: the Webview is discarded and rebuilt whenever its tab hides (#138), and
  * a plain counter would hand the new page the ids the old page's answers are still
- * addressed to (see createWebviewImageResolver).
+ * addressed to (see createPendingRequests).
  */
 export type ImageRequestId = string;
 
@@ -138,5 +152,22 @@ export type ImageResolvedMessage =
 			requestId: ImageRequestId;
 			ok: false;
 			/** Why the image could not be supplied, phrased for a developer's console. */
+			error: string;
+	  };
+
+/** Answer to a findImageSrc request, carrying its `requestId`. */
+export type ImageSrcFoundMessage =
+	| {
+			type: "imageSrcFound";
+			requestId: ImageRequestId;
+			ok: true;
+			/** Relative to the document's folder; null when the file is not in there. */
+			src: string | null;
+	  }
+	| {
+			type: "imageSrcFound";
+			requestId: ImageRequestId;
+			ok: false;
+			/** Why the folder could not be searched, phrased for a developer's console. */
 			error: string;
 	  };

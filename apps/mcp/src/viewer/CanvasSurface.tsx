@@ -4,6 +4,7 @@ import type {
 	CanvasConfig,
 	CanvasDoc,
 	CanvasHandle,
+	FindImageSrc,
 	OpenReferencePayload,
 	ResolveImage,
 	StencilCategory,
@@ -93,6 +94,11 @@ export type CanvasSurfaceProps = {
 	/** Reads the file an image object's `src` names. Undefined while no file is open */
 	resolveImage: ResolveImage | undefined;
 	/**
+	 * Says what `src` an image file a person dropped is to be named by. Undefined
+	 * while no file is open, and then the canvas takes no dropped files
+	 */
+	findImageSrc: FindImageSrc | undefined;
+	/**
 	 * Hands the parent the Canvas handle that capture, camera, selection and
 	 * measurement need. It is valid only while mounted, and is released with null on
 	 * unmount (so that an AI reaching in while there is no canvas can be told "there
@@ -122,6 +128,7 @@ export function CanvasSurface({
 	onCommit,
 	onOpenReference,
 	resolveImage,
+	findImageSrc,
 	onRegisterCanvas,
 }: CanvasSurfaceProps) {
 	const canvasRef = useRef<CanvasHandle>(null);
@@ -209,6 +216,7 @@ export function CanvasSurface({
 					onCommit={onCommit}
 					onOpenReference={onOpenReference}
 					resolveImage={resolveImage}
+					findImageSrc={findImageSrc}
 					theme={viewerTheme}
 					initialConfig={initialConfig}
 					stencilLibrary={{ sections: stencilLibrarySections }}

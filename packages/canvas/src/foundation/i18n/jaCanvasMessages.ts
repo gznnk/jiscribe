@@ -114,6 +114,10 @@ export const jaCanvasMessages: CanvasMessages = {
 	clipboardWriteError:
 		"クリップボードへの書き込みに失敗しました。アプリ内での貼り付けは引き続き利用できます。",
 	exportImageError: "画像のエクスポートに失敗しました。",
+	imageDropUnsupported: "図に表示できる形式の画像ファイルだけを置けます。",
+	imageDropNotInFolder:
+		"図と同じフォルダに画像を入れてから、もう一度ドロップしてください。",
+	imageDropError: "画像を置けませんでした。",
 	noticeUndrawnObjects:
 		"描けない図形が {count} 個あります。図形のデータは残っています。",
 

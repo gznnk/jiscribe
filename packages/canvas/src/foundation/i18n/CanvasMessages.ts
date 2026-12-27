@@ -118,6 +118,10 @@ export const defaultCanvasMessages: CanvasMessages = {
 	clipboardWriteError:
 		"Failed to write to the clipboard. Paste inside the app is still available.",
 	exportImageError: "Failed to export the image.",
+	imageDropUnsupported: "Only image files the diagram can show can be placed.",
+	imageDropNotInFolder:
+		"Put the image in the same folder as the diagram, then drop it again.",
+	imageDropError: "Failed to place the image.",
 	noticeUndrawnObjects:
 		"Shapes that could not be drawn: {count}. Their data is kept.",
 
