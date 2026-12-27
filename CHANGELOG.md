@@ -612,6 +612,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **`resolveDocImageMimeType` (`@jiscribe/doc`) answers null for a file name ending
+  in `.constructor` or `.__proto__`.** It answered with a property every object has,
+  which let such a file pass the check that only images are handed out.
 - **Canvas: selecting or editing a shape that cannot be drawn no longer takes the
   canvas down.** Its selection controls and the place of its text are worked out by
   the same code the drawing threw in, and nothing caught it there. A control that
