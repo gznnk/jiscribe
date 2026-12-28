@@ -34,8 +34,10 @@ import {
 	initialDocViewState,
 } from "./docViewState";
 import { exportImageAsBase64 } from "./exportViaCanvasHandle";
+import { createWebviewImageSrcFinder } from "./findImageSrc";
 import { showLossyContent } from "./lossyContent";
 import { createPersistedState, type VscodeStateApi } from "./persistedState";
+import { createWebviewImagePicker } from "./pickImage";
 import { createWebviewImageResolver } from "./resolveImage";
 import { useVscodeColorScheme } from "./useVscodeColorScheme";
 import { vscodeCanvasThemes } from "./vscodeCanvasTheme";
@@ -74,6 +76,17 @@ const vscode = acquireVsCodeApi();
 const imageResolver = createWebviewImageResolver((message) => {
 	vscode.postMessage(message);
 });
+
+/**
+ * Keeps VSCode's own drag handling, which listens further out, off a file drag the
+ * canvas has claimed. VSCode would otherwise take the drag over to open the file
+ * in a tab, unless Shift is held.
+ */
+const keepClaimedDrag = (event: React.DragEvent): void => {
+	if (event.defaultPrevented) {
+		event.stopPropagation();
+	}
+};
 
 const {
 	readPersistedCamera,
@@ -143,6 +156,25 @@ function App() {
 	// would otherwise re-render it on every broken keystroke.
 	const isEditingPausedRef = useRef(isEditingPaused);
 	isEditingPausedRef.current = isEditingPaused;
+
+	// Both built here rather than beside the image resolver for the pause they read.
+	const [imageSrcFinder] = useState(() =>
+		createWebviewImageSrcFinder(
+			(message) => {
+				vscode.postMessage(message);
+			},
+			() => isEditingPausedRef.current,
+		),
+	);
+	const [imagePicker] = useState(() =>
+		createWebviewImagePicker(
+			(message) => {
+				vscode.postMessage(message);
+			},
+			imageResolver.resolveImage,
+			() => isEditingPausedRef.current,
+		),
+	);
 
 	// Version stamped on the newest update from the Extension, quoted back on
 	// every commit so the Extension can drop one built before a change made
@@ -281,6 +313,16 @@ function App() {
 					// Settles the resolveImage request the canvas is waiting on.
 					imageResolver.handleImageResolved(message);
 					break;
+
+				case "imageSrcFound":
+					// Settles the search for a dropped image the canvas is waiting on.
+					imageSrcFinder.handleImageSrcFound(message);
+					break;
+
+				case "imagePicked":
+					// Settles the choice of an image the canvas is waiting on.
+					imagePicker.handleImagePicked(message);
+					break;
 			}
 		};
 
@@ -292,7 +334,7 @@ function App() {
 		return () => {
 			window.removeEventListener("message", handleExtensionMessage);
 		};
-	}, []);
+	}, [imageSrcFinder, imagePicker]);
 
 	// Notify the Extension whenever a document has rendered and the export
 	// handle is available. This effect runs after the Canvas commits (the handle
@@ -325,6 +367,9 @@ function App() {
 			<div
 				style={{ width: "100%", height: "100vh", position: "relative" }}
 				onKeyDownCapture={handleKeyDownCapture}
+				onDragEnter={keepClaimedDrag}
+				onDragOver={keepClaimedDrag}
+				onDrop={keepClaimedDrag}
 			>
 				<Canvas
 					doc={docView.doc}
@@ -341,6 +386,8 @@ function App() {
 					ref={canvasRef}
 					onExportImage={handleExportImage}
 					resolveImage={imageResolver.resolveImage}
+					findImageSrc={imageSrcFinder.findImageSrc}
+					pickImage={imagePicker.pickImage}
 					viewOnly={isReadOnlyDocument}
 				/>
 				{docView.error && <DocEditingPausedOverlay error={docView.error} />}

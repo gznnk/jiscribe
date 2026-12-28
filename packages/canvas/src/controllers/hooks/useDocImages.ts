@@ -4,6 +4,7 @@ import {
 	collectStateImageSources,
 	holdsSameImageSources,
 } from "./utils/collectStateImageSources";
+import { decodeImageSize } from "./utils/decodeImageSize";
 import { useLatestRef } from "../../foundation/hooks/useLatestRef";
 import type { ResolveImageBlob } from "../../rendering/export";
 import type {
@@ -24,27 +25,17 @@ import type { ObjectState } from "../../states/objects/base/ObjectState";
  */
 export type ResolveImage = (src: string) => Promise<Blob>;
 
-/**
- * Whether the browser can draw the bytes behind a blob URL. Bytes an `<image>`
- * cannot decode would otherwise draw nothing at all, not even the placeholder.
- * An `<img>` rather than `createImageBitmap`, which Chromium refuses an SVG Blob.
- */
-const decodesAsImage = async (objectUrl: string): Promise<boolean> => {
-	try {
-		const probe = new Image();
-		probe.src = objectUrl;
-		await probe.decode();
-		return true;
-	} catch {
-		return false;
-	}
-};
-
 type DocImages = {
 	/** What the image shapes draw from, keyed by `src`. */
 	lookupResolvedImage: ResolvedImageLookup;
 	/** The bytes behind a `src`, or undefined until it is `ready` (and for good once it has failed). */
 	resolveImageBlob: ResolveImageBlob;
+	/**
+	 * Takes `blob` as what `src` resolves to, in place of whatever is held for it,
+	 * so every object naming the file draws these bytes and the host is not asked.
+	 * For bytes known to be the file's and to decode. Referentially stable.
+	 */
+	adoptImage: (src: string, blob: Blob) => void;
 };
 
 /**
@@ -64,7 +55,7 @@ type DocImages = {
  *
  * @param objects - The state's object map, re-read on every change so an image added or removed after mount is picked up
  * @param resolveImage - The host's resolver, or undefined to resolve nothing at all — every image then stays `loading`, i.e. draws its placeholder
- * @returns `lookupResolvedImage`, the lookup to publish through `ResolvedImagesContext`, and `resolveImageBlob`, the same lookup reduced to the bytes an export carries; both change identity on every resolution, and only then
+ * @returns `lookupResolvedImage`, the lookup to publish through `ResolvedImagesContext`, and `resolveImageBlob`, the same lookup reduced to the bytes an export carries; both change identity on every resolution, and only then. `adoptImage` puts bytes in without asking the host
  */
 export const useDocImages = (
 	objects: Record<string, ObjectState>,
@@ -157,7 +148,7 @@ export const useDocImages = (
 				.then(async (): Promise<ResolvedImage> => {
 					const blob = await resolveImageNow(src);
 					const objectUrl = URL.createObjectURL(blob);
-					if (!(await decodesAsImage(objectUrl))) {
+					if ((await decodeImageSize(objectUrl)) === null) {
 						URL.revokeObjectURL(objectUrl);
 						return { status: "error" };
 					}
@@ -193,5 +184,20 @@ export const useDocImages = (
 		[lookupResolvedImage],
 	);
 
-	return { lookupResolvedImage, resolveImageBlob };
+	// Replacing the entry also discards a resolution still under way for the src,
+	// whose claim is then no longer the current entry.
+	const adoptImage = useCallback((src: string, blob: Blob) => {
+		const replaced = resolvedBySrcRef.current.get(src);
+		if (replaced?.status === "ready") {
+			URL.revokeObjectURL(replaced.objectUrl);
+		}
+		resolvedBySrcRef.current.set(src, {
+			status: "ready",
+			objectUrl: URL.createObjectURL(blob),
+			blob,
+		});
+		setResolvedNonce((previous) => previous + 1);
+	}, []);
+
+	return { lookupResolvedImage, resolveImageBlob, adoptImage };
 };

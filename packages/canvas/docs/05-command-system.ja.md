@@ -30,8 +30,9 @@ Command パターンで一元管理するしくみ。
 
 - `canExecute` … 今の state で実行できるかを返す。メニュー項目の有効/無効や UI 表示に使う
 - `execute` … 新しい state を返す純粋関数（副作用なし）。**省略できる**。クリップボードを非同期に
-  読む Paste のように純粋な状態遷移にできないコマンドは、定義（ラベル・ショートカット）だけを
-  登録し、実行は `useKeyboardShortcuts` の `callbacks` で配線する
+  読む Paste や、ホストの選択 UI を待つ「画像を追加」のように純粋な状態遷移にできないコマンドは、
+  定義（ラベル・ショートカット）だけを登録し、実行は `useKeyboardShortcuts` と `ContextMenu` の
+  `callbacks` で配線する。`ContextMenu` は callback の無い項目を描かない
 
 どちらも state（`CanvasControllerState`）とキャンバスのレジストリ束（`ICanvasRegistries`）を受け取る。
 `execute` が純粋関数なので、Command 単体でテストできる（[テスト](./09-testing.ja.md)）。

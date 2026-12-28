@@ -31,6 +31,7 @@ they hold.
   the file API route, headers and status codes (`fileApiRoute.ts`), the
   host actions' names, route and session answer (`hostActionsRoute.ts`; the
   owner's callbacks themselves are `HostActions` in `host/canvasHostTypes.ts`),
+  the image search's route and bodies (`imageSrcRoute.ts`),
   and the changes a merge drops, which the viewer makes and the host records
   (`canvasMergeConflict.ts`).
 
@@ -178,6 +179,10 @@ they hold.
   dialog and quit; the stdio server passes none) and is guarded exactly as PUT
   is (Origin, then token); `GET /api/session` lists the offered names as
   `actions`, so a viewer draws a menu only where something answers it.
+  `POST /api/image-src` (`shared/imageSrcRoute.ts`) finds a file dropped on the
+  viewer under the document's directory and is guarded the same way. It answers a
+  path and never writes; a directory that is out of the workspace, by its spelling
+  or its realpath, is not searched.
 - **A person's save is broadcast** as `docChanged` to every window; the sender
   drops its own echo by text match and keeps the revision. There is no `saved`
   frame. Without this a headless window kept drawing the pre-edit doc and

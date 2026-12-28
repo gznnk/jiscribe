@@ -5,7 +5,7 @@ import type {
 	ViewScrollMode,
 	RichText,
 } from "@jiscribe/doc";
-import type { Dimensions } from "@jiscribe/geometry";
+import type { Dimensions, Point } from "@jiscribe/geometry";
 
 import type { Viewport } from "../../rendering/Viewport";
 import type { CanvasState } from "../../states/canvas/CanvasState";
@@ -398,6 +398,24 @@ export type PasteAction = {
 };
 
 /**
+ * Places image files the user dropped or picked as `image` objects, all in one
+ * undo entry. Left alone in preview and while a drag is open: useImagePlacement
+ * waits a drag out before it dispatches.
+ */
+export type PlaceImagesAction = {
+	type: "PLACE_IMAGES";
+	/** The images to place, bottom first. */
+	images: readonly {
+		/** What the document names the file by (see ImageExtraDoc). */
+		src: string;
+		/** The image's own size in px; a side of 0 when it states none. */
+		naturalSize: Dimensions;
+	}[];
+	/** Where the first image's center goes, in world coordinates. */
+	center: Point;
+};
+
+/**
  * Re-measure action - re-derives every content-sized box against the fonts as
  * they now resolve. Dispatched when web fonts finish loading, which changes what
  * a family measures without changing the family (see useFontsLoadedNonce).
@@ -408,8 +426,8 @@ export type RemeasureTextAction = {
 
 /**
  * Close context menu action - clears the context menu without any other change.
- * Used by callback menu items (e.g. paste with empty clipboard) that bypass the
- * gesture system and would otherwise leave the menu open.
+ * Used by callback menu items (paste with an empty clipboard, addImage) that
+ * bypass the gesture system and would otherwise leave the menu open.
  */
 export type CloseContextMenuAction = {
 	type: "CLOSE_CONTEXT_MENU";
@@ -468,6 +486,7 @@ export type CanvasAction =
 	| DocumentPropertyUpdateAction
 	| MetaPropertyUpdateAction
 	| PasteAction
+	| PlaceImagesAction
 	| RemeasureTextAction
 	| CloseContextMenuAction
 	| CloseModalAction
