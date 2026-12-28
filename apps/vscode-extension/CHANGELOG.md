@@ -12,8 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Drop an image file on the canvas to place it.** The file has to be in the
   diagram's folder or one below it already: the shape names it by its path from
   there, and nothing is copied. A file from anywhere else is refused, with a notice
-  saying where to put it. Drop it from your file manager; VS Code does not hand the
-  canvas a file dragged from its own Explorer.
+  saying where to put it. Drop it from your file manager: a file dragged from
+  VS Code's own Explorer does not reach the canvas.
 - **A diagram in a git diff opens view-only.** The sides of a diff (and the
   other read-only views of source control and GitLens) are snapshots, not the
   file, yet opened in the full editor; they now open as a preview you can pan
