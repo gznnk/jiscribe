@@ -28,4 +28,11 @@ describe("resolveDocImageMimeType", () => {
 		expect(resolveDocImageMimeType("diagram.jis")).toBeNull();
 		expect(resolveDocImageMimeType("a.png/")).toBeNull();
 	});
+
+	it.each(["a.constructor", "a.__proto__"])(
+		"returns null for %s, an extension every object has a property of",
+		(docRelativePath) => {
+			expect(resolveDocImageMimeType(docRelativePath)).toBeNull();
+		},
+	);
 });

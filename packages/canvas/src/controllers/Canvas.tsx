@@ -49,6 +49,8 @@ const CanvasComponent = ({
 	onExportImage,
 	onOpenReference,
 	resolveImage,
+	findImageSrc,
+	pickImage,
 	theme = darkCanvasTheme,
 	grid,
 	locale = "en",
@@ -125,7 +127,7 @@ const CanvasComponent = ({
 	// The files the document names, fetched once each. A shape component is
 	// synchronous, so the awaiting happens here and reaches the rendering layer as
 	// a lookup (see useDocImages).
-	const { lookupResolvedImage, resolveImageBlob } = useDocImages(
+	const { lookupResolvedImage, resolveImageBlob, adoptImage } = useDocImages(
 		main.objects,
 		resolveImage,
 		embeddedCanvasContentReader,
@@ -254,11 +256,15 @@ const CanvasComponent = ({
 		isContentHidden,
 		lookupResolvedImage,
 		resolveImageBlob,
+		adoptImage,
+		docLoadId,
 		noticeEntries,
 		dispatchNotices,
 		notifyError,
 		onExportImage,
 		onOpenReference,
+		findImageSrc,
+		pickImage,
 		theme,
 		grid,
 		locale,

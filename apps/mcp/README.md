@@ -60,7 +60,9 @@ lock and the record of its changes that `get_changes` and `undo` read, a
 and a link to a file of another kind is refused. The one exception is an
 `image` shape's `src`, which is relative to the directory its `.jis` lives in
 and cannot climb out of it — so a drawing and the pictures it names travel
-together.
+together. A person places one by dropping an image file on the viewer: it has to be
+in that directory or one below it already, since the viewer only names it and copies
+nothing.
 
 A `.jis.png` / `.jis.svg` (what `jiscribe render` writes, or a canvas saved as
 one) is edited as the document embedded in it. A tool that only reads answers
@@ -162,7 +164,10 @@ token the page fetches from `/api/session` (a window left over from a host
 that served another directory on the same port cannot write into this one).
 The same checks guard `POST /api/action`, through which the viewer's menu asks
 the process owning the host for what it offers (the desktop app's file dialog
-and quit; this server offers nothing, and `/api/session` says so).
+and quit; this server offers nothing, and `/api/session` says so), and
+`POST /api/image-src`, which is handed the name, length and SHA-256 of a file
+dropped on the viewer and answers with where the same file lies under the
+diagram's directory, if it does.
 The file API writes only the file on display and reads only the images a
 diagram points at (reads check the `Host` alone, since a page elsewhere can
 embed such an image but not read it), never a path outside the diagram's

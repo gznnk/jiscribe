@@ -43,7 +43,7 @@ import type {
 	OpenReferencePayload,
 } from "@jiscribe/canvas";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, DragEvent } from "react";
 
 import { CanvasErrorBoundary } from "./CanvasErrorBoundary";
 import {
@@ -60,6 +60,7 @@ import { drawDocOffScreen } from "./drawDocOffScreen";
 import { exportCanvasImage } from "./exportCanvasImage";
 import { requestHostAction } from "./files";
 import { showFileState, type FileState } from "./fileState";
+import { createDroppedImageSrcFinder } from "./findDroppedImageSrc";
 import { isDocEditingDrag } from "./isDocEditingDrag";
 import {
 	formatLostContentMessage,
@@ -142,6 +143,18 @@ const isHeadlessWindow = isHeadlessViewerSearch(window.location.search);
 const isDrawerWindow = isDrawerViewerSearch(window.location.search);
 
 const EXTERNAL_URL_PATTERN = /^https?:\/\//i;
+
+/**
+ * Refuses a file dragged over the page that the canvas did not take. Left to the
+ * browser, dropping it would open the file in this tab in the canvas's place
+ */
+const refuseUntakenFileDrag = (event: DragEvent): void => {
+	if (event.defaultPrevented || !event.dataTransfer.types.includes("Files")) {
+		return;
+	}
+	event.preventDefault();
+	event.dataTransfer.dropEffect = "none";
+};
 
 export function App() {
 	const [fileState, setFileState] = useState<FileState | null>(null);
@@ -302,6 +315,14 @@ export function App() {
 	const resolveImage = useMemo(
 		() => (openPath === null ? undefined : createDocImageResolver(openPath)),
 		[openPath],
+	);
+	const openSessionToken = openDoc?.sessionToken ?? null;
+	const findImageSrc = useMemo(
+		() =>
+			openPath === null || openSessionToken === null
+				? undefined
+				: createDroppedImageSrcFinder(openPath, openSessionToken),
+		[openPath, openSessionToken],
 	);
 
 	// Runs after CanvasSurface's own effect has registered the handle, a child's
@@ -600,7 +621,13 @@ export function App() {
 	}, [flushPendingSave]);
 
 	return (
-		<div className="viewer-root" style={rootStyle}>
+		<div
+			className="viewer-root"
+			style={rootStyle}
+			onDragEnter={refuseUntakenFileDrag}
+			onDragOver={refuseUntakenFileDrag}
+			onDrop={refuseUntakenFileDrag}
+		>
 			{canvasFailure !== null && (
 				<div className="viewer-error" style={errorStyle}>
 					{formatCanvasFailure(canvasFailure, fileState)}
@@ -618,6 +645,7 @@ export function App() {
 					onCommit={handleCommit}
 					onOpenReference={handleOpenReference}
 					resolveImage={resolveImage}
+					findImageSrc={findImageSrc}
 					onRegisterCanvas={registerCanvas}
 				/>
 			</CanvasErrorBoundary>
