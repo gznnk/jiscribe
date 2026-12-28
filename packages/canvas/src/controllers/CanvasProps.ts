@@ -5,6 +5,8 @@ import type { Camera, CanvasSidebarsState } from "./CanvasTypes";
 import type { CanvasHandle } from "./handles/CanvasHandle";
 import type { ResolveImage } from "./hooks/useDocImages";
 import type { CanvasExportImagePayload } from "./hooks/useExportDialog";
+import type { FindImageSrc } from "./hooks/useImageDrop";
+import type { PickImage } from "./hooks/useImagePick";
 import type { CanvasConfig } from "./registries";
 import type { CanvasMessages } from "../foundation/i18n/CanvasMessagesTypes";
 import type { CanvasTheme } from "../foundation/theme/CanvasTheme";
@@ -114,6 +116,30 @@ export type CanvasProps = {
 	 * change the `src`.
 	 */
 	resolveImage?: ResolveImage;
+	/**
+	 * Lets the user place an image by dropping its file on the canvas: called with
+	 * the file, it answers with the `src` the document is to name it by, or null
+	 * when the file is not in the document's directory, and the canvas tells the
+	 * user so. Omit it and the canvas leaves dragged files alone, for the page or
+	 * the browser to handle. A host that puts another document on a mounted canvas
+	 * has to say so through `docLoadId`, or an image still being looked for lands
+	 * in the wrong one. One dropped in an opened `canvas` object goes into that
+	 * object's document, and is let go of when the user leaves it before the
+	 * answer. Read through a ref: only adding or removing it matters.
+	 */
+	findImageSrc?: FindImageSrc;
+	/**
+	 * Lets the user add an image from the context menu of the empty canvas ("Add
+	 * Image...", the `addImage` command): called when the item is pressed, it opens
+	 * the host's own picker and answers with the file chosen, which is placed where
+	 * the menu was opened, or null when none was. Omit it, or leave the command out
+	 * of `initialConfig.commands`, and the menu has no such item. What
+	 * `findImageSrc` says of `docLoadId` and of an opened `canvas` object holds
+	 * here too. Read through a ref: only
+	 * adding or removing it matters, and removing it lets go of a file still being
+	 * chosen.
+	 */
+	pickImage?: PickImage;
 
 	// ── Appearance & localization (live) ──
 	/**

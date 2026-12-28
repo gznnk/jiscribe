@@ -28,6 +28,12 @@ const validMessages: WebviewToExtensionMessage[] = [
 		includesSource: false,
 	},
 	{ type: "resolveImage", requestId: "req-1", src: "images/logo.png" },
+	{
+		type: "findImageSrc",
+		requestId: "req-2",
+		image: { fileName: "a.png", byteLength: 3, sha256: "0f".repeat(32) },
+	},
+	{ type: "pickImage", requestId: "req-3" },
 ];
 
 describe("isWebviewToExtensionMessage", () => {
@@ -147,6 +153,27 @@ describe("isWebviewToExtensionMessage", () => {
 		).toBe(false);
 		expect(
 			isWebviewToExtensionMessage({ type: "resolveImage", requestId: "req-1" }),
+		).toBe(false);
+	});
+
+	it("rejects a findImageSrc without a request id or a fingerprint", () => {
+		const image = { fileName: "a.png", byteLength: 3, sha256: "0f".repeat(32) };
+		expect(isWebviewToExtensionMessage({ type: "findImageSrc", image })).toBe(
+			false,
+		);
+		expect(
+			isWebviewToExtensionMessage({
+				type: "findImageSrc",
+				requestId: "req-1",
+				image: { ...image, sha256: "abc" },
+			}),
+		).toBe(false);
+	});
+
+	it("rejects a pickImage without a string request id", () => {
+		expect(isWebviewToExtensionMessage({ type: "pickImage" })).toBe(false);
+		expect(
+			isWebviewToExtensionMessage({ type: "pickImage", requestId: 1 }),
 		).toBe(false);
 	});
 });
