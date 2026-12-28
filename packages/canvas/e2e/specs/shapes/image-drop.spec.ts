@@ -105,7 +105,7 @@ test.describe("image drop", () => {
 		await dropFiles(page, [filePath], canvas.toScreen(DROP_POINT));
 
 		await expect(
-			page.locator('[data-notice-id="imageDropUnsupported"]'),
+			page.locator('[data-notice-id="imageUnsupported"]'),
 		).toBeVisible();
 		expect((await canvas.savedDoc()).root).toEqual([]);
 	});

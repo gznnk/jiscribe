@@ -44,6 +44,9 @@ const validMessages: ExtensionToWebviewMessage[] = [
 	{ type: "imageSrcFound", requestId: "req-3", ok: true, src: "a.png" },
 	{ type: "imageSrcFound", requestId: "req-4", ok: true, src: null },
 	{ type: "imageSrcFound", requestId: "req-5", ok: false, error: "no folder" },
+	{ type: "imagePicked", requestId: "req-6", ok: true, src: "a.png" },
+	{ type: "imagePicked", requestId: "req-7", ok: true, src: null },
+	{ type: "imagePicked", requestId: "req-8", ok: false, error: "no folder" },
 ];
 
 describe("isExtensionToWebviewMessage", () => {
@@ -208,16 +211,15 @@ describe("isExtensionToWebviewMessage", () => {
 		).toBe(false);
 	});
 
-	it("rejects an imageSrcFound missing the fields its ok promises", () => {
-		const found = { type: "imageSrcFound", requestId: "req-1" };
-		expect(isExtensionToWebviewMessage({ ...found, ok: true })).toBe(false);
-		expect(isExtensionToWebviewMessage({ ...found, ok: false })).toBe(false);
-		expect(
-			isExtensionToWebviewMessage({
-				type: "imageSrcFound",
-				ok: true,
-				src: null,
-			}),
-		).toBe(false);
-	});
+	it.each(["imageSrcFound", "imagePicked"])(
+		"rejects an %s missing the fields its ok promises",
+		(type) => {
+			const answer = { type, requestId: "req-1" };
+			expect(isExtensionToWebviewMessage({ ...answer, ok: true })).toBe(false);
+			expect(isExtensionToWebviewMessage({ ...answer, ok: false })).toBe(false);
+			expect(isExtensionToWebviewMessage({ type, ok: true, src: null })).toBe(
+				false,
+			);
+		},
+	);
 });

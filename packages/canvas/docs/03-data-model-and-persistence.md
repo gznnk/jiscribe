@@ -88,13 +88,20 @@ the tab it was made in. An image whose file never arrived, or arrived and did
 not decode, is dropped from the exported file — it is the placeholder's own drawing that a viewer of a diagram
 gets, never a dead reference.
 
-The way in is the host's too, through the `findImageSrc` prop: the canvas hands it a
+The ways in are the host's too. One is the `findImageSrc` prop: the canvas hands it a
 file dropped on the drawing and places an `image` under the `src` it answers with
 (`useImageDrop`, then the `PLACE_IMAGES` action), or says that the file has to be put
 in the document's folder when the answer is null. A page is never told where a dropped
 file lies, so the hosts look for the same file, by name and contents, in that folder
 (`findDocImageSrc`, `@jiscribe/doc`); none of them writes one there. The dropped bytes
 become what is kept for that `src`, so the shape is drawn without a `resolveImage`.
+
+The other is the `pickImage` prop, behind the "Add Image..." item of the empty
+canvas's context menu (`useImagePick`): the host shows a picker of its own and answers
+with the `src` and the bytes of the file chosen, or null when the user chose none. A
+host can list what there is to choose from with `listDocImageSrcs` (`@jiscribe/doc`).
+What the two share, from holding the images back during a drag to `PLACE_IMAGES`, is
+`useImagePlacement`.
 
 ### Text Model Asymmetry (a shape's `text` vs. a connector's `label`)
 

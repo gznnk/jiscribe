@@ -33,6 +33,7 @@ const validMessages: WebviewToExtensionMessage[] = [
 		requestId: "req-2",
 		image: { fileName: "a.png", byteLength: 3, sha256: "0f".repeat(32) },
 	},
+	{ type: "pickImage", requestId: "req-3" },
 ];
 
 describe("isWebviewToExtensionMessage", () => {
@@ -166,6 +167,13 @@ describe("isWebviewToExtensionMessage", () => {
 				requestId: "req-1",
 				image: { ...image, sha256: "abc" },
 			}),
+		).toBe(false);
+	});
+
+	it("rejects a pickImage without a string request id", () => {
+		expect(isWebviewToExtensionMessage({ type: "pickImage" })).toBe(false);
+		expect(
+			isWebviewToExtensionMessage({ type: "pickImage", requestId: 1 }),
 		).toBe(false);
 	});
 });

@@ -2,6 +2,7 @@ import { takeDocImageFingerprint } from "@jiscribe/doc";
 
 import { createPendingRequests } from "./pendingRequests";
 import type { ExtensionPostMessage } from "./resolveImage";
+import { throwIfEditingPaused } from "./throwIfEditingPaused";
 import type { ImageSrcFoundMessage } from "../types/messages";
 
 /**
@@ -26,7 +27,7 @@ export interface WebviewImageSrcFinder {
  * looks for the same file there; it is sent the file's fingerprint, not its bytes.
  *
  * @param postMessage - sends a message to the Extension; called once per findImageSrc call
- * @param isEditingPaused - read when an answer arrives: an image placed while commits are refused would show on the canvas and never reach the file
+ * @param isEditingPaused - read when an answer arrives (see throwIfEditingPaused)
  * @returns the finder to give Canvas plus the intake for imageSrcFound messages
  */
 export function createWebviewImageSrcFinder(
@@ -41,9 +42,7 @@ export function createWebviewImageSrcFinder(
 			const src = await pendingRequests.open((requestId) => {
 				postMessage({ type: "findImageSrc", requestId, image: fingerprint });
 			});
-			if (isEditingPaused()) {
-				throw new Error("Editing is paused until the document's text parses");
-			}
+			throwIfEditingPaused(isEditingPaused);
 			return src;
 		},
 

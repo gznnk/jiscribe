@@ -1,16 +1,18 @@
 import { ImageFeatures, resolveDocImageMimeType } from "@jiscribe/doc";
-import type { Dimensions, Point } from "@jiscribe/geometry";
-import { type Dispatch, type RefObject, useEffect, useState } from "react";
+import type { Point } from "@jiscribe/geometry";
+import { type RefObject, useEffect } from "react";
 
-import type { NotifyError } from "./useCanvasNotices";
-import { decodeImageSize } from "./utils/decodeImageSize";
+import {
+	type ImageFailureMessageKey,
+	type NamedImage,
+	useImagePlacement,
+	type UseImagePlacementParams,
+} from "./useImagePlacement";
+import { decodeImageAs } from "./utils/decodeImageAs";
 import { mayCarryImageFiles } from "./utils/mayCarryImageFiles";
 import { useLatestRef } from "../../foundation/hooks/useLatestRef";
-import type { CanvasMessageStrings } from "../../foundation/i18n/CanvasMessagesTypes";
 import type { ObjectMapperRegistry } from "../../states/registry/ObjectMapperRegistry";
-import type { CanvasControllerState } from "../CanvasTypes";
 import { getWorldPoint } from "../gestures/recognizer/utils/getWorldPoint";
-import type { CanvasAction } from "../reducer/CanvasActions";
 import { isPreviewing } from "../utils/uiState/previewState";
 
 /**
@@ -25,27 +27,6 @@ import { isPreviewing } from "../utils/uiState/previewState";
  */
 export type FindImageSrc = (image: File) => Promise<string | null>;
 
-/** One dropped file the host has named. */
-type FoundImage = {
-	src: string;
-	naturalSize: Dimensions;
-	/** The bytes, typed by the file's extension. */
-	blob: Blob;
-};
-
-/** One drop's images, waiting for a moment the canvas can take them. */
-type PendingPlacement = {
-	images: readonly FoundImage[];
-	center: Point;
-	/** The load the drop was made on; the srcs mean nothing in another document. */
-	docLoadId: string | undefined;
-};
-
-type ImageDropMessageKey = Extract<
-	keyof CanvasMessageStrings,
-	"imageDropUnsupported" | "imageDropNotInFolder" | "imageDropError"
->;
-
 /**
  * Turns a dropped file into something to place, or into the message saying why
  * it is not. Never rejects.
@@ -53,37 +34,30 @@ type ImageDropMessageKey = Extract<
 const findDroppedImage = async (
 	file: File,
 	findImageSrc: FindImageSrc,
-): Promise<FoundImage | ImageDropMessageKey> => {
+): Promise<NamedImage | ImageFailureMessageKey> => {
 	const mimeType = resolveDocImageMimeType(file.name);
 	if (mimeType === null) {
-		return "imageDropUnsupported";
+		return "imageUnsupported";
 	}
 	let bytes: ArrayBuffer;
 	try {
-		// Read out at once: a Blob wrapping the File still refers to the file on disk,
-		// and can no longer be read once that is moved or changed.
 		bytes = await file.arrayBuffer();
 	} catch {
-		return "imageDropError";
+		return "imagePlaceError";
 	}
-	// Typed from the name as a host serving the file does: the system may have
-	// given none, and an SVG does not decode without.
-	const blob = new Blob([bytes], { type: mimeType });
-	const objectUrl = URL.createObjectURL(blob);
-	const naturalSize = await decodeImageSize(objectUrl);
-	URL.revokeObjectURL(objectUrl);
-	if (naturalSize === null) {
-		return "imageDropUnsupported";
+	const decodedImage = await decodeImageAs(bytes, mimeType);
+	if (decodedImage === null) {
+		return "imageUnsupported";
 	}
 	try {
 		const src = await findImageSrc(file);
-		return src === null ? "imageDropNotInFolder" : { src, naturalSize, blob };
+		return src === null ? "imageDropNotInFolder" : { src, ...decodedImage };
 	} catch {
-		return "imageDropError";
+		return "imagePlaceError";
 	}
 };
 
-type UseImageDropParams = {
+type UseImageDropParams = UseImagePlacementParams & {
 	/** The canvas root, chrome included: an image dropped on the chrome places nothing, but must not take the page away either. */
 	rootRef: RefObject<HTMLElement | null>;
 	/** The drawing region, where a drop places. */
@@ -93,12 +67,6 @@ type UseImageDropParams = {
 	findImageSrc: FindImageSrc | undefined;
 	/** Tells whether `image` is a type of this canvas; one without it leaves every drag to the page too. */
 	objectMapper: Pick<ObjectMapperRegistry, "hasType">;
-	canvasState: CanvasControllerState;
-	docLoadId: string | undefined;
-	dispatch: Dispatch<CanvasAction>;
-	/** Shows a placed file's bytes under its src (useDocImages). */
-	adoptImage: (src: string, blob: Blob) => void;
-	notifyError: NotifyError;
 };
 
 /**
@@ -109,10 +77,7 @@ type UseImageDropParams = {
  * known to bring only other files is left alone. In preview, and over the chrome,
  * the claimed drag is refused with the no-drop cursor.
  *
- * Asking the host takes time, and what is found is placed only once no press or
- * drag is under way. By then the host may have put another document on the canvas,
- * and the images are let go of without a word; or have made it view-only, which is
- * reported.
+ * When and whether the images found are placed is useImagePlacement's.
  */
 export const useImageDrop = ({
 	rootRef,
@@ -120,18 +85,12 @@ export const useImageDrop = ({
 	svgRef,
 	findImageSrc,
 	objectMapper,
-	canvasState,
-	docLoadId,
-	dispatch,
-	adoptImage,
-	notifyError,
+	...placementParams
 }: UseImageDropParams): void => {
+	const { canvasState } = placementParams;
+	const beginImagePlacement = useImagePlacement(placementParams);
 	const findImageSrcRef = useLatestRef(findImageSrc);
 	const canvasStateRef = useLatestRef(canvasState);
-	const docLoadIdRef = useLatestRef(docLoadId);
-	const [pendingPlacements, setPendingPlacements] = useState<
-		readonly PendingPlacement[]
-	>([]);
 
 	// A host may have left the type out (initialConfig.objectTypes).
 	const takesImages =
@@ -164,27 +123,12 @@ export const useImageDrop = ({
 			center: Point,
 			findImageSrcNow: FindImageSrc,
 		): Promise<void> => {
-			const droppedDocLoadId = docLoadIdRef.current;
+			const submitImageResults = beginImagePlacement(center);
 			const results = await Promise.all(
 				files.map((file) => findDroppedImage(file, findImageSrcNow)),
 			);
-			if (isDisposed || docLoadIdRef.current !== droppedDocLoadId) {
-				return;
-			}
-			const images: FoundImage[] = [];
-			for (const result of results) {
-				if (typeof result === "string") {
-					// Repeating a message shows it once (useCanvasNotices).
-					notifyError(result);
-				} else {
-					images.push(result);
-				}
-			}
-			if (images.length > 0) {
-				setPendingPlacements((previous) => [
-					...previous,
-					{ images, center, docLoadId: droppedDocLoadId },
-				]);
+			if (!isDisposed) {
+				submitImageResults(results);
 			}
 		};
 
@@ -221,44 +165,6 @@ export const useImageDrop = ({
 		svgRef,
 		findImageSrcRef,
 		canvasStateRef,
-		docLoadIdRef,
-		notifyError,
-	]);
-
-	const isPointerBusy = canvasState.drag !== null || canvasState.isPressHeld;
-	const isPreviewingNow = isPreviewing(canvasState);
-	useEffect(() => {
-		if (pendingPlacements.length === 0 || isPointerBusy) {
-			return;
-		}
-		setPendingPlacements([]);
-		for (const placement of pendingPlacements) {
-			if (placement.docLoadId !== docLoadId) {
-				continue;
-			}
-			if (isPreviewingNow) {
-				notifyError("imageDropError");
-				continue;
-			}
-			for (const { src, blob } of placement.images) {
-				adoptImage(src, blob);
-			}
-			dispatch({
-				type: "PLACE_IMAGES",
-				images: placement.images.map(({ src, naturalSize }) => ({
-					src,
-					naturalSize,
-				})),
-				center: placement.center,
-			});
-		}
-	}, [
-		pendingPlacements,
-		isPointerBusy,
-		isPreviewingNow,
-		docLoadId,
-		dispatch,
-		adoptImage,
-		notifyError,
+		beginImagePlacement,
 	]);
 };

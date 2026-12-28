@@ -46,7 +46,7 @@ const calcPlacedSize = (
 };
 
 /**
- * Places image files dropped on the canvas as `image` objects on top of the
+ * Places image files the user dropped or picked as `image` objects on top of the
  * drawing and selects them, as one edit. A text edit or a path under way is
  * finished first, as placing a shape from the library does.
  *

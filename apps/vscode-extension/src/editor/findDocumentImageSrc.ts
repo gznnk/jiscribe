@@ -1,30 +1,15 @@
 import { createHash } from "node:crypto";
 
-import {
-	type DocDirectoryEntry,
-	type DocImageFingerprint,
-	findDocImageSrc,
-} from "@jiscribe/doc";
+import { type DocImageFingerprint, findDocImageSrc } from "@jiscribe/doc";
 import * as vscode from "vscode";
 
+import { listDocumentFolderEntries } from "./listDocumentFolderEntries";
 import { uriFileName } from "./uriFileName";
 import type {
 	ExtensionToWebviewMessage,
 	ImageRequestId,
 	ImageSrcFoundMessage,
 } from "../types/messages";
-
-/** Symbolic links come with a bit of their own on top, which makes them "other". */
-const toEntryKind = (fileType: vscode.FileType): DocDirectoryEntry["kind"] => {
-	switch (fileType) {
-		case vscode.FileType.File:
-			return "file";
-		case vscode.FileType.Directory:
-			return "directory";
-		default:
-			return "other";
-	}
-};
 
 const searchDocumentFolder = async (
 	documentUri: vscode.Uri,
@@ -34,15 +19,8 @@ const searchDocumentFolder = async (
 	const documentFileName = uriFileName(documentUri);
 
 	return findDocImageSrc(image.fileName, {
-		listEntries: async (directorySegments) => {
-			const entries = await vscode.workspace.fs.readDirectory(
-				vscode.Uri.joinPath(folderUri, ...directorySegments),
-			);
-			return entries.map(([name, fileType]) => ({
-				name,
-				kind: toEntryKind(fileType),
-			}));
-		},
+		listEntries: (directorySegments) =>
+			listDocumentFolderEntries(documentUri, directorySegments),
 		isWantedFile: async (fileSegments) => {
 			// A diagram saved as an image (.jis.png) cannot be a picture in itself
 			if (fileSegments.length === 1 && fileSegments[0] === documentFileName) {

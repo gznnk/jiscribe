@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 
 import { findDocumentImageSrc } from "./findDocumentImageSrc";
+import { pickDocumentImage } from "./pickDocumentImage";
 import { resolveDocImage } from "./resolveDocImage";
 import { saveExportedImage } from "./saveExportedImage";
 import type { WebviewBridgeRegistry } from "./webviewBridgeRegistry";
@@ -187,6 +188,11 @@ export function resolveCanvasWebview(
 					message.requestId,
 					message.image,
 				);
+				break;
+
+			case "pickImage":
+				// Let the user choose an image of the document's folder and post its src back.
+				void pickDocumentImage(post, options.documentUri, message.requestId);
 				break;
 		}
 	}
