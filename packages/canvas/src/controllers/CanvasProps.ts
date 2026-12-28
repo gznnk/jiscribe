@@ -124,8 +124,9 @@ export type CanvasProps = {
 	 * the browser to handle. A host that puts another document on a mounted canvas
 	 * has to say so through `docLoadId`, or an image still being looked for lands
 	 * in the wrong one. One dropped in an opened `canvas` object goes into that
-	 * object's document, and is let go of when the user leaves it before the
-	 * answer. Read through a ref: only adding or removing it matters.
+	 * object's document, and is let go of when that canvas is closed, or another is
+	 * opened inside it, before the answer. Read through a ref: only adding or
+	 * removing it matters.
 	 */
 	findImageSrc?: FindImageSrc;
 	/**
@@ -134,10 +135,9 @@ export type CanvasProps = {
 	 * the host's own picker and answers with the file chosen, which is placed where
 	 * the menu was opened, or null when none was. Omit it, or leave the command out
 	 * of `initialConfig.commands`, and the menu has no such item. What
-	 * `findImageSrc` says of `docLoadId` and of an opened `canvas` object holds
-	 * here too. Read through a ref: only
-	 * adding or removing it matters, and removing it lets go of a file still being
-	 * chosen.
+	 * `findImageSrc` says of `docLoadId` and of an opened `canvas` object holds here
+	 * too. Read through a ref: only adding or removing it matters, and removing it
+	 * lets go of a file still being chosen.
 	 */
 	pickImage?: PickImage;
 
