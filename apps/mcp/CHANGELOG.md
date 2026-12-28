@@ -17,6 +17,10 @@ covers that.
 
 ### Added
 
+- **An image file dropped on the viewer is placed in the diagram.** The file has to
+  be in the diagram's folder or one below it already: the shape names it by its path
+  from there, and nothing is copied or written besides the diagram. A file from
+  anywhere else is refused, with a notice saying where to put it.
 - **`diagnose_canvas` warns about a shape holding a coordinate or size past
   1,000,000 px either way** (a position, a size, a vertex or its handle, a
   connector's corner or free end, a label's offset), naming the tool that

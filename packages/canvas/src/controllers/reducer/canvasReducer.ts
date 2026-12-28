@@ -8,6 +8,7 @@ import {
 	handleMetaPropertyUpdate,
 } from "./handlers/handleMetaPropertyUpdate";
 import { handlePaste } from "./handlers/handlePaste";
+import { handlePlaceImages } from "./handlers/handlePlaceImages";
 import {
 	canApplyTransformProperty,
 	handleTransformPropertyUpdate,
@@ -620,6 +621,17 @@ export const createCanvasReducer =
 					revealedViewport === settledState.viewport
 						? settledState
 						: { ...settledState, viewport: revealedViewport },
+					state,
+				);
+			}
+
+			case "PLACE_IMAGES": {
+				if (isPreviewing(state) || state.drag !== null) {
+					return state;
+				}
+				const placedState = handlePlaceImages(state, action, registries);
+				return recordHistoryIfNeeded(
+					settleTransition(placedState, state, registries),
 					state,
 				);
 			}

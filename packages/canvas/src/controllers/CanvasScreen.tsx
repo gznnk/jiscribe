@@ -32,6 +32,8 @@ import { useDrawFailureNotice } from "./hooks/useDrawFailureNotice";
 import { useExitPreviewOnEscape } from "./hooks/useExitPreviewOnEscape";
 import { useExportDialog } from "./hooks/useExportDialog";
 import { useGestureRecognizer } from "./hooks/useGestureRecognizer";
+import { useImageDrop } from "./hooks/useImageDrop";
+import { useImagePick } from "./hooks/useImagePick";
 import { useInitialViewOpen } from "./hooks/useInitialViewOpen";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useLabelBackdropStore } from "./hooks/useLabelBackdropStore";
@@ -99,6 +101,8 @@ type CanvasScreenHostProps = Pick<
 	| "onRedo"
 	| "onExportImage"
 	| "onOpenReference"
+	| "findImageSrc"
+	| "pickImage"
 	| "grid"
 	| "toolbar"
 	| "stencilBar"
@@ -128,6 +132,10 @@ type CanvasScreenProps = CanvasScreenHostProps & {
 	lookupResolvedImage: ResolvedImageLookup;
 	/** The bytes an exported image carries, from `useDocImages`. */
 	resolveImageBlob: ResolveImageBlob;
+	/** Shows a placed file's bytes under its `src`, from `useDocImages`. */
+	adoptImage: (src: string, blob: Blob) => void;
+	/** `CanvasProps.docLoadId`; an image still being looked for when it changes is let go of. */
+	docLoadId: string | undefined;
 	/** The canvas's notices, from `useCanvasNotices`. */
 	noticeEntries: readonly NoticeEntry[];
 	/** The dispatch of those notices; referentially stable. */
@@ -163,6 +171,8 @@ const CanvasScreenComponent = ({
 	isContentHidden,
 	lookupResolvedImage,
 	resolveImageBlob,
+	adoptImage,
+	docLoadId,
 	noticeEntries,
 	dispatchNotices,
 	notifyError,
@@ -170,6 +180,8 @@ const CanvasScreenComponent = ({
 	onRedo,
 	onExportImage,
 	onOpenReference,
+	findImageSrc,
+	pickImage,
 	theme,
 	grid,
 	locale,
@@ -288,11 +300,36 @@ const CanvasScreenComponent = ({
 		initialConfig,
 	);
 
+	const handleAddImage = useImagePick({
+		rootRef,
+		svgRef,
+		pickImage,
+		objectMapper: registries.objectMapper,
+		canvasState: state,
+		docLoadId,
+		dispatch,
+		adoptImage,
+		notifyError,
+	});
+
 	// Stable so ContextMenu's memo holds.
 	const contextMenuCallbacks = useMemo(
-		() => ({ paste: handlePaste }),
-		[handlePaste],
+		() => ({ paste: handlePaste, addImage: handleAddImage }),
+		[handlePaste, handleAddImage],
 	);
+
+	useImageDrop({
+		rootRef,
+		canvasRef,
+		svgRef,
+		findImageSrc,
+		objectMapper: registries.objectMapper,
+		canvasState: state,
+		docLoadId,
+		dispatch,
+		adoptImage,
+		notifyError,
+	});
 
 	// Scoped to the focusable canvas root, so with several Canvases on a page only the
 	// focused one handles shortcuts.
