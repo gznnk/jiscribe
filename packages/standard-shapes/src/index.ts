@@ -83,8 +83,8 @@ export const standardPlugins: readonly CanvasPlugin[] = [
 /**
  * The presets the standard set pins on the stencil bar, in display order:
  * the six a diagram is mostly built out of, ordered area → line → text.
- * Everything else the set ships — the `markdown` and `table` presets and the
- * eleven plugin categories — is reached through the shape library sidebar
+ * Everything else the set ships — the `canvas`, `markdown` and `table` presets
+ * and the eleven plugin categories — is reached through the shape library sidebar
  * instead, so pass `standardStencilLibrarySections` alongside this or those
  * shapes become undrawable by hand.
  *

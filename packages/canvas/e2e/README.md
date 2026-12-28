@@ -18,7 +18,7 @@ packages/canvas/
 │   ├── kit/               # the shared implementation behind the testing entries
 │   │   ├── createCanvasPlaywrightConfig.ts  # ephemeral-port webServer, viewport, headed ergonomics
 │   │   ├── createPluginHarnessViteConfig.ts # dev-server-only vite config
-│   │   ├── mountPluginHarness.tsx  # a single Canvas with an empty document (dark theme fixed). ?multi and ?pageScroll switch pages; ?noStencilLibrary drops the page's library for the canvas default, ?emptyStencilLibrary declares an empty one, ?libraryOpen mounts expanded with it open, ?defaultToolbar swaps the page's top bar for the canvas default and ?viewOnly mounts with the viewOnly prop set. The default page publishes its CanvasHandle as window.__canvasHandle, logs every onOpenReference payload to window.__openedReferences and flips viewOnly through window.__setHarnessViewOnly
+│   │   ├── mountPluginHarness.tsx  # a single Canvas with an empty document (dark theme, or the light one with ?lightTheme). ?multi and ?pageScroll switch pages; ?noStencilLibrary drops the page's library for the canvas default, ?emptyStencilLibrary declares an empty one, ?libraryOpen mounts expanded with it open, ?defaultToolbar swaps the page's top bar for the canvas default and ?viewOnly mounts with the viewOnly prop set. The default page publishes its CanvasHandle as window.__canvasHandle, logs every onOpenReference payload to window.__openedReferences and flips viewOnly through window.__setHarnessViewOnly
 │   │   ├── MultiCanvasApp.tsx      # a 2-canvas page for verifying keyboard scope
 │   │   ├── PageScrollApp.tsx       # a canvas embedded in a scrolling document, for verifying gestureHandling="cooperative"
 │   │   └── harness.css
@@ -127,7 +127,7 @@ and closes the Other shapes popover (`selectors.otherShapesPopover`), drawn besi
 the bar and outside it. A press on either bar's empty area only dismisses the
 open menus, the popover among them. A preset button can be identified by its `title`
 attribute, as in `[data-id="stencil-bar"] button[title="Rectangle"]`
-(Rectangle / Ellipse / Polyline / Polygon / Text from core, plus Pin / Card /
+(Rectangle / Ellipse / Polyline / Polygon / Text / Canvas from core, plus Pin / Card /
 Memo from `e2e/plugins/specShapesPlugin` — this harness pins all of them on the
 stencil bar and keeps the category flyout on the top one). The stencil bar is not
 always shown (see Canvas's `stencilBar` prop): draw from it while the chrome is

@@ -15,7 +15,13 @@ import type {
  * is equally accepted.
  */
 export type ToolTitle =
-	"Rectangle" | "Ellipse" | "Polyline" | "Polygon" | "Text" | (string & {});
+	| "Rectangle"
+	| "Ellipse"
+	| "Polyline"
+	| "Polygon"
+	| "Text"
+	| "Canvas"
+	| (string & {});
 
 /** Edge midpoint anchor, the four every connectable shape has. */
 export type EdgeAnchorId =

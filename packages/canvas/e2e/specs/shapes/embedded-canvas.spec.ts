@@ -7,7 +7,7 @@ import type { CanvasDriver } from "../../support/CanvasDriver";
  * A `canvas` object draws the document it holds inside its frame: fitted (scaled
  * down only) and centred, clipped to the frame, under a thin on-screen outline,
  * with the frame alone taking the pointer. The document is loaded through the
- * harness's doc hook, since the canvas offers no tool that places one.
+ * harness's doc hook: drawn by hand, a frame is empty and of an id nobody chose.
  */
 
 const FRAME = { x: 100, y: 100, width: 200, height: 120 };

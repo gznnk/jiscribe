@@ -14,10 +14,15 @@ export const EmbeddedCanvasDrawingGroup = styled.g`
 	}
 `;
 
-/** The frame's thin outline, drawn on screen only (excluded from image export). */
+/**
+ * The frame's thin outline, drawn on screen only (excluded from image export).
+ * An empty frame shows nothing else, so it takes the color of the secondary text,
+ * which a theme keeps readable on the page; `border` and `sliderTrack`, meant for a
+ * floating surface, may nearly match it.
+ */
 export const EmbeddedCanvasOutline = styled.rect`
 	fill: none;
-	stroke: ${theme.border};
+	stroke: ${theme.foregroundMuted};
 	stroke-width: 1;
 	vector-effect: non-scaling-stroke;
 	pointer-events: none;

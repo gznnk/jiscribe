@@ -52,8 +52,8 @@ which is what makes the pair safe to use without checking.
 ## The bars and the library are one set
 
 `standardStencilBarPresetIds` pins six presets on the stencil bar and
-nothing else; every other shape of the set — the `markdown` and `table` presets
-and the eleven plugin categories — is filed in
+nothing else; every other shape of the set — the `canvas`, `markdown` and `table`
+presets and the eleven plugin categories — is filed in
 `standardStencilLibrarySections`, the sidebar the switch at the far right of
 `standardToolbarSections` expands the chrome with (with whichever sidebars were
 open last, both the first time), or the library's own toggle beside it opens

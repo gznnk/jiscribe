@@ -11,16 +11,17 @@ import { describe, expect, it } from "vitest";
 import {
 	standardStencilBarPresetIds,
 	standardPlugins,
+	standardStencilLibrarySections,
 	standardToolbarSections,
 	standardToolbarToolsSection,
 } from "../index";
 
 /**
- * Hosts mount the standard set's bars as they are. The canvas drops a preset id
+ * Hosts mount the standard set's bars and library as they are. The canvas drops a preset id
  * that names nothing without a word, so a typo would only show up as a missing
  * button.
  */
-describe("the standard set's bars", () => {
+describe("the standard set's bars and library", () => {
 	it("pins the six presets on the stencil bar, all registered", () => {
 		expect(standardStencilBarPresetIds).toEqual([
 			"rect",
@@ -35,6 +36,26 @@ describe("the standard set's bars", () => {
 			standardStencilBarPresetIds.filter(
 				(presetId) => stencil.get(presetId) === undefined,
 			),
+		).toEqual([]);
+	});
+
+	it("opens the library with core's primitives, then sticky, markdown and table, every preset it lists registered", () => {
+		expect(standardStencilLibrarySections[0].presetIds).toEqual([
+			"rect",
+			"ellipse",
+			"polyline",
+			"polygon",
+			"text",
+			"canvas",
+			"sticky",
+			"markdown",
+			"table",
+		]);
+		const { stencil } = createCanvasRegistries({ plugins: standardPlugins });
+		expect(
+			standardStencilLibrarySections
+				.flatMap((section) => section.presetIds)
+				.filter((presetId) => stencil.get(presetId) === undefined),
 		).toEqual([]);
 	});
 
