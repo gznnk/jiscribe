@@ -77,6 +77,26 @@ const STATE_MATRIX: { name: string; state: CanvasControllerState }[] = [
 		state: buildState(rectsDoc, { selection: selectionOf(["rect-1"]) }),
 	},
 	{
+		name: "object holding text selected",
+		state: buildState(
+			{
+				version: 1,
+				root: [
+					{
+						id: "rect-1",
+						type: "rect",
+						x: 0,
+						y: 0,
+						width: 10,
+						height: 10,
+						text: "hello",
+					},
+				],
+			} as unknown as CanvasDoc,
+			{ selection: selectionOf(["rect-1"]) },
+		),
+	},
+	{
 		name: "two objects selected",
 		state: buildState(rectsDoc, {
 			selection: selectionOf(["rect-1", "rect-2"]),
@@ -186,8 +206,11 @@ const US_KEY_BY_CODE: Record<string, readonly [string, string]> = {
 	KeyB: ["b", "B"],
 	KeyC: ["c", "C"],
 	KeyD: ["d", "D"],
+	KeyE: ["e", "E"],
 	KeyG: ["g", "G"],
+	KeyH: ["h", "H"],
 	KeyI: ["i", "I"],
+	KeyK: ["k", "K"],
 	KeyU: ["u", "U"],
 	KeyV: ["v", "V"],
 	KeyX: ["x", "X"],

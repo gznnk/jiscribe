@@ -366,10 +366,10 @@ test.describe("Properties sidebar: connector", () => {
 		const connectorId = await setupLabelledConnector(canvas);
 		await expect(
 			canvas.page.locator(
-				`${selectors.propertyPanelCommand("toggleItalic")}, ${selectors.propertyPanelCommand("toggleUnderline")}, ${selectors.propertyPanelCommand("toggleStrikethrough")}`,
+				`${selectors.propertyPanelCommand("toggleItalic")}, ${selectors.propertyPanelCommand("toggleUnderline")}, ${selectors.propertyPanelCommand("toggleStrikethrough")}, ${selectors.propertyPanelCommand("toggleCode")}`,
 			),
 			"the label takes every format a shape's text does",
-		).toHaveCount(3);
+		).toHaveCount(4);
 
 		await canvas.page.click(selectors.propertyPanelCommand("toggleBold"));
 		await canvas.page.click(selectors.propertyPanelCommand("toggleItalic"));

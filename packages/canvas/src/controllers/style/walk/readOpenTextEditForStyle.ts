@@ -10,6 +10,7 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import { readOpenTextEdit } from "../../textEdit/readOpenTextEdit";
 import { textSlotsOf } from "../../utils/textSlotsOf";
 import type { TextEditRange } from "../StyleEntry";
+import { readLinkRangeAt } from "./readLinkRangeAt";
 
 /**
  * The open shape editor as the style walks read it: which slot of which object it
@@ -23,7 +24,7 @@ export type StyleTextEdit = {
 	textSlotId: string;
 	/** The draft body the editor draws, which the committed slot does not yet hold. */
 	draft: RichText;
-	/** The selected stretch, null when the edit is not a per-range one (see `StyleContext.textEditRange`). */
+	/** The stretch the edit lands on, null when it is not a per-range one (see `StyleContext.textEditRange`). */
 	range: TextEditRange | null;
 };
 
@@ -32,18 +33,21 @@ export type StyleTextEdit = {
  * the draft from, so writing a style and reporting it cannot disagree
  * about what is being edited.
  *
- * This also owns the rule for when a selected stretch is one to style at all. A
- * collapsed (or unreported) selection is not, there being no characters to
- * address. Neither is any stretch of a text held as a plain string alone
- * (isPlainText: a body written in a source language): a run laid over part of
- * it would be dropped on save and never drawn, and the edit takes the whole slot
- * instead.
+ * This also owns the rule for which stretch an edit lands on. A selected one, as
+ * a rule: a collapsed (or unreported) selection has no characters to address. The
+ * `link` intent is the exception, a caret standing in a link meaning that link
+ * (readLinkRangeAt). No stretch of a text held as a plain string alone is one to
+ * style (isPlainText: a body written in a source language): a run laid over part
+ * of it would be dropped on save and never drawn. Where there is no stretch, the
+ * edit takes the whole slot instead.
  *
  * @param state - The canvas state; its `mode` and the selection that owns it are read
+ * @param intentKind - The intent the edit writes or reads, which decides the stretch and nothing else
  * @returns The edit, or null when no editor is open
  */
 export const readOpenTextEditForStyle = (
 	state: Pick<CanvasControllerState, "mode" | "selection" | "objects">,
+	intentKind: string,
 ): StyleTextEdit | null => {
 	const openEdit = readOpenTextEdit(state);
 	if (openEdit === null) {
@@ -55,24 +59,36 @@ export const readOpenTextEditForStyle = (
 		draft: { text, selection },
 	} = openEdit;
 	const textType = object.features?.text;
-	const isStyleableStretch =
-		selection !== undefined &&
-		selection.start < selection.end &&
-		textType !== undefined &&
-		!isPlainText(textType);
+	const stretch =
+		selection !== undefined && textType !== undefined && !isPlainText(textType)
+			? readStyledStretch(text, selection, intentKind)
+			: null;
 	return {
 		objectId: object.id,
 		textSlotId,
 		draft: text,
-		range: isStyleableStretch
-			? {
-					objectId: object.id,
-					textSlotId,
-					start: selection.start,
-					end: selection.end,
-				}
-			: null,
+		range:
+			stretch === null
+				? null
+				: {
+						objectId: object.id,
+						textSlotId,
+						start: stretch.start,
+						end: stretch.end,
+					},
 	};
+};
+
+/** The stretch of the draft an intent of `intentKind` lands on, null for the whole slot. */
+const readStyledStretch = (
+	draft: RichText,
+	selection: { start: number; end: number },
+	intentKind: string,
+): { start: number; end: number } | null => {
+	if (selection.start < selection.end) {
+		return selection;
+	}
+	return intentKind === "link" ? readLinkRangeAt(draft, selection.start) : null;
 };
 
 /**

@@ -20,6 +20,8 @@ import type { CanvasControllerState } from "../CanvasTypes";
 import type { ObjectBehaviorRegistry } from "../gestures/registry/ObjectBehaviorRegistry";
 import type { SettleKind } from "../settle/settleKinds";
 import type { ObjectStyleRegistry } from "../style/tables/ObjectStyleRegistry";
+import type { ObjectMenuRegistry } from "../ui/menu/ObjectMenu/ObjectMenuRegistry";
+import type { PropertyPanelRegistry } from "../ui/menu/PropertyPanel/PropertyPanelRegistry";
 import type { StencilRegistry } from "../ui/objects/StencilRegistry";
 
 /**
@@ -121,6 +123,10 @@ export interface ICanvasRegistries {
 	};
 	objectFactory: ObjectFactoryRegistry;
 	stencil: StencilRegistry;
+	/** Per-type sections of the floating ObjectMenu. */
+	objectMenu: ObjectMenuRegistry;
+	/** Per-type sections of the properties sidebar. */
+	propertyPanel: PropertyPanelRegistry;
 }
 
 /** The slice of a `Command` the pure tree invokes (structural; not the `Command` type). */

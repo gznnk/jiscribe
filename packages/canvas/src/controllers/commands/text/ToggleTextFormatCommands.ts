@@ -11,7 +11,7 @@ import type {
 	KeyBinding,
 	PlatformKeyBindings,
 } from "../CommandTypes";
-import { getPlatformShortcuts, matchesKeyBinding } from "../CommandUtils";
+import { matchesPlatformKeyBindings } from "../CommandUtils";
 
 /** What sets one format's command apart from the others. */
 type ToggleTextFormatCommandSpec = {
@@ -45,6 +45,11 @@ const TOGGLE_TEXT_FORMAT_COMMAND_SPECS: Record<
 		id: "toggleStrikethrough",
 		label: { en: "Strikethrough", ja: "取り消し線" },
 		binding: { code: "KeyX", shift: true },
+	},
+	code: {
+		id: "toggleCode",
+		label: { en: "Inline code", ja: "インラインコード" },
+		binding: { code: "KeyE" },
 	},
 };
 
@@ -96,7 +101,7 @@ const createToggleTextFormatCommand = (
 	};
 };
 
-/** The four format commands, in TEXT_FORMATS order. */
+/** One command per format, in TEXT_FORMATS order. */
 export const toggleTextFormatCommands: readonly ExecutableCommand[] =
 	TEXT_FORMATS.map(createToggleTextFormatCommand);
 
@@ -106,7 +111,7 @@ export const toggleTextFormatCommands: readonly ExecutableCommand[] =
  * text editor's keystrokes).
  *
  * @param format - The format to flip
- * @returns `toggleBold` / `toggleItalic` / `toggleUnderline` / `toggleStrikethrough`
+ * @returns The command's id, `toggleBold` for bold
  */
 export const toggleTextFormatCommandId = (format: TextFormat): string =>
 	TOGGLE_TEXT_FORMAT_COMMAND_SPECS[format].id;
@@ -127,7 +132,5 @@ export const findTextFormatByShortcut = (
 	>,
 ): TextFormat | undefined =>
 	TEXT_FORMATS.find((format) =>
-		getPlatformShortcuts(shortcutsOf(format)).some((binding) =>
-			matchesKeyBinding(binding, event),
-		),
+		matchesPlatformKeyBindings(shortcutsOf(format), event),
 	);

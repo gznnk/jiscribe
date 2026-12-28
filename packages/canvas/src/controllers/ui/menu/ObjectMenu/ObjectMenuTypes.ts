@@ -12,6 +12,7 @@ export type BuiltinItemKey =
 	| "borderColor"
 	| "borderStyle"
 	| "font"
+	/** The Bold toggle, and the highlight and the link of the text; the last two show only while there is text to put them on. */
 	| "textFormat"
 	| "textAlignment"
 	| "group"

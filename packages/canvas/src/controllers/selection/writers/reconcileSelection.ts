@@ -9,6 +9,7 @@ import { NORMAL_MODE } from "../../utils/uiState/normalMode";
 import { readTextEditDraft } from "../../utils/uiState/readTextEditDraft";
 import type { ObjectPartSelection } from "../CanvasSelection";
 import { isTextSlotPart } from "../readers/isTextSlotPart";
+import { readSelectionKey } from "../readers/readSelectionKey";
 
 /**
  * Whether the part selection still describes something real: its object is the
@@ -125,9 +126,25 @@ const reconcilePartAndTextEdit = (
 	};
 };
 
+/** The half of reconcileSelection on the request for the link field's focus. */
+const reconcileLinkFieldFocusRequest = (
+	state: CanvasControllerState,
+): CanvasControllerState => {
+	const { linkFieldFocusRequest, selection } = state;
+	// Absent from a state built without it (a test fixture), read as null.
+	if (
+		linkFieldFocusRequest == null ||
+		readSelectionKey(linkFieldFocusRequest) === readSelectionKey(selection)
+	) {
+		return state;
+	}
+	return { ...state, linkFieldFocusRequest: null };
+};
+
 /**
  * Brings the selection and what hangs off it — the parts picked below the object,
- * the open text edit and the angle of a polygon's or polyline's frame — back in line with the state the action just produced.
+ * the open text edit, the angle of a polygon's or polyline's frame and the request
+ * for the link field's focus — back in line with the state the action just produced.
  * The safety net every reducer branch that rewrites `selection` or `objects` runs
  * (the way `reconcileObjectContentSizes` is), and so the reason the readers may
  * take those invariants for granted instead of each validating them again:
@@ -135,7 +152,7 @@ const reconcilePartAndTextEdit = (
  * can throw on a session that does not pair with its selection rather than
  * quietly returning nothing.
  *
- * Three things are reconciled, each dropped whole rather than narrowed:
+ * Four things are reconciled, each dropped whole rather than narrowed:
  * - the part selection, once its object is not the sole selection, is gone, does
  *   not declare the selection's `kind`, or no longer holds an end of one of its
  *   ranges (`has`). The one exception is the pick of the slot a text edit is
@@ -150,6 +167,8 @@ const reconcilePartAndTextEdit = (
  *   draft
  * - `selectionPolyRotation`, once its object is not the sole selection, is gone,
  *   or is no longer a polygon or polyline
+ * - `linkFieldFocusRequest`, once the selection reconciled above is not the one it
+ *   was made for, compared by content (readSelectionKey)
  *
  * Catches what is gone, not what was renumbered: an operation that renumbers a
  * kind's ids rewrites or clears the selection itself (see ObjectPartSelection).
@@ -166,7 +185,9 @@ export const reconcileSelection = (
 	state: CanvasControllerState,
 	objectPartKind: ObjectPartKindRegistry,
 ): CanvasControllerState => {
-	const reconciledState = reconcilePartAndTextEdit(state, objectPartKind);
+	const reconciledState = reconcileLinkFieldFocusRequest(
+		reconcilePartAndTextEdit(state, objectPartKind),
+	);
 	const { selectionPolyRotation } = reconciledState;
 	// Absent from a state built without it (a test fixture), read as null.
 	if (

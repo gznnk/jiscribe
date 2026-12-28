@@ -56,6 +56,30 @@ describe("toStyleIntent (the one translation)", () => {
 			});
 		});
 
+		it("a mark is carried, the empty string taking a link or a highlight off", () => {
+			expect(toStyleIntent("link", "https://example.com/")).toEqual({
+				kind: "link",
+				url: "https://example.com/",
+			});
+			expect(toStyleIntent("link", "")).toEqual({
+				kind: "link",
+				url: undefined,
+			});
+			expect(toStyleIntent("highlight", "#eab30880")).toEqual({
+				kind: "highlight",
+				color: "#eab30880",
+			});
+			expect(toStyleIntent("highlight", "")).toEqual({
+				kind: "highlight",
+				color: undefined,
+			});
+			expect(toStyleIntent("code", "true")).toEqual({ kind: "code", on: true });
+			expect(toStyleIntent("code", "false")).toEqual({
+				kind: "code",
+				on: false,
+			});
+		});
+
 		it("the two switches read their own values", () => {
 			expect(toStyleIntent("lockAspectRatio", "true")).toEqual({
 				kind: "lockAspectRatio",

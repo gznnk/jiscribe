@@ -17,7 +17,7 @@ import type { ObjectPartSelection } from "../../../../../selection/CanvasSelecti
 import { TEXT_STYLE_INTENT_KINDS } from "../../../../../style/StyleIntent";
 import { createPropertyPanelRegistry } from "../../PropertyPanelRegistry";
 import type { PropertyPanelSection } from "../../PropertyPanelTypes";
-import { getPropertyPanelSections } from "../usePropertyPanelSections";
+import { getPropertyPanelSections } from "../getPropertyPanelSections";
 
 const RECT_SECTIONS: PropertyPanelSection[] = [
 	{

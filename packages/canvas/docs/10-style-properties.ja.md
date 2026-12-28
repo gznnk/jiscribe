@@ -124,17 +124,18 @@ index signature に入る（値型はエンジンが知らないので `unknown`
 持たないので、誰も text type で分岐し直すことなくそれぞれの intent
 （強調・`verticalAlign`）から外れる:
 
-| 受け付けるフィールド | 入るエントリ                                   |
-| -------------------- | ---------------------------------------------- |
-| テキストを持つ全型   | `textContent`                                  |
-| `fontColor`          | `fontColor`                                    |
-| `fontSize`           | `fontSize`                                     |
-| `fontFamily`         | `fontFamily`                                   |
-| `fontWeight`         | `fontWeight`                                   |
-| `fontStyle`          | `fontStyle`                                    |
-| `textDecoration`     | `textDecoration`・`underline`・`strikethrough` |
-| `textAlign`          | `textAlign`                                    |
-| `verticalAlign`      | `verticalAlign`                                |
+| 受け付けるフィールド               | 入るエントリ                                   |
+| ---------------------------------- | ---------------------------------------------- |
+| テキストを持つ全型                 | `textContent`                                  |
+| `fontColor`                        | `fontColor`                                    |
+| `fontSize`                         | `fontSize`                                     |
+| `fontFamily`                       | `fontFamily`                                   |
+| `fontWeight`                       | `fontWeight`                                   |
+| `fontStyle`                        | `fontStyle`                                    |
+| `textDecoration`                   | `textDecoration`・`underline`・`strikethrough` |
+| `textAlign`                        | `textAlign`                                    |
+| `verticalAlign`                    | `verticalAlign`                                |
+| run（`"source"` 以外の text type） | `link`・`highlight`・`code`                    |
 
 ## 対を作るヘルパー
 
@@ -149,10 +150,12 @@ index signature に入る（値型はエンジンが知らないので `unknown`
 | `lockAspectRatioEntry`                | 選択された object だけの `lockAspectRatio`（`ctx.selected`）。選択グループのメンバーは自分のロックを保つ                                                                                                                                                                                                                                                 |
 | `textVerticalBasisEntry`              | `textVerticalBasis`。`"region"` はフィールドを消すことで表す（自分を書き込むのではない）                                                                                                                                                                                                                                                                 |
 | `textDecorationLineEntry(line)`       | 1 本の装飾線（`underline` / `line-through`）を、編集が届く各箇所で付ける／外す。箇所は、文字範囲が選ばれていればそれが覆う各 run、無ければ各スロット全体と、その中で `textDecoration` を上書きしている run。各箇所はもう一方の線を保つ。run は剥がさない（剥がすと run 固有のもう一方の線まで消える）。結果がスロットと同じになった run は上書きを落とす |
+| `runMarkEntry(mark)`                  | 文字だけが持つ印（`TextRunMarks`: `link` / `highlight` / `code`）。スロットに置き場所が無いので書くのも読むのも run だけで、編集中に文字範囲が選ばれていればその範囲、無ければ各スロットの全部の文字（行に分かれたスロットは行ごと）。文字の無いスロットは何も報告しないので、印を付ける文字が無い選択は `none` になる                                   |
 | `textContentEntry`                    | 既定スロット（先頭キー）の内容を `writeTextSlot` で書く。他のスロット・キー順・スロットの書式・内容の種別はすべて残る                                                                                                                                                                                                                                    |
 
-`textSlotEntry` は `textSlotFieldEntry` と、`runOrTextSlotEntry`・`textDecorationLineEntry` のスロット半分が共有する部分 — どのスロットに
-当たるか、同一参照の契約、各スロットを型の既定値で読むこと。
+`textSlotEntry` は `textSlotFieldEntry` と、`runOrTextSlotEntry`・`textDecorationLineEntry`・`runMarkEntry` のスロット半分が共有する部分 — どのスロットに
+当たるか、同一参照の契約、各スロットを型の既定値で解決した書式と一緒に渡すこと。1 スロットへの
+書き方と報告する値は呼び出し側が渡す（解決した書式の 1 フィールドなら `readResolvedSlotField`）。
 
 どのスロットに当たるかは型ではなく、選ばれた part kind の答え。`resolveTextSlotIds(object, pick, ctx)`
 が pick の kind に `textSlotIds`（`ObjectPartKindDefinition`）を問う — テキストスロットの pick なら
@@ -197,10 +200,12 @@ index signature に入る（値型はエンジンが知らないので `unknown`
 書かなかった graft は捨てる。エディタの存在はどのエントリも知らず、
 `StyleContext.textEditRange` が運ぶのはオフセットだけ。
 
-「選ばれた範囲がそもそもスタイルを当てる範囲か」も `readOpenTextEditForStyle` が持つ。
+「intent がどの範囲に落ちるか」も `readOpenTextEditForStyle` が持つ。
 崩れた（または未報告の）選択は範囲ではなく、平文だけを持つ文字（`isPlainText`。ソース言語の
 本文）の範囲も範囲ではない — その一部に run を載せても保存時に落ちて描かれない
-ので、スロット全体への書きになる。
+ので、スロット全体への書きになる。例外は `link` だけで、intent の kind を渡すのは
+このためである。リンクの中か端にあるキャレットは、そのリンク全体（同じ URL が続く
+隣り合う run 全部）を指す（`readLinkRangeAt`）。
 
 ## 輸送の境界
 
@@ -230,9 +235,10 @@ DOM から名前と文字列を受け取って読み、React 経路（`STYLE_INT
 - `INTENT_BY_PROPERTY` が、core の語彙の各名前と「その文字列が作る intent」を
   対応づける。`satisfies Record<SystemStyleName, StyleIntentMapper>` が付いていて、
   `SystemStyleName` は doc のスタイルグループが宣言するキーの union（`*_STYLE_KEYS`）＋
-  どのグループも持たない 3 つ（`text` / `lockAspectRatio` / `textVerticalBasis`）。
-  グループにキーを足すとマッパーを書くまでコンパイルが通らず、どのグループも持たない
-  名前を事故で載せることもできない
+  run の印（`TEXT_RUN_MARK_KEYS`）＋どのグループも持たない 3 つ（`text` / `lockAspectRatio` /
+  `textVerticalBasis`）。グループにキーを足すとマッパーを書くまでコンパイルが通らず、
+  どのグループも持たない名前を事故で載せることもできない
+- リンクとハイライトは空文字が「外す」（`set:highlight:`）。どちらも空の値を取ることは無い
 - マッパーが undefined を返すのは「値として何も作れない」とき（数値にならない文字列）で、
   何も適用しない
 - どのマッパーも知らない名前は `{ kind: property, value }` になり、受けるかどうかは
@@ -240,9 +246,9 @@ DOM から名前と文字列を受け取って読み、React 経路（`STYLE_INT
 
 ### 書式のトグル
 
-太字・斜体・下線・取り消し線は intent ではなく 4 つのコマンド（`toggleBold` /
-`toggleItalic` / `toggleUnderline` / `toggleStrikethrough`、
-`commands/text/ToggleTextFormatCommands.ts`）で、Ctrl/Cmd+B / I / U / Shift+X に
+太字・斜体・下線・取り消し線・インラインコードを付け外しするのは、それぞれのコマンド
+（`toggleBold` / `toggleItalic` / `toggleUnderline` / `toggleStrikethrough` / `toggleCode`、
+`commands/text/ToggleTextFormatCommands.ts`）で、Ctrl/Cmd+B / I / U / Shift+X / E に
 割り当ててある。入口はすべてこれを実行する: 図形を選んだときのキャンバスの
 ショートカット、テキストエディタの打鍵とブラウザ自身の `formatBold` 系の編集
 （エディタの打鍵はキャンバスのショートカット処理へ届かないので、エディタが
@@ -264,6 +270,28 @@ DOM から名前と文字列を受け取って読み、React 経路（`STYLE_INT
 取り消し線の有無に関係なく下線ボタンが点く。書くときは各箇所でその線を付ける／外し、
 もう一方の線は各箇所のまま残す（`textDecorationLineEntry`）。全体に下線があり一部に
 取り消し線もあるテキストは、下線だけが外れる。
+
+インラインコードは `code` の intent で、文字が持つ印である（`runMarkEntry`）。キャレットだけで
+何も選んでいなければ、スロットにある文字全部に付き、スロット自体は変わらない。文字の無い
+テキストは `none` と読まれ、コマンドは実行されない。
+
+### ハイライトとリンク
+
+この 2 つは値を持つので、押すだけでは決まらない:
+
+- **ハイライト** — 色見本は `set:highlight:<色>` を書く。`toggleHighlight`
+  （Ctrl/Cmd+Shift+H）は、全部の文字にハイライトがあれば色が混ざっていても外し、
+  そうでなければ最後に選んだ色を全部に付ける（`CanvasControllerState.lastHighlightColor`。
+  文書にも履歴にも入らないセッションの state で、まだ選んでいなければ黄）。並べる色は
+  `HIGHLIGHT_PRESET_COLORS`（`style/highlightPresetColors.ts`）で、明暗どちらのテーマでも
+  文字が読めるよう半透明にしてある
+- **リンク** — URL は `LinkField`（`ui/menu/common/LinkField/`）に打つ。ObjectMenu と
+  サイドバーが共有する欄で、`link` の intent を書くのは打った値が確定したときの 1 回だけ。
+  `editLink`（Ctrl/Cmd+K と、ObjectMenu のリンクのボタン）が、クロームの今の形のほうで欄を
+  出し、そこへのフォーカスを求める（`linkFieldFocusRequest`）。欄がフォーカスを取るのは
+  この要求があったときだけで、マウントされただけでは取らない。本文を打っている間に欄が
+  消えて出直しても、続きの文字を奪わないためである。欄の出ない選択では、このコマンドは
+  実行できない
 
 ### スタイルの書き込みではないもの
 

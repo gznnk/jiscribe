@@ -15,7 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `mailto:` URL is marked in the file and ignored, and the file still opens. The
   editor draws them, keeps them while you edit the text, and exports them;
   pressing a link there selects the shape it is in and opens nothing, and in
-  preview a click on it opens it.
+  preview a click on it opens it. Add and remove them from the floating menu, the
+  properties sidebar or the keyboard, on the characters you select or on the whole
+  text of the selected shapes: Ctrl/Cmd+K for a link, Ctrl/Cmd+Shift+H for a
+  highlight, Ctrl/Cmd+E for inline code. With the caret in a link, Ctrl/Cmd+K
+  edits that link.
 - **Drop an image file on the canvas to place it.** The file has to be in the
   diagram's folder or one below it already: the shape names it by its path from
   there, and nothing is copied. A file from anywhere else is refused, with a notice

@@ -34,6 +34,7 @@ const readPropertyPanelKey = (state: CanvasControllerState): unknown[] => {
 		state.background,
 		state.view,
 		state.propertyPanel,
+		state.linkFieldFocusRequest,
 		...selectedObjects,
 	];
 };

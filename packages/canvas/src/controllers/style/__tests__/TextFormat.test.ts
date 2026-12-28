@@ -12,6 +12,7 @@ describe("textFormatStyleIntentKind", () => {
 		expect(textFormatStyleIntentKind("italic")).toBe("fontStyle");
 		expect(textFormatStyleIntentKind("underline")).toBe("underline");
 		expect(textFormatStyleIntentKind("strikethrough")).toBe("strikethrough");
+		expect(textFormatStyleIntentKind("code")).toBe("code");
 	});
 });
 

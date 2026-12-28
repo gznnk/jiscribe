@@ -261,6 +261,45 @@ describe("applyStyleIntent while a shape editor is open", () => {
 		});
 	});
 
+	describe("a link, with nothing but a caret in the text", () => {
+		const text = [
+			{ text: "see " },
+			{ text: "the ", link: "https://example.com/", fontWeight: "bold" },
+			{ text: "docs", link: "https://example.com/" },
+		];
+		const linkAt = (caret: number, url: string | undefined): unknown => {
+			const a = textRectOf("a", { body: { text } });
+			const updated = applyStyleIntent(
+				editingStateOf({ a }, "a", text, { start: caret, end: caret }),
+				{ kind: "link", url },
+				registries,
+			);
+			return (updated.objects.a as unknown as { text: TextSlots }).text.body
+				.text;
+		};
+
+		it("lands on the whole link the caret stands in", () => {
+			expect(linkAt(9, "https://example.org/")).toEqual([
+				{ text: "see " },
+				{ text: "the ", link: "https://example.org/", fontWeight: "bold" },
+				{ text: "docs", link: "https://example.org/" },
+			]);
+			expect(linkAt(9, undefined)).toEqual([
+				{ text: "see " },
+				{ text: "the ", fontWeight: "bold" },
+				{ text: "docs" },
+			]);
+		});
+
+		it("lands on the whole slot where the caret stands in none", () => {
+			expect(linkAt(1, "https://example.org/")).toEqual([
+				{ text: "see ", link: "https://example.org/" },
+				{ text: "the ", link: "https://example.org/", fontWeight: "bold" },
+				{ text: "docs", link: "https://example.org/" },
+			]);
+		});
+	});
+
 	it("an alignment lands on the whole slot even with a stretch selected", () => {
 		// It places the whole block, so there is nothing smaller to apply it to.
 		const a = textRectOf("a", { body: { text: "hello" } });

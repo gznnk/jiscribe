@@ -1,0 +1,1 @@
+export { HighlightSwatches } from "./HighlightSwatches";

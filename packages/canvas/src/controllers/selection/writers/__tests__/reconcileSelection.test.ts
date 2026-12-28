@@ -486,6 +486,57 @@ describe("reconcileSelection", () => {
 		});
 	});
 
+	describe("linkFieldFocusRequest", () => {
+		const requestedFor = (
+			state: CanvasControllerState,
+			selectedIds: string[],
+			part: ObjectPartSelection | null,
+		): CanvasControllerState => ({
+			...state,
+			linkFieldFocusRequest: selectionOf(selectedIds, part),
+		});
+
+		it("stands (same reference) while the selection names the same thing in other references", () => {
+			const state = requestedFor(
+				makeState({ s: slotShape("s") }, ["s"], textSlot("name")),
+				["s"],
+				textSlot("name"),
+			);
+			expect(reconcileSelection(state, objectPartKind)).toBe(state);
+		});
+
+		it.each<[string, string[], ObjectPartSelection | null]>([
+			["another object is selected", ["b"], null],
+			["the selection grew", ["s", "b"], null],
+			["another part of the object is picked", ["s"], textSlot("rows")],
+			["nothing is selected", [], null],
+		])("is lowered once %s", (_case, selectedIds, part) => {
+			const state = requestedFor(
+				makeState(
+					{ s: slotShape("s"), b: singleBodyShape("b") },
+					selectedIds,
+					part,
+				),
+				["s"],
+				textSlot("name"),
+			);
+			const after = reconcileSelection(state, objectPartKind);
+			expect(after.linkFieldFocusRequest).toBeNull();
+			expect(after.selection).toBe(state.selection);
+		});
+
+		it("is compared with the selection as reconciled, a dead part taking the request with it", () => {
+			const state = requestedFor(
+				makeState({ s: slotShape("s") }, ["s"], textSlot("ghost")),
+				["s"],
+				textSlot("ghost"),
+			);
+			const after = reconcileSelection(state, objectPartKind);
+			expect(after.selection.part).toBeNull();
+			expect(after.linkFieldFocusRequest).toBeNull();
+		});
+	});
+
 	describe("selectionPolyRotation", () => {
 		const polygon = (id: string, offset = 0): ObjectState =>
 			({

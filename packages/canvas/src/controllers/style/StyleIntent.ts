@@ -49,6 +49,15 @@ export type CoreStyleIntent =
 	| { kind: "underline"; on: boolean }
 	/** The strikethrough put on or taken off, each place keeping its own underline (see `underline`). */
 	| { kind: "strikethrough"; on: boolean }
+	/**
+	 * The URL the characters open, `undefined` taking the link off. Not checked
+	 * here: whoever states it passes one isTextLinkUrl accepts.
+	 */
+	| { kind: "link"; url: string | undefined }
+	/** The CSS color painted behind the characters, `undefined` taking the highlight off. */
+	| { kind: "highlight"; color: string | undefined }
+	/** Inline code put on or taken off the characters. */
+	| { kind: "code"; on: boolean }
 	| { kind: "textAlign"; align: TextAlign }
 	| { kind: "verticalAlign"; align: VerticalAlign }
 	| { kind: "lockAspectRatio"; locked: boolean }
@@ -105,7 +114,8 @@ export type TextSlotStyleIntentKind = Extract<
 
 /**
  * Every kind the text half of a type's table can answer for (textStyleTable),
- * whatever its text type: the typography and the content.
+ * whatever its text type: the typography, the content, and the marks only
+ * characters carry (`TextRunMarks`).
  * What a pick of a text slot receives (createTextSlotPartKindDefinition), and the
  * kinds a part reaching text declares among its own (`styleIntentKinds`). A
  * `"source"` type answers for fewer of them, its menu offering none of the rest
@@ -122,6 +132,9 @@ export const TEXT_STYLE_INTENT_KINDS: ReadonlySet<CoreStyleIntentKind> =
 		"textDecoration",
 		"underline",
 		"strikethrough",
+		"link",
+		"highlight",
+		"code",
 		"textAlign",
 		"verticalAlign",
 	]);

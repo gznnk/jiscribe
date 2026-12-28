@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import { createObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { TextSlots } from "../../../../states/objects/types/TextSlots";
 import { contextOf, textRectOf } from "../../__tests__/support/styleFixtures";
-import { textSlotEntry } from "../textSlotEntry";
+import { readResolvedSlotField, textSlotEntry } from "../textSlotEntry";
 
 const entry = textSlotEntry<ReturnType<typeof textRectOf>, string>(
-	"textAlign",
 	(slot, value) => ({ ...slot, textAlign: value as "left" }),
+	readResolvedSlotField("textAlign"),
 );
 
 /** A kind of the rect's own whose every pick reaches the `rows` slot alone. */
@@ -44,13 +44,12 @@ describe("textSlotEntry", () => {
 		]);
 	});
 
-	it("hands the writer and a reader of its own the slot's styling resolved through its type's defaults", () => {
+	it("hands the writer and the reader the slot's styling resolved through its type's defaults", () => {
 		const textStyleDefaults = createObjectTextStyleDefaultsRegistry();
 		textStyleDefaults.register("rect", {
 			everyTextSlot: { textAlign: "center" },
 		});
 		const echoEntry = textSlotEntry<ReturnType<typeof textRectOf>, string>(
-			"textAlign",
 			(slot, value, resolvedStyle) => ({
 				...slot,
 				fontColor: `${value}/${resolvedStyle.textAlign}`,

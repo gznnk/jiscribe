@@ -92,8 +92,7 @@ test.describe("styling a stretch of a shape's text", () => {
 	}) => {
 		const id = await drawAndEdit(canvas, "Payment failed");
 		await selectFromStart(canvas, 7);
-		// Type size is only reachable from the menu; the keystrokes cover bold,
-		// italic, underline and strikethrough alone.
+		// Type size is only reachable from the menu, no keystroke setting it.
 		await canvas.openObjectMenu("font-size");
 		await canvas.setNumberInput("fontSize", 40);
 		await expect

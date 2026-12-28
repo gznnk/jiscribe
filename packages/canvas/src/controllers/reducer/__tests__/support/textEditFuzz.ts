@@ -54,7 +54,8 @@ import { createCanvasReducer } from "../../canvasReducer";
  * the seams the editor relies on: the draft stays canonical, holds exactly the
  * typed characters, reads back from the grafted object with the same styling it
  * shows, commits as what was on screen, never grows a styling value nobody
- * applied, and keeps every character's marks through the styling writes.
+ * applied, and keeps every character's marks through the styling writes, a press
+ * of the code format putting its own on exactly the characters it covers.
  */
 
 /** Deterministic PRNG (mulberry32), so a failing seed reproduces exactly. */
@@ -234,7 +235,8 @@ const assertSameVisibleText = (
  * The field a step wrote over the whole slot and stripped from the runs, or
  * undefined for a step that wrote no such thing. A decoration line is not one:
  * its slot-wide write keeps the runs overriding `textDecoration`, each with its
- * own other line (textDecorationLineEntry).
+ * own other line (textDecorationLineEntry). Nor is inline code, which is written on
+ * the runs alone (runMarkEntry).
  */
 const slotWidePropertyOf = (
 	op: FuzzOp | null,
@@ -254,6 +256,10 @@ const slotStyleLandedBy = (
 	intent: CoreStyleIntent,
 	slotStyle: InlineTextStyle,
 ): InlineTextStyle => {
+	if (intent.kind === "code") {
+		// A mark: the slot has no field for it (runMarkEntry).
+		return {};
+	}
 	if (intent.kind !== "underline" && intent.kind !== "strikethrough") {
 		return { [intent.kind]: styleIntentValue(intent) };
 	}
@@ -267,6 +273,20 @@ const slotStyleLandedBy = (
 					intent.on,
 				),
 			};
+};
+
+/** The marks every character is to carry after a press of the code format, given those it carried before. */
+const marksLandedByCode = (
+	marksBefore: readonly TextRunMarks[],
+	range: { start: number; end: number },
+	on: boolean,
+): TextRunMarks[] => {
+	const isSlotWide = range.start === range.end;
+	return marksBefore.map((marks, index) =>
+		isSlotWide || (index >= range.start && index < range.end)
+			? { ...marks, code: on ? true : undefined }
+			: marks,
+	);
 };
 
 /** The state the session model tracks between steps. */
@@ -522,7 +542,9 @@ export const runTextEditFuzzSession = (
 	for (let step = 0; step < opCount; step += 1) {
 		const op = generateOp(random, model.expectedPlain);
 		opLog.push(op);
-		const marksBefore = charMarks(readDraft(state));
+		// What the characters' marks read as after a step that types nothing: only a
+		// press of the code format changes any.
+		let expectedMarks = charMarks(readDraft(state));
 
 		if (op.kind === "edit") {
 			// What the editor reports is what its surface reads back: the draft's
@@ -550,6 +572,10 @@ export const runTextEditFuzzSession = (
 					registries,
 				),
 			);
+			if (landed.kind === "code") {
+				expectedMarks = marksLandedByCode(expectedMarks, op, landed.on);
+				model.allowedRunValues.code.add(true);
+			}
 			dispatch({
 				type: "COMMAND",
 				commandId: toggleTextFormatCommandId(op.format),
@@ -621,18 +647,18 @@ export const runTextEditFuzzSession = (
 		checkInvariants(op);
 
 		// A mark says something of the characters themselves, so styling them, or the
-		// whole slot, leaves it where it is. Newlines aside, as in
-		// assertSameVisibleText.
+		// whole slot, leaves it where it is, and one is written on exactly the
+		// characters pressed for. Newlines aside, as in assertSameVisibleText.
 		if (op.kind === "toggle" || op.kind === "menu") {
 			const marksAfter = charMarks(readDraft(state));
 			const changedIndex = marksAfter.findIndex(
 				(marks, index) =>
 					model.expectedPlain[index] !== "\n" &&
-					!isSameTextRunStyle(marks, marksBefore[index]),
+					!isSameTextRunStyle(marks, expectedMarks[index]),
 			);
 			if (changedIndex !== -1) {
 				fail(
-					`${op.kind} changed the marks at offset ${changedIndex}\n before: ${JSON.stringify(marksBefore[changedIndex])}\n after: ${JSON.stringify(marksAfter[changedIndex])}`,
+					`${op.kind} left the marks at offset ${changedIndex} wrong\n actual: ${JSON.stringify(marksAfter[changedIndex])}\n expected: ${JSON.stringify(expectedMarks[changedIndex])}`,
 				);
 			}
 		}

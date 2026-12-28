@@ -12,10 +12,11 @@ import type { ObjectMenuItem, ObjectMenuSection } from "../ObjectMenuTypes";
  * Derives the default ObjectMenu sections from an object type's ObjectFeatures,
  * used when a definition omits `menu` (see ObjectTypeDefinition).
  *
- * The `textFormat` item writes the emphasis fields and nothing else, so it is
- * offered only to a text type that accepts them
- * ({@link acceptsTextEmphasisStyle}); `font` stays either way, carrying fields
- * every text type takes.
+ * The `textFormat` item writes the emphasis fields and the marks of the runs (a
+ * highlight, a link), so it is offered only to a text type that accepts the
+ * emphasis fields ({@link acceptsTextEmphasisStyle}), the one refusing them
+ * (`"source"`) having no runs to mark either; `font` stays either way, carrying
+ * fields every text type takes.
  *
  * A `text: "label"` type (hasLabelFill) gets its caption's background under `label-style`, the
  * section id a connector's label background sits under too, so the merge across

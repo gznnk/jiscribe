@@ -101,6 +101,8 @@ type PropertyPanelProps = {
 	onDocumentUpdate: PropertyPanelDocumentUpdater;
 	/** States one field of the selected object's note, for the Meta section. */
 	onMetaUpdate: PropertyPanelMetaUpdater;
+	/** The link field has taken the focus `linkFieldFocusRequest` asked for (LINK_FIELD_FOCUSED). Must be stable: the field's effect keys on it. */
+	onLinkFieldFocus: () => void;
 	/** The host's "open reference" handler; omitted, the Meta section offers no such button. */
 	onOpenReference?: OpenReferenceHandler;
 };
@@ -160,7 +162,6 @@ const STYLE_ITEM_COMPONENTS = {
 	fontFamily: FontFamilyItem,
 	fontSize: FontSizeItem,
 	fontColor: FontColorItem,
-	textFormat: TextFormatItem,
 	textAlign: TextAlignItem,
 	verticalAlign: VerticalAlignItem,
 	textVerticalBasis: TextVerticalBasisItem,
@@ -179,10 +180,11 @@ const isStyleItemKey = (
 
 /**
  * The rest of the built-in rows, which read the controller state. Between them
- * the two tables hold every {@link PropertyPanelBuiltinItemKey} exactly once.
+ * the two tables hold every {@link PropertyPanelBuiltinItemKey} exactly once, but
+ * `textFormat`, whose row takes props of its own (renderBuiltinItem).
  */
 const CANVAS_STATE_ITEM_COMPONENTS: Record<
-	Exclude<PropertyPanelBuiltinItemKey, StyleItemKey>,
+	Exclude<PropertyPanelBuiltinItemKey, StyleItemKey | "textFormat">,
 	React.ComponentType<BuiltinItemProps>
 > = {
 	position: PositionItem,
@@ -196,8 +198,24 @@ const CANVAS_STATE_ITEM_COMPONENTS: Record<
 
 const renderBuiltinItem = (
 	itemKey: PropertyPanelBuiltinItemKey,
-	{ canvasState, onStyleIntent, onTransformUpdate }: BuiltinItemProps,
+	{
+		canvasState,
+		onStyleIntent,
+		onTransformUpdate,
+		onLinkFieldFocus,
+	}: BuiltinItemProps & Pick<PropertyPanelProps, "onLinkFieldFocus">,
 ): React.ReactNode => {
+	if (itemKey === "textFormat") {
+		return (
+			<TextFormatItem
+				key={itemKey}
+				selection={canvasState.selection}
+				isLinkFieldFocusRequested={canvasState.linkFieldFocusRequest !== null}
+				onStyleIntent={onStyleIntent}
+				onLinkFieldFocus={onLinkFieldFocus}
+			/>
+		);
+	}
 	if (isStyleItemKey(itemKey)) {
 		const StyleItem = STYLE_ITEM_COMPONENTS[itemKey];
 		return <StyleItem key={itemKey} onStyleIntent={onStyleIntent} />;
@@ -274,6 +292,7 @@ const PropertyPanelComponent: React.FC<PropertyPanelProps> = ({
 	onTransformUpdate,
 	onDocumentUpdate,
 	onMetaUpdate,
+	onLinkFieldFocus,
 	onOpenReference,
 }) => {
 	const messages = useCanvasMessages();
@@ -382,6 +401,7 @@ const PropertyPanelComponent: React.FC<PropertyPanelProps> = ({
 												canvasState,
 												onStyleIntent,
 												onTransformUpdate,
+												onLinkFieldFocus,
 											});
 										})}
 									</PropertyPanelAccordion>

@@ -193,25 +193,31 @@ describe("useTextEditSession editor handlers", () => {
 		]);
 	});
 
-	it("runs commit and format toggles as commands, and steps Tab in either direction", () => {
+	it("runs commit, format, highlight and link as commands, and steps Tab in either direction", () => {
 		const { dispatch, first } = mountSession(editingState());
 		first.editorHandlers.onCommit();
 		first.editorHandlers.onToggleFormat("bold");
+		first.editorHandlers.onToggleHighlight();
+		first.editorHandlers.onEditLink();
 		first.editorHandlers.onTab(1);
 		first.editorHandlers.onTab(-1);
 		expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
 			{ type: "COMMAND", commandId: "commitTextEdit" },
 			{ type: "COMMAND", commandId: "toggleBold" },
+			{ type: "COMMAND", commandId: "toggleHighlight" },
+			{ type: "COMMAND", commandId: "editLink" },
 			{ type: "STEP_TEXT_EDIT", step: 1 },
 			{ type: "STEP_TEXT_EDIT", step: -1 },
 		]);
 	});
 
-	it("swallows commit, format and Tab when the host left their commands out", () => {
+	it("swallows commit, format, highlight, link and Tab when the host left their commands out", () => {
 		const registries = createCanvasRegistries({ commands: [] });
 		const { dispatch, first } = mountSession(editingState(), registries);
 		first.editorHandlers.onCommit();
 		first.editorHandlers.onToggleFormat("italic");
+		first.editorHandlers.onToggleHighlight();
+		first.editorHandlers.onEditLink();
 		first.editorHandlers.onTab(1);
 		first.editorHandlers.onTab(-1);
 		expect(dispatch).not.toHaveBeenCalled();

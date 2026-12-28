@@ -15,7 +15,7 @@ import type { ObjectPartSelection } from "../../../../../selection/CanvasSelecti
 import { TEXT_STYLE_INTENT_KINDS } from "../../../../../style/StyleIntent";
 import { createObjectMenuRegistry } from "../../ObjectMenuRegistry";
 import type { ObjectMenuSection } from "../../ObjectMenuTypes";
-import { getMenuSections } from "../useMenuSections";
+import { getMenuSections } from "../getMenuSections";
 
 const CustomItemComponent = (): null => null;
 

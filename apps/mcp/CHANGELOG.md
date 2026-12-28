@@ -25,7 +25,9 @@ covers that.
   written, an unsafe color included. For text styled only as a whole (a slot of
   rows, a markdown body), the refusal says where a link goes instead. The viewer
   and the images drawn from it show all three, a person editing the text in the
-  viewer keeps them, and in the viewer's preview a click on a link opens it.
+  viewer keeps them, and in the viewer's preview a click on a link opens it. A
+  person adds and removes them in the viewer too, from the floating menu, the
+  properties sidebar or the keyboard (Ctrl/Cmd+K, Ctrl/Cmd+Shift+H, Ctrl/Cmd+E).
 - **An image file dropped on the viewer is placed in the diagram.** The file has to
   be in the diagram's folder or one below it already: the shape names it by its path
   from there, and nothing is copied or written besides the diagram. A file from

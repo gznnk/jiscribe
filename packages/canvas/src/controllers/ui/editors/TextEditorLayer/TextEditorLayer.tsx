@@ -34,8 +34,12 @@ type EditorHandlers = {
 	onCaretMove: (caretWorldBox: BoundingBox) => void;
 	/** What the editor has selected, for the styling that addresses a stretch of the text. */
 	onSelectionChange: (selection: { start: number; end: number }) => void;
-	/** A bold / italic / underline / strikethrough keystroke over that selection. */
+	/** A text format's keystroke over that selection. */
 	onToggleFormat: (format: TextFormat) => void;
+	/** The highlight command's keystroke over that selection. */
+	onToggleHighlight: () => void;
+	/** The link command's keystroke over that selection. */
+	onEditLink: () => void;
 	/** Tab (1) / Shift+Tab (-1) in the editor: step to the adjacent slot (nothing for an object with one). */
 	onTab: (step: 1 | -1) => void;
 };
@@ -167,6 +171,8 @@ function renderTextEditor(
 			onChange={handlers.onChange}
 			onSelectionChange={handlers.onSelectionChange}
 			onToggleFormat={handlers.onToggleFormat}
+			onToggleHighlight={handlers.onToggleHighlight}
+			onEditLink={handlers.onEditLink}
 			onEscape={handlers.onEscape}
 			onCommit={handlers.onCommit}
 			onTab={handlers.onTab}
@@ -190,8 +196,12 @@ type TextEditorLayerProps = {
 	onCaretMove: (caretWorldBox: BoundingBox) => void;
 	/** What the editor has selected, for the styling that addresses a stretch of the text. */
 	onSelectionChange: (selection: { start: number; end: number }) => void;
-	/** A bold / italic / underline / strikethrough keystroke over that selection. */
+	/** A text format's keystroke over that selection. */
 	onToggleFormat: (format: TextFormat) => void;
+	/** The highlight command's keystroke over that selection. */
+	onToggleHighlight: () => void;
+	/** The link command's keystroke over that selection. */
+	onEditLink: () => void;
 	/** Tab (1) / Shift+Tab (-1) in a shape's editor: commit, step to the adjacent slot, edit it. */
 	onTab: (step: 1 | -1) => void;
 };
@@ -210,6 +220,8 @@ const TextEditorLayerComponent: React.FC<TextEditorLayerProps> = ({
 	onCaretMove,
 	onSelectionChange,
 	onToggleFormat,
+	onToggleHighlight,
+	onEditLink,
 	onTab,
 }) => {
 	const registries = useCanvasRegistries();
@@ -229,6 +241,8 @@ const TextEditorLayerComponent: React.FC<TextEditorLayerProps> = ({
 		onCaretMove,
 		onSelectionChange,
 		onToggleFormat,
+		onToggleHighlight,
+		onEditLink,
 		onTab,
 	};
 

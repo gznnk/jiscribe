@@ -202,6 +202,16 @@ describe("usePropertyPanelState", () => {
 		expect(render(editing)).toBe(editing);
 	});
 
+	it("moves to the new state on a request for the link field's focus, all else standing still", () => {
+		const initial = baseState();
+		const { render } = mount(initial);
+		const requested = {
+			...initial,
+			linkFieldFocusRequest: initial.selection,
+		};
+		expect(render(requested)).toBe(requested);
+	});
+
 	it("hands out every state while the sidebar is closed, which reads none of them", () => {
 		const closed = {
 			...baseState(),

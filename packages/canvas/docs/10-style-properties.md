@@ -133,37 +133,41 @@ its block in, and neither has a connector's label (`"pathLabel"`), which takes a
 so each is left out of those intents (the emphasis, `verticalAlign`)
 without anyone branching on the text type again:
 
-| Fields accepted  | Entries                                        |
-| ---------------- | ---------------------------------------------- |
-| any text at all  | `textContent`                                  |
-| `fontColor`      | `fontColor`                                    |
-| `fontSize`       | `fontSize`                                     |
-| `fontFamily`     | `fontFamily`                                   |
-| `fontWeight`     | `fontWeight`                                   |
-| `fontStyle`      | `fontStyle`                                    |
-| `textDecoration` | `textDecoration`, `underline`, `strikethrough` |
-| `textAlign`      | `textAlign`                                    |
-| `verticalAlign`  | `verticalAlign`                                |
+| Fields accepted                     | Entries                                        |
+| ----------------------------------- | ---------------------------------------------- |
+| any text at all                     | `textContent`                                  |
+| `fontColor`                         | `fontColor`                                    |
+| `fontSize`                          | `fontSize`                                     |
+| `fontFamily`                        | `fontFamily`                                   |
+| `fontWeight`                        | `fontWeight`                                   |
+| `fontStyle`                         | `fontStyle`                                    |
+| `textDecoration`                    | `textDecoration`, `underline`, `strikethrough` |
+| `textAlign`                         | `textAlign`                                    |
+| `verticalAlign`                     | `verticalAlign`                                |
+| runs (any text type but `"source"`) | `link`, `highlight`, `code`                    |
 
 ## The helpers that build the pairs
 
 Entries are not written by hand; a helper per storage shape returns the pair
 (`controllers/style/entries/`):
 
-| Helper                                | Where the value lands                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `objectFieldEntry(field)`             | One field of the object itself. `read` resolves through `ObjectShapeStyleDefaultsRegistry` (object → the type's own defaults → `SHAPE_STYLE_FALLBACK`), so only the shape-style fields are accepted                                                                                                                                                                                   |
-| `textSlotFieldEntry(field)`           | One field of each addressed text slot, and nowhere smaller — what the alignments do, having nothing smaller to apply to                                                                                                                                                                                                                                                               |
-| `runOrTextSlotEntry(field)`           | The selected stretch of characters while an editor has one (`readRangeEdit`), otherwise the whole slot — stripping the runs that overrode the field, or the slot would change and nothing would look different                                                                                                                                                                        |
-| `declaredFieldEntry(path, valueType)` | A field of the type's own, dots being a path into a nested object. The value is read against the declared `valueType` here — a string as the transport form it is, a value already of that type as it stands, anything else applying nothing                                                                                                                                          |
-| `lockAspectRatioEntry`                | `lockAspectRatio` on the selected objects alone (`ctx.selected`): a member of a selected group keeps the lock it was drawn with                                                                                                                                                                                                                                                       |
-| `textVerticalBasisEntry`              | `textVerticalBasis`, `"region"` being spelled by removing the field rather than writing itself into it                                                                                                                                                                                                                                                                                |
-| `textDecorationLineEntry(line)`       | One decoration line (`underline` / `line-through`) set on or off at every place the edit reaches — the covered runs of a selected stretch, or each whole slot together with the runs overriding `textDecoration` in it — each place keeping its other line. The runs are not stripped (that would take their own other line with them); one left drawn as its slot drops its override |
-| `textContentEntry`                    | The default slot's content (the first key), through `writeTextSlot` — the other slots, the key order, the styling and the content kind all survive                                                                                                                                                                                                                                    |
+| Helper                                | Where the value lands                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `objectFieldEntry(field)`             | One field of the object itself. `read` resolves through `ObjectShapeStyleDefaultsRegistry` (object → the type's own defaults → `SHAPE_STYLE_FALLBACK`), so only the shape-style fields are accepted                                                                                                                                                                                             |
+| `textSlotFieldEntry(field)`           | One field of each addressed text slot, and nowhere smaller — what the alignments do, having nothing smaller to apply to                                                                                                                                                                                                                                                                         |
+| `runOrTextSlotEntry(field)`           | The selected stretch of characters while an editor has one (`readRangeEdit`), otherwise the whole slot — stripping the runs that overrode the field, or the slot would change and nothing would look different                                                                                                                                                                                  |
+| `declaredFieldEntry(path, valueType)` | A field of the type's own, dots being a path into a nested object. The value is read against the declared `valueType` here — a string as the transport form it is, a value already of that type as it stands, anything else applying nothing                                                                                                                                                    |
+| `lockAspectRatioEntry`                | `lockAspectRatio` on the selected objects alone (`ctx.selected`): a member of a selected group keeps the lock it was drawn with                                                                                                                                                                                                                                                                 |
+| `textVerticalBasisEntry`              | `textVerticalBasis`, `"region"` being spelled by removing the field rather than writing itself into it                                                                                                                                                                                                                                                                                          |
+| `textDecorationLineEntry(line)`       | One decoration line (`underline` / `line-through`) set on or off at every place the edit reaches — the covered runs of a selected stretch, or each whole slot together with the runs overriding `textDecoration` in it — each place keeping its other line. The runs are not stripped (that would take their own other line with them); one left drawn as its slot drops its override           |
+| `runMarkEntry(mark)`                  | A mark only characters carry (`TextRunMarks`: `link` / `highlight` / `code`). A slot has no field for one, so it is written to and read from the runs alone: the selected stretch while an editor has one, otherwise every character of each addressed slot (a slot split into rows, row by row). A slot holding no character reports nothing, so a selection with nothing to mark reads `none` |
+| `textContentEntry`                    | The default slot's content (the first key), through `writeTextSlot` — the other slots, the key order, the styling and the content kind all survive                                                                                                                                                                                                                                              |
 
-`textSlotEntry` is the part `textSlotFieldEntry` and the whole-slot halves of `runOrTextSlotEntry` and `textDecorationLineEntry` share:
-which slots are reached, the same-reference contract, and reading each of them
-through the type's defaults.
+`textSlotEntry` is the part `textSlotFieldEntry` and the whole-slot halves of `runOrTextSlotEntry`, `textDecorationLineEntry` and `runMarkEntry` share:
+which slots are reached, the same-reference contract, and handing each of them
+over with its styling resolved through the type's defaults. What one slot's write
+does and what it reports are the caller's (`readResolvedSlotField` where that is
+one field of the resolved styling).
 
 Which slots an intent lands on is the picked part kind's answer, not the type's:
 `resolveTextSlotIds(object, pick, ctx)` asks the kind of the pick for its `textSlotIds`
@@ -217,11 +221,14 @@ the draft **grafted** into the slot being edited, and the slot is read back into
 the draft afterwards. A graft the entry did not write to is dropped. No entry
 knows an editor exists; `StyleContext.textEditRange` carries the offsets alone.
 
-`readOpenTextEditForStyle` also owns when a selected stretch is one to style at all: a
-collapsed (or unreported) selection is not, and neither is any stretch of a text
-held as a plain string alone (`isPlainText`: a body written in a source language) —
-a run laid over part of it would be dropped on save and never drawn, so the edit
-takes the whole slot instead.
+`readOpenTextEditForStyle` also owns which stretch an intent lands on, if any: a
+collapsed (or unreported) selection gives none, and neither does any stretch of a
+text held as a plain string alone (`isPlainText`: a body written in a source
+language) — a run laid over part of it would be dropped on save and never drawn,
+so the edit takes the whole slot instead. The `link` intent is the one exception, which is
+why the intent's kind is handed over: a caret in a link, or at either end of one,
+means the whole of that link, every adjacent run with the same URL
+(`readLinkRangeAt`).
 
 ## The transport boundary
 
@@ -257,9 +264,12 @@ into an intent:
 - `INTENT_BY_PROPERTY` maps each name of the core vocabulary to the intent its
   string makes. It is `satisfies Record<SystemStyleName, StyleIntentMapper>`,
   where `SystemStyleName` is the union of the keys the doc's style groups declare
-  (`*_STYLE_KEYS`) plus the three no group owns (`text`, `lockAspectRatio`,
-  `textVerticalBasis`) — so a field added to a group fails to compile until it is
-  given a mapper, and a name no group owns cannot be mapped by accident.
+  (`*_STYLE_KEYS`), the marks of a run (`TEXT_RUN_MARK_KEYS`) and the three no
+  group owns (`text`, `lockAspectRatio`, `textVerticalBasis`) — so a field added
+  to a group fails to compile until it is given a mapper, and a name no group owns
+  cannot be mapped by accident.
+- An empty string takes a link or a highlight off (`set:highlight:`), neither ever
+  being empty.
 - A mapper answering undefined is a value nothing can be made of (a string no
   number parses from), which applies nothing.
 - A name no mapper knows becomes `{ kind: property, value }`, and the types' tables
@@ -267,10 +277,10 @@ into an intent:
 
 ### The format toggles
 
-Bold / italic / underline / strikethrough are not intents of their own but four
-commands (`toggleBold` / `toggleItalic` / `toggleUnderline` /
-`toggleStrikethrough`, `commands/text/ToggleTextFormatCommands.ts`), bound to
-Ctrl/Cmd+B / I / U / Shift+X. Every entry point runs them: the canvas shortcut
+Bold / italic / underline / strikethrough / inline code are turned on and off by a
+command each (`toggleBold` / `toggleItalic` / `toggleUnderline` /
+`toggleStrikethrough` / `toggleCode`, `commands/text/ToggleTextFormatCommands.ts`),
+bound to Ctrl/Cmd+B / I / U / Shift+X / E. Every entry point runs them: the canvas shortcut
 with shapes selected, the text editor's keystrokes and the browser's own
 `formatBold`-style edits (the editor dispatches the command itself, its keystrokes
 never reaching the canvas shortcuts), and the ObjectMenu's and the sidebar's
@@ -293,6 +303,30 @@ carries the line, so text that is all underlined lights the underline whatever
 strikethrough its parts carry. The write puts the line on or takes it off each
 place while that place keeps its other line (`textDecorationLineEntry`): text that
 is all underlined, part of it also struck through, loses only the underline.
+
+Inline code is the `code` intent, a mark of the characters (`runMarkEntry`), so a
+caret with nothing selected puts it on the characters the slot holds and leaves
+the slot itself as it was. Text with no character reads `none`, and the command
+does not run.
+
+### The highlight and the link
+
+These two carry a value, so a press alone cannot state them:
+
+- **Highlight** — the surfaces' swatches write `set:highlight:<color>`, and
+  `toggleHighlight` (Ctrl/Cmd+Shift+H) takes the highlight off text that is all
+  highlighted, whatever the colors, and otherwise puts the color picked last on all
+  of it (`CanvasControllerState.lastHighlightColor`, session state that neither the
+  document nor the history holds; yellow while none was picked). The colors offered
+  are `HIGHLIGHT_PRESET_COLORS` (`style/highlightPresetColors.ts`), translucent so
+  that the ink stays readable over them in both themes.
+- **Link** — the URL is typed into `LinkField` (`ui/menu/common/LinkField/`), which
+  the ObjectMenu and the sidebar share and which writes the `link` intent once, when
+  what was typed is committed. `editLink` (Ctrl/Cmd+K, and the ObjectMenu's link button)
+  shows the field in whichever form the chrome is in and asks for the focus on it
+  (`linkFieldFocusRequest`); the field takes the focus on that request alone, never
+  for having been mounted, so one coming and going while the text is typed cannot
+  take the keystrokes. A selection offered no field leaves the command unable to run.
 
 ### What is not a style write
 

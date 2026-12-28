@@ -22,6 +22,20 @@ const applyActionValue = (
 };
 
 /**
+ * Keeps the highlight color a `set:` action picks as the one the
+ * `toggleHighlight` command writes next; a removal (an empty value) and any other
+ * property leave the state as it is.
+ */
+const rememberHighlightColor = (
+	state: CanvasControllerState,
+	property: string,
+	value: string,
+): CanvasControllerState =>
+	property === "highlight" && value !== "" && value !== state.lastHighlightColor
+		? { ...state, lastHighlightColor: value }
+		: state;
+
+/**
  * Applies a menu action that writes a style property of the selection — `set:`
  * or `slider:` — the same way from every surface that carries such actions (the
  * ObjectMenu and the properties sidebar): the action's name and string are read
@@ -37,7 +51,7 @@ const applyActionValue = (
  * @param event - The gesture. `set:` acts on click / doubleClick only. `slider:` previews on pressed / dragStart / drag and commits on dragEnd / click / doubleClick, reading the value from `inputValue`; a slider event without one warns and changes nothing
  * @param action - `event.targetAction` already parsed (parseMenuAction); null and kinds other than `set` / `slider` are left to the caller
  * @param registries - Registries of the canvas; its style tables are what answer the intent the action states
- * @returns The next state, or null when the action is not a style write. A commit bumps `commitVersion` (history recording is left to handleGesture's caller), except a `set:` that changed nothing — the value already in place on every target, or a value nothing can be made of — which returns `state` itself, there being nothing to record and a recorded entry that changes nothing dropping the redo stack. A write leaves the part picked below the object alone, styling never renumbering what it writes to. A style action on an event it does not act on returns `state` itself
+ * @returns The next state, or null when the action is not a style write. A commit bumps `commitVersion` (history recording is left to handleGesture's caller), except a `set:` that changed nothing — the value already in place on every target, or a value nothing can be made of — which returns `state` itself, there being nothing to record and a recorded entry that changes nothing dropping the redo stack; a highlight color is remembered (`lastHighlightColor`) either way. A write leaves the part picked below the object alone, styling never renumbering what it writes to. A style action on an event it does not act on returns `state` itself
  */
 export const applyStyleAction = (
 	state: CanvasControllerState,
@@ -54,8 +68,13 @@ export const applyStyleAction = (
 		if (event.type !== "click" && event.type !== "doubleClick") {
 			return state;
 		}
-		const newState = applyActionValue(
+		const rememberedState = rememberHighlightColor(
 			state,
+			action.property,
+			action.value,
+		);
+		const newState = applyActionValue(
+			rememberedState,
 			action.property,
 			action.value,
 			registries,
@@ -64,8 +83,8 @@ export const applyStyleAction = (
 		// answering with the same state (applyStyleIntent's contract) is proof that
 		// there is nothing to commit. A slider's commit cannot be gated this way: its
 		// drag already applied the value, and the commit re-applies it unchanged.
-		if (newState === state) {
-			return state;
+		if (newState === rememberedState) {
+			return rememberedState;
 		}
 		return {
 			...newState,

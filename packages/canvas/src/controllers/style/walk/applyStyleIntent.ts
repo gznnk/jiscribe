@@ -78,7 +78,7 @@ export const applyStyleIntent = (
 	// Copy-on-write view instead of a full spread: slider drags apply once per
 	// pointermove frame (#213). handleGesture / the reducer materialize.
 	const updatedObjects = createCowObjects(state.objects);
-	const textEdit = readOpenTextEditForStyle(state);
+	const textEdit = readOpenTextEditForStyle(state, intent.kind);
 	const value = styleIntentValue(intent);
 	let changed = false;
 	let editedObject: ObjectState | null = null;

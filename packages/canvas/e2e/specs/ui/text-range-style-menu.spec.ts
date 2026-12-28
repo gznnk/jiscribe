@@ -5,8 +5,8 @@ import { selectors } from "../../support/selectors";
 /**
  * Styling a stretch of the text being edited from the ObjectMenu. The menu used
  * to be hidden while an editor was open; it now stays, narrowed to the text items,
- * because the color and the size of a run live nowhere else — the keystrokes only
- * cover bold / italic / underline (see text-range-style.spec.ts).
+ * because the color and the size of a run live nowhere else: no keystroke sets
+ * them (text-range-style.spec.ts has the ones there are for a format).
  *
  * What has to hold for that to work: the menu press neither commits the edit nor
  * takes the focus off the editing surface, so the selection it styles is still

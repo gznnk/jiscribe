@@ -13,13 +13,16 @@ const kindsOf = (
 		.sort();
 
 describe("textStyleTable", () => {
-	it("a body takes the whole typography", () => {
+	it("a body takes the whole typography and the marks its characters carry", () => {
 		expect(kindsOf("body")).toEqual([
+			"code",
 			"fontColor",
 			"fontFamily",
 			"fontSize",
 			"fontStyle",
 			"fontWeight",
+			"highlight",
+			"link",
 			"strikethrough",
 			"textAlign",
 			"textContent",
@@ -34,8 +37,8 @@ describe("textStyleTable", () => {
 	});
 
 	it("a source-language body takes the base fields and the alignments alone", () => {
-		// Its own syntax carries the emphasis, so those fields are not answered for
-		// (textStyleKeysOf). The content is answered for by every type holding text.
+		// Its own syntax carries the emphasis, the links and the code, so none of
+		// those is answered for (textStyleKeysOf, isPlainText). The content is answered for by every type holding text.
 		expect(kindsOf("source")).toEqual([
 			"fontColor",
 			"fontFamily",
