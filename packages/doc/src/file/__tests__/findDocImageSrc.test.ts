@@ -1,50 +1,20 @@
 import { describe, expect, it } from "vitest";
 
+import { MAX_SEARCHED_IMAGE_DIRECTORIES } from "../docImageDirectory";
+import { findDocImageSrc } from "../findDocImageSrc";
 import {
-	type DocDirectoryEntry,
-	type DocImageDirectory,
-	findDocImageSrc,
-	MAX_SEARCHED_IMAGE_DIRECTORIES,
-} from "../findDocImageSrc";
-
-/** A directory tree: a string is a file's contents, null something else, undefined one that cannot be listed. */
-type Tree = { [name: string]: Tree | string | null | undefined };
-
-/** Serves a tree, wanting the files whose contents are "wanted", and records what is listed. */
-const createDirectory = (tree: Tree) => {
-	const listedPaths: string[] = [];
-	const readNode = (segments: readonly string[]) =>
-		segments.reduce<Tree | string | null | undefined>(
-			(node, segment) => (node as Tree)[segment],
-			tree,
-		);
-	const directory: DocImageDirectory = {
-		listEntries: async (segments) => {
-			listedPaths.push(segments.join("/"));
-			const node = readNode(segments);
-			if (typeof node !== "object" || node === null) {
-				throw new Error("EACCES");
-			}
-			return Object.entries(node).map(([name, child]): DocDirectoryEntry => {
-				if (typeof child === "string") {
-					return { name, kind: "file" };
-				}
-				return { name, kind: child === null ? "other" : "directory" };
-			});
-		},
-		isWantedFile: async (segments) => readNode(segments) === "wanted",
-	};
-	return { directory, listedPaths };
-};
+	createImageDirectory,
+	type ImageDirectoryTree,
+} from "./support/createImageDirectory";
 
 describe("findDocImageSrc", () => {
 	it("names a file beside the document by its bare name", async () => {
-		const { directory } = createDirectory({ "logo.png": "wanted" });
+		const { directory } = createImageDirectory({ "logo.png": "wanted" });
 		expect(await findDocImageSrc("logo.png", directory)).toBe("logo.png");
 	});
 
 	it("names a file further down by its path from the document's directory", async () => {
-		const { directory } = createDirectory({
+		const { directory } = createImageDirectory({
 			assets: { screens: { "login.png": "wanted" } },
 		});
 		expect(await findDocImageSrc("login.png", directory)).toBe(
@@ -53,7 +23,7 @@ describe("findDocImageSrc", () => {
 	});
 
 	it("passes over a file of the same name that is another image", async () => {
-		const { directory } = createDirectory({
+		const { directory } = createImageDirectory({
 			"logo.png": "another",
 			old: { "logo.png": "wanted" },
 		});
@@ -61,20 +31,29 @@ describe("findDocImageSrc", () => {
 	});
 
 	it("prefers the copy nearest the document", async () => {
-		const { directory } = createDirectory({
+		const { directory } = createImageDirectory({
 			a: { b: { "logo.png": "wanted" } },
 			z: { "logo.png": "wanted" },
 		});
 		expect(await findDocImageSrc("logo.png", directory)).toBe("z/logo.png");
 	});
 
+	it("lists no directory after the one the file is found in", async () => {
+		const { directory, listedPaths } = createImageDirectory({
+			a: { "logo.png": "wanted", deeper: {} },
+			b: {},
+		});
+		expect(await findDocImageSrc("logo.png", directory)).toBe("a/logo.png");
+		expect(listedPaths).toEqual(["", "a"]);
+	});
+
 	it("answers null for an image that is not there", async () => {
-		const { directory } = createDirectory({ "other.png": "wanted" });
+		const { directory } = createImageDirectory({ "other.png": "wanted" });
 		expect(await findDocImageSrc("logo.png", directory)).toBeNull();
 	});
 
 	it("does not enter hidden directories, node_modules or links", async () => {
-		const { directory, listedPaths } = createDirectory({
+		const { directory, listedPaths } = createImageDirectory({
 			".git": { "logo.png": "wanted" },
 			node_modules: { "logo.png": "wanted" },
 			link: null,
@@ -86,25 +65,27 @@ describe("findDocImageSrc", () => {
 
 	it("matches a name composed another way and answers with the disk's spelling", async () => {
 		const decomposedName = "ガ.png".normalize("NFD");
-		const { directory } = createDirectory({ [decomposedName]: "wanted" });
+		const { directory } = createImageDirectory({ [decomposedName]: "wanted" });
 		expect(await findDocImageSrc("ガ.png".normalize("NFC"), directory)).toBe(
 			decomposedName,
 		);
 	});
 
 	it("answers null for a file no image object may name, listing nothing", async () => {
-		const { directory, listedPaths } = createDirectory({ "a.txt": "wanted" });
+		const { directory, listedPaths } = createImageDirectory({
+			"a.txt": "wanted",
+		});
 		expect(await findDocImageSrc("a.txt", directory)).toBeNull();
 		expect(listedPaths).toEqual([]);
 	});
 
 	it("passes over a file whose path cannot stand in a src", async () => {
-		const { directory } = createDirectory({ "a\\b.png": "wanted" });
+		const { directory } = createImageDirectory({ "a\\b.png": "wanted" });
 		expect(await findDocImageSrc("a\\b.png", directory)).toBeNull();
 	});
 
 	it("passes over a directory below that cannot be listed", async () => {
-		const { directory } = createDirectory({
+		const { directory } = createImageDirectory({
 			closed: undefined,
 			open: { "logo.png": "wanted" },
 		});
@@ -123,12 +104,12 @@ describe("findDocImageSrc", () => {
 	});
 
 	it("gives up once it has listed its limit of directories", async () => {
-		const tree: Tree = {};
+		const tree: ImageDirectoryTree = {};
 		for (let index = 0; index < MAX_SEARCHED_IMAGE_DIRECTORIES + 10; index++) {
 			tree[`d${index}`] = {};
 		}
 		tree[`d${MAX_SEARCHED_IMAGE_DIRECTORIES + 5}`] = { "logo.png": "wanted" };
-		const { directory, listedPaths } = createDirectory(tree);
+		const { directory, listedPaths } = createImageDirectory(tree);
 		expect(await findDocImageSrc("logo.png", directory)).toBeNull();
 		expect(listedPaths).toHaveLength(MAX_SEARCHED_IMAGE_DIRECTORIES);
 	});

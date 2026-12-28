@@ -1,5 +1,5 @@
 // Relative, never through @jiscribe/canvas-sdk: canvas may not depend on the kit it ships.
-import type { StencilCategory } from "../../src";
+import type { PickedImage, StencilCategory } from "../../src";
 import { basicStencilCategory } from "../../src";
 import {
 	specBrowseStencilCategory,
@@ -56,10 +56,17 @@ const resolveHarnessImage = async (src: string): Promise<Blob> => {
 const findHarnessImageSrc = async (image: File): Promise<string | null> =>
 	image.name === OK_IMAGE_SRC ? OK_IMAGE_SRC : null;
 
+/** Stands in for a user who chooses `ok.png` as soon as the picker opens. */
+const pickHarnessImage = async (): Promise<PickedImage> => ({
+	src: OK_IMAGE_SRC,
+	blob: await resolveHarnessImage(OK_IMAGE_SRC),
+});
+
 mountPluginHarness({
 	plugins: [specShapesPlugin],
 	resolveImage: resolveHarnessImage,
 	findImageSrc: findHarnessImageSrc,
+	pickImage: pickHarnessImage,
 	toolbarItems: [
 		{ type: "stencilCategory", category: specShapesStencilCategory },
 	],

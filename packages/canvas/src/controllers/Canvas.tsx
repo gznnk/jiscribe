@@ -52,6 +52,8 @@ import { useExportDialog } from "./hooks/useExportDialog";
 import { useGestureRecognizer } from "./hooks/useGestureRecognizer";
 import type { FindImageSrc } from "./hooks/useImageDrop";
 import { useImageDrop } from "./hooks/useImageDrop";
+import type { PickImage } from "./hooks/useImagePick";
+import { useImagePick } from "./hooks/useImagePick";
 import { useInitialViewOpen } from "./hooks/useInitialViewOpen";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useLabelBackdropStore } from "./hooks/useLabelBackdropStore";
@@ -231,6 +233,17 @@ type CanvasProps = {
 	 * in the wrong one. Read through a ref: only adding or removing it matters.
 	 */
 	findImageSrc?: FindImageSrc;
+	/**
+	 * Lets the user add an image from the context menu of the empty canvas ("Add
+	 * Image...", the `addImage` command): called when the item is pressed, it opens
+	 * the host's own picker and answers with the file chosen, which is placed where
+	 * the menu was opened, or null when none was. Omit it, or leave the command out
+	 * of `initialConfig.commands`, and the menu has no such item. What
+	 * `findImageSrc` says of `docLoadId` holds here too. Read through a ref: only
+	 * adding or removing it matters, and removing it lets go of a file still being
+	 * chosen.
+	 */
+	pickImage?: PickImage;
 
 	// ── Appearance & localization (live) ──
 	/**
@@ -432,6 +445,7 @@ const CanvasComponent = ({
 	onOpenReference,
 	resolveImage,
 	findImageSrc,
+	pickImage,
 	theme = darkCanvasTheme,
 	grid,
 	locale = "en",
@@ -640,10 +654,22 @@ const CanvasComponent = ({
 		registries,
 	);
 
+	const handleAddImage = useImagePick({
+		rootRef,
+		svgRef,
+		pickImage,
+		objectMapper: registries.objectMapper,
+		canvasState: state,
+		docLoadId,
+		dispatch,
+		adoptImage,
+		notifyError,
+	});
+
 	// Stable so ContextMenu's memo holds.
 	const contextMenuCallbacks = useMemo(
-		() => ({ paste: handlePaste }),
-		[handlePaste],
+		() => ({ paste: handlePaste, addImage: handleAddImage }),
+		[handlePaste, handleAddImage],
 	);
 
 	useImageDrop({

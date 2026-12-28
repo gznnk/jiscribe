@@ -60,6 +60,8 @@ export function isWebviewToExtensionMessage(
 				typeof message.requestId === "string" &&
 				isDocImageFingerprint(message.image)
 			);
+		case "pickImage":
+			return typeof message.requestId === "string";
 		default:
 			return false;
 	}

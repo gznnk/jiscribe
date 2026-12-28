@@ -29,6 +29,7 @@ import { GroupCommand } from "../commands/group/GroupCommand";
 import { UngroupCommand } from "../commands/group/UngroupCommand";
 import { RedoCommand } from "../commands/history/RedoCommand";
 import { UndoCommand } from "../commands/history/UndoCommand";
+import { AddImageCommand } from "../commands/image/AddImageCommand";
 import { CopyCommand } from "../commands/selection/CopyCommand";
 import { CutCommand } from "../commands/selection/CutCommand";
 import { DeleteCommand } from "../commands/selection/DeleteCommand";
@@ -78,6 +79,8 @@ export const ALL_COMMANDS: Command[] = [
 	CutCommand,
 	PasteCommand,
 	DuplicateCommand,
+	// Image commands (the host's picker runs via callback)
+	AddImageCommand,
 	// Selection commands
 	SelectAllCommand,
 	DeselectAllCommand,

@@ -37,6 +37,7 @@ import { exportImageAsBase64 } from "./exportViaCanvasHandle";
 import { createWebviewImageSrcFinder } from "./findImageSrc";
 import { showLossyContent } from "./lossyContent";
 import { createPersistedState, type VscodeStateApi } from "./persistedState";
+import { createWebviewImagePicker } from "./pickImage";
 import { createWebviewImageResolver } from "./resolveImage";
 import { useVscodeColorScheme } from "./useVscodeColorScheme";
 import { vscodeCanvasThemes } from "./vscodeCanvasTheme";
@@ -156,12 +157,21 @@ function App() {
 	const isEditingPausedRef = useRef(isEditingPaused);
 	isEditingPausedRef.current = isEditingPaused;
 
-	// Built here rather than beside the image resolver for the pause it reads.
+	// Both built here rather than beside the image resolver for the pause they read.
 	const [imageSrcFinder] = useState(() =>
 		createWebviewImageSrcFinder(
 			(message) => {
 				vscode.postMessage(message);
 			},
+			() => isEditingPausedRef.current,
+		),
+	);
+	const [imagePicker] = useState(() =>
+		createWebviewImagePicker(
+			(message) => {
+				vscode.postMessage(message);
+			},
+			imageResolver.resolveImage,
 			() => isEditingPausedRef.current,
 		),
 	);
@@ -308,6 +318,11 @@ function App() {
 					// Settles the search for a dropped image the canvas is waiting on.
 					imageSrcFinder.handleImageSrcFound(message);
 					break;
+
+				case "imagePicked":
+					// Settles the choice of an image the canvas is waiting on.
+					imagePicker.handleImagePicked(message);
+					break;
 			}
 		};
 
@@ -319,7 +334,7 @@ function App() {
 		return () => {
 			window.removeEventListener("message", handleExtensionMessage);
 		};
-	}, [imageSrcFinder]);
+	}, [imageSrcFinder, imagePicker]);
 
 	// Notify the Extension whenever a document has rendered and the export
 	// handle is available. This effect runs after the Canvas commits (the handle
@@ -372,6 +387,7 @@ function App() {
 					onExportImage={handleExportImage}
 					resolveImage={imageResolver.resolveImage}
 					findImageSrc={imageSrcFinder.findImageSrc}
+					pickImage={imagePicker.pickImage}
 					viewOnly={isReadOnlyDocument}
 				/>
 				{docView.error && <DocEditingPausedOverlay error={docView.error} />}

@@ -398,9 +398,9 @@ export type PasteAction = {
 };
 
 /**
- * Places image files dropped on the canvas as `image` objects, all in one undo
- * entry. Left alone in preview and while a drag is open: useImageDrop waits a
- * drag out before it dispatches.
+ * Places image files the user dropped or picked as `image` objects, all in one
+ * undo entry. Left alone in preview and while a drag is open: useImagePlacement
+ * waits a drag out before it dispatches.
  */
 export type PlaceImagesAction = {
 	type: "PLACE_IMAGES";
@@ -426,8 +426,8 @@ export type RemeasureTextAction = {
 
 /**
  * Close context menu action - clears the context menu without any other change.
- * Used by callback menu items (e.g. paste with empty clipboard) that bypass the
- * gesture system and would otherwise leave the menu open.
+ * Used by callback menu items (paste with an empty clipboard, addImage) that
+ * bypass the gesture system and would otherwise leave the menu open.
  */
 export type CloseContextMenuAction = {
 	type: "CLOSE_CONTEXT_MENU";

@@ -432,7 +432,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 
 	// An image names a file the canvas cannot make, so it registers no factory /
 	// stencils: it comes from AI / direct .jis authoring as svg does, or from a
-	// file dropped on the canvas (handlePlaceImages).
+	// file the user dropped or picked (handlePlaceImages).
 	image: defineObject({
 		...builtinObjectDocDefinitions.image,
 		mapper: { toDoc: imageToDoc, toState: imageToState },

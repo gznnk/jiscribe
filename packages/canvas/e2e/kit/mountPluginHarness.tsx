@@ -21,6 +21,7 @@ import type {
 	CanvasPlugin,
 	FindImageSrc,
 	OpenReferencePayload,
+	PickImage,
 	ResolveImage,
 	StencilCategory,
 	ToolbarItem,
@@ -86,6 +87,11 @@ export type PluginHarnessParams = {
 	 * drop, and the page restores the PNG all the same.
 	 */
 	findImageSrc?: FindImageSrc;
+	/**
+	 * Stands in for the host's picker of images. Omit it and the context menu of the
+	 * empty canvas offers no image to add.
+	 */
+	pickImage?: PickImage;
 };
 
 const emptyDoc: CanvasDoc = { version: 1, root: [] };
@@ -97,6 +103,7 @@ type HarnessAppProps = {
 	stencilLibrarySections: StencilCategory[] | undefined;
 	resolveImage: ResolveImage | undefined;
 	findImageSrc: FindImageSrc | undefined;
+	pickImage: PickImage | undefined;
 	parser: CanvasParser;
 };
 
@@ -120,6 +127,7 @@ function HarnessApp({
 	stencilLibrarySections,
 	resolveImage,
 	findImageSrc,
+	pickImage,
 	parser,
 }: HarnessAppProps) {
 	const [loadedDoc, setLoadedDoc] = useState<CanvasDoc>(emptyDoc);
@@ -260,6 +268,7 @@ function HarnessApp({
 				initialConfig={initialConfig}
 				resolveImage={resolveImage}
 				findImageSrc={findImageSrc}
+				pickImage={pickImage}
 				onOpenReference={handleOpenReference}
 				viewOnly={isViewOnly}
 				toolbar={
@@ -313,6 +322,7 @@ export function mountPluginHarness(params: PluginHarnessParams): void {
 				stencilLibrarySections={params.stencilLibrarySections}
 				resolveImage={params.resolveImage}
 				findImageSrc={params.findImageSrc}
+				pickImage={params.pickImage}
 				parser={parser}
 			/>
 		</React.StrictMode>,

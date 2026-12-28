@@ -49,6 +49,7 @@ export function isExtensionToWebviewMessage(
 						typeof message.mimeType === "string"
 				: message.ok === false && typeof message.error === "string";
 		case "imageSrcFound":
+		case "imagePicked":
 			if (typeof message.requestId !== "string") {
 				return false;
 			}

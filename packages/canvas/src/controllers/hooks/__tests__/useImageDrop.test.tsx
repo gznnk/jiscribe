@@ -5,49 +5,28 @@ import { act, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+	type ImageDecodingStub,
+	stubImageDecoding,
+} from "./support/stubImageDecoding";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { createTestState } from "../../reducer/__tests__/support/createTestState";
 import type { CanvasAction } from "../../reducer/CanvasActions";
 import { type FindImageSrc, useImageDrop } from "../useImageDrop";
 
 /**
- * What a dropped file becomes: a placement, a message, or nothing. jsdom has no
- * object URLs and decodes no image, so both are stubbed; where the drop lands is
- * read off the canvas's client coordinates, jsdom laying nothing out.
+ * What a dropped file becomes: a placement, a message, or nothing. The decode
+ * is stubbed; where the drop lands is read off the canvas's client coordinates,
+ * jsdom laying nothing out.
  */
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const emptyDoc: CanvasDoc = { version: 1, root: [] };
 
-/** Contents of files the stubbed decode refuses, as a browser refuses broken bytes. */
-let undecodableTexts: Set<string>;
-/** The MIME types of the Blobs decoded. */
-let decodedTypes: string[];
-
+let imageDecoding: ImageDecodingStub;
 beforeEach(() => {
-	undecodableTexts = new Set();
-	decodedTypes = [];
-	const blobByObjectUrl = new Map<string, Blob>();
-	URL.createObjectURL = vi.fn((blob: Blob) => {
-		const objectUrl = `blob:stub/${blobByObjectUrl.size}`;
-		blobByObjectUrl.set(objectUrl, blob);
-		return objectUrl;
-	});
-	URL.revokeObjectURL = vi.fn();
-	HTMLImageElement.prototype.decode = async function (
-		this: HTMLImageElement,
-	): Promise<void> {
-		const blob = blobByObjectUrl.get(this.src)!;
-		decodedTypes.push(blob.type);
-		if (undecodableTexts.has(await blob.text())) {
-			throw new DOMException("The source image cannot be decoded.");
-		}
-		Object.defineProperties(this, {
-			naturalWidth: { value: 40 },
-			naturalHeight: { value: 30 },
-		});
-	};
+	imageDecoding = stubImageDecoding();
 });
 
 let unmountProbe = () => {};
@@ -201,7 +180,7 @@ describe("useImageDrop", () => {
 		fireDrag("drop", "canvas", [new File(["<svg/>"], "a.svg")]);
 		await settle();
 
-		expect(decodedTypes).toEqual(["image/svg+xml"]);
+		expect(imageDecoding.decodedTypes).toEqual(["image/svg+xml"]);
 		expect(dispatched).toHaveLength(1);
 	});
 
@@ -255,7 +234,7 @@ describe("useImageDrop", () => {
 	});
 
 	it("places what it can of a drop and says why the rest is not placed", async () => {
-		undecodableTexts.add("broken");
+		imageDecoding.undecodableTexts.add("broken");
 		const { dispatched, notifyError } = renderProbe({
 			findImageSrc: async (file) => {
 				if (file.name === "unreachable.png") {
@@ -276,10 +255,10 @@ describe("useImageDrop", () => {
 		await settle();
 
 		expect(notifyError.mock.calls.flat()).toEqual([
-			"imageDropUnsupported",
-			"imageDropUnsupported",
+			"imageUnsupported",
+			"imageUnsupported",
 			"imageDropNotInFolder",
-			"imageDropError",
+			"imagePlaceError",
 		]);
 		expect(dispatched).toHaveLength(1);
 		expect(dispatched[0]).toMatchObject({
@@ -295,7 +274,7 @@ describe("useImageDrop", () => {
 		fireDrag("drop", "canvas", [goneFile]);
 		await settle();
 
-		expect(notifyError).toHaveBeenCalledWith("imageDropError");
+		expect(notifyError).toHaveBeenCalledWith("imagePlaceError");
 		expect(dispatched).toEqual([]);
 	});
 
@@ -346,6 +325,6 @@ describe("useImageDrop", () => {
 		await settle();
 
 		expect(dispatched).toEqual([]);
-		expect(notifyError).toHaveBeenCalledWith("imageDropError");
+		expect(notifyError).toHaveBeenCalledWith("imagePlaceError");
 	});
 });

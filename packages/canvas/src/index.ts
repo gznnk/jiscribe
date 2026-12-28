@@ -43,8 +43,10 @@ export type { CanvasExportImagePayload } from "./controllers/hooks/useExportDial
 // of the file an `image` object names, and the rendering layer reads what came
 // of it through the lookup (a shape component cannot await). `findImageSrc` goes
 // the other way: the `src` a file dropped on the canvas is to be named by.
+// `pickImage` opens the host's own picker and answers with a file and its `src`.
 export type { ResolveImage } from "./controllers/hooks/useDocImages";
 export type { FindImageSrc } from "./controllers/hooks/useImageDrop";
+export type { PickedImage, PickImage } from "./controllers/hooks/useImagePick";
 export type { TextSlotMeasurement } from "./controllers/handles/utils/measureTextSlot";
 export type { ObjectOverlap } from "./controllers/handles/utils/findObjectOverlaps";
 export type { CanvasModalKind, DragKind } from "./controllers/CanvasTypes";

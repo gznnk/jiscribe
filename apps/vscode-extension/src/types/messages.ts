@@ -67,8 +67,8 @@ export type WebviewToExtensionMessage =
 			includesSource: boolean;
 	  }
 	/**
-	 * Requests the bytes of an image an `image` shape names. `src` is the raw
-	 * string from the doc, relative to the document's folder; the Extension
+	 * Requests the bytes of an image an `image` shape names, or of one just chosen
+	 * (see pickImage). `src` is relative to the document's folder; the Extension
 	 * checks the rule and reads the file. Answered by imageResolved carrying the
 	 * same `requestId`.
 	 */
@@ -82,7 +82,13 @@ export type WebviewToExtensionMessage =
 			type: "findImageSrc";
 			requestId: ImageRequestId;
 			image: DocImageFingerprint;
-	  };
+	  }
+	/**
+	 * Asks the user to choose an image of the document's folder or the folders
+	 * below, in a picker the Extension shows. Answered by imagePicked carrying the
+	 * same `requestId`.
+	 */
+	| { type: "pickImage"; requestId: ImageRequestId };
 
 /** Messages sent Extension → Webview via webviewPanel.webview.postMessage(). */
 export type ExtensionToWebviewMessage =
@@ -119,13 +125,15 @@ export type ExtensionToWebviewMessage =
 	/** Answer to resolveImage; see {@link ImageResolvedMessage}. */
 	| ImageResolvedMessage
 	/** Answer to findImageSrc; see {@link ImageSrcFoundMessage}. */
-	| ImageSrcFoundMessage;
+	| ImageSrcFoundMessage
+	/** Answer to pickImage; see {@link ImagePickedMessage}. */
+	| ImagePickedMessage;
 
 /**
- * Identifies one resolveImage or findImageSrc round trip. A page-unique string rather than a
- * counter: the Webview is discarded and rebuilt whenever its tab hides (#138), and
- * a plain counter would hand the new page the ids the old page's answers are still
- * addressed to (see createPendingRequests).
+ * Identifies one resolveImage, findImageSrc or pickImage round trip. A page-unique
+ * string rather than a counter: the Webview is discarded and rebuilt whenever its
+ * tab hides (#138), and a plain counter would hand the new page the ids the old
+ * page's answers are still addressed to (see createPendingRequests).
  */
 export type ImageRequestId = string;
 
@@ -169,5 +177,22 @@ export type ImageSrcFoundMessage =
 			requestId: ImageRequestId;
 			ok: false;
 			/** Why the folder could not be searched, phrased for a developer's console. */
+			error: string;
+	  };
+
+/** Answer to a pickImage request, carrying its `requestId`. */
+export type ImagePickedMessage =
+	| {
+			type: "imagePicked";
+			requestId: ImageRequestId;
+			ok: true;
+			/** Relative to the document's folder; null when the user chose no image. */
+			src: string | null;
+	  }
+	| {
+			type: "imagePicked";
+			requestId: ImageRequestId;
+			ok: false;
+			/** Why the folder could not be listed, phrased for a developer's console. */
 			error: string;
 	  };
