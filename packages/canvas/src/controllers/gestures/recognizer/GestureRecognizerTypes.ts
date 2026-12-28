@@ -23,9 +23,10 @@ export type GestureType =
 	// Ends the gesture — the pointerup that follows fires nothing (no click).
 	| "longPress"
 	// Ends a press that had not confirmed a drag without a release: its pointer
-	// was cancelled, or a second touch turned it into a pinch (fired before the
-	// first pinch). Never fired for a press that got a dragEnd. Never becomes a
-	// CanvasEvent: handleGesture only lowers isPressHeld on it.
+	// was cancelled, a second touch turned it into a pinch (fired before the first
+	// pinch), or a link's native menu opened over it (GestureRecognizer.cancelPress).
+	// Never fired for a press that got a dragEnd. Never becomes a CanvasEvent:
+	// handleGesture only lowers isPressHeld on it.
 	| "pressCancel"
 	// One per frame while the fling left by a released pan drag decays
 	// (shouldFlingFromDrag).
@@ -111,6 +112,7 @@ export type PointerEventHandlers = {
 	onPointerMove: React.PointerEventHandler<HTMLElement>;
 	onPointerUp: React.PointerEventHandler<HTMLElement>;
 	onPointerCancel: React.PointerEventHandler<HTMLElement>;
+	onPointerLeave: React.PointerEventHandler<HTMLElement>;
 };
 
 /**

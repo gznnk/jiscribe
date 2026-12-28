@@ -21,10 +21,16 @@ type CanvasViewProps = {
 	editingTextSlotId?: string | null;
 	/**
 	 * Lets no press reach a drawn shape, foreignObject HTML included, so every
-	 * one lands on the viewport behind (default false). Set in draw mode and in
-	 * preview.
+	 * one lands on the viewport behind (default false), but for the links
+	 * `isLinkPressable` lets through. Set in draw mode and in preview.
 	 */
 	isContentPointerInert?: boolean;
+	/**
+	 * Lets a press reach the drawn links that may be opened
+	 * (PRESSABLE_LINK_SELECTOR), the content pointer-inert or not (default false:
+	 * no link takes one). Set in preview.
+	 */
+	isLinkPressable?: boolean;
 	/**
 	 * Hides the drawn scene while leaving it laid out (default false). Set while
 	 * the document's faces are being fetched, so the first frame anyone sees is
@@ -67,6 +73,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 	textEditObjectId,
 	editingTextSlotId,
 	isContentPointerInert = false,
+	isLinkPressable = false,
 	isContentHidden = false,
 	renderedObjectIds,
 	movePreview,
@@ -122,6 +129,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 			)}
 			<ContentGroup
 				isContentPointerInert={isContentPointerInert}
+				isLinkPressable={isLinkPressable}
 				isContentHidden={isContentHidden}
 			>
 				{/* Traverse rootIds (in z-order) and render objects and connectors interleaved */}

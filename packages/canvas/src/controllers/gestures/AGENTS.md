@@ -49,7 +49,9 @@ symbol you touch outranks this file where they differ.
 - **An element says how it relates to gestures in its `data-*` attributes.** Opt
   out with a `data-gesture` token, not with `stopPropagation`. `data-id` is looked
   up and never parsed; what pressing an element starts is its `data-action`, built
-  and taken apart by the one module that owns that grammar.
+  and taken apart by the one module that owns that grammar. A link is the one
+  thing told by its element (`isLinkTarget`), a Markdown body's carrying no
+  attribute of ours.
 - **No defensive checks for states the parser already rejects.** Code here runs
   per frame and assumes a valid document.
 

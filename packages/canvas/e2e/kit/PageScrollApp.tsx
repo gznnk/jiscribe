@@ -8,7 +8,9 @@ import { Canvas } from "../../src";
 // The spacers make the document taller than the window, so window.scrollY is a
 // direct readout of whether a gesture (wheel or touch drag) reached the page or
 // was trapped by the canvas. The embedded rect is what the touch specs grab to
-// show a shape drag survives on a scrolling page.
+// show a shape drag survives on a scrolling page, and the links in the other rect
+// and on the connector what they tap in preview (?pageScroll&viewOnly) to show a
+// link still opens on one.
 const canvasParser = createCanvasParser();
 
 const parseEmbeddedDoc = (): CanvasDoc => {
@@ -24,6 +26,33 @@ const parseEmbeddedDoc = (): CanvasDoc => {
 					width: 120,
 					height: 80,
 				},
+				{
+					id: "link-embedded",
+					type: "rect",
+					x: 300,
+					y: 100,
+					width: 120,
+					height: 80,
+					text: [{ text: "linked", link: "https://example.com/embedded" }],
+				},
+				{
+					id: "connector-embedded",
+					type: "connector",
+					source: {
+						owner: { id: "rect-embedded" },
+						anchor: { kind: "center" },
+					},
+					target: {
+						owner: { id: "link-embedded" },
+						anchor: { kind: "center" },
+					},
+					label: {
+						text: [
+							{ text: "label", link: "https://example.com/embedded-label" },
+						],
+						position: 0.5,
+					},
+				},
 			],
 		}),
 	);
@@ -38,7 +67,12 @@ const embeddedDoc = parseEmbeddedDoc();
 /** Spacer tall enough that the page scrolls in both directions around the canvas. */
 const spacerStyle = { height: "150vh" } as const;
 
-export function PageScrollApp() {
+type PageScrollAppProps = {
+	/** The embedded canvas's `viewOnly` */
+	isViewOnly: boolean;
+};
+
+export function PageScrollApp({ isViewOnly }: PageScrollAppProps) {
 	return (
 		<div data-testid="scrolling-page">
 			<div data-testid="spacer-above" style={spacerStyle} />
@@ -47,6 +81,7 @@ export function PageScrollApp() {
 					doc={embeddedDoc}
 					gestureHandling="cooperative"
 					autoFocus={false}
+					viewOnly={isViewOnly}
 				/>
 			</div>
 			<div data-testid="spacer-below" style={spacerStyle} />

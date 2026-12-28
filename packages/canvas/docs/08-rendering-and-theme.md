@@ -63,9 +63,14 @@ changes nothing on screen.
   between two runs of one link they read back as part of it, and the surface is redrawn.
 - An `href` is written only after `isTextLinkUrl` said yes, at each of the three places one is: the drawing, the
   editing surface and the export.
-- A link takes no press on the canvas: `ContentGroup` gives every `a[href]` in the drawing, a Markdown body's
+- A link takes no press while editing: `ContentGroup` gives every `a[href]` in the drawing, a Markdown body's
   included, `pointer-events: none`, so the press lands on the shape or the label around it. On the editing surface,
   which is outside that group, a click on a link places the caret and is kept from the page.
+- In preview (`isLinkPressable`) a press reaches the links of `PRESSABLE_LINK_SELECTOR`, those that begin with
+  `http://`, `https://` or `mailto:`, and a click opens one in a new tab. They are the schemes `isTextLinkUrl` lets a
+  run's link have, which a test holds the two to. The others a Markdown body may hold (a relative path, `#heading`,
+  `tel:`) stay without a press: a relative one would open an address of the page the canvas is on. How such a press
+  is told from a drag is in [Gesture system](./04-gesture-system.md).
 - The export (`foreignObjectToSvgText`) reads the marks back off the drawn spans. SVG text has no background, so a
   ground becomes a `<rect>` per run and line under the `<text>`, as tall as the run's font and cut off at the box's
   right edge; a link becomes an SVG `<a>`. Chrome computes the tint of inline code to `color(srgb …)`, which `toSvgFill`

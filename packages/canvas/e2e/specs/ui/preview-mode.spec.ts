@@ -5,7 +5,7 @@ import { selectors } from "../../support/selectors";
 /**
  * The preview the toolbar's toggle enters (`togglePreview`): every chrome goes,
  * the toolbar included, leaving only an exit at the top right, a faint icon
- * that takes the pill look under the pointer; a press only pans and the wheel
+ * that takes the pill look under the pointer; a drag pans and the wheel
  * zooms, and leaving it (the exit or Escape) brings back the chrome as it was.
  *
  * Entering takes the full-width bar and the shape library out of the layout,

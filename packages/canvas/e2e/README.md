@@ -18,7 +18,7 @@ packages/canvas/
 │   ├── kit/               # the shared implementation behind the testing entries
 │   │   ├── createCanvasPlaywrightConfig.ts  # ephemeral-port webServer, viewport, headed ergonomics
 │   │   ├── createPluginHarnessViteConfig.ts # dev-server-only vite config
-│   │   ├── mountPluginHarness.tsx  # a single Canvas with an empty document (dark theme fixed). ?multi and ?pageScroll switch pages; ?noStencilLibrary drops the page's library for the canvas default, ?emptyStencilLibrary declares an empty one, ?libraryOpen mounts expanded with it open, ?defaultToolbar swaps the page's top bar for the canvas default and ?viewOnly mounts with the viewOnly prop set. The default page publishes its CanvasHandle as window.__canvasHandle, logs every onOpenReference payload to window.__openedReferences and flips viewOnly through window.__setHarnessViewOnly
+│   │   ├── mountPluginHarness.tsx  # a single Canvas with an empty document (dark theme fixed). ?multi and ?pageScroll switch pages; ?noStencilLibrary drops the page's library for the canvas default, ?emptyStencilLibrary declares an empty one, ?libraryOpen mounts expanded with it open, ?defaultToolbar swaps the page's top bar for the canvas default and ?viewOnly mounts with the viewOnly prop set (under ?pageScroll too). The default page publishes its CanvasHandle as window.__canvasHandle, logs every onOpenReference payload to window.__openedReferences and flips viewOnly through window.__setHarnessViewOnly
 │   │   ├── MultiCanvasApp.tsx      # a 2-canvas page for verifying keyboard scope
 │   │   ├── PageScrollApp.tsx       # a canvas embedded in a scrolling document, for verifying gestureHandling="cooperative"
 │   │   └── harness.css
@@ -30,6 +30,7 @@ packages/canvas/
 │   ├── support/
 │   │   ├── selectors.ts   # data-kind / data-id selector constants
 │   │   ├── CanvasDriver.ts # operation API (drawing, selection, text, color, connectors, the saved document)
+│   │   ├── loadHarnessDoc.ts # hands the harness canvas another document, as a host would
 │   │   └── pixelAlignment.ts # finds button icons drawn off whole pixels (blurred)
 │   └── specs/             # the tests themselves (run by test:e2e)
 ```

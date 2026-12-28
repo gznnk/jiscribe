@@ -20,8 +20,22 @@ export const Svg = styled.svg`
 	}
 `;
 
+/**
+ * The links of the drawing a press may open: an absolute `http:` / `https:` URL or a
+ * `mailto:` one, the scheme in either case. They are the schemes a run's `link` may
+ * have (isTextLinkUrl). A Markdown body's links are held to no such rule, and the
+ * rest of them (a relative path, `#heading`, `tel:`, `ftp:`) take no press: a
+ * relative one would open an address of the page the canvas is on. The slashes are
+ * part of the prefix because `https:settings` is relative too, on an https page. The
+ * desktop app lets out links of these schemes alone (`viewerWindows.ts`), so one added
+ * here has to be added there.
+ */
+export const PRESSABLE_LINK_SELECTOR =
+	'a[href^="http://" i], a[href^="https://" i], a[href^="mailto:" i]';
+
 type ContentGroupProps = {
 	isContentPointerInert: boolean;
+	isLinkPressable: boolean;
 	isContentHidden: boolean;
 };
 
@@ -31,9 +45,13 @@ type ContentGroupProps = {
  * viewport. !important is required because each shape explicitly sets
  * pointer-events: auto/all.
  *
- * A link drawn in a text (a run's, a Markdown body's) takes no press at any time:
- * the press lands on the shape or the connector label the text belongs to, which
- * it picks, drags or opens for editing.
+ * A link drawn in a text (a run's, a Markdown body's) takes no press either: the
+ * press lands on the shape or the connector label the text belongs to, which it
+ * picks, drags or opens for editing. The exception is `isLinkPressable` (preview),
+ * which lets a press reach the links of PRESSABLE_LINK_SELECTOR, the content around
+ * them staying inert. The shape or connector around such a link gives up its claim on
+ * touches then (CanvasRoot's `touch-action`), which would keep a drag from the link
+ * from scrolling the page a cooperative canvas is embedded in.
  *
  * auto (theme-following) colors are resolved to role-specific theme tokens by
  * `resolveAutoColor` and applied via CSS, so there is no need here to pin `currentColor`
@@ -53,6 +71,16 @@ export const ContentGroup = styled.g<ContentGroupProps>`
 		`
 		* {
 			pointer-events: none !important;
+		}
+	`}
+	${({ isLinkPressable }) =>
+		isLinkPressable &&
+		`
+		& :is(${PRESSABLE_LINK_SELECTOR}) {
+			pointer-events: auto !important;
+		}
+		& [data-kind] {
+			touch-action: auto !important;
 		}
 	`}
 `;

@@ -88,7 +88,7 @@ const RECONNECT_GRACE_MS = 4_000;
  * selects nothing, a headless one does
  */
 const VIEW_ONLY_REPLY_NOTE =
-	" (view-only: the user's window only pans and zooms, and cannot return to editing itself; open_canvas without viewOnly makes it editable again. While it is view-only, select_objects and capture_canvas's selection region are unreliable)";
+	" (view-only: the user's window pans, zooms and opens links but edits nothing, and cannot return to editing itself; open_canvas without viewOnly makes it editable again. While it is view-only, select_objects and capture_canvas's selection region are unreliable)";
 
 /**
  * How long the drawer is kept after its last draw. Launching one costs a

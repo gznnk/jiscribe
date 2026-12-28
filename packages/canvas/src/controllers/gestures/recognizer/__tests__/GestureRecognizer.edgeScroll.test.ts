@@ -44,6 +44,7 @@ vi.mock("../targeting", () => ({
 	getInputValue: () => undefined,
 	readInputValue: () => undefined,
 	isGestureOptedOut: () => false,
+	isLinkTarget: () => false,
 	isNativePointerTarget: () => false,
 }));
 

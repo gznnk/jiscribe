@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   completes and checks them. A link that is not an absolute `http:`, `https:` or
   `mailto:` URL is marked in the file and ignored, and the file still opens. The
   editor draws them, keeps them while you edit the text, and exports them;
-  pressing a link there selects the shape it is in and opens nothing.
+  pressing a link there selects the shape it is in and opens nothing, and in
+  preview a click on it opens it.
 - **Drop an image file on the canvas to place it.** The file has to be in the
   diagram's folder or one below it already: the shape names it by its path from
   there, and nothing is copied. A file from anywhere else is refused, with a notice

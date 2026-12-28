@@ -14,7 +14,7 @@ export type CanvasMessageStrings = {
 	toolbarPropertyPanel: string;
 	/** title / aria-label of the switch collapsing and expanding the chrome (both sidebars) */
 	toolbarSidebars: string;
-	/** title / aria-label of the toolbar toggle entering the preview (pan and zoom only) */
+	/** title / aria-label of the toolbar toggle entering the preview (view-only) */
 	toolbarPreview: string;
 	/** title / aria-label of the exit drawn in place of the chrome while the preview that toggle entered lasts */
 	previewExit: string;

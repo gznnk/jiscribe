@@ -89,7 +89,8 @@ export const CanvasRoot = styled.div<CanvasRootProps>`
 
 	/* The per-element claim. Effective as-is for the HTML pieces (menus); for the
 	   SVG shape elements Chromium and WebKit ignore touch-action, so the working
-	   claim for those is the touchstart guard in useCooperativeTouchClaim. */
+	   claim for those is the touchstart guard in useCooperativeTouchClaim. In
+	   preview ContentGroup takes it back from the shapes and connectors. */
 	${(props) =>
 		props.gestureHandling === "cooperative"
 			? `[data-kind="object"],

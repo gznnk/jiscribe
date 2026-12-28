@@ -1,6 +1,6 @@
-import { loadHarnessDoc } from "./loadHarnessDoc";
 import { expect, test } from "../../fixtures";
 import type { CanvasDriver } from "../../support/CanvasDriver";
+import { loadHarnessDoc } from "../../support/loadHarnessDoc";
 
 /**
  * Randomized editing sessions on the real editor surface, checked against
