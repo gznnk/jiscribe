@@ -34,7 +34,8 @@ type DocImages = {
 	/**
 	 * Takes `blob` as what `src` resolves to, in place of whatever is held for it,
 	 * so every object naming the file draws these bytes and the host is not asked.
-	 * For bytes known to be the file's and to decode. Referentially stable.
+	 * For bytes known to be the file's and to decode; held from here on, ahead of
+	 * the edit that puts such an object in the document. Referentially stable.
 	 */
 	adoptImage: (src: string, blob: Blob) => void;
 };
@@ -72,6 +73,10 @@ export const useDocImages = (
 	// by src alone, and the counter below is what announces a change to them.
 	const resolvedBySrcRef = useRef(new Map<string, ResolvedImage>());
 	const [resolvedNonce, setResolvedNonce] = useState(0);
+	// The adopted srcs no scan has found in the document yet. A scan drops what the
+	// document does not name, and one may run between the adoption and the edit that
+	// names the src: the caller's effect, in a child component, runs ahead of ours.
+	const awaitedSrcsRef = useRef(new Set<string>());
 	// What the resolving effect last scanned, so a drag frame that wrote no image
 	// src skips the O(all objects) scan.
 	const lastScanRef = useRef<{
@@ -89,6 +94,7 @@ export const useDocImages = (
 				}
 			}
 			resolvedBySrcRef.current.clear();
+			awaitedSrcsRef.current.clear();
 			lastScanRef.current = null;
 		},
 		[],
@@ -112,11 +118,15 @@ export const useDocImages = (
 			readEmbeddedCanvasContent,
 		);
 		const wantedSources = new Set(sources);
+		const awaitedSrcs = awaitedSrcsRef.current;
+		for (const src of sources) {
+			awaitedSrcs.delete(src);
+		}
 
 		// A src the document no longer draws takes its blob URL with it; nothing
 		// can reach the bytes again without asking for them afresh.
 		for (const [src, resolved] of resolvedBySrc) {
-			if (!wantedSources.has(src)) {
+			if (!wantedSources.has(src) && !awaitedSrcs.has(src)) {
 				if (resolved.status === "ready") {
 					URL.revokeObjectURL(resolved.objectUrl);
 				}
@@ -202,6 +212,7 @@ export const useDocImages = (
 			objectUrl: URL.createObjectURL(blob),
 			blob,
 		});
+		awaitedSrcsRef.current.add(src);
 		setResolvedNonce((previous) => previous + 1);
 	}, []);
 

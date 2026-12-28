@@ -5,6 +5,10 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "../../fixtures";
+import {
+	DOC_WITH_CANVAS_FRAME_CENTER,
+	loadDocWithCanvas,
+} from "../../support/docWithCanvas";
 import { dropFiles } from "../../support/dropFiles";
 import { inShownScreen, selectors } from "../../support/selectors";
 
@@ -19,21 +23,6 @@ const SVG_TEXT =
 	'<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="red"/></svg>';
 
 const DROP_POINT = { x: 500, y: 300 };
-
-const DOC_WITH_CANVAS_TEXT = JSON.stringify({
-	version: 1,
-	root: [
-		{
-			id: "frame",
-			type: "canvas",
-			x: 300,
-			y: 200,
-			width: 200,
-			height: 200,
-			doc: { version: 1, root: [] },
-		},
-	],
-});
 
 /** The bytes of a PNG of the given size in px, as the page's own canvas encodes one. */
 const makePng = async (
@@ -100,13 +89,9 @@ test.describe("image drop", () => {
 		canvas,
 		page,
 	}) => {
-		await page.evaluate((text) => {
-			(
-				window as unknown as { __setHarnessDoc: (docText: string) => void }
-			).__setHarnessDoc(text);
-		}, DOC_WITH_CANVAS_TEXT);
+		await loadDocWithCanvas(page);
 		await expect(canvas.objectById("frame")).toHaveCount(1);
-		const frameCenter = canvas.toScreen({ x: 400, y: 300 });
+		const frameCenter = canvas.toScreen(DOC_WITH_CANVAS_FRAME_CENTER);
 		await page.mouse.dblclick(frameCenter.x, frameCenter.y);
 		const openedScreen = page.locator('[data-canvas-screen="opened"]');
 		await expect(openedScreen).toHaveCount(1);

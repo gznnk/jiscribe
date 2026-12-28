@@ -50,7 +50,8 @@ export type UseImagePlacementParams = {
  * Asking the host takes time, and what it answers is placed only once no press or
  * drag is under way. By then the host may have put another document on the canvas,
  * and the images are let go of without a word; or have made it view-only, which is
- * reported.
+ * reported. What was asked for on an opened `canvas` object's screen goes without a
+ * word with that screen, whatever closes it, the host's view-only included.
  *
  * @returns The function to call as the user asks, with where the first image's center goes in world coordinates; it answers with what takes the images once they are there. Referentially stable
  */

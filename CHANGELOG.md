@@ -117,9 +117,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   (`CanvasProps.pickImage`).** "Add Image..." asks the host, which shows a picker of
   its own and answers with the file chosen, its `src` and its bytes, or null when the
   user chose none (`PickImage`, `PickedImage`). The image goes where the menu was
-  opened, sized and selected as a dropped one is. The item is the `addImage` command,
-  so `initialConfig.commands` can leave it out; without the prop, or on a canvas that
-  does not take the `image` type, the menu has no such item.
+  opened, sized and selected as a dropped one is, in an opened `canvas` object too.
+  The item is the `addImage` command, so `initialConfig.commands` can leave it out;
+  without the prop, or on a canvas that does not take the `image` type, the menu has
+  no such item.
 - **`findDocImageSrc` (`@jiscribe/doc`).** Finds the file a document can name for an
   image dropped on it, by its name and contents, in the document's directory and
   those below it (2,000 at most, leaving out hidden ones, `node_modules` and links),
