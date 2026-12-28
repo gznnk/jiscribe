@@ -126,6 +126,7 @@ const SETTLING_BY_ACTION_TYPE = {
 	END_TEXT_EDIT: "settled",
 	STEP_TEXT_EDIT: "settled",
 	PASTE: "settled",
+	PLACE_IMAGES: "settled",
 	CANCEL_DRAG: "settled",
 	SYNC_EXTERNAL: {
 		bypassed: "adopts a document: the mapper derived its values",
@@ -238,6 +239,14 @@ const SCENARIO_BY_ACTION_TYPE = {
 			action: { type: "PASTE", data: copiedState.internalClipboard! },
 		};
 	},
+	PLACE_IMAGES: () => ({
+		state: baseState,
+		action: {
+			type: "PLACE_IMAGES",
+			images: [{ src: "a.png", naturalSize: { width: 40, height: 30 } }],
+			center: { x: 0, y: 0 },
+		},
+	}),
 	CANCEL_DRAG: () => ({
 		state: marqueeState(),
 		action: { type: "CANCEL_DRAG" },

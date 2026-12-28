@@ -89,14 +89,14 @@ const renderHook = (
 	let latestLookup: (src: string) => ResolvedImage = () => ({
 		status: "loading",
 	});
+	let latestAdoptImage: (src: string, blob: Blob) => void = () => {};
 	let swapObjects: (objects: Record<string, ObjectState>) => void = () => {};
 	const Probe = ({ objects }: { objects: Record<string, ObjectState> }) => {
 		const [currentObjects, setObjects] = useState(objects);
 		swapObjects = setObjects;
-		latestLookup = useDocImages(
-			currentObjects,
-			resolveImage,
-		).lookupResolvedImage;
+		const docImages = useDocImages(currentObjects, resolveImage);
+		latestLookup = docImages.lookupResolvedImage;
+		latestAdoptImage = docImages.adoptImage;
 		return null;
 	};
 	const root = createRoot(document.createElement("div"));
@@ -105,6 +105,16 @@ const renderHook = (
 		lookup: (src: string) => latestLookup(src),
 		setObjects: (objects: Record<string, ObjectState>) =>
 			act(() => swapObjects(objects)),
+		/** Adopts the bytes in the same update that swaps the document, as a drop does. */
+		adoptAndSetObjects: (
+			src: string,
+			blob: Blob,
+			objects: Record<string, ObjectState>,
+		) =>
+			act(() => {
+				latestAdoptImage(src, blob);
+				swapObjects(objects);
+			}),
 		unmount: () => act(() => root.unmount()),
 	};
 };
@@ -317,5 +327,91 @@ describe("useDocImages", () => {
 		expect(revokedObjectUrls).toEqual(createdObjectUrls);
 		expect(reportError).not.toHaveBeenCalled();
 		expect(reportWarning).not.toHaveBeenCalled();
+	});
+
+	describe("adoptImage", () => {
+		it("draws the adopted bytes without asking the host", async () => {
+			const resolveImage = vi.fn(async () => new Blob(["px"]));
+			const probe = renderHook({}, resolveImage);
+			const dropped = new Blob(["dropped"]);
+
+			probe.adoptAndSetObjects("new.png", dropped, objectsOf("new.png"));
+			await settleResolutions();
+
+			expect(resolveImage).not.toHaveBeenCalled();
+			expect(probe.lookup("new.png")).toEqual({
+				status: "ready",
+				objectUrl: createdObjectUrls[0],
+				blob: dropped,
+			});
+			expect(revokedObjectUrls).toEqual([]);
+			probe.unmount();
+		});
+
+		it("takes the place of an older resolution, revoking its URL", async () => {
+			const probe = renderHook(
+				objectsOf("same.png"),
+				vi.fn(async () => new Blob(["old"])),
+			);
+			await settleResolutions();
+			const replacement = new Blob(["new"]);
+
+			probe.adoptAndSetObjects(
+				"same.png",
+				replacement,
+				objectsOf("same.png", "same.png"),
+			);
+			await settleResolutions();
+
+			expect(probe.lookup("same.png")).toMatchObject({ blob: replacement });
+			expect(revokedObjectUrls).toEqual([createdObjectUrls[0]]);
+			probe.unmount();
+		});
+
+		it("takes the place of a failed one", async () => {
+			const probe = renderHook(
+				objectsOf("late.png"),
+				vi.fn(() => Promise.reject(new Error("missing"))),
+			);
+			await settleResolutions();
+			expect(probe.lookup("late.png")).toEqual({ status: "error" });
+
+			probe.adoptAndSetObjects(
+				"late.png",
+				new Blob(["px"]),
+				objectsOf("late.png", "late.png"),
+			);
+			await settleResolutions();
+
+			expect(probe.lookup("late.png").status).toBe("ready");
+			probe.unmount();
+		});
+
+		it("outlasts a resolution that was still under way", async () => {
+			let releaseBlob: (blob: Blob) => void = () => {};
+			const probe = renderHook(
+				objectsOf("slow.png"),
+				vi.fn(
+					() =>
+						new Promise<Blob>((resolve) => {
+							releaseBlob = resolve;
+						}),
+				),
+			);
+			await settleResolutions();
+			const dropped = new Blob(["dropped"]);
+
+			probe.adoptAndSetObjects(
+				"slow.png",
+				dropped,
+				objectsOf("slow.png", "slow.png"),
+			);
+			releaseBlob(new Blob(["old"]));
+			await settleResolutions();
+
+			expect(probe.lookup("slow.png")).toMatchObject({ blob: dropped });
+			expect(revokedObjectUrls).toEqual([createdObjectUrls[1]]);
+			probe.unmount();
+		});
 	});
 });
