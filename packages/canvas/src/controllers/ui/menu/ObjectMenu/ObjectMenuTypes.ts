@@ -15,6 +15,8 @@ export type BuiltinItemKey =
 	| "textFormat"
 	| "textAlignment"
 	| "group"
+	/** Opens a `canvas` object on a screen of its own (`openCanvas`). */
+	| "openCanvas"
 	| "openReference";
 
 /**

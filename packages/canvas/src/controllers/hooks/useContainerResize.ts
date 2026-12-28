@@ -69,7 +69,7 @@ function measureOffset(container: HTMLElement): MeasuredOffset | null {
  * @example
  * ```tsx
  * const containerRef = useRef<HTMLDivElement>(null);
- * const [state, dispatch] = useCanvasReducer(canvasDoc);
+ * // `state` and `dispatch` as CanvasScreen is given them.
  *
  * useContainerResize(
  *   containerRef,

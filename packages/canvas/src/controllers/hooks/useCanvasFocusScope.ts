@@ -1,8 +1,9 @@
 import { type RefObject, useEffect, useRef } from "react";
 
 /**
- * Keeps the focusable canvas root (tabIndex-ed CanvasRoot) holding focus so the
- * container-scoped keyboard listener (useKeyboardShortcuts) stays reachable.
+ * Keeps the screen in sight (the tabIndex-ed CanvasRoot of the opened canvas, or
+ * of the main document) holding focus so the screen-scoped keyboard listener
+ * (useKeyboardShortcuts) stays reachable.
  * Shortcuts are scoped to the focused Canvas — this hook is what guarantees
  * "the Canvas the user is working in" actually has focus.
  *
@@ -11,6 +12,9 @@ import { type RefObject, useEffect, useRef } from "react";
  *   where the host manages focus).
  * - Focus-ownership tracking via native focusin/focusout on the container
  *   (both bubble, so any focus move inside the canvas updates the flag).
+ * - Moving focus to the screen in sight when it is left in another: opening a
+ *   canvas makes the screen under it inert, which takes the focus off it only at
+ *   the next rendering update, and to body.
  * - Reclaiming focus after it falls to body: when the focused element inside
  *   the canvas is removed from the DOM (a menu control re-rendered by
  *   undo/redo, the text-edit surface closing, etc.), focus falls back to
@@ -20,11 +24,15 @@ import { type RefObject, useEffect, useRef } from "react";
  *   does not steal focus back when the user clicks host chrome outside the
  *   frame: focus leaves this document there, but stays within it on unmount.
  *
- * @param containerRef - Focusable canvas root element (CanvasRoot with tabIndex)
- * @param autoFocus - Focus the container on mount (Canvas prop, default true)
+ * @param screensContainerRef - The element around every screen (ScreensContainer); not
+ *   focusable itself
+ * @param readShownRootElement - Gives the root element of the screen in sight; null while
+ *   none is mounted. Read at call time, after each commit
+ * @param autoFocus - Focus the screen on mount (Canvas prop, default true)
  */
 export const useCanvasFocusScope = (
-	containerRef: RefObject<HTMLElement | null>,
+	screensContainerRef: RefObject<HTMLElement | null>,
+	readShownRootElement: () => HTMLElement | null,
 	autoFocus: boolean,
 ): void => {
 	// Focus-ownership flag. Declared BEFORE the autoFocus effect: mount effects
@@ -32,7 +40,7 @@ export const useCanvasFocusScope = (
 	// the initial focus() dispatches its focusin.
 	const hasFocusWithinRef = useRef(false);
 	useEffect(() => {
-		const container = containerRef.current;
+		const container = screensContainerRef.current;
 		if (!container) {
 			return;
 		}
@@ -61,7 +69,7 @@ export const useCanvasFocusScope = (
 			container.removeEventListener("focusin", handleFocusIn);
 			container.removeEventListener("focusout", handleFocusOut);
 		};
-	}, [containerRef]);
+	}, [screensContainerRef]);
 
 	// Initial focus so shortcuts work before the first click. Gated on
 	// document.hasFocus() for the same reason as the reclaim below: an embedded
@@ -72,9 +80,9 @@ export const useCanvasFocusScope = (
 	// focus, and autoFocus must not yank it into the freshly mounted Canvas.
 	useEffect(() => {
 		if (autoFocus && document.hasFocus()) {
-			containerRef.current?.focus();
+			readShownRootElement()?.focus();
 		}
-	}, [autoFocus, containerRef]);
+	}, [autoFocus, readShownRootElement]);
 
 	// Reclaim focus lost to the silent unmount path. Deliberately NO dependency
 	// array: an unmount always happens in a React commit, so checking after every
@@ -89,12 +97,16 @@ export const useCanvasFocusScope = (
 	// to body within this same document, so hasFocus() stays true and the reclaim
 	// still fires.
 	useEffect(() => {
-		if (
-			hasFocusWithinRef.current &&
-			document.hasFocus() &&
-			document.activeElement === document.body
-		) {
-			containerRef.current?.focus();
+		if (!hasFocusWithinRef.current || !document.hasFocus()) {
+			return;
+		}
+		const shownRootElement = readShownRootElement();
+		const { activeElement } = document;
+		const isLeftInAnotherScreen =
+			screensContainerRef.current?.contains(activeElement) === true &&
+			shownRootElement?.contains(activeElement) === false;
+		if (activeElement === document.body || isLeftInAnotherScreen) {
+			shownRootElement?.focus();
 		}
 	});
 };

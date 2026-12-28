@@ -26,6 +26,7 @@ export const createFakeHandleControl = (
 	hitTest: () => [],
 	getInteractionStatus: () => ({
 		drag: null,
+		openCanvasId: null,
 		isInertialScrolling: false,
 		editingTextId: null,
 		drawingShapeType: null,

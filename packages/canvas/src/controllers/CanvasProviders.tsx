@@ -35,7 +35,7 @@ type CanvasProvidersProps = {
 	lookupResolvedImage: ResolvedImageLookup;
 	/** The color from `resolveDocumentSurface`, handed to the default connector label knockout. */
 	documentSurface: string;
-	/** The reader from `createEmbeddedCanvasContentReader`, handed to the embedded canvases. */
+	/** The reader from `createEmbeddedCanvasContentCache`, handed to the embedded canvases. */
 	embeddedCanvasContentReader: EmbeddedCanvasContentReader;
 	viewportElementRef: RefObject<HTMLDivElement | null>;
 	children: ReactNode;

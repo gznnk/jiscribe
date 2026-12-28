@@ -10,7 +10,7 @@
  *                 resolves `history.present` on every commit, and the Doc cache
  *                 is dropped (dropDocCache) when the entry moves onto past, so
  *                 past entries hold `source` alone; `canvasToDoc` keeps the
- *                 nodes of its last conversion only.
+ *                 nodes of its last conversion of each kind only.
  *
  * Run with:
  *   node --expose-gc --import tsx src/controllers/history/__benchmarks__/historyMemory.ts

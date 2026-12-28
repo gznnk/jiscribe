@@ -9,6 +9,8 @@ import { theme } from "../foundation/theme/themeTokens";
 
 type CanvasRootProps = {
 	gestureHandling: CanvasGestureHandling;
+	/** Whether this is an opened canvas's screen, laid over the main document's. */
+	isOverlaid: boolean;
 };
 
 type ViewportProps = {
@@ -19,10 +21,25 @@ type ViewportProps = {
 	 * `data-gesture` token (a text edit surface included), which keep theirs.
 	 */
 	isGrabCursorForced: boolean;
+	/**
+	 * Whether the viewport paints the theme's canvas color itself, under a Container
+	 * given a color of its own.
+	 */
+	isThemeColorPainted: boolean;
 };
 
 /**
- * Outermost container that takes up full available space and stacks the
+ * The element `<Canvas>` renders: the full available space, holding the screen of
+ * the main document and, while a `canvas` object is opened, that one's over it.
+ */
+export const ScreensContainer = styled.div`
+	position: relative;
+	width: 100%;
+	height: 100%;
+`;
+
+/**
+ * Outermost container of one screen, that takes up full available space and stacks the
  * full-width toolbar (while the chrome is expanded) above the body row (shape
  * library sidebar + canvas viewport + properties sidebar, see CanvasBody) as a
  * flex column.
@@ -38,7 +55,8 @@ type ViewportProps = {
  * here, not a visual one.
  */
 export const CanvasRoot = styled.div<CanvasRootProps>`
-	position: relative;
+	${(props) =>
+		props.isOverlaid ? "position: absolute; inset: 0;" : "position: relative;"}
 	display: flex;
 	flex-direction: column;
 	width: 100%;
@@ -146,6 +164,8 @@ export const Viewport = styled.div<ViewportProps>`
 	min-width: 0;
 	overflow: hidden;
 	${(props) => props.cursor && `cursor: ${props.cursor};`}
+	${(props) =>
+		props.isThemeColorPainted ? `background-color: ${theme.canvasBg};` : ""}
 
 	/* Important, as for the drag cursor in CanvasRoot. The outermost menu or
 	   data-gesture element would pass the grab around it on to whatever inside it

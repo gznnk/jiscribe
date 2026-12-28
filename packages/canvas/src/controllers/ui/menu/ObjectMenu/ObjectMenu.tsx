@@ -14,6 +14,7 @@ import { GroupMenu } from "./items/GroupMenu";
 import { LabelFillMenu } from "./items/LabelStyleMenu";
 import { LineColorMenu } from "./items/LineColorMenu";
 import { LineStyleMenu } from "./items/LineStyleMenu";
+import { OpenCanvasMenu } from "./items/OpenCanvasMenu";
 import { OpenReferenceMenu } from "./items/OpenReferenceMenu";
 import { StrokeColorMenu } from "./items/StrokeColorMenu";
 import { TextFormatMenu } from "./items/TextFormatMenu";
@@ -29,12 +30,16 @@ import type {
 	OpenReferenceHandler,
 } from "./ObjectMenuTypes";
 import { resolveOpenReference } from "./utils/resolveOpenReference";
+import { isEmbeddedCanvasState } from "../../../../states/objects/primitives/canvas/EmbeddedCanvasState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
+import type { CommandRegistry } from "../../../commands/CommandRegistry";
+import { OpenCanvasCommand } from "../../../commands/view/OpenCanvasCommand";
 import { useSelectionStyleReader } from "../../../hooks/useSelectionStyleReader";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import { readPickedPartStyleIntentKinds } from "../../../selection/readers/readPickedPartStyleIntentKinds";
 import { TEXT_EDITOR_FOCUS_SCOPE_PROPS } from "../../editors/TextEditor/TextEditorFocusScope";
 import { isGroupingOffered } from "../utils/isGroupingOffered";
+import { resolveGroupingCommandId } from "../utils/resolveGroupingCommandId";
 
 type ObjectMenuProps = {
 	canvasState: CanvasControllerState;
@@ -131,6 +136,8 @@ const renderItem = (
 			);
 		case "group":
 			return <GroupMenu key="group" canvasState={canvasState} />;
+		case "openCanvas":
+			return <OpenCanvasMenu key="openCanvas" canvasState={canvasState} />;
 		case "openReference":
 			// The section is only built when the host supplies a handler, but a custom
 			// menu definition can name the item without one.
@@ -159,14 +166,32 @@ const renderItem = (
 
 const buildSystemSections = (
 	canvasState: CanvasControllerState,
+	commands: CommandRegistry,
 	onOpenReference: OpenReferenceHandler | undefined,
 ): ObjectMenuSection[] => {
 	const systemSections: ObjectMenuSection[] = [];
+	const isRegistered = (commandId: string): boolean =>
+		commands.get(commandId) !== undefined;
 
-	if (isGroupingOffered(canvasState)) {
+	if (
+		isGroupingOffered(canvasState) &&
+		isRegistered(resolveGroupingCommandId(canvasState))
+	) {
 		systemSections.push({
 			id: "system-group",
 			items: [{ type: "group" }],
+		});
+	}
+
+	const { objectIds } = canvasState.selection;
+	if (
+		objectIds.length === 1 &&
+		isEmbeddedCanvasState(canvasState.objects[objectIds[0]]) &&
+		isRegistered(OpenCanvasCommand.id)
+	) {
+		systemSections.push({
+			id: "system-open-canvas",
+			items: [{ type: "openCanvas" }],
 		});
 	}
 
@@ -191,7 +216,7 @@ const ObjectMenuComponent: React.FC<ObjectMenuProps> = ({
 }) => {
 	const menuRef = useRef<HTMLDivElement>(null);
 	const readStyle = useSelectionStyleReader(canvasState);
-	const { objectPartKind } = useCanvasRegistries();
+	const { objectPartKind, command } = useCanvasRegistries();
 	// Reported to the positioning hook, which holds the menu still while it is
 	// under the pointer — the Bold toggle resizes an auto-sized text on every
 	// press, and the menu must not walk away between two presses.
@@ -215,7 +240,7 @@ const ObjectMenuComponent: React.FC<ObjectMenuProps> = ({
 		shouldRender &&
 		readPickedPartStyleIntentKinds(canvasState, objectPartKind) === null;
 	const systemSections = showSystemSections
-		? buildSystemSections(canvasState, onOpenReference)
+		? buildSystemSections(canvasState, command, onOpenReference)
 		: [];
 	const allSections = [...objectSections, ...systemSections];
 

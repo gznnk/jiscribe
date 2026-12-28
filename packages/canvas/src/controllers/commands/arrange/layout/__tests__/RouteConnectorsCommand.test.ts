@@ -36,6 +36,7 @@ import { createCanvasReducer } from "../../../../reducer/canvasReducer";
 import { createInitialControllerState } from "../../../../reducer/createInitialControllerState";
 import type { CanvasRegistries } from "../../../../registries/CanvasRegistries";
 import { createCanvasRegistries } from "../../../../registries/createCanvasRegistries";
+import { deriveEmbeddedCanvasRegistries } from "../../../../registries/deriveEmbeddedCanvasRegistries";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { createMultiSelectGroup } from "../../../../selection/readers/createMultiSelectGroup";
 import { reconcileConnectorVertices } from "../../../../utils/reconcileConnectorVertices";
@@ -108,6 +109,26 @@ const expectSameAsDocOp = (
 };
 
 describe("the routeConnectors command", () => {
+	it("leaves the file's converted nodes for its next save when run in an opened canvas", () => {
+		const { objectMapper } = layoutRegistries;
+		const fileState = createState(buildCrossingDoc());
+		const saved = canvasToDoc(fileState, objectMapper);
+
+		const reduceOpened = createCanvasReducer(
+			deriveEmbeddedCanvasRegistries(layoutRegistries),
+		);
+		const routed = reduceOpened(
+			reduceOpened(
+				{ ...createState(buildCrossingDoc()), isOpenedCanvas: true },
+				{ type: "COMMAND", commandId: ROUTE_CONNECTORS_COMMAND_ID },
+			),
+			{ type: "RUN_PENDING_COMMAND" },
+		);
+
+		expect(routed.commitVersion).toBe(fileState.commitVersion + 1);
+		expect(canvasToDoc(fileState, objectMapper).root[0]).toBe(saved.root[0]);
+	});
+
 	it("registers once under its id, in the arrange category, with no shortcut", () => {
 		expect(routeCommand.id).toBe("routeConnectors");
 		expect(routeCommand.category).toBe("arrange");

@@ -31,6 +31,10 @@ export const UndoCommand: ExecutableCommand = {
 		if (past.length === 0 || !canNavigateHistory(state)) {
 			return state;
 		}
+		// The history is the file's, which one document cannot move alone.
+		if (state.isOpenedCanvas) {
+			return { ...state, crossDocumentRequest: { kind: "undo" } };
+		}
 
 		return restoreHistorySnapshot(
 			state,

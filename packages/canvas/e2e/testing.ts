@@ -21,7 +21,7 @@ export type { ObjectSnapshot } from "./support/CanvasDriver";
 
 export { dropFiles } from "./support/dropFiles";
 
-export { selectors } from "./support/selectors";
+export { inShownScreen, selectors } from "./support/selectors";
 export type {
 	AnchorId,
 	ColorSectionId,

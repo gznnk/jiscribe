@@ -3,7 +3,7 @@ import { advanceTextMeasurementGeneration } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { createCanvasRegistries } from "../../../registries/createCanvasRegistries";
-import { createEmbeddedCanvasContentReader } from "../createEmbeddedCanvasContentReader";
+import { createEmbeddedCanvasContentCache } from "../createEmbeddedCanvasContentCache";
 
 const rectDoc = (id: string, x: number, y: number) => ({
 	id,
@@ -21,9 +21,11 @@ const embeddedDoc = (fields: Partial<CanvasDoc> = {}): CanvasDoc =>
 		...fields,
 	}) as unknown as CanvasDoc;
 
-describe("createEmbeddedCanvasContentReader", () => {
+describe("createEmbeddedCanvasContentCache", () => {
 	it("maps the document's objects in its own space, in document order", () => {
-		const read = createEmbeddedCanvasContentReader(createCanvasRegistries());
+		const { readContent: read } = createEmbeddedCanvasContentCache(
+			createCanvasRegistries(),
+		);
 
 		const content = read(embeddedDoc());
 
@@ -32,7 +34,9 @@ describe("createEmbeddedCanvasContentReader", () => {
 	});
 
 	it("shows the content's extent alone when the document declares no padding", () => {
-		const read = createEmbeddedCanvasContentReader(createCanvasRegistries());
+		const { readContent: read } = createEmbeddedCanvasContentCache(
+			createCanvasRegistries(),
+		);
 
 		expect(read(embeddedDoc()).paddedContentBox).toEqual({
 			x: 0,
@@ -43,7 +47,9 @@ describe("createEmbeddedCanvasContentReader", () => {
 	});
 
 	it("grows the extent by the document's padding, a side left out being 0", () => {
-		const read = createEmbeddedCanvasContentReader(createCanvasRegistries());
+		const { readContent: read } = createEmbeddedCanvasContentCache(
+			createCanvasRegistries(),
+		);
 
 		const content = read(
 			embeddedDoc({ view: { padding: { top: 10, left: 5 } } }),
@@ -58,13 +64,17 @@ describe("createEmbeddedCanvasContentReader", () => {
 	});
 
 	it("shows no box for a document with nothing to measure", () => {
-		const read = createEmbeddedCanvasContentReader(createCanvasRegistries());
+		const { readContent: read } = createEmbeddedCanvasContentCache(
+			createCanvasRegistries(),
+		);
 
 		expect(read(embeddedDoc({ root: [] })).paddedContentBox).toBeNull();
 	});
 
 	it("answers the same object for the same document while the measurement stands", () => {
-		const read = createEmbeddedCanvasContentReader(createCanvasRegistries());
+		const { readContent: read } = createEmbeddedCanvasContentCache(
+			createCanvasRegistries(),
+		);
 		const doc = embeddedDoc();
 
 		expect(read(doc)).toBe(read(doc));
@@ -73,7 +83,9 @@ describe("createEmbeddedCanvasContentReader", () => {
 	});
 
 	it("maps the document again once the text measurement moves on", () => {
-		const read = createEmbeddedCanvasContentReader(createCanvasRegistries());
+		const { readContent: read } = createEmbeddedCanvasContentCache(
+			createCanvasRegistries(),
+		);
 		const doc = embeddedDoc();
 		const before = read(doc);
 
@@ -85,10 +97,37 @@ describe("createEmbeddedCanvasContentReader", () => {
 		expect(read(doc)).toBe(after);
 	});
 
+	it("answers an adopted document with the objects it was written from", () => {
+		const { readContent, readState, adoptState } =
+			createEmbeddedCanvasContentCache(createCanvasRegistries());
+		const mapped = readContent(embeddedDoc());
+		const doc = embeddedDoc();
+		adoptState(doc, mapped);
+
+		const adopted = readContent(doc);
+		expect(adopted.objects).toBe(mapped.objects);
+		expect(adopted.rootIds).toBe(mapped.rootIds);
+		expect(adopted.paddedContentBox).toEqual(mapped.paddedContentBox);
+		expect(readState(doc).objects).toBe(mapped.objects);
+	});
+
+	it("keeps the answer already given when the document is adopted after it", () => {
+		const { readContent, adoptState } = createEmbeddedCanvasContentCache(
+			createCanvasRegistries(),
+		);
+		const doc = embeddedDoc();
+		const content = readContent(doc);
+		adoptState(doc, { objects: {}, rootIds: [] });
+
+		expect(readContent(doc)).toBe(content);
+	});
+
 	it("keeps one cache per reader, so canvases with other types never share an answer", () => {
 		const doc = embeddedDoc();
-		const readAll = createEmbeddedCanvasContentReader(createCanvasRegistries());
-		const readWithoutRect = createEmbeddedCanvasContentReader(
+		const { readContent: readAll } = createEmbeddedCanvasContentCache(
+			createCanvasRegistries(),
+		);
+		const { readContent: readWithoutRect } = createEmbeddedCanvasContentCache(
 			createCanvasRegistries({ objectTypes: ["ellipse"] }),
 		);
 
@@ -103,8 +142,9 @@ describe("createEmbeddedCanvasContentReader", () => {
 	it("shares no entry between two readers of one registries bundle", () => {
 		const registries = createCanvasRegistries();
 		const doc = embeddedDoc();
-		const first = createEmbeddedCanvasContentReader(registries)(doc);
-		const second = createEmbeddedCanvasContentReader(registries)(doc);
+		const first = createEmbeddedCanvasContentCache(registries).readContent(doc);
+		const second =
+			createEmbeddedCanvasContentCache(registries).readContent(doc);
 
 		expect(second).not.toBe(first);
 		expect(second).toEqual(first);

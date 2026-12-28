@@ -11,6 +11,7 @@ import {
 } from "../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { isTextStyleState } from "../../../../states/objects/base/TextStyleState";
+import { isEmbeddedCanvasState } from "../../../../states/objects/primitives/canvas/EmbeddedCanvasState";
 import {
 	readRichTextSlot,
 	resolveTextSlotId,
@@ -43,6 +44,7 @@ import {
 } from "../utils/duplicateSelectionOnAltDrag";
 import { getAncestors } from "../utils/getAncestors";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
+import { requestOpenCanvas } from "../utils/requestOpenCanvas";
 import { selectObjectByClick } from "../utils/selectObjectByClick";
 import { selectPartByClick } from "../utils/selectPartByClick";
 import {
@@ -432,7 +434,8 @@ function handleObjectDragEnd(
  * Handles events that occur on objects (not on canvas).
  * This is the main entry point for object-level event handling.
  *
- * Shape-agnostic, since each shape's handling is resolved dynamically via the registry.
+ * Shape-agnostic, since each shape's handling is resolved dynamically via the registry,
+ * except that a double-click on a `canvas` object opens it (requestOpenCanvas).
  *
  * Note: the drag's start snapshot is frozen by handleGesture(); this handler only
  * patches it at dragStart (the committed text edit, the finalized selection, the
@@ -529,6 +532,9 @@ export const ObjectEventHandler: GestureHandler = {
 
 		// Handle the double-click event
 		if (event.type === "doubleClick") {
+			if (isEmbeddedCanvasState(targetObject)) {
+				return requestOpenCanvas(nextState, targetObject.id, registries);
+			}
 			// Start text editing only for shapes that have text (features.text, in
 			// either shape). isTextStyleState is a loose guard that only checks whether
 			// the text attributes are consistent, so it also lets through shapes with no

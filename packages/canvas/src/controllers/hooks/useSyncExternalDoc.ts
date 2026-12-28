@@ -7,6 +7,7 @@ import {
 	canvasToState,
 	canvasToStateReusing,
 } from "../../states/canvas/CanvasMapper";
+import type { CanvasState } from "../../states/canvas/CanvasState";
 import type { CanvasControllerState } from "../CanvasTypes";
 import { readCachedSnapshotDoc } from "../history/readCachedSnapshotDoc";
 import type { CanvasAction } from "../reducer/CanvasActions";
@@ -29,8 +30,12 @@ export type UseSyncExternalDocParams = {
 	canvasState: CanvasControllerState;
 	/** Canvas reducer dispatch */
 	dispatch: Dispatch<CanvasAction>;
-	/** Callback that discards any in-progress gesture before syncing */
-	resetGestureState: () => void;
+	/**
+	 * Discards the gestures in progress that the document coming in would pull the
+	 * objects out from under. Called right before it is dispatched, with its state;
+	 * null for another document (`docLoadId`), which no gesture outlives.
+	 */
+	resetGestureState: (nextState: CanvasState | null) => void;
 	/**
 	 * Shared tracker (populated by useNotifySaveRequest on delivery) that tells a
 	 * fold-back of our own save apart from a genuine external change.
@@ -84,7 +89,7 @@ export const useSyncExternalDoc = ({
 		// content comparison would have called the doc unchanged.
 		if (lastDocLoadIdRef.current !== docLoadId) {
 			lastDocLoadIdRef.current = docLoadId;
-			resetGestureState();
+			resetGestureState(null);
 			dispatch({
 				type: "LOAD_DOCUMENT",
 				payload: canvasToState(canvasDoc, objectMapper, objectContentResizer),
@@ -122,7 +127,7 @@ export const useSyncExternalDoc = ({
 		if (isSameAsReference) {
 			return;
 		}
-		resetGestureState();
+		resetGestureState(newState);
 		dispatch({
 			type: "SYNC_EXTERNAL",
 			payload: newState,

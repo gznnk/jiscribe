@@ -12,6 +12,8 @@ type FitOptions = {
 	height: number;
 	/** Empty margin (screen px) kept around the content on every side. */
 	padding?: number;
+	/** Largest zoom the fit may take. Omitted = {@link ZOOM.MAX}. */
+	maxZoom?: number;
 };
 
 /**
@@ -27,7 +29,7 @@ type FitOptions = {
  */
 export const calcViewportForBounds = (
 	bounds: BoundingBox,
-	{ width, height, padding = 48 }: FitOptions,
+	{ width, height, padding = 48, maxZoom = ZOOM.MAX }: FitOptions,
 ): Viewport | null => {
 	const contentWidth = bounds.right - bounds.left;
 	const contentHeight = bounds.bottom - bounds.top;
@@ -48,7 +50,7 @@ export const calcViewportForBounds = (
 
 	const zoom = Math.max(
 		ZOOM.MIN,
-		Math.min(ZOOM.MAX, Math.min(...zoomCandidates)),
+		Math.min(maxZoom, Math.min(...zoomCandidates)),
 	);
 
 	return {

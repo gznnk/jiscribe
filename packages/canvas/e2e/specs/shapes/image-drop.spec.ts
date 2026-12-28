@@ -5,7 +5,12 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "../../fixtures";
+import {
+	DOC_WITH_CANVAS_FRAME_CENTER,
+	loadDocWithCanvas,
+} from "../../support/docWithCanvas";
 import { dropFiles } from "../../support/dropFiles";
+import { inShownScreen, selectors } from "../../support/selectors";
 
 /**
  * Placing an image by dropping its file, with real files on disk: what a browser
@@ -78,6 +83,48 @@ test.describe("image drop", () => {
 
 		await page.keyboard.press("Control+z");
 		await expect(image).toHaveCount(0);
+	});
+
+	test("goes into the canvas object that is open, and shows in its frame", async ({
+		canvas,
+		page,
+	}) => {
+		await loadDocWithCanvas(page);
+		await expect(canvas.objectById("frame")).toHaveCount(1);
+		const frameCenter = canvas.toScreen(DOC_WITH_CANVAS_FRAME_CENTER);
+		await page.mouse.dblclick(frameCenter.x, frameCenter.y);
+		const openedScreen = page.locator('[data-canvas-screen="opened"]');
+		await expect(openedScreen).toHaveCount(1);
+		const filePath = join(folder, "ok.png");
+		await writeFile(filePath, await makePng(page, 120, 60));
+
+		await dropFiles(page, [filePath], canvas.toScreen(DROP_POINT));
+
+		await expect(
+			openedScreen.locator('image[data-image-src="ok.png"]'),
+		).toHaveCount(1);
+		const savedDoc = await canvas.savedDoc();
+		expect(savedDoc.root).toEqual([
+			expect.objectContaining({
+				id: "frame",
+				doc: expect.objectContaining({
+					root: [expect.objectContaining({ type: "image", src: "ok.png" })],
+				}),
+			}),
+		]);
+
+		// The first Escape drops the selection the image was placed with.
+		await page.keyboard.press("Escape");
+		await expect(
+			page.locator(inShownScreen(selectors.selectionOutline)),
+		).toHaveCount(0);
+		await page.keyboard.press("Escape");
+		await expect(openedScreen).toHaveCount(0);
+		await expect(
+			page.locator(
+				'[data-embedded-canvas-drawing] image[data-image-src="ok.png"]',
+			),
+		).toHaveCount(1);
 	});
 
 	test("says where to put an image that is not in the folder", async ({

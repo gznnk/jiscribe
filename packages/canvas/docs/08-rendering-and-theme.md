@@ -98,6 +98,8 @@ has no boundary: its throw still takes the canvas down.
 - `useDrawFailureNotice` (`controllers/hooks/`) keeps a notice up with the count and the reasons for as long
   as any object is still drawn from the state that threw. Any new state is drawn afresh, so an edit or an
   undo that mends the object takes both away.
+- The notice speaks of the screen in sight: the main document, or the canvas object opened over it. An
+  object drawn inside a frame gets the mark there, and the notice once that canvas is opened.
 - What else calls the type's code on the same state must not throw either. `ObjectPartKindRegistry.resolvePlacement`
   answers null for a part whose `place` / `region` throws (the text editor then does not open), and each
   selection control sits in a `SelectionControlBoundary`.
@@ -162,7 +164,7 @@ A label's background is the exception — a connector label's `fill`, and the `l
 to the document surface color (so the label knocks out the line behind it). That
 is the document's `background` when it is opaque, otherwise what shows through it: for the page's own
 document the theme's canvas colour, `theme.canvasBg`, which stays a CSS variable and so still follows the
-theme, and for the document an embedded canvas holds the surface around its frame. `<Canvas>` works it out from `state.background`
+theme, and for the document an embedded canvas holds, opened or drawn in its frame, the surface around that frame. `CanvasScreen` works it out from `state.background`
 (`rendering/objects/utils/resolveDocumentSurface.ts`) and hands it down through `DocumentSurfaceContext`
 (`rendering/objects/DocumentSurfaceContext.ts`), which the labels and
 the label-fill swatches read; image export bakes the labels' computed style, so it follows too. Opaque means

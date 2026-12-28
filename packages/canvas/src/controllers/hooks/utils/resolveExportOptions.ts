@@ -12,6 +12,7 @@ import type { Viewport } from "../../../rendering/Viewport";
 import { canvasToDoc } from "../../../states/canvas/CanvasMapper";
 import type { CanvasState } from "../../../states/canvas/CanvasState";
 import type { ObjectMapperRegistry } from "../../../states/registry/ObjectMapperRegistry";
+import type { CanvasControllerState } from "../../CanvasTypes";
 import {
 	collectSelectionSubset,
 	type SelectionSubset,
@@ -219,6 +220,10 @@ const resolveExportRegion = (
 	};
 };
 
+/** What an export reads: one document and the camera on it. */
+export type ExportableCanvasState = CanvasState &
+	Pick<CanvasControllerState, "viewport">;
+
 /** What {@link resolveExportOptions} hands an export: how to build the image, and what to draw into it. */
 export type ResolvedCanvasExport = {
 	/** The source, background and viewBox the SVG is built with. */
@@ -232,7 +237,7 @@ export type ResolvedCanvasExport = {
 
 /** The embedded `.jis` source of an isolated export: the subset alone, under the document-wide fields. */
 const isolatedSubsetToDoc = (
-	state: CanvasState,
+	state: ExportableCanvasState,
 	objectMapper: ObjectMapperRegistry,
 	isolatedSubset: SelectionSubset,
 ) => {
@@ -256,7 +261,7 @@ const isolatedSubsetToDoc = (
 
 /** The `.jis` source to embed: none, the subset an isolated region drew, or the whole document. */
 const resolveEmbeddedSource = (
-	state: CanvasState,
+	state: ExportableCanvasState,
 	objectMapper: ObjectMapperRegistry,
 	includeSource: boolean,
 	isolatedSubset: SelectionSubset | undefined,
@@ -301,7 +306,7 @@ const resolveEmbeddedSource = (
  *   the live SVG under (see useSnapshotRenderScope)
  */
 export const resolveExportOptions = (
-	state: CanvasState & { viewport: Viewport },
+	state: ExportableCanvasState,
 	objectMapper: ObjectMapperRegistry,
 	visualExtentRegistries: VisualExtentRegistries,
 	{

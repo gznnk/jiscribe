@@ -71,6 +71,18 @@ canvas は `doc` プロップを検証し直さない。外部から入る doc �
 `createCanvasParser` の検証を通した doc を渡す（`Canvas` の `doc` プロップの契約。
 [データモデルと永続化](./03-data-model-and-persistence.ja.md)、[設計思想](./01-design-philosophy.ja.md) 原則 4）。
 
+## canvas オブジェクトを開いている間
+
+何を開いていても、ホストと受け渡すのはファイル全体である。届いた doc はメインの文書に入り、開いた
+キャンバスはそれに合わせられる（`syncOpenedCanvas`、`controllers/documents/`）。枠が今持つ内容を引き継ぎ、
+同じ内容なら何も触らず（中でのドラッグやテキスト編集も続く）、枠が消えていれば、外側に残っている
+いちばん近いキャンバスかメインの文書へ戻る。`LOAD_DOCUMENT` と、ホストが `viewOnly` に入ったときは、
+開いたキャンバスを全て閉じる。
+
+undo のスタックを持つホスト（`onUndo` / `onRedo` を渡す VSCode）は、開いたキャンバスで押されたキーに doc で
+答える。`HOST_HISTORY_REQUESTED` が先にそのキーを数えておくので、届いた doc は誰かの編集ではなく履歴の
+1 段として扱われ、ほかの場所だけを変えたものなら、変えた文書まで戻る（誰かの編集なら戻らない）。
+
 ## 保存通知：useNotifySaveRequest
 
 コミットで履歴を記録するとき（`recordHistoryIfNeeded`）と、undo / redo などで履歴を復元するとき

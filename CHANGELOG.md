@@ -41,11 +41,30 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   surface. A thin outline marks the frame on screen and is left out of an
   export. The frame is picked, moved, resized freely, deleted, ordered, grouped
   and connected to like a shape, and offers no rotation knob, no flip and no
-  text; double-clicking it does nothing yet, and the property panel shows its
-  position and size only. Paste, Duplicate and an Alt-drag give the copied
-  document fresh ids throughout; a pasted embedded document is checked in full
-  against the canvas's shape set and the paste refused if it fails. The fonts
-  and images the embedded document draws are loaded with the page's own.
+  text; the property panel shows its position and size only. Paste, Duplicate
+  and an Alt-drag give the copied document fresh ids throughout; a pasted
+  embedded document is checked in full against the canvas's shape set and the
+  paste refused if it fails. The fonts and images the embedded document draws are
+  loaded with the page's own.
+- **A `canvas` object is opened on a screen of its own and edited there
+  (`@jiscribe/canvas`).** A double-click, Enter or the new button in its
+  selection menu shows its document alone, whole and no larger than life; the
+  new item left of undo on the toolbar, or Escape once nothing is selected or
+  open, goes back. An edit made there is one edit of the file: one save, one
+  step of the one undo history, in which an undo that changed something else
+  goes back to show it. Objects are copied, cut and pasted between the two. A
+  `canvas` object inside it is opened the same way, to any depth, and going
+  back leaves one canvas at a time. The main document stays mounted underneath,
+  `inert`, so an export taken meanwhile is still of the whole file. New
+  commands `openCanvas`, `closeCanvas` and `escapeCanvas`: a host listing
+  `CanvasConfig.commands` names them to have this, and without `openCanvas` a
+  canvas object stays display-only (list the other two with it: they are the
+  buttons and the key that lead back). New toolbar item `closeCanvas` (in
+  `DEFAULT_TOOLBAR_HISTORY_SECTION`; put before a host's sections holding
+  none), and a floating button in its place while `toolbar.show` is false.
+  `interaction.getStatus()` gains `openCanvasId` and, with `history` and
+  `onSelectionChange`, answers for the document on screen; `onViewportChange`
+  and the other handles keep to the main document.
 - **The document ops and the AI tools reach inside a `canvas` object
   (`@jiscribe/doc`, `@jiscribe/ai-tools`, `@jiscribe/doc-tools`).** An op
   naming ids works on the document holding them, in that document's
@@ -73,7 +92,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   with the `src` the document names it by, or null when it has none
   (`FindImageSrc`); the canvas adds the shape where the file was dropped, at the
   picture's own size cut to 80% of what is in view, with its aspect ratio locked and
-  selected. Several files are placed as one undo step. A file that is no image, or
+  selected. Several files are placed as one undo step. In an opened `canvas` object
+  the image goes into that object's document. A file that is no image, or
   one the host has no `src` for, is said in a notice. Without the prop, or on a
   canvas that does not take the `image` type, the canvas leaves a dropped file alone
   as before. `messages` takes three new strings, `imageUnsupported`,
@@ -82,9 +102,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   (`CanvasProps.pickImage`).** "Add Image..." asks the host, which shows a picker of
   its own and answers with the file chosen, its `src` and its bytes, or null when the
   user chose none (`PickImage`, `PickedImage`). The image goes where the menu was
-  opened, sized and selected as a dropped one is. The item is the `addImage` command,
-  so `initialConfig.commands` can leave it out; without the prop, or on a canvas that
-  does not take the `image` type, the menu has no such item.
+  opened, sized and selected as a dropped one is, in an opened `canvas` object too.
+  The item is the `addImage` command, so `initialConfig.commands` can leave it out;
+  without the prop, or on a canvas that does not take the `image` type, the menu has
+  no such item.
 - **`findDocImageSrc` (`@jiscribe/doc`).** Finds the file a document can name for an
   image dropped on it, by its name and contents, in the document's directory and
   those below it (2,000 at most, leaving out hidden ones, `node_modules` and links),
@@ -676,6 +697,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **Canvas: no empty selection menu where the host left out `group` or
+  `ungroup`.** Where `CanvasConfig.commands` lacks the one the selection would run
+  (`group` for several objects, `ungroup` for a group) and the menu had nothing
+  else to show, its frame was drawn with nothing in it.
 - **`resolveDocImageMimeType` (`@jiscribe/doc`) answers null for a file name ending
   in `.constructor` or `.__proto__`.** It answered with a property every object has,
   which let such a file pass the check that only images are handed out.

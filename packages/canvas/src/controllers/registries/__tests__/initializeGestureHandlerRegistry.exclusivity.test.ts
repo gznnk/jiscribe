@@ -93,6 +93,7 @@ const TARGETS: Target[] = [
 		targetAction: "section:flowchart",
 	},
 	{ targetKind: "menu", targetId: "preview-exit" },
+	{ targetKind: "menu", targetId: "close-canvas" },
 ];
 
 const LABEL_BOX = TARGETS[9];

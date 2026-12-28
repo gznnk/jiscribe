@@ -6,7 +6,7 @@ import type { BuiltinItemKey, ObjectMenuSection } from "../ObjectMenuTypes";
  * What each builtin item raises, which is what the narrowing under a pick
  * decides it by: `"text"` for an item on the text, otherwise the style kinds it
  * reads and writes (`useSelectionStyle`). An empty list is an item that raises
- * no style kind (grouping, opening a reference).
+ * no style kind (grouping, opening a canvas or a reference).
  */
 const BUILTIN_ITEM_STYLE_INTENT_KINDS = {
 	arrowHead: ["startArrow", "endArrow"],
@@ -20,6 +20,7 @@ const BUILTIN_ITEM_STYLE_INTENT_KINDS = {
 	textFormat: "text",
 	textAlignment: "text",
 	group: [],
+	openCanvas: [],
 	openReference: [],
 } as const satisfies Record<BuiltinItemKey, BuiltinControlStyleIntentKinds>;
 

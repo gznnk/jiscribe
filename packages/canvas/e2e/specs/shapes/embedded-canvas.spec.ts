@@ -210,11 +210,11 @@ test.describe("embedded canvas", () => {
 		const after = await readFit(canvas);
 		expect(after.scale).toBeLessThanOrEqual(1);
 		const saved = await canvas.savedDoc();
-		const frame = saved.root.find(
+		const embeddedCanvas = saved.root.find(
 			(object) => object.id === "frame",
 		) as EmbeddedCanvasDoc;
-		expect(frame.width).toBeGreaterThan(FRAME.width);
-		expect(frame.height).toBeGreaterThan(FRAME.height);
+		expect(embeddedCanvas.width).toBeGreaterThan(FRAME.width);
+		expect(embeddedCanvas.height).toBeGreaterThan(FRAME.height);
 	});
 
 	test("Duplicate gives a second frame whose document has fresh ids", async ({

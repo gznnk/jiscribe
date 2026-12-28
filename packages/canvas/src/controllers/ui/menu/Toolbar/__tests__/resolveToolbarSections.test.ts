@@ -19,13 +19,17 @@ import {
 	type ToolbarResolutionContext,
 } from "../utils/resolveToolbarSections";
 
-const createContext = (commandsConfig?: string[]): ToolbarResolutionContext => {
+const createContext = (
+	commandsConfig?: string[],
+	isOpenedCanvas = false,
+): ToolbarResolutionContext => {
 	const registries = createCanvasRegistries(
 		commandsConfig ? { commands: commandsConfig } : undefined,
 	);
 	return {
 		stencil: registries.stencil,
 		command: registries.command,
+		isOpenedCanvas,
 	};
 };
 
@@ -360,6 +364,42 @@ describe("resolveToolbarSections", () => {
 		];
 		const resolved = resolveToolbarSections(sections, createContext());
 		expect(itemTypes(resolved)).toEqual([["stencilPreset"]]);
+	});
+
+	it("opens the default bar of an opened canvas with the way back, before undo", () => {
+		const [history] = resolveToolbarSections(
+			DEFAULT_TOOLBAR_SECTIONS,
+			createContext(undefined, true),
+		);
+		expect(history!.id).toBe("history");
+		expect(history!.items.map(({ type }) => type)).toEqual([
+			"closeCanvas",
+			"divider",
+			"command",
+			"command",
+		]);
+	});
+
+	it("puts the way back before the sections of an opened canvas that hold none", () => {
+		const sections: ToolbarSection[] = [
+			{ id: "tools", items: [{ type: "stencilPreset", presetId: "rect" }] },
+		];
+		expect(
+			itemTypes(resolveToolbarSections(sections, createContext())),
+		).toEqual([["stencilPreset"]]);
+		expect(
+			itemTypes(
+				resolveToolbarSections(sections, createContext(undefined, true)),
+			),
+		).toEqual([["closeCanvas", "divider"], ["stencilPreset"]]);
+	});
+
+	it("offers no way back where the host switched the command off", () => {
+		const resolved = resolveToolbarSections(
+			DEFAULT_TOOLBAR_SECTIONS,
+			createContext(["undo"], true),
+		);
+		expect(itemTypes(resolved)[0]).toEqual(["command"]);
 	});
 
 	it("drops a section left with nothing but dividers", () => {

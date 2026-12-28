@@ -2,8 +2,10 @@ import { resolveGroupingCommandId } from "./resolveGroupingCommandId";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 
 /**
- * Whether the ObjectMenu and the properties sidebar offer their group / ungroup
- * control for the selection; resolveGroupingCommandId picks which of the two.
+ * Whether the selection is one the ObjectMenu and the properties sidebar offer
+ * their group / ungroup control for; resolveGroupingCommandId picks which of the
+ * two. A command the host left out (`CanvasConfig.commands`) is not read here:
+ * neither surface draws the control then.
  *
  * The command itself may still refuse — a selection of connectors alone, say —
  * and the control is then disabled rather than hidden. A picked part is not read

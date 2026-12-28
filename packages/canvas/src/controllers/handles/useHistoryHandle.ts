@@ -22,7 +22,9 @@ export type CanvasHistoryMark = {
  * Imperative undo-history API exposed on the `history` namespace of the Canvas
  * handle (`ref.current.history`). Drives the canvas's own stack — the one the
  * Ctrl+Z shortcut moves — so a host that redirects undo to its own editor
- * (the `onUndo` prop) must not mix the two.
+ * (the `onUndo` prop) must not mix the two. There is one stack to a canvas: an edit
+ * made in an opened `canvas` object is an entry of it like any other, and a mark
+ * stays good across opening one and going back.
  *
  * `mark` / `revertTo` are what a batch of edits is rolled back through: a host
  * generating a layout, or an agent trying one, marks first, applies however many

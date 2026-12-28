@@ -54,7 +54,9 @@ export type CanvasProps = {
 	/**
 	 * Called when the selection changes with the selected ids in order (empty
 	 * when nothing is selected). Shapes and the connector are mutually exclusive
-	 * and reported through the same list.
+	 * and reported through the same list. It is the selection on screen: with a
+	 * `canvas` object opened, the ids are of objects in it
+	 * (`ref.current.interaction.getStatus().openCanvasId` names it).
 	 */
 	onSelectionChange?: (selectedIds: string[]) => void;
 	/**
@@ -64,7 +66,8 @@ export type CanvasProps = {
 	 * Duplicate or a repeated Paste); not on container resize. Read-only:
 	 * persist or mirror it, but do not feed it back into `initialConfig.viewport`
 	 * or drive the view from it; the canvas owns the live camera and programmatic
-	 * moves go through `ref.current.viewport`.
+	 * moves go through `ref.current.viewport`. The camera of the main
+	 * document only; an opened `canvas` object's is not reported.
 	 */
 	onViewportChange?: (viewport: Camera) => void;
 	/**
@@ -120,7 +123,10 @@ export type CanvasProps = {
 	 * user so. Omit it and the canvas leaves dragged files alone, for the page or
 	 * the browser to handle. A host that puts another document on a mounted canvas
 	 * has to say so through `docLoadId`, or an image still being looked for lands
-	 * in the wrong one. Read through a ref: only adding or removing it matters.
+	 * in the wrong one. One dropped in an opened `canvas` object goes into that
+	 * object's document, and is let go of when that canvas is closed, or another is
+	 * opened inside it, before the answer. Read through a ref: only adding or
+	 * removing it matters.
 	 */
 	findImageSrc?: FindImageSrc;
 	/**
@@ -129,9 +135,9 @@ export type CanvasProps = {
 	 * the host's own picker and answers with the file chosen, which is placed where
 	 * the menu was opened, or null when none was. Omit it, or leave the command out
 	 * of `initialConfig.commands`, and the menu has no such item. What
-	 * `findImageSrc` says of `docLoadId` holds here too. Read through a ref: only
-	 * adding or removing it matters, and removing it lets go of a file still being
-	 * chosen.
+	 * `findImageSrc` says of `docLoadId` and of an opened `canvas` object holds here
+	 * too. Read through a ref: only adding or removing it matters, and removing it
+	 * lets go of a file still being chosen.
 	 */
 	pickImage?: PickImage;
 
@@ -190,7 +196,8 @@ export type CanvasProps = {
 		 * toggle and any host `slot` items — and the canvas area takes the full
 		 * height. Keyboard
 		 * shortcuts still work (`?` opens the shortcut help, rendered outside the
-		 * bar). The stencil bar is separate (`stencilBar.show`); with both
+		 * bar). An opened `canvas` object still shows one button, the way back,
+		 * over the top left corner. The stencil bar is separate (`stencilBar.show`); with both
 		 * hidden nothing is left to start drawing a new shape from, which suits
 		 * read-mostly hosts (previews, embedded viewers).
 		 */
@@ -208,7 +215,9 @@ export type CanvasProps = {
 		 * `DEFAULT_TOOLBAR_SIDEBARS_SECTION`) rather than restating them; host UI
 		 * packed against the end belongs before the sidebar controls, which are
 		 * meant to keep the far right. A host pinning presets here as well hides
-		 * the stencil bar, or each preset shows twice.
+		 * the stencil bar, or each preset shows twice. One thing is added to the
+		 * sections given: where none holds a `closeCanvas` item, a section with it
+		 * comes first while a `canvas` object is opened.
 		 *
 		 * While the chrome is expanded (see `CanvasSidebarsState.isExpanded`) the
 		 * sections make one full-width bar above the canvas, whether or not a
@@ -278,7 +287,8 @@ export type CanvasProps = {
 	 * No chrome is drawn, not even the exit the preview entered from the
 	 * toolbar's toggle shows, and `togglePreview` is refused while it is set,
 	 * so only the host can end it. Live: turning it on mid-drag cancels the
-	 * drag and commits an open text edit; turning it off returns to editing,
+	 * drag, commits an open text edit and leaves an opened `canvas` object;
+	 * turning it off returns to editing,
 	 * without restoring a preview the user had toggled before. Not persisted (`onSidebarsChange`
 	 * does not report it).
 	 */
