@@ -358,6 +358,25 @@ describe("useDocImages", () => {
 			probe.unmount();
 		});
 
+		it("keeps the bytes through a change of the document that does not name them yet", async () => {
+			const resolveImage = vi.fn(async () => new Blob(["px"]));
+			const probe = renderHook({}, resolveImage);
+			const dropped = new Blob(["dropped"]);
+
+			probe.adoptAndSetObjects("new.png", dropped, objectsOf("other.png"));
+			probe.setObjects(objectsOf("other.png", "new.png"));
+			await settleResolutions();
+
+			expect(resolveImage).not.toHaveBeenCalledWith("new.png");
+			expect(probe.lookup("new.png")).toMatchObject({ blob: dropped });
+			expect(revokedObjectUrls).toEqual([]);
+
+			// Named once, they go with the last object naming them.
+			probe.setObjects(objectsOf("other.png"));
+			expect(probe.lookup("new.png").status).toBe("loading");
+			probe.unmount();
+		});
+
 		it("takes the place of an older resolution, revoking its URL", async () => {
 			const probe = renderHook(
 				objectsOf("same.png"),
