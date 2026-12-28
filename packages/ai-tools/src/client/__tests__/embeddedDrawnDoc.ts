@@ -1,8 +1,9 @@
 import { createDocOps, type CanvasDoc } from "@jiscribe/doc";
 
 /**
- * A drawn document holding `rect-1` on the main canvas and `canvas-1` beside
- * it, with `rect-2` inside that canvas's own document
+ * A drawn document holding `rect-1` on the main canvas and two canvas objects
+ * beside it, with `rect-2` inside the document of `canvas-1` and `rect-3` inside
+ * that of `canvas-2`
  */
 export const createEmbeddedDrawnDoc = (): CanvasDoc => {
 	const docOps = createDocOps();
@@ -14,6 +15,13 @@ export const createEmbeddedDrawnDoc = (): CanvasDoc => {
 		"rect",
 		{ x: 0, y: 0, width: 100, height: 100 },
 		"canvas-1",
+	);
+	docOps.addObject(doc, "canvas", { x: 700, y: 0, width: 400, height: 300 });
+	docOps.addObject(
+		doc,
+		"rect",
+		{ x: 0, y: 0, width: 100, height: 100 },
+		"canvas-2",
 	);
 	return doc;
 };

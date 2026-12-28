@@ -20,6 +20,8 @@ import type { AiFitTarget } from "../canvasOps";
  * Burns the current canvas into a PNG. By default it is fitted to the whole
  * drawing and owes nothing to the pan and zoom on screen (pass `options.region`
  * to cut out the visible area, particular shapes or a world rect instead).
+ * `options.document` has to reach the canvas's export with the rest: it is what
+ * picks the canvas object the user has open over the whole file.
  * Resolves to the PNG together with the world rect it covers and its pixel
  * size, or to null while the canvas is not mounted.
  */
@@ -39,7 +41,11 @@ export type AiSelectionResult = {
 export type AiViewSnapshot = {
 	/** The camera (top-left world coordinate and zoom) together with the measured on-screen size of the drawing area */
 	viewport: Viewport;
-	/** The world rect on screen right now; a shape placed inside it lands in front of the user */
+	/**
+	 * The world rect on screen right now, in the coordinates of the document on screen:
+	 * the main document, or that of the canvas object the user has open. A shape added to
+	 * that document inside the rect lands in front of the user
+	 */
 	visibleWorldRect: Rect;
 };
 
@@ -171,8 +177,10 @@ export type AiHandleControl = {
 	hitTest: (target: Point | Rect, tolerance?: number) => readonly string[];
 	/**
 	 * Reads what the user is doing to the canvas at this moment: whether a drag is
-	 * under way, which text is open for editing, whether a modal is open, and
-	 * whether the canvas is in preview.
+	 * under way, which text is open for editing, whether a modal is open, whether
+	 * the canvas is in preview, and which canvas object they have open. The last
+	 * decides what every other method here is about: that object's document, not the
+	 * main one.
 	 *
 	 * @returns A snapshot of that instant; null when there is no canvas
 	 */

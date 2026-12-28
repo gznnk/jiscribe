@@ -85,6 +85,26 @@ describe("exportImageAsBase64", () => {
 		]);
 	});
 
+	it("never asks for the opened canvas object alone, which would lose the rest of the file on saving", async () => {
+		const toSvgString = vi.fn<CanvasExportHandle["toSvgString"]>(
+			async () => "<svg/>",
+		);
+		const capturePng = vi.fn<CanvasExportHandle["capturePng"]>(async () =>
+			makeCapture(new Blob(["PNG"])),
+		);
+		const handle = makeExportHandle({ toSvgString, capturePng });
+
+		await exportImageAsBase64(handle, "svg");
+		await exportImageAsBase64(handle, "png");
+
+		for (const [options] of [
+			...toSvgString.mock.calls,
+			...capturePng.mock.calls,
+		]) {
+			expect(options?.document ?? "main").toBe("main");
+		}
+	});
+
 	it("does not call the other format's renderer", async () => {
 		const toSvgString = vi.fn(async () => "<svg/>");
 		const capturePng = vi.fn(async () => makeCapture(new Blob(["PNG"])));

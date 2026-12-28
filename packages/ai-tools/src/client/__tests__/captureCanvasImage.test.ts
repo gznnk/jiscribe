@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { captureCanvasImage } from "../captureCanvasImage";
 import type { CapturePng } from "../types";
 import { createEmbeddedDrawnDoc, EMPTY_DOC } from "./embeddedDrawnDoc";
-import { createFakeHandleControl } from "./fakeHandleControl";
+import { createFakeHandleControl, createIdleStatus } from "./fakeHandleControl";
 
 /** PNG bytes standing in for a capture (they need not be real data) */
 const fakePngBytes = Uint8Array.from(
@@ -41,7 +41,12 @@ const createRecordingCapturePng = (): {
 	};
 };
 
-const BASE_OPTIONS = { includeSource: false, scale: 1, maxPixelSize: 2576 };
+const BASE_OPTIONS = {
+	document: "open",
+	includeSource: false,
+	scale: 1,
+	maxPixelSize: 2576,
+};
 
 describe("captureCanvasImage", () => {
 	it("answers with no canvas before reading the region, so an empty selection is not blamed", async () => {
@@ -370,5 +375,89 @@ describe("captureCanvasImage", () => {
 
 		expect(result.ok).toBe(false);
 		expect(result.text).toContain("2D context unavailable");
+	});
+});
+
+describe("captureCanvasImage while the user has a canvas object open", () => {
+	const OPEN_NOTE = 'The user has canvas "canvas-1" open';
+
+	const createOpenedControl = (
+		overrides: Parameters<typeof createFakeHandleControl>[0] = {},
+	) =>
+		createFakeHandleControl({
+			getInteractionStatus: () => createIdleStatus("canvas-1"),
+			measureVisualBounds: () => ({ x: 0, y: 0, width: 100, height: 50 }),
+			...overrides,
+		});
+
+	it("says whose document the picture shows, the image still beside it", async () => {
+		const result = await captureCanvasImage(
+			{ kind: "captureCanvas" },
+			async () => createFakeCapture(),
+			createOpenedControl(),
+			createEmbeddedDrawnDoc(),
+		);
+
+		expect(result.ok).toBe(true);
+		expect(result.imagePngBase64).toBeDefined();
+		expect(result.text).toContain(OPEN_NOTE);
+	});
+
+	it("captures an id of that document and the selection made in it, and refuses a main id", async () => {
+		const { capturePng, passedOptions } = createRecordingCapturePng();
+		const control = createOpenedControl({ getSelectedIds: () => ["rect-2"] });
+		const capture = (op: Parameters<typeof captureCanvasImage>[0]) =>
+			captureCanvasImage(op, capturePng, control, createEmbeddedDrawnDoc());
+
+		const named = await capture({ kind: "captureCanvas", ids: ["rect-2"] });
+		const selected = await capture({
+			kind: "captureCanvas",
+			target: "selection",
+		});
+		expect(passedOptions).toMatchObject([
+			{ document: "open", region: { ids: ["rect-2"] } },
+			{ document: "open", region: { ids: ["rect-2"] } },
+		]);
+		for (const { ok, text } of [named, selected]) {
+			expect(ok).toBe(true);
+			expect(text).toContain(OPEN_NOTE);
+		}
+
+		const refused = await capture({ kind: "captureCanvas", ids: ["rect-1"] });
+		expect(refused.ok).toBe(false);
+		expect(refused.text).toContain('"rect-1" on the main canvas');
+		expect(refused.text).not.toContain(OPEN_NOTE);
+		expect(passedOptions).toHaveLength(2);
+	});
+
+	it("names what was open when the picture was taken, not once its bytes are in", async () => {
+		let openCanvasId: string | null = "canvas-1";
+		const result = await captureCanvasImage(
+			{ kind: "captureCanvas" },
+			async () => {
+				const capture = createFakeCapture();
+				await Promise.resolve();
+				openCanvasId = null;
+				return capture;
+			},
+			createOpenedControl({
+				getInteractionStatus: () => createIdleStatus(openCanvasId),
+			}),
+			createEmbeddedDrawnDoc(),
+		);
+
+		expect(result.text).toContain(OPEN_NOTE);
+	});
+
+	it("adds the note to a failure as well", async () => {
+		const result = await captureCanvasImage(
+			{ kind: "captureCanvas", ids: ["drawn-a-moment-ago"] },
+			async () => createFakeCapture(),
+			createOpenedControl({ measureVisualBounds: () => null }),
+			createEmbeddedDrawnDoc(),
+		);
+
+		expect(result.ok).toBe(false);
+		expect(result.text).toContain(OPEN_NOTE);
 	});
 });

@@ -22,7 +22,9 @@ import type { SnapshotRenderScope } from "../utils/SnapshotRenderScope";
  * run the exact same export pipeline as the export dialog, which is what it does
  * with nothing passed: fit to content, source embedded. `region` is where the two
  * part ways — the dialog exports the whole diagram or the selection alone, while
- * a caller can take any part of it (see {@link CanvasExportOptions.region}).
+ * a caller can take any part of it (see {@link CanvasExportOptions.region}). So is an
+ * opened `canvas` object: the dialog exports the document on screen, this the whole
+ * file unless told otherwise (see {@link CanvasExportOptions.document}).
  */
 export type CanvasExportHandle = {
 	/**

@@ -43,8 +43,8 @@ import type {
 /** The bytes the stand-in window answers every export with */
 const EXPORTED_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
 
-/** The text it answers a PNG export with */
-const PNG_ANSWER_TEXT = "240 x 160 px (scale 2) of the whole drawing";
+/** The text it answers every export with */
+const VIEWER_ANSWER_TEXT = "240 x 160 px (scale 2) of the whole drawing";
 
 /** A handleOpResult's fields past its type and requestId */
 type ViewerAnswer = {
@@ -56,7 +56,7 @@ type ViewerAnswer = {
 /** What the stand-in window answers every export with, unless a test says otherwise */
 const DEFAULT_ANSWER: ViewerAnswer = {
 	ok: true,
-	text: PNG_ANSWER_TEXT,
+	text: VIEWER_ANSWER_TEXT,
 	exportedImageBase64: EXPORTED_BYTES.toString("base64"),
 };
 
@@ -192,7 +192,7 @@ describe("export_image", () => {
 			output: outputPath,
 		});
 
-		expect(result.text).toBe(`wrote ${outputPath}: ${PNG_ANSWER_TEXT}`);
+		expect(result.text).toBe(`wrote ${outputPath}: ${VIEWER_ANSWER_TEXT}`);
 		expect(await readFile(outputPath)).toEqual(EXPORTED_BYTES);
 		expect(viewer.requestedOps).toEqual([
 			{ kind: "exportImage", format: "png", scale: 2 },
@@ -210,7 +210,7 @@ describe("export_image", () => {
 		});
 
 		expect(result.text).toBe(
-			`wrote ${outputPath} (SVG, ${EXPORTED_BYTES.length} bytes)`,
+			`wrote ${outputPath} (SVG, ${EXPORTED_BYTES.length} bytes): ${VIEWER_ANSWER_TEXT}`,
 		);
 		expect(await readFile(outputPath)).toEqual(EXPORTED_BYTES);
 		expect(viewer.requestedOps).toEqual([
