@@ -30,8 +30,9 @@ and optional shortcuts (mac / win / default can be specified individually), it h
 
 - `canExecute` — returns whether the command can run in the current state; used to enable/disable menu items and control UI display
 - `execute` — a pure function (no side effects) returning the new state. **It may be omitted**: a command that
-  cannot be a pure state transition, such as Paste with its asynchronous clipboard read, registers only its
-  definition (label / shortcuts), and its execution is wired through the `callbacks` of `useKeyboardShortcuts`
+  cannot be a pure state transition, such as Paste with its asynchronous clipboard read or Add Image with
+  the host's picker, registers only its definition (label / shortcuts), and its execution is wired through the
+  `callbacks` of `useKeyboardShortcuts` and of `ContextMenu`, which leaves out an item it has no callback for
 
 Both receive the state (`CanvasControllerState`) and the canvas's registry bundle (`ICanvasRegistries`).
 Because `execute` is a pure function, each Command can be tested in isolation (see [Testing](./09-testing.md)).

@@ -43,6 +43,33 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `findTextRunStyleProblem` (why a style may not be written on a run).
   `@jiscribe/ai-tools-sdk` exports `textRunMarkSchema` for a plugin tool
   decorating part of a text.
+- **Canvas: an image file dropped on the canvas is placed as an `image`
+  (`CanvasProps.findImageSrc`).** The host is handed the dropped `File` and answers
+  with the `src` the document names it by, or null when it has none
+  (`FindImageSrc`); the canvas adds the shape where the file was dropped, at the
+  picture's own size cut to 80% of what is in view, with its aspect ratio locked and
+  selected. Several files are placed as one undo step. A file that is no image, or
+  one the host has no `src` for, is said in a notice. Without the prop, or on a
+  canvas that does not take the `image` type, the canvas leaves a dropped file alone
+  as before. `messages` takes three new strings, `imageUnsupported`,
+  `imageDropNotInFolder` and `imagePlaceError`.
+- **Canvas: an image can be added from the context menu of the empty canvas
+  (`CanvasProps.pickImage`).** "Add Image..." asks the host, which shows a picker of
+  its own and answers with the file chosen, its `src` and its bytes, or null when the
+  user chose none (`PickImage`, `PickedImage`). The image goes where the menu was
+  opened, sized and selected as a dropped one is. The item is the `addImage` command,
+  so `initialConfig.commands` can leave it out; without the prop, or on a canvas that
+  does not take the `image` type, the menu has no such item.
+- **`findDocImageSrc` (`@jiscribe/doc`).** Finds the file a document can name for an
+  image dropped on it, by its name and contents, in the document's directory and
+  those below it (2,000 at most, leaving out hidden ones, `node_modules` and links),
+  the nearest first. The host reads the directories (`DocImageDirectory`,
+  `DocDirectoryEntry`). `takeDocImageFingerprint` reduces the dropped file to what is
+  looked for (`DocImageFingerprint`: name, length and SHA-256), which is all a page
+  has to send to its host, and `isDocImageFingerprint` checks one that arrived.
+- **`listDocImageSrcs` (`@jiscribe/doc`).** Lists the images a document can name, for
+  a host to offer as a choice: those `findDocImageSrc` would find, the nearest first,
+  and whether the search stopped short of some directories (`DocImageSrcList`).
 - **Canvas: a host can tell the user something over the drawing
   (`CanvasHandle.notices`).** `ref.current.notices.show(notice)` puts a short
   text at the bottom centre of the canvas area, and `clear(id)` takes it down;
@@ -630,6 +657,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **`resolveDocImageMimeType` (`@jiscribe/doc`) answers null for a file name ending
+  in `.constructor` or `.__proto__`.** It answered with a property every object has,
+  which let such a file pass the check that only images are handed out.
 - **Canvas: selecting or editing a shape that cannot be drawn no longer takes the
   canvas down.** Its selection controls and the place of its text are worked out by
   the same code the drawing threw in, and nothing caught it there. A control that

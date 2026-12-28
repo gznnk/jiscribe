@@ -87,7 +87,7 @@ export type Command = {
 	 * Omitted for callback-executed commands (e.g. paste, whose async clipboard
 	 * read cannot be a pure state transition): the registry then holds only the
 	 * definition (shortcut / label / category) and execution is wired via the
-	 * `callbacks` map of useKeyboardShortcuts.
+	 * `callbacks` maps of useKeyboardShortcuts and ContextMenu.
 	 */
 	execute?: (
 		state: CanvasControllerState,
