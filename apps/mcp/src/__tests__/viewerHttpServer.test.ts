@@ -24,7 +24,7 @@ import {
 import type http from "node:http";
 import net from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,6 +39,10 @@ import {
 	SESSION_TOKEN_HEADER,
 } from "../shared/fileApiRoute";
 import { HOST_ACTION_API_PATHNAME } from "../shared/hostActionsRoute";
+import {
+	IMAGE_SRC_API_PATHNAME,
+	type ImageSrcRequestBody,
+} from "../shared/imageSrcRoute";
 
 /** The script folded into the page, standing in for the viewer's own */
 const VIEWER_SCRIPT = "console.log('viewer')";
@@ -756,6 +760,127 @@ describe("GET /api/file", () => {
 			expect(following.status).toBe(200);
 		},
 	);
+});
+
+describe("POST /api/image-src", () => {
+	const IMAGE_BYTES = "png-bytes";
+
+	/**
+	 * Asks after an image holding IMAGE_BYTES, the way the viewer does.
+	 *
+	 * @param overrides Fields to send in place of the ones a viewer would
+	 */
+	const postImageSrc = async (
+		overrides: Partial<Record<keyof ImageSrcRequestBody, unknown>> = {},
+		headers: Record<string, string> = {},
+	): Promise<Response> =>
+		await fetch(`${baseUrl}${IMAGE_SRC_API_PATHNAME}`, {
+			method: "POST",
+			headers: { [SESSION_TOKEN_HEADER]: SESSION_TOKEN, ...headers },
+			body: JSON.stringify({
+				docPath: OPEN_REL_PATH,
+				fileName: "logo.png",
+				byteLength: IMAGE_BYTES.length,
+				sha256: createHash("sha256").update(IMAGE_BYTES).digest("hex"),
+				...overrides,
+			}),
+		});
+
+	const writeWorkspaceFile = async (
+		relPath: string,
+		text: string,
+	): Promise<void> => {
+		const file = join(workspaceRoot, relPath);
+		await mkdir(dirname(file), { recursive: true });
+		await writeFile(file, text, "utf8");
+	};
+
+	it("names the same file in a subfolder, from the document's directory", async () => {
+		await writeWorkspaceFile("docs/images/logo.png", IMAGE_BYTES);
+
+		const response = await postImageSrc({ docPath: "docs/diagram.jis" });
+
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ src: "images/logo.png" });
+	});
+
+	it("does not name a file whose bytes differ, whatever its name and length", async () => {
+		await writeWorkspaceFile("logo.png", "PNG-BYTES");
+
+		expect(await (await postImageSrc()).json()).toEqual({ src: null });
+	});
+
+	it("does not look above the document's directory", async () => {
+		await writeWorkspaceFile("logo.png", IMAGE_BYTES);
+		await writeWorkspaceFile("docs/diagram.jis", "{}");
+
+		const response = await postImageSrc({ docPath: "docs/diagram.jis" });
+
+		expect(await response.json()).toEqual({ src: null });
+	});
+
+	it("does not name the document itself, a diagram saved as an image", async () => {
+		await writeWorkspaceFile("drawing.jis.png", IMAGE_BYTES);
+
+		const response = await postImageSrc({
+			docPath: "drawing.jis.png",
+			fileName: "drawing.jis.png",
+		});
+
+		expect(await response.json()).toEqual({ src: null });
+	});
+
+	it.skipIf(process.platform === "win32")(
+		"does not follow a link to an image outside the workspace",
+		async () => {
+			const outsideFile = join(assetParentPath, "logo.png");
+			await writeFile(outsideFile, IMAGE_BYTES, "utf8");
+			await symlink(outsideFile, join(workspaceRoot, "logo.png"));
+
+			expect(await (await postImageSrc()).json()).toEqual({ src: null });
+		},
+	);
+
+	it.each(["", ".", "docs/..", "../diagram.jis", "/diagram.jis"])(
+		"refuses a document that would have a directory outside the workspace searched: %j",
+		async (docPath) => {
+			await writeWorkspaceFile("docs/logo.png", IMAGE_BYTES);
+
+			expect((await postImageSrc({ docPath })).status).toBe(400);
+		},
+	);
+
+	it.skipIf(process.platform === "win32")(
+		"refuses a document reached through a link out of the workspace and back",
+		async () => {
+			await writeWorkspaceFile("diagram.jis", "{}");
+			await writeFile(join(assetParentPath, "logo.png"), IMAGE_BYTES, "utf8");
+			await symlink(assetParentPath, join(workspaceRoot, "out"));
+			await symlink(
+				join(workspaceRoot, "diagram.jis"),
+				join(assetParentPath, "back.jis"),
+			);
+
+			expect((await postImageSrc({ docPath: "out/back.jis" })).status).toBe(
+				400,
+			);
+		},
+	);
+
+	it("refuses a body that does not name a document and an image", async () => {
+		expect((await postImageSrc({ docPath: 1 })).status).toBe(400);
+		expect((await postImageSrc({ sha256: "abc" })).status).toBe(400);
+	});
+
+	it("refuses a page on another origin and a request without the token", async () => {
+		await writeWorkspaceFile("logo.png", IMAGE_BYTES);
+
+		const foreign = await postImageSrc({}, { Origin: "http://evil.example" });
+		const tokenless = await postImageSrc({}, { [SESSION_TOKEN_HEADER]: "" });
+
+		expect(foreign.status).toBe(403);
+		expect(tokenless.status).toBe(401);
+	});
 });
 
 describe("GET /api/file with a draw grant", () => {

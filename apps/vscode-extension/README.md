@@ -72,6 +72,15 @@ Create an empty file with a `.jis` extension (e.g. `diagram.jis`) — from the E
 
 The same works for `.jis.png` / `.jis.svg`: you get the same blank canvas, and saving writes an actual image with the diagram source embedded.
 
+### Placing an Image
+
+Put the image file in the diagram's folder (or a folder below it), then do either of these:
+
+- Right-click an empty spot of the canvas, select **Add Image...**, and choose the file from the list.
+- Drop the file on the canvas from your file manager. A file dragged from VS Code's own Explorer does not reach the canvas.
+
+The diagram names the file by its relative path, so keep the two together; nothing is copied.
+
 ### Letting AI Generate a Canvas
 
 Because `.jis` is schema-backed JSON, you can have an AI assistant generate a diagram from a text prompt:

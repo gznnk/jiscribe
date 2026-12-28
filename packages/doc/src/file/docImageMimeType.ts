@@ -5,16 +5,16 @@
  * host that hands out bytes for other extensions turns its resolver into a way
  * to read any file beside the `.jis`.
  */
-const DOC_IMAGE_MIME_TYPES: Readonly<Record<string, string>> = {
-	png: "image/png",
-	jpg: "image/jpeg",
-	jpeg: "image/jpeg",
-	gif: "image/gif",
-	webp: "image/webp",
-	avif: "image/avif",
-	bmp: "image/bmp",
-	svg: "image/svg+xml",
-};
+const DOC_IMAGE_MIME_TYPES: ReadonlyMap<string, string> = new Map([
+	["png", "image/png"],
+	["jpg", "image/jpeg"],
+	["jpeg", "image/jpeg"],
+	["gif", "image/gif"],
+	["webp", "image/webp"],
+	["avif", "image/avif"],
+	["bmp", "image/bmp"],
+	["svg", "image/svg+xml"],
+]);
 
 /**
  * The MIME type an image `src` claims by its file extension.
@@ -31,6 +31,6 @@ export const resolveDocImageMimeType = (
 		return null;
 	}
 	return (
-		DOC_IMAGE_MIME_TYPES[fileName.slice(dotIndex + 1).toLowerCase()] ?? null
+		DOC_IMAGE_MIME_TYPES.get(fileName.slice(dotIndex + 1).toLowerCase()) ?? null
 	);
 };
