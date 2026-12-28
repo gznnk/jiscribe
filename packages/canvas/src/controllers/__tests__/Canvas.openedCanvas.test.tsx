@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { CanvasDoc } from "@jiscribe/doc";
+import type { CanvasDoc, EmbeddedCanvasDoc } from "@jiscribe/doc";
 import { act, createRef } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +10,7 @@ import { Canvas } from "../Canvas";
 import type { CanvasProps } from "../CanvasProps";
 import type { CanvasHandle } from "../handles/CanvasHandle";
 import { outlinedPlugin } from "./support/outlinedPlugin";
+import { stubImageDecoding } from "../hooks/__tests__/support/stubImageDecoding";
 import {
 	DEFAULT_TOOLBAR_HISTORY_SECTION,
 	type ToolbarSection,
@@ -49,6 +50,15 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
+
+/** Lets the promises of an image being placed settle, the host's answer aside. */
+const settle = async (): Promise<void> => {
+	for (let flush = 0; flush < 10; flush++) {
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+	}
+};
 
 const rect = (id: string, x: number): unknown => ({
 	id,
@@ -462,4 +472,62 @@ describe("Canvas with a canvas object opened", () => {
 			),
 		).toHaveLength(0);
 	});
+
+	it.each([
+		["goes into its document", false],
+		["is let go of once it was left", true],
+	])(
+		"an image dropped in it, answered for late, %s",
+		async (_outcome, isLeft) => {
+			stubImageDecoding();
+			// jsdom has no SVG points; where the drop lands does not matter here.
+			Object.assign(SVGElement.prototype, {
+				createSVGPoint: () => ({ x: 0, y: 0 }),
+				getScreenCTM: () => null,
+			});
+			const onCommit = vi.fn();
+			let answer: (src: string) => void = () => {};
+			const canvas = mountCanvas({
+				onCommit,
+				findImageSrc: () =>
+					new Promise((resolve) => {
+						answer = resolve;
+					}),
+			});
+			canvas.open();
+			const image = new File(["px"], "a.png", { type: "image/png" });
+			const drop = new MouseEvent("drop", { bubbles: true, cancelable: true });
+			Object.defineProperty(drop, "dataTransfer", {
+				value: {
+					types: ["Files"],
+					items: [{ kind: "file", type: image.type }],
+					files: [image],
+				},
+			});
+			act(() => {
+				canvas
+					.screen("opened")!
+					.querySelector('[data-kind="canvas"]')!
+					.dispatchEvent(drop);
+			});
+			await settle();
+			if (isLeft) {
+				canvas.press("Escape");
+				expect(canvas.screen("opened")).toBeNull();
+			}
+
+			answer("a.png");
+			await settle();
+
+			expect(onCommit).toHaveBeenCalledTimes(isLeft ? 0 : 1);
+			if (!isLeft) {
+				const committedDoc = onCommit.mock.calls[0][0] as CanvasDoc;
+				const frame = committedDoc.root.find(({ id }) => id === "frame");
+				expect((frame as EmbeddedCanvasDoc).doc.root).toContainEqual(
+					expect.objectContaining({ type: "image", src: "a.png" }),
+				);
+			}
+			expect(canvas.container.querySelector("[data-notice-id]")).toBeNull();
+		},
+	);
 });
