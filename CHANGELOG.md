@@ -622,6 +622,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **Canvas: pressing a disabled item of the context menu leaves the menu open.**
+  The item ran nothing but closed the menu, because the press still reached the
+  label inside the disabled button and was taken as one on the command.
 - **`resolveDocImageMimeType` (`@jiscribe/doc`) answers null for a file name ending
   in `.constructor` or `.__proto__`.** It answered with a property every object has,
   which let such a file pass the check that only images are handed out.
