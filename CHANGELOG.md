@@ -622,6 +622,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **Canvas: pressing a disabled item of the context menu leaves the menu open.**
+  The item ran nothing but closed the menu, because the press still reached the
+  label inside the disabled button and was taken as one on the command.
+- **Canvas: a shortcut pressed right after a drag is no longer lost when the canvas
+  draws slowly.** Once frames ran over budget, the key was judged by the state from
+  before the drag's release was drawn, and refused as if the button were still held.
 - **`resolveDocImageMimeType` (`@jiscribe/doc`) answers null for a file name ending
   in `.constructor` or `.__proto__`.** It answered with a property every object has,
   which let such a file pass the check that only images are handed out.

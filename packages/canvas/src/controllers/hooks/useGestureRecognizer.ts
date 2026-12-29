@@ -1,5 +1,12 @@
 import type React from "react";
-import { type Dispatch, useEffect, useMemo, useRef } from "react";
+import {
+	type Dispatch,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useReducer,
+	useRef,
+} from "react";
 import { flushSync } from "react-dom";
 
 import type { CanvasGestureHandling } from "../CanvasGestureHandling";
@@ -44,8 +51,10 @@ export type UseGestureRecognizerReturn = {
 	resetGestureState: () => void;
 	/**
 	 * Dispatches the gestures of the pointer events still queued for the next frame,
-	 * synchronously (see GestureRecognizer.processPendingBatch); a no-op when none are
-	 * queued. For input that dispatches outside the recognizer and must land after them.
+	 * synchronously (see GestureRecognizer.processPendingBatch), and has the caller's
+	 * `flushSync` commit the gestures already dispatched but left to React's scheduler
+	 * (createAdaptiveFrameCommit's fallback); a no-op when there are neither. For input
+	 * that dispatches outside the recognizer and must land after them.
 	 * Not wrapped in `flushSync`: call it inside your own `flushSync` when the following
 	 * code reads state those gestures change.
 	 */
@@ -86,6 +95,16 @@ export const useGestureRecognizer = ({
 	const shouldEmitHoverRef = useRef(shouldEmitHover);
 	shouldEmitHoverRef.current = shouldEmitHover;
 
+	// Whether a gesture was dispatched since the last commit
+	const hasUncommittedGestureRef = useRef(false);
+	useLayoutEffect(() => {
+		hasUncommittedGestureRef.current = false;
+	});
+	const [, forceCommit] = useReducer(
+		(commitCount: number) => commitCount + 1,
+		0,
+	);
+
 	// Lazily initialize the instance into the ref to guarantee "created only once".
 	// (useMemo may discard its memoized value and recompute, creating a second
 	//  instance; a ref is never discarded. The constructor is side-effect-free, so
@@ -96,6 +115,7 @@ export const useGestureRecognizer = ({
 		// Recognized gestures are dispatched to the reducer as GESTURE actions
 		// (the GestureRecognizer class itself stays React-independent via the callback contract)
 		const gestureCallback: GestureCallback = (gesture) => {
+			hasUncommittedGestureRef.current = true;
 			dispatch({
 				type: "GESTURE",
 				gesture,
@@ -151,10 +171,16 @@ export const useGestureRecognizer = ({
 			pointerHandlers: recognizerRef.current!.getHandlers(),
 			wheelHandler: recognizerRef.current!.getWheelHandler(),
 			resetGestureState: () => recognizerRef.current?.cancelPendingGesture(),
-			processPendingGestures: () =>
-				recognizerRef.current?.processPendingBatch(),
+			processPendingGestures: () => {
+				recognizerRef.current?.processPendingBatch();
+				// flushSync flushes nothing while the only updates pending are ones the
+				// scheduler was given; an update of its own takes them along.
+				if (hasUncommittedGestureRef.current) {
+					forceCommit();
+				}
+			},
 		}),
-		[],
+		[forceCommit],
 	);
 
 	return handlers;

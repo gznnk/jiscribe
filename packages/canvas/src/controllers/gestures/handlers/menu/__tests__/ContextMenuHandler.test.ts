@@ -54,7 +54,17 @@ describe("ContextMenuHandler", () => {
 		});
 	});
 
-	it("a click on a command item closes the menu (even when the command is a no-op)", () => {
+	it("a click on a command that cannot run leaves the menu open", () => {
+		const state = makeState();
+		const next = ContextMenuHandler.handle(
+			state,
+			makeEvent("click", "context-menu", "command:group"),
+			registries,
+		);
+		expect(next).toBe(state);
+	});
+
+	it("a click on a command item closes the menu (even when the command is unknown)", () => {
 		const next = ContextMenuHandler.handle(
 			makeState(),
 			makeEvent("click", "context-menu", "command:unknown-command"),

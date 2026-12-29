@@ -984,7 +984,7 @@ export class CanvasDriver {
 	 * A click that changes the DOM is followed by an assertion on that change; this covers
 	 * the clicks whose effect is invisible, such as re-clicking an already-selected shape.
 	 */
-	private async waitForGestureBatch() {
+	async waitForGestureBatch() {
 		await this.page.evaluate(
 			() =>
 				new Promise((resolve) =>
