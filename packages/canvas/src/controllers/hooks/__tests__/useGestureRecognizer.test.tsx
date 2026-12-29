@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act } from "react";
+import { act, useReducer } from "react";
 import type * as ReactDom from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -288,6 +288,65 @@ describe("useGestureRecognizer", () => {
 		expect(
 			dispatchedInsideFlushSync.slice(actionCountBeforeIdleResetFrame),
 		).toEqual(idleResetFrameActions.map(() => true));
+	});
+
+	it("has processPendingGestures commit the gestures a fallen-back frame left to the scheduler", async () => {
+		const { flushSync } = await import("react-dom");
+		let clockMs = 0;
+		vi.spyOn(performance, "now").mockImplementation(
+			() => (clockMs += SYNC_COMMIT_BUDGET_MS + 1),
+		);
+		const canvasState = createCommandState(twoRectsWithConnectorDoc);
+		let dispatchedCount = 0;
+		let committedCount = 0;
+		let returned: UseGestureRecognizerReturn | null = null;
+		const CountingProbe = () => {
+			const [gestureCount, countGesture] = useReducer(
+				(count: number) => count + 1,
+				0,
+			);
+			committedCount = gestureCount;
+			returned = useGestureRecognizer({
+				dispatch: () => {
+					dispatchedCount++;
+					countGesture();
+				},
+				containerRef: { current: null },
+				svgRef: { current: null },
+				canvasState,
+				gestureHandling: "greedy",
+			});
+			return null;
+		};
+		const root = createRoot(document.createElement("div"));
+		roots.push(root);
+		act(() => {
+			root.render(<CountingProbe />);
+		});
+		const recognizer = returned as unknown as UseGestureRecognizerReturn;
+
+		// Outside act on purpose: act would commit what the scheduler is to hold.
+		vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false);
+		recognizer.pointerHandlers.onPointerDown(
+			createMousePointerEvent("pointerdown", 10, 0),
+		);
+		flushRaf();
+		for (let frame = 1; frame <= OVER_BUDGET_FRAMES_TO_FALL_BACK; frame++) {
+			recognizer.pointerHandlers.onPointerMove(
+				createMousePointerEvent("pointermove", 10 + frame * 20, frame * 16),
+			);
+			flushRaf();
+		}
+		expect(
+			committedCount,
+			"the last frame is dispatched but not committed",
+		).toBeLessThan(dispatchedCount);
+
+		flushSync(() => {
+			recognizer.processPendingGestures();
+		});
+
+		expect(committedCount).toBe(dispatchedCount);
 	});
 
 	it("dispatches no hover when no shouldEmitHover is given", () => {
