@@ -376,7 +376,7 @@ export function formatParseResult(result: CanvasParseResult): string {
 			if (result.warnings.length === 0) {
 				return "valid: true";
 			}
-			// Keeping unknown types unread and dropping unknown enum values pass
+			// Keeping unknown types unread and dropping what the parser strips pass
 			// silently on the display and save routes, but are reported here so the
 			// writer corrects the file itself rather than the engine doing it silently.
 			const lines = result.warnings.map(

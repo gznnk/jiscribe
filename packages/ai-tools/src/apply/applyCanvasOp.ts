@@ -13,7 +13,9 @@ import {
 	type ObjectSummary,
 	type RemappedConnectorEnd,
 	type SetStyleResult,
+	TEXT_RUN_MARK_KEYS,
 	TextKeptInOwnFieldsError,
+	type TextRunStyleChange,
 } from "@jiscribe/doc";
 
 import { MAX_DESCRIBE_CHARS, MAX_SUMMARY_CHARS } from "../canvasOps";
@@ -133,6 +135,14 @@ const matchLabel = (match: string, occurrence: number | undefined): string =>
 	occurrence === undefined
 		? `every occurrence of "${match}"`
 		: `occurrence ${occurrence} of "${match}"`;
+
+/** The marks an inline decoration took off, which "styled" alone would not tell apart from setting them */
+const clearedMarksNote = (style: TextRunStyleChange): string => {
+	const clearedMarks = TEXT_RUN_MARK_KEYS.filter((key) => style[key] === null);
+	return clearedMarks.length === 0
+		? ""
+		: ` (cleared ${clearedMarks.join(", ")})`;
+};
 
 /** The reorderObjects placement, in the wording a result sentence uses */
 const PLACEMENT_PHRASES: Record<AiZOrderPlacement, string> = {
@@ -514,8 +524,8 @@ const applyDocChange = (
 			docOps.setInlineTextStyles(draftDoc, op.entries);
 			const styled = op.entries
 				.map(
-					({ id, match, occurrence, slot }) =>
-						`${matchLabel(match, occurrence)} in ${textSlotLabel(id, slot)}`,
+					(entry) =>
+						`${matchLabel(entry.match, entry.occurrence)} in ${textSlotLabel(entry.id, entry.slot)}${clearedMarksNote(entry)}`,
 				)
 				.join(", ");
 			return `styled ${op.entries.length} stretch(es) of text: ${styled}`;

@@ -11,6 +11,7 @@
 import {
 	inlineTextStyleSchema,
 	textMatchSchema,
+	textRunMarkSchema,
 	textSlotStyleSchema,
 } from "@jiscribe/ai-tools-sdk";
 import {
@@ -1137,11 +1138,11 @@ export const createCanvasToolDescriptors = (
 	const setTextStylesTool = defineCanvasTool(
 		"set_text_styles",
 		[
-			"Decorate part of an object's text, such as a few words in bold, leaving the rest as it was; many stretches per call.",
-			"set_style styles the whole text, and applied later it overrides this.",
+			"Decorate part of an object's text, such as a few words in bold or as a link, leaving the rest as it was; many stretches per call.",
+			"set_style styles the whole text, and applied later it overrides the typography set here. A link, highlight or code is held by a stretch alone: set_style leaves it, and null here takes it off.",
 			"A stretch is named by its characters (match), never an offset; occurrence picks one, and omitted every occurrence is decorated. Repeat an id for several stretches; they stack in the order given.",
 			"On a connector it decorates the label, and fails when there is none.",
-			"An entry fails when match does not occur, and on text styled only as a whole (a slot of rows, a markdown body): use set_style there. All or nothing: the error names the failing entry.",
+			"An entry fails when match does not occur, and on text styled only as a whole (a slot of rows, a markdown body): use set_style there for typography, and write a link, highlight or code into the text itself (runs on the row in the document, markdown's own syntax). All or nothing: the error names the failing entry.",
 		].join(" "),
 		{
 			entries: z
@@ -1151,6 +1152,7 @@ export const createCanvasToolDescriptors = (
 							id: z.string().describe("id of the object."),
 							...textStretchSchema,
 							...inlineTextStyleSchema,
+							...textRunMarkSchema,
 						})
 						.strict(),
 				)

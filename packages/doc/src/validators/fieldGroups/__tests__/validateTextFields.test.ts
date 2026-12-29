@@ -38,6 +38,60 @@ describe("validateTextStyleFields", () => {
 		).toEqual([]);
 	});
 
+	it("accepts the marks of a run", () => {
+		expect(
+			validateTextStyleFields(
+				{
+					text: [
+						{
+							text: "docs",
+							link: "https://example.com",
+							highlight: "#ffff0080",
+							code: true,
+						},
+					],
+				},
+				"root",
+			),
+		).toEqual([]);
+	});
+
+	it.each([
+		["a link that is no string", { link: 1 }, "link", undefined],
+		[
+			"a link in no form a schema allows",
+			{ link: "docs/setup.md" },
+			"link",
+			undefined,
+		],
+		[
+			"a link only a URL parser refuses",
+			{ link: "https://example.com:99999/" },
+			"link",
+			true,
+		],
+		["an auto highlight", { highlight: "auto" }, "highlight", undefined],
+		[
+			"a highlight breaking out of its declaration",
+			{ highlight: "red; } body {" },
+			"highlight",
+			true,
+		],
+		["code: false", { code: false }, "code", undefined],
+	])(
+		"errors on a run with %s, telling whether the schema reports it too",
+		(_label, marks, field, beyondSchema) => {
+			const errors = validateTextStyleFields(
+				{ text: [{ text: "docs", ...marks }] },
+				"root",
+			);
+			expect(errors).toMatchObject([
+				{ path: `root.text[0].${field}`, severity: "error" },
+			]);
+			expect(errors[0].beyondSchema).toBe(beyondSchema);
+		},
+	);
+
 	it("rejects an empty list of runs, which the next save would rewrite as an absent text", () => {
 		const errors = validateTextStyleFields({ text: [] }, "root");
 		expect(errors.map((error) => error.path)).toEqual(["root.text"]);

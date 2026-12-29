@@ -1883,6 +1883,50 @@ describe("the batch operations", () => {
 		]);
 	});
 
+	it("sets a mark, and names the ones a null took off", () => {
+		const { apply, currentDoc } = createFakeDocBridge();
+		apply({
+			kind: "addObjects",
+			objects: [{ type: "rect", x: 0, y: 0, text: "see docs" }],
+		});
+
+		expect(
+			apply({
+				kind: "setTextStyles",
+				entries: [
+					{
+						id: "rect-1",
+						match: "docs",
+						link: "https://example.com",
+						code: true,
+					},
+				],
+			}).text,
+		).toBe(
+			'styled 1 stretch(es) of text: every occurrence of "docs" in "rect-1"',
+		);
+		expect(rootObject(currentDoc(), "rect-1").text).toEqual([
+			{ text: "see " },
+			{ text: "docs", link: "https://example.com", code: true },
+		]);
+
+		expect(
+			apply({
+				kind: "setTextStyles",
+				entries: [
+					{ id: "rect-1", match: "docs", link: null, code: null },
+					{ id: "rect-1", match: "see", highlight: "yellow" },
+				],
+			}).text,
+		).toBe(
+			'styled 2 stretch(es) of text: every occurrence of "docs" in "rect-1" (cleared link, code), every occurrence of "see" in "rect-1"',
+		);
+		expect(rootObject(currentDoc(), "rect-1").text).toEqual([
+			{ text: "see", highlight: "yellow" },
+			{ text: " docs" },
+		]);
+	});
+
 	it("returns ok:false on a setTextStyles entry that matches nothing, and leaves the document alone", () => {
 		const { apply, replacedDocs, currentDoc } = createFakeDocBridge();
 		apply({

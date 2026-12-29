@@ -89,6 +89,32 @@ describe("connectorLabelToSvgGroup text", () => {
 		expect(runSpans[1].getAttribute("font-weight")).toBe("700");
 	});
 
+	it("draws a highlight between the label's box and its text, and a link as an <a>", () => {
+		const group = convertLabel(
+			"background-color: rgb(255, 255, 255); font-size: 16px; text-align: center",
+			'see <span style="background-color: rgb(255, 224, 138)"><a href="https://example.com/">b</a></span>',
+		);
+		const children = [...(group?.children ?? [])];
+		expect(children.map((child) => child.tagName)).toEqual([
+			"rect",
+			"rect",
+			"text",
+		]);
+		const [box, ground] = children;
+		expect(box.getAttribute("fill")).toBe("rgb(255, 255, 255)");
+		expect(ground.getAttribute("fill")).toBe("rgb(255, 224, 138)");
+		// The last run of a centered line, so it ends where the line does.
+		const lineWidth = Number(
+			group?.querySelector("tspan")?.getAttribute("textLength"),
+		);
+		expect(
+			Number(ground.getAttribute("x")) + Number(ground.getAttribute("width")),
+		).toBeCloseTo(40 + lineWidth / 2, 5);
+		expect(group?.querySelector("a")?.getAttribute("href")).toBe(
+			"https://example.com/",
+		);
+	});
+
 	it.each([
 		["left", "start"],
 		["center", "middle"],

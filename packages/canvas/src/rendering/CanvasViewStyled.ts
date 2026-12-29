@@ -31,6 +31,10 @@ type ContentGroupProps = {
  * viewport. !important is required because each shape explicitly sets
  * pointer-events: auto/all.
  *
+ * A link drawn in a text (a run's, a Markdown body's) takes no press at any time:
+ * the press lands on the shape or the connector label the text belongs to, which
+ * it picks, drags or opens for editing.
+ *
  * auto (theme-following) colors are resolved to role-specific theme tokens by
  * `resolveAutoColor` and applied via CSS, so there is no need here to pin `currentColor`
  * to the foreground (issue #38 / doc 08).
@@ -41,6 +45,9 @@ type ContentGroupProps = {
  */
 export const ContentGroup = styled.g<ContentGroupProps>`
 	${({ isContentHidden }) => isContentHidden && `visibility: hidden;`}
+	a[href] {
+		pointer-events: none !important;
+	}
 	${({ isContentPointerInert }) =>
 		isContentPointerInert &&
 		`

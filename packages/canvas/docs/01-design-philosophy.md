@@ -98,16 +98,17 @@ internals can be written cheaply on the assumption that "only valid state ever a
 > to avoid redundant validation. Because `Canvas` relies on the contract that it is handed
 > a validated doc, the host must always route input through its parser.
 >
-> **CSS injection** (stroke / fill / fontColor / fontFamily / fontWeight) is handled at the
+> **CSS injection** (stroke / fill / fontColor / fontFamily / fontWeight / a run's highlight) is handled at the
 > boundary under the same policy. The doc path is rejected by `isCssSafeValue` in
 > `validateStyleFields` / `validateTextFields`, and the clipboard path by state validation (`validateStateUtils`).
 > No sink-side defense is added on the presentation (emotion styled) side, as it would be
-> redundant.
+> redundant. A run's `link` is the exception: each place that writes an `href` asks `isTextLinkUrl`
+> again, since an address let through by mistake runs script on a click.
 >
 > The two boundaries are not equally strict, and deliberately so. Colors additionally have
 > to _be_ colors, which `isCssColor` answers through `CSS.supports` — browser-only, so it
 > is reachable from the clipboard path (`isValidColorValue`) and not from the doc path,
 > which also runs in Node. A color the doc path lets through can therefore be refused on
 > paste; the reverse never happens, so anything accepted at the stricter boundary still
-> survives a re-parse. Being browser-only also means colors cannot be exercised from the
-> node unit suite: the paste e2e covers them.
+> survives a re-parse. Being browser-only also means the node unit suite reaches the check only
+> through a stand-in for `CSS` (`stubCssColorSupport`): the paste e2e covers the real one.

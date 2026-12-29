@@ -1,4 +1,5 @@
 import {
+	CANVAS_FONT_FAMILIES,
 	createObjectTextStyleDefaultsRegistry,
 	TEXT_STYLE_FALLBACK,
 } from "@jiscribe/doc";
@@ -19,6 +20,10 @@ import {
 import { runOrTextSlotEntry } from "../runOrTextSlotEntry";
 
 const entry = runOrTextSlotEntry("fontColor");
+
+const MONO_FONT_FAMILY = CANVAS_FONT_FAMILIES.find(
+	({ id }) => id === "mono",
+)?.stack;
 
 const readTextSlots = (object: unknown): TextSlots =>
 	(object as { text: TextSlots }).text;
@@ -156,6 +161,35 @@ describe("runOrTextSlotEntry with a stretch of text selected", () => {
 					textStyleDefaults,
 				}),
 			).toEqual(["#222"]);
+		});
+
+		it("inline code → the monospace family it is drawn in, unless it names its own", () => {
+			const fontFamilyEntry = runOrTextSlotEntry("fontFamily");
+			const a = textRectOf("a", {
+				body: {
+					text: [
+						{ text: "he", code: true },
+						{ text: "l", code: true, fontFamily: "serif" },
+						{ text: "lo" },
+					],
+					fontFamily: "sans-serif",
+				},
+			});
+			expect(fontFamilyEntry.read(a, null, editing(0, 5))).toEqual([
+				MONO_FONT_FAMILY,
+				"serif",
+				"sans-serif",
+			]);
+			// The slot's own family is a change to the code, which is not drawn in it.
+			expect(
+				readTextSlots(
+					fontFamilyEntry.apply(a, null, "sans-serif", editing(0, 2)),
+				).body.text,
+			).toEqual([
+				{ text: "he", code: true, fontFamily: "sans-serif" },
+				{ text: "l", code: true, fontFamily: "serif" },
+				{ text: "lo" },
+			]);
 		});
 
 		it("a range naming another object → the slots are read instead", () => {

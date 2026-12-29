@@ -56,4 +56,45 @@ describe("RichTextContent", () => {
 			unmount?.();
 		}
 	});
+
+	it("draws a linked run in an <a> of its own inside the run's span, opening in a new tab", () => {
+		const container = renderContent([
+			{ text: "see " },
+			{ text: "docs", link: "https://example.com/", fontWeight: "bold" },
+		]);
+
+		const anchor = container.querySelector("a");
+		expect(anchor?.textContent).toBe("docs");
+		expect(anchor?.parentElement?.style.fontWeight).toBe("bold");
+		expect(anchor?.getAttribute("href")).toBe("https://example.com/");
+		expect(anchor?.getAttribute("target")).toBe("_blank");
+		expect(anchor?.getAttribute("rel")).toBe("noopener noreferrer");
+		expect(anchor?.getAttribute("draggable")).toBe("false");
+		expect(anchor?.getAttribute("tabindex")).toBe("-1");
+		// Underlined, in the color and the font of the text it sits in.
+		expect(anchor?.style.textDecoration).toBe("underline");
+		expect(anchor?.style.color).toBe("inherit");
+		expect(anchor?.style.font).toBe("inherit");
+	});
+
+	it("draws a link that may not be opened as text alone", () => {
+		for (const link of ["javascript:alert(1)", "/settings", "https:settings"]) {
+			const container = renderContent([{ text: "docs", link }]);
+
+			expect(container.querySelector("a")).toBeNull();
+			expect(container.textContent).toBe("docs");
+			unmount?.();
+		}
+	});
+
+	it("puts the break of a body ending in a newline outside its link", () => {
+		const container = renderContent([
+			{ text: "docs\n", link: "https://example.com/" },
+		]);
+
+		const span = container.querySelector("span");
+		expect(Array.from(span?.childNodes ?? [], (node) => node.nodeName)).toEqual(
+			["A", "BR"],
+		);
+	});
 });

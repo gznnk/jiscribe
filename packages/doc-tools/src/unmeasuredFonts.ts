@@ -6,7 +6,10 @@ import {
 	RADIUS_STYLE_KEYS,
 	isCaptionText,
 	isEmptyRichText,
+	isTextRun,
+	resolveRunFontFamily,
 	STROKE_STYLE_KEYS,
+	TEXT_RUN_MARK_KEYS,
 	TEXT_SLOT_STYLE_KEYS,
 	TRANSFORM_STYLE_KEYS,
 	CONNECTOR_LABEL_DEFAULTS,
@@ -26,11 +29,12 @@ import { FALLBACK_CHAR_WIDTH_RATIO } from "./measure/nodeTextMeasurer";
 const NON_CONTENT_FIELDS: ReadonlySet<string> = new Set(["children", "meta"]);
 
 /**
- * Field names holding a string that is styling rather than text, wherever they
- * sit in an object of a slotted type: on the object, on a slot, on a run.
+ * Field names holding a string that is styling or a mark rather than text, wherever
+ * they sit in an object of a slotted type: on the object, on a slot, on a run.
  */
 const STYLE_FIELDS: ReadonlySet<string> = new Set<string>([
 	...TEXT_SLOT_STYLE_KEYS,
+	...TEXT_RUN_MARK_KEYS,
 	...STROKE_STYLE_KEYS,
 	...FILL_STYLE_KEYS,
 	...ARROW_STYLE_KEYS,
@@ -117,10 +121,33 @@ const holdsMeasuredText = (object: ObjectDoc): boolean => {
 	return false;
 };
 
-/** The families an object's text is set in, as the font stacks the document spells. */
+/**
+ * The families inline code anywhere under the value is drawn in without stating one,
+ * added to `families`.
+ */
+const collectCodeFontFamilies = (
+	value: unknown,
+	families: Set<string>,
+): void => {
+	if (typeof value !== "object" || value === null) {
+		return;
+	}
+	if (isTextRun(value) && value.code === true) {
+		const family = resolveRunFontFamily(value);
+		if (family !== undefined) {
+			families.add(family);
+		}
+	}
+	for (const fieldValue of Object.values(value)) {
+		collectCodeFontFamilies(fieldValue, families);
+	}
+};
+
+/** The families an object's text is set in, as the font stacks the document spells or code is drawn in. */
 const readFontStacks = (object: ObjectDoc): ReadonlySet<string> => {
 	const stacks = new Set<string>();
-	collectFontFamilies(Object.fromEntries(readContentFields(object)), stacks);
+	const content = Object.fromEntries(readContentFields(object));
+	collectFontFamilies(content, stacks);
 	// A family stated nowhere — object, slot, run or label — is the default the
 	// canvas draws it in.
 	if (stacks.size === 0) {
@@ -130,6 +157,8 @@ const readFontStacks = (object: ObjectDoc): ReadonlySet<string> => {
 				: DEFAULT_FONT_FAMILY,
 		);
 	}
+	// After the fallback: the text around the code is still in the family above.
+	collectCodeFontFamilies(content, stacks);
 	return stacks;
 };
 
@@ -144,13 +173,13 @@ const describeIds = (ids: readonly string[]): string =>
  * exact: a stack naming no family the canvas ships — or none whose font files
  * are installed here — is charged a flat width per character rather than
  * measured (see measure/nodeTextMeasurer.ts). Every `fontFamily` the text's
- * object holds is looked at, on the object, a slot, a run or a label; an object
- * stating none is counted under the default family it is drawn in, which is the
- * stack that reports an install without the font packages. Text a type lays out
- * itself (`"source"`, Markdown) and types outside the shipped set are not
- * measured, so they are not counted either. A character no family of a
- * measured stack covers is estimated too, which this does not report.
- * Package-internal.
+ * object holds is looked at, on the object, a slot, a run or a label, and so is the
+ * monospace family inline code stating none is drawn in; an object stating none is
+ * counted under the default family it is drawn in, which is the stack that reports an
+ * install without the font packages. Text a type lays out itself (`"source"`,
+ * Markdown) and types outside the shipped set are not measured, so they are not
+ * counted either. A character no family of a measured stack covers is estimated too,
+ * which this does not report. Package-internal.
  *
  * @param objects - The whole document flattened in drawing order (flattenObjects); a group's children are counted as themselves
  * @returns One document-wide warning (no `objectId`) per such stack, in the order the stacks first appear, naming the objects set in it — the first ten and how many more

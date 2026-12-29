@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Part of a text can carry a link, a highlight or inline code.** Write
+  `link`, `highlight` or `code` on a run of a text in the file; the JSON schema
+  completes and checks them. A link that is not an absolute `http:`, `https:` or
+  `mailto:` URL is marked in the file and ignored, and the file still opens. The
+  editor draws them, keeps them while you edit the text, and exports them;
+  pressing a link there selects the shape it is in and opens nothing.
 - **Drop an image file on the canvas to place it.** The file has to be in the
   diagram's folder or one below it already: the shape names it by its path from
   there, and nothing is copied. A file from anywhere else is refused, with a notice

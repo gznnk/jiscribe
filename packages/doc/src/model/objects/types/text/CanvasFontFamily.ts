@@ -22,6 +22,12 @@ const SANS_STACK = '"Source Sans 3", "Noto Sans JP", sans-serif';
  */
 export const DEFAULT_FONT_FAMILY = SANS_STACK;
 
+/**
+ * The family inline code is drawn in (resolveRunFontFamily): the `mono` entry of
+ * {@link CANVAS_FONT_FAMILIES}.
+ */
+export const MONO_FONT_FAMILY = '"Source Code Pro", "Noto Sans JP", monospace';
+
 /** Identifies one entry of {@link CANVAS_FONT_FAMILIES}; also its message key suffix. */
 export type CanvasFontFamilyId = "sans" | "serif" | "mono" | "hand";
 
@@ -57,6 +63,6 @@ export type CanvasFontFamily = {
 export const CANVAS_FONT_FAMILIES: readonly CanvasFontFamily[] = [
 	{ id: "sans", stack: SANS_STACK },
 	{ id: "serif", stack: '"Source Serif 4", "Noto Serif JP", serif' },
-	{ id: "mono", stack: '"Source Code Pro", "Noto Sans JP", monospace' },
+	{ id: "mono", stack: MONO_FONT_FAMILY },
 	{ id: "hand", stack: 'Caveat, "Klee One", cursive' },
 ];

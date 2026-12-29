@@ -2,7 +2,7 @@ import { isString } from "@jiscribe/basic-validators";
 
 import { collectRemovedIds } from "./collectRemovedIds";
 import { findUnknownAnchorKind } from "./findUnknownAnchorKind";
-import { stripUnknownEnumValues } from "./stripUnknownEnumValues";
+import { stripUnknownValues } from "./stripUnknownValues";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
 import type { ObjectTreeNode } from "../utils/mapObjectTree";
@@ -23,7 +23,7 @@ const noRemovedIds: readonly string[] = [];
 /**
  * Strips one object node, before its children are walked: an unknown type turns it
  * opaque or removes it, an unknown anchor kind removes the connector, and what
- * survives has its unknown pure-enum values dropped.
+ * survives has its unknown pure-enum values and unusable run links dropped.
  *
  * @param node - The node as it came in; its `children` are neither read nor copied
  * @param path - Diagnostic path of the node itself (`root[0].children[1]`)
@@ -44,7 +44,7 @@ export const stripObjectNode = (
 
 	if (!registry.hasType(type)) {
 		// Kept verbatim as an opaque object: nothing inside it is read, so its
-		// enum values are not ours to strip and its children are not walked.
+		// values are not ours to strip and its children are not walked.
 		// Only an id makes it something the rest of the document can refer to
 		// and the editors can keep in place, so one without is still removed.
 		if (isString(id) && id.length > 0) {
@@ -79,7 +79,7 @@ export const stripObjectNode = (
 	// the anchor is what positions the endpoint (the free anchor even carries the
 	// coordinates), so an endpoint without a usable one has no meaning. The unit
 	// that gets removed is therefore the connector, matching the removed-owner
-	// cascade the caller runs. Checked before the enum strip so a connector on its
+	// cascade the caller runs. Checked before the values are stripped so a connector on its
 	// way out does not also emit warnings about its own fields.
 	if (type === "connector") {
 		const unknownAnchor = findUnknownAnchorKind(node);
@@ -99,14 +99,14 @@ export const stripObjectNode = (
 		}
 	}
 
-	const enumStripped = stripUnknownEnumValues(
+	const valuesStripped = stripUnknownValues(
 		node,
 		path,
 		isString(id) ? id : undefined,
 	);
 	return {
-		node: enumStripped.node,
-		warnings: enumStripped.warnings,
+		node: valuesStripped.node,
+		warnings: valuesStripped.warnings,
 		removedIds: noRemovedIds,
 	};
 };

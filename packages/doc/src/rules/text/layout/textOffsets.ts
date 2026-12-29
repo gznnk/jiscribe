@@ -8,6 +8,7 @@ import type { TextMeasureFont } from "../measure/TextMeasureFont";
 import { adoptTextMeasurement } from "../measure/textMeasurementSlot";
 import type { TextWidthMeasurer } from "../measure/textWidthMeasurer";
 import { richTextToPlain } from "../rich/richText";
+import { resolveRunFontFamily } from "../style/resolveRunFontFamily";
 
 // The flattened text addressed by offset: the stretches its authored lines
 // occupy, and measuring an arbitrary stretch under the runs it falls in. Internal
@@ -15,13 +16,16 @@ import { richTextToPlain } from "../rich/richText";
 // measurements built on it (layoutVisualLines, measureTextWidth,
 // calcVisualTextHeight), which is the only reason it is a module of its own.
 
-/** The font a run is drawn with: the slot's, with the run's own overrides on top. */
+/**
+ * The font a run is drawn with: the slot's, with the run's own overrides on top and
+ * the monospace family under inline code.
+ */
 const resolveRunFont = (
 	run: TextRun,
 	base: TextMeasureFont,
 ): TextMeasureFont => ({
 	fontSize: run.fontSize ?? base.fontSize,
-	fontFamily: run.fontFamily ?? base.fontFamily,
+	fontFamily: resolveRunFontFamily(run, base.fontFamily),
 	fontWeight: run.fontWeight ?? base.fontWeight,
 	fontStyle: run.fontStyle ?? base.fontStyle,
 });

@@ -18,10 +18,14 @@ import {
 } from "./utils/textFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
-import type { InlineTextStyle } from "../model/objects/types/text/InlineTextStyle";
 import { TEXT_INLINE_STYLE_KEYS } from "../model/objects/types/text/InlineTextStyle";
 import type { RichText } from "../model/objects/types/text/RichText";
 import { isRichText } from "../model/objects/types/text/RichText";
+import type { TextRunStyleChange } from "../model/objects/types/text/TextRunMarks";
+import {
+	TEXT_RUN_MARK_KEYS,
+	TEXT_RUN_STYLE_KEYS,
+} from "../model/objects/types/text/TextRunMarks";
 import { isTextRows } from "../model/objects/types/text/TextSlot";
 import type { TextType } from "../model/objects/types/text/TextType";
 import { isSingleBodyText } from "../model/objects/types/text/TextType";
@@ -37,6 +41,7 @@ import {
 	readTextSlotContent,
 	writeTextSlotContent,
 } from "../rules/text/slot/textSlotContent";
+import { findTextRunStyleProblem } from "../validators/fieldGroups/findTextRunStyleProblem";
 
 /**
  * The new text for a body that may be styled per range: the characters the
@@ -341,12 +346,14 @@ export const getText = (
 };
 
 /**
- * Which characters to style and how. The stretch is named by the text it holds
+ * Which characters to style and how: a style field given is set on them, a mark
+ * (`link`, `highlight`, `code`) given as `null` is taken off them, and one left out
+ * stays as each run has it. The stretch is named by the text it holds
  * rather than by offsets: an offset is something a caller would have to count out
  * of the string it just wrote, and a miscount styles the wrong words without
  * failing.
  */
-export type InlineTextStyleParams = InlineTextStyle & {
+export type InlineTextStyleParams = TextRunStyleChange & {
 	/**
 	 * The text to style, matched literally against the object's own. Must occur in
 	 * it; a stretch that does not is an error rather than a silent no-op.
@@ -362,8 +369,35 @@ export type InlineTextStyleParams = InlineTextStyle & {
 };
 
 /** The styling fields the params actually ask for, `match` / `occurrence` / `slot` left out. */
-const requestedStyle = (params: InlineTextStyleParams): InlineTextStyle =>
-	pickDefined(params, TEXT_INLINE_STYLE_KEYS);
+const requestedStyle = (params: InlineTextStyleParams): TextRunStyleChange =>
+	pickDefined(params, TEXT_RUN_STYLE_KEYS);
+
+/**
+ * What to do instead about a text no stretch of can be styled. The typography is
+ * settable on the whole of it; a mark has no such form (TextRunMarks) and has to be
+ * written into the text.
+ *
+ * @param markRoute - Where a mark goes on this text, read after the names of the ones asked for
+ */
+const describeWholeTextRoute = (
+	style: TextRunStyleChange,
+	markRoute: string,
+): string => {
+	const markNames = TEXT_RUN_MARK_KEYS.filter(
+		(key) => style[key] !== undefined,
+	);
+	const asksForTypography = TEXT_INLINE_STYLE_KEYS.some(
+		(key) => style[key] !== undefined,
+	);
+	return [
+		...(asksForTypography || markNames.length === 0
+			? ["use setStyle to style the whole of it"]
+			: []),
+		...(markNames.length > 0
+			? [`change ${markNames.join(" / ")} ${markRoute}`]
+			: []),
+	].join(", and ");
+};
 
 /** The body a styling job reads: a target holding no text yet reads as empty. */
 const readStyledBody = (target: Record<string, unknown>): RichText =>
@@ -381,7 +415,7 @@ type TextStyleWrite = {
 	/** The stretch to style, already checked against the text. */
 	stretch: RichTextMatch;
 	/** The styling to apply to every one of those stretches. */
-	style: InlineTextStyle;
+	style: TextRunStyleChange;
 };
 
 /** Resolve and match one styling request, failing before any of it is written. */
@@ -396,22 +430,26 @@ const planTextStyle = (
 	const target: Record<string, unknown> = isConnectorObject(object)
 		? resolveConnectorLabelTarget(object, id, params.slot)
 		: resolveTextTarget(object, id, definition?.features.text, params.slot);
+	const style = requestedStyle(params);
 	if (definition?.features.text === "source") {
 		throw new DocOperationError(
-			`${id} ("${object.type}") holds its text as a plain string that takes no styling on part of it, so use setStyle to style the whole of it`,
+			`${id} ("${object.type}") holds its text as a plain string that takes no styling on part of it, so ${describeWholeTextRoute(style, "in the text itself with setText, where its syntax has a form for it")}`,
 		);
 	}
 	if (isTextRows(target.text)) {
 		throw new DocOperationError(
-			`${id} ("${object.type}") holds rows in that slot, which are styled as a whole through setStyle`,
+			`${id} ("${object.type}") holds rows in that slot, which take no styling on part of one, so ${describeWholeTextRoute(style, "on the runs of the row's own text in the document")}`,
 		);
+	}
+	const styleProblem = findTextRunStyleProblem(style);
+	if (styleProblem !== null) {
+		throw new DocOperationError(styleProblem);
 	}
 
 	const stretch: RichTextMatch = {
 		match: params.match,
 		occurrence: params.occurrence,
 	};
-	const style = requestedStyle(params);
 	const styling = styleRichTextMatches(readStyledBody(target), stretch, style);
 	if (styling.kind === "emptyMatch") {
 		throw new DocOperationError(`${id}: match must not be empty`);
@@ -447,11 +485,12 @@ const applyTextStyle = (write: TextStyleWrite): void => {
  * Style a stretch of one object's text, leaving the rest of it as it is: the
  * programmatic counterpart of selecting a few words and pressing bold.
  *
- * Only the typography a stretch of characters can carry on its own is settable
- * (InlineTextStyle) — the alignment places the whole slot, and `setStyle` is
- * where it and the shape-wide typography live. Styling a stretch and then styling
- * the whole shape drops the overlap: a property set on the shape wins over the
- * ranges it was set on part of the text (see applyStyle).
+ * Only what a stretch of characters can carry on its own is settable: its
+ * typography (InlineTextStyle) and its marks (TextRunMarks) — the alignment places
+ * the whole slot, and `setStyle` is where it and the shape-wide typography live.
+ * Styling a stretch and then styling the whole shape drops the overlap: a property
+ * set on the shape wins over the ranges it was set on part of the text (see
+ * applyStyle). The marks are no property of the shape, so they stay.
  *
  * @param doc - Mutated in place
  * @param id - Id of the object to style; must exist in the root tree
@@ -460,10 +499,11 @@ const applyTextStyle = (write: TextStyleWrite): void => {
  * @param definitions - Type table `features.text` is read from
  * @throws {@link DocOperationError} when the id is missing, when the type holds no
  *   text a stretch can be styled in (a slot of rows and a `text: "source"` body are
- *   styled as a whole, through `setStyle`), when a connector carries no label, when
- *   `slot` is absent or unknown on a slotted type (or not the label's on a connector),
- *   when `match` does not occur in the text, or when `occurrence` is not a whole
- *   number from 1 to the count found
+ *   styled as a whole, through `setStyle`, and take their marks in the text itself),
+ *   when a value is one the document could not hold (findTextRunStyleProblem), when a
+ *   connector carries no label, when `slot` is absent or unknown on a slotted type (or
+ *   not the label's on a connector), when `match` does not occur in the text, or when
+ *   `occurrence` is not a whole number from 1 to the count found
  */
 export const setInlineTextStyle = (
 	doc: CanvasDoc,

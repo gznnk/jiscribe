@@ -19,6 +19,26 @@ describe("isTextRun", () => {
 		).toBe(true);
 	});
 
+	it("accepts the marks, a link this build would not open included", () => {
+		expect(
+			isTextRun({
+				text: "hello",
+				link: "https://example.com",
+				highlight: "#ffff00",
+				code: true,
+			}),
+		).toBe(true);
+		// Whether it may be opened is asked where it is written and drawn: failing here
+		// would read the whole body as no text at all.
+		expect(isTextRun({ text: "hello", link: "docs/setup.md" })).toBe(true);
+	});
+
+	it("rejects a mistyped mark", () => {
+		expect(isTextRun({ text: "x", link: 1 })).toBe(false);
+		expect(isTextRun({ text: "x", highlight: true })).toBe(false);
+		expect(isTextRun({ text: "x", code: false })).toBe(false);
+	});
+
 	it("rejects a bare string, a missing text, and a mistyped style", () => {
 		expect(isTextRun("hello")).toBe(false);
 		expect(isTextRun({})).toBe(false);

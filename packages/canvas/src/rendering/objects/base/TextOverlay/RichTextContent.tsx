@@ -1,35 +1,41 @@
 import type { RichText, TextRun } from "@jiscribe/doc";
-import { richTextEndsWithNewline } from "@jiscribe/doc";
+import { isTextLinkUrl, richTextEndsWithNewline } from "@jiscribe/doc";
 import type React from "react";
 
-import { resolveAutoColor } from "../../utils/resolveAutoColor";
+import {
+	resolveTextRunCss,
+	TEXT_LINK_CSS,
+	TEXT_LINK_TARGET_ATTRIBUTES,
+} from "../../utils/resolveTextRunCss";
 
 /**
- * One run's characters, carrying only the typography it overrides: every field it
- * leaves unset is absent from the inline style, so it keeps inheriting the
- * TextContent box's (the slot's own styling). The last run of a body ending in a
+ * One run's characters, carrying only what it overrides and what it is marked
+ * with: every field it leaves unset is absent from the inline style, so it keeps
+ * inheriting the TextContent box's (the slot's own styling). A linked run's
+ * characters sit in an `<a>` of their own inside that span; a `link` that may not
+ * be opened (isTextLinkUrl) draws none. The last run of a body ending in a
  * newline also holds that body's trailing `<br>` (see RichTextContent).
  */
 const TextRunSpan: React.FC<{ run: TextRun; hasTrailingBreak: boolean }> = ({
 	run,
 	hasTrailingBreak,
 }) => (
-	<span
-		style={{
-			// Resolved with the same resolver as the box, so "auto" follows the theme
-			// here too (issue #38).
-			color:
-				run.fontColor === undefined
-					? undefined
-					: resolveAutoColor(run.fontColor, "ink"),
-			fontSize: run.fontSize,
-			fontFamily: run.fontFamily,
-			fontWeight: run.fontWeight,
-			fontStyle: run.fontStyle,
-			textDecoration: run.textDecoration,
-		}}
-	>
-		{run.text}
+	<span style={resolveTextRunCss(run)}>
+		{isTextLinkUrl(run.link) ? (
+			<a
+				href={run.link}
+				{...TEXT_LINK_TARGET_ATTRIBUTES}
+				// Neither dragged out of the canvas nor a stop of the page's Tab order,
+				// which passes the canvas's shapes by as well.
+				draggable={false}
+				tabIndex={-1}
+				style={TEXT_LINK_CSS}
+			>
+				{run.text}
+			</a>
+		) : (
+			run.text
+		)}
 		{hasTrailingBreak && <br />}
 	</span>
 );

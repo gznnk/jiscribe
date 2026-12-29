@@ -1,13 +1,15 @@
 import {
-	type InlineTextStyle,
+	findTextRunStyleProblem,
 	isRichText,
 	styleRichTextMatches,
+	type TextRunStyleChange,
 } from "@jiscribe/canvas-sdk/doc";
 import {
 	canonicalizeFontWeight,
 	defineObjectAiTool,
 	inlineTextStyleSchema,
 	textMatchSchema,
+	textRunMarkSchema,
 } from "@jiscribe/canvas-sdk/tools";
 
 import {
@@ -23,15 +25,35 @@ import type { TableDoc } from "../schema/TableDoc";
 /** The most decorated cells a result lists by address; past it, only their count is given. */
 const MAX_LISTED_CELL_COUNT = 20;
 
+/** What the matched characters may be given: the typography and the marks. */
+const textRunStyleSchema = { ...inlineTextStyleSchema, ...textRunMarkSchema };
+
 /** The style arguments, named in the refusal of a call that gives none. */
-const INLINE_TEXT_STYLE_ARG_NAMES = Object.keys(inlineTextStyleSchema);
+const TEXT_RUN_STYLE_ARG_NAMES = Object.keys(textRunStyleSchema);
+
+/** What a call did to the stretch: the fields it set, and the marks it took off (given as null). */
+const describeStyleChange = (change: TextRunStyleChange): string => {
+	const fields = Object.entries(change);
+	const setFields = fields.flatMap(([name, value]) =>
+		value === null ? [] : [name],
+	);
+	const clearedFields = fields.flatMap(([name, value]) =>
+		value === null ? [name] : [],
+	);
+	return [
+		...(setFields.length > 0 ? [`set ${setFields.join(", ")}`] : []),
+		...(clearedFields.length > 0
+			? [`cleared ${clearedFields.join(", ")}`]
+			: []),
+	].join(" and ");
+};
 
 /** table_set_text_style: a stretch of characters decorated in every cell of a range that holds it. */
 export const tableSetTextStyleTool = defineObjectAiTool({
 	name: "table_set_text_style",
 	description: [
 		"Decorate part of the text in a rectangle of cells, leaving the rest of each cell's text as it was.",
-		"Whole cells are table_set_cell_style's, and a later one setting the same property overrides this.",
+		"Whole cells are table_set_cell_style's, and a later one setting the same typography overrides this. A link, highlight or code is held by a stretch alone: it stays through that, and null here takes it off.",
 		"A stretch is named by its characters (match); occurrence picks one, counted within each cell, and omitted every occurrence is decorated.",
 		"A cell without the match, or with fewer occurrences, is left as it was; the call fails only when no cell is decorated.",
 		TABLE_ADDRESSING_NOTE,
@@ -43,23 +65,26 @@ export const tableSetTextStyleTool = defineObjectAiTool({
 		match: textMatchSchema.match.describe(
 			"The characters to decorate, matched literally against each cell's text.",
 		),
-		...inlineTextStyleSchema,
+		...textRunStyleSchema,
 	},
 	apply: (
 		table: TableDoc,
 		{ row, column, rowCount, columnCount, match, occurrence, ...style },
 	) => {
-		const inlineStyle: InlineTextStyle = Object.fromEntries(
+		const styleChange: TextRunStyleChange = Object.fromEntries(
 			Object.entries(style).filter(([, value]) => value !== undefined),
 		);
-		const styledFields = Object.keys(inlineStyle);
-		if (styledFields.length === 0) {
+		if (Object.keys(styleChange).length === 0) {
 			throw new Error(
-				`no style given: pass at least one of ${INLINE_TEXT_STYLE_ARG_NAMES.join(", ")}`,
+				`no style given: pass at least one of ${TEXT_RUN_STYLE_ARG_NAMES.join(", ")}`,
 			);
 		}
-		if (inlineStyle.fontWeight !== undefined) {
-			inlineStyle.fontWeight = canonicalizeFontWeight(inlineStyle.fontWeight);
+		const styleProblem = findTextRunStyleProblem(styleChange);
+		if (styleProblem !== null) {
+			throw new Error(styleProblem);
+		}
+		if (styleChange.fontWeight !== undefined) {
+			styleChange.fontWeight = canonicalizeFontWeight(styleChange.fontWeight);
 		}
 
 		const grid = readTableDocGrid(table);
@@ -77,7 +102,7 @@ export const tableSetTextStyleTool = defineObjectAiTool({
 			const styling = styleRichTextMatches(
 				isRichText(cell.text) ? cell.text : "",
 				{ match, occurrence },
-				inlineStyle,
+				styleChange,
 			);
 			if (styling.kind === "emptyMatch") {
 				throw new Error("match must not be empty");
@@ -122,7 +147,7 @@ export const tableSetTextStyleTool = defineObjectAiTool({
 		const cellsText = isSingleCell ? rangeText : decoratedCellsText;
 		return {
 			doc: writeTableDocGrid(table, { ...grid, text }),
-			text: `set ${styledFields.join(", ")} on ${stretchText} in ${cellsText}`,
+			text: `${describeStyleChange(styleChange)} on ${stretchText} in ${cellsText}`,
 		};
 	},
 });

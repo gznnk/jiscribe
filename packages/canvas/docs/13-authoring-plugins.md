@@ -286,10 +286,14 @@ writing it (the document keeps `"normal"` / `"bold"`). Both come from
 
 A tool that decorates part of a text of its own does the same with what the
 built-in `set_text_styles` declares: `textMatchSchema` (`match` / `occurrence`,
-the stretch named by its characters) and `inlineTextStyleSchema` (the typography
-a run carries on its own). `styleRichTextMatches` from `@jiscribe/doc` finds and
-styles the stretch, the same function behind `set_text_styles`, and reports what
-it could not find for the tool to word. The table's `table_set_text_style` is
+the stretch named by its characters), `inlineTextStyleSchema` (the typography
+a run carries on its own) and `textRunMarkSchema` (its marks — `link` /
+`highlight` / `code` — where `null` takes one off). The schemas do not judge a URL
+or a color, so ask `findTextRunStyleProblem` before writing: it returns what the
+document could not hold, for the tool to throw. `styleRichTextMatches` then finds
+and styles the stretch, the same function behind `set_text_styles`, and reports
+what it could not find for the tool to word. Both come from
+`@jiscribe/canvas-sdk/doc`. The table's `table_set_text_style` is
 the example.
 
 ## Giving the package an e2e suite

@@ -1,16 +1,21 @@
 import { isString } from "@jiscribe/basic-validators";
 
 import type { InlineTextStyle } from "../../../model/objects/types/text/InlineTextStyle";
-import {
-	hasInlineTextStyle,
-	isSameInlineTextStyle,
-	TEXT_INLINE_STYLE_KEYS,
-} from "../../../model/objects/types/text/InlineTextStyle";
 import type {
 	TextRun,
 	RichText,
 } from "../../../model/objects/types/text/RichText";
+import type {
+	TextRunStyle,
+	TextRunStyleChange,
+} from "../../../model/objects/types/text/TextRunMarks";
+import {
+	hasTextRunStyle,
+	isSameTextRunStyle,
+	TEXT_RUN_STYLE_KEYS,
+} from "../../../model/objects/types/text/TextRunMarks";
 import { pickDefinedInlineTextStyle } from "../style/pickDefinedInlineTextStyle";
+import { pickDefinedTextRunStyle } from "../style/pickDefinedTextRunStyle";
 
 /**
  * The characters of a body of text, with the styling dropped: what the plain-text
@@ -121,7 +126,8 @@ const sliceRuns = (runs: TextRun[], start: number, end: number): TextRun[] => {
  * The body with the given fields dropped from every run that overrode them, so a
  * value set on the whole text actually shows: a property set on the shape wins
  * over the ranges it was set on part of the text, rather than leaving them
- * untouched and the shape looking unchanged.
+ * untouched and the shape looking unchanged. A run's marks (TextRunMarks) are not
+ * among the fields: nothing set on the whole text replaces one.
  *
  * @param rich - The body to strip; a plain string has no override to drop
  * @param keys - The fields to drop; the rest of a run's styling stays
@@ -182,13 +188,13 @@ export const joinRichTextLines = (lines: readonly RichText[]): RichText =>
 
 /**
  * The canonical form of a body of text: empty runs dropped, adjacent runs drawn
- * alike merged, and the whole thing collapsed back to a plain string as soon as
- * nothing is styled. Applied on every write, so one styled text has exactly one
- * representation — which is what keeps doc → state → doc the identity and keeps
- * an unstyled text a plain string forever.
+ * and marked alike merged, and the whole thing collapsed back to a plain string as
+ * soon as nothing is styled or marked. Applied on every write, so one styled text has
+ * exactly one representation — which is what keeps doc → state → doc the identity and
+ * keeps an unstyled text a plain string forever.
  *
  * @param rich - The body to normalize; already-canonical input is returned as an equal value
- * @returns The canonical form, a plain string whenever no run carries styling
+ * @returns The canonical form, a plain string whenever no run carries styling or a mark
  */
 export const normalizeRichText = (rich: RichText): RichText => {
 	if (isString(rich)) {
@@ -200,20 +206,20 @@ export const normalizeRichText = (rich: RichText): RichText => {
 			continue;
 		}
 		const previous = merged[merged.length - 1];
-		if (previous !== undefined && isSameInlineTextStyle(previous, run)) {
+		if (previous !== undefined && isSameTextRunStyle(previous, run)) {
 			merged[merged.length - 1] = {
 				...previous,
 				text: previous.text + run.text,
 			};
 			continue;
 		}
-		merged.push({ text: run.text, ...pickDefinedInlineTextStyle(run) });
+		merged.push({ text: run.text, ...pickDefinedTextRunStyle(run) });
 	}
 	if (merged.length === 0) {
 		return "";
 	}
 	// A lone unstyled run is the plain string it came from.
-	if (merged.length === 1 && !hasInlineTextStyle(merged[0])) {
+	if (merged.length === 1 && !hasTextRunStyle(merged[0])) {
 		return merged[0].text;
 	}
 	return merged;
@@ -228,7 +234,7 @@ export const normalizeRichText = (rich: RichText): RichText => {
  * @param a - One body
  * @param b - The other; the order does not matter
  * @returns True when the canonical forms hold the same characters cut into the
- *   same runs, each with the same inline styling
+ *   same runs, each with the same styling and marks
  */
 export const isSameRichText = (a: RichText, b: RichText): boolean => {
 	const canonicalA = normalizeRichText(a);
@@ -241,13 +247,13 @@ export const isSameRichText = (a: RichText, b: RichText): boolean => {
 		canonicalA.every(
 			(run, index) =>
 				run.text === canonicalB[index].text &&
-				isSameInlineTextStyle(run, canonicalB[index]),
+				isSameTextRunStyle(run, canonicalB[index]),
 		)
 	);
 };
 
 /**
- * The part of a body of text between two offsets, styling included.
+ * The part of a body of text between two offsets, styling and marks included.
  *
  * @param rich - The body to cut
  * @param start - First offset kept, in UTF-16 code units; clamped to the text
@@ -291,14 +297,14 @@ const alignToCharacterBoundary = (
  * @param rich - The body to restyle
  * @param start - First restyled offset, in UTF-16 code units; clamped to the text, and moved off the middle of a surrogate pair
  * @param end - First offset past the restyled part; an `end` at or before `start` restyles nothing
- * @param mapStyle - Called once per covered run (a run the range cuts is handed its covered part alone) with that run's own inline styling, not the slot's; what it returns replaces the run's styling whole, so a field it leaves out is unset on that run
+ * @param mapStyle - Called once per covered run (a run the range cuts is handed its covered part alone) with that run's own styling and marks, not the slot's; what it returns replaces them whole, so a field it leaves out is unset on that run
  * @returns The restyled body, in canonical form
  */
 export const mapRichTextRangeStyle = (
 	rich: RichText,
 	start: number,
 	end: number,
-	mapStyle: (runStyle: InlineTextStyle) => InlineTextStyle,
+	mapStyle: (runStyle: TextRunStyle) => TextRunStyle,
 ): RichText => {
 	const plain = richTextToPlain(rich);
 	const from = alignToCharacterBoundary(plain, start, -1);
@@ -311,38 +317,50 @@ export const mapRichTextRangeStyle = (
 		...sliceRuns(runs, 0, from),
 		...sliceRuns(runs, from, to).map((run) => ({
 			text: run.text,
-			...pickDefinedInlineTextStyle(mapStyle(pickDefinedInlineTextStyle(run))),
+			...pickDefinedTextRunStyle(mapStyle(pickDefinedTextRunStyle(run))),
 		})),
 		...sliceRuns(runs, to, plain.length),
 	]);
 };
 
 /**
+ * One run's style with a change laid over it: a value replaces the run's, a `null`
+ * takes the field off, and an omitted (or `undefined`) one leaves it.
+ */
+const applyTextRunStyleChange = (
+	runStyle: TextRunStyle,
+	change: TextRunStyleChange,
+): TextRunStyle =>
+	Object.fromEntries(
+		TEXT_RUN_STYLE_KEYS.flatMap((key) => {
+			const value = change[key] === undefined ? runStyle[key] : change[key];
+			return value === undefined || value === null ? [] : [[key, value]];
+		}),
+	);
+
+/**
  * Styles the characters between two offsets, leaving the rest of the text as it
  * is: the operation behind "select a word and make it bold".
  *
- * An omitted field of `style` leaves whatever the covered runs already carry —
- * as with the doc-ops' `setStyle`, there is no way to unset a property back to
- * the slot's own styling through here.
+ * An omitted field of `style` leaves whatever the covered runs already carry, and
+ * `null` takes a mark off them. A typography field is not unset back to the slot's
+ * own through here, as with the doc-ops' `setStyle`.
  *
  * @param rich - The body to style
  * @param start - First styled offset, in UTF-16 code units; clamped to the text, and moved off the middle of a surrogate pair
  * @param end - First offset past the styled part; an `end` at or before `start` styles nothing
- * @param style - The fields to override on the covered characters
+ * @param style - The fields to set on the covered characters, and the marks to take off them (`null`)
  * @returns The styled body, in canonical form
  */
 export const styleRichTextRange = (
 	rich: RichText,
 	start: number,
 	end: number,
-	style: InlineTextStyle,
-): RichText => {
-	const applied = pickDefinedInlineTextStyle(style);
-	return mapRichTextRangeStyle(rich, start, end, (runStyle) => ({
-		...runStyle,
-		...applied,
-	}));
-};
+	style: TextRunStyleChange,
+): RichText =>
+	mapRichTextRangeStyle(rich, start, end, (runStyle) =>
+		applyTextRunStyleChange(runStyle, style),
+	);
 
 /**
  * Which characters {@link styleRichTextMatches} styles, named by the text they
@@ -409,13 +427,13 @@ const findMatchOffsets = (plain: string, match: string): number[] => {
  *
  * @param rich - The body to style; not modified
  * @param target - The text to look for, and which of its occurrences to style
- * @param style - The fields to override on the matched characters; an omitted field leaves what the runs already carry, as in {@link styleRichTextRange}
+ * @param style - The fields to set on the matched characters; an omitted field leaves what the runs already carry and `null` takes a mark off, as in {@link styleRichTextRange}
  * @returns `kind: "styled"` with the new body, or the reason nothing was styled: an empty `match`, a `match` the body does not contain, or an `occurrence` that is not an integer from 1 to the count found (the count comes with it)
  */
 export const styleRichTextMatches = (
 	rich: RichText,
 	target: RichTextMatch,
-	style: InlineTextStyle,
+	style: TextRunStyleChange,
 ): RichTextMatchStyling => {
 	if (target.match === "") {
 		return { kind: "emptyMatch" };
@@ -453,33 +471,63 @@ export const styleRichTextMatches = (
  * turns the styling on or off, and what a "mixed" indicator shows.
  *
  * Each character's value is its run's, falling back to `base`, so a range of
- * unstyled text reads back as the slot's own styling rather than as nothing.
+ * unstyled text reads back as the slot's own styling rather than as nothing. A mark
+ * has no slot value to fall back to, so it is read off the runs alone.
  *
  * @param rich - The body to read
  * @param start - First offset read, in UTF-16 code units; clamped to the text
  * @param end - First offset past the range; an empty range reads the slot's own styling
  * @param base - The slot's styling, which a run that sets no value is drawn with
- * @returns One value per field, or `undefined` for a field the range is not uniform in
+ * @returns One value per field, or `undefined` for a field the range is not uniform in, a mark on part of it included
  */
 export const readRichTextRangeStyle = (
 	rich: RichText,
 	start: number,
 	end: number,
 	base: InlineTextStyle,
-): InlineTextStyle => {
+): TextRunStyle => {
 	const covered = sliceRuns(toRuns(rich), start, end);
+	const baseStyle: TextRunStyle = pickDefinedInlineTextStyle(base);
 	if (covered.length === 0) {
-		return pickDefinedInlineTextStyle(base);
+		return baseStyle;
 	}
 	const shared: Record<string, unknown> = {};
-	for (const key of TEXT_INLINE_STYLE_KEYS) {
-		const first = covered[0][key] ?? base[key];
-		const isUniform = covered.every((run) => (run[key] ?? base[key]) === first);
+	for (const key of TEXT_RUN_STYLE_KEYS) {
+		const first = covered[0][key] ?? baseStyle[key];
+		const isUniform = covered.every(
+			(run) => (run[key] ?? baseStyle[key]) === first,
+		);
 		if (isUniform && first !== undefined) {
 			shared[key] = first;
 		}
 	}
 	return shared;
+};
+
+/**
+ * The link the characters an edit put in belong to. A URL is not carried on by
+ * proximity, as styling is: characters typed beside a link are not what it points
+ * at, so they join it only when they are inside it — both neighbors link to the same
+ * URL — or when they replaced characters of that one link with some of it left on
+ * either side.
+ *
+ * @param removed - The runs the edit took out, in order; empty for a pure insertion
+ * @param before - The run the inserted characters follow, if any is left
+ * @param after - The run they are followed by, if any is left
+ */
+const resolveInsertedLink = (
+	removed: readonly TextRun[],
+	before: TextRun | undefined,
+	after: TextRun | undefined,
+): string | undefined => {
+	if (removed.length === 0) {
+		return before?.link === after?.link ? before?.link : undefined;
+	}
+	const { link } = removed[0];
+	return removed.every((run) => run.link === link) &&
+		(before?.link === link || after?.link === link)
+		? link
+		: undefined;
 };
 
 /**
@@ -490,7 +538,8 @@ export const readRichTextRangeStyle = (
  * inserted characters take the styling the browser draws them with — an edit
  * that replaced a stretch (select-and-type) continues the styling that stretch
  * began with, a pure insertion the character before it (the behavior of typing
- * at the end of a bold word).
+ * at the end of a bold word). The exception is a link, which inserted characters
+ * take on only as part of it (resolveInsertedLink).
  *
  * This is deliberately a heuristic on the *result*, not a record of the edit:
  * two edits that produce the same string are remapped the same way. It is exact
@@ -535,24 +584,30 @@ export const remapRichText = (
 		previousPlain.length - tail,
 		previousPlain.length,
 	);
+	const removed = sliceRuns(runs, head, previousPlain.length - tail);
 	const inserted = nextPlain.slice(head, nextPlain.length - tail);
+	const runBefore = keptHead[keptHead.length - 1];
+	const runAfter = keptTail[0];
 	// Text typed over a selection is drawn by the browser with the styling the
 	// replaced stretch began with, so that styling is what carries over — without
 	// it, typing over a just-bolded selection would silently commit unstyled (the
 	// surface extends the bold span, which the markup check cannot tell apart).
 	// A pure insertion continues the run it was typed into; at the very start of
 	// the text there is nothing before it, so it takes what follows instead.
-	const replacedSource =
-		previousPlain.length - head - tail > 0
-			? sliceRuns(runs, head, head + 1)[0]
-			: undefined;
-	const styleSource =
-		replacedSource ?? keptHead[keptHead.length - 1] ?? keptTail[0] ?? {};
+	const styleSource = removed[0] ?? runBefore ?? runAfter ?? {};
 	return normalizeRichText([
 		...keptHead,
 		...(inserted === ""
 			? []
-			: [{ text: inserted, ...pickDefinedInlineTextStyle(styleSource) }]),
+			: [
+					{
+						text: inserted,
+						...pickDefinedTextRunStyle({
+							...styleSource,
+							link: resolveInsertedLink(removed, runBefore, runAfter),
+						}),
+					},
+				]),
 		...keptTail,
 	]);
 };

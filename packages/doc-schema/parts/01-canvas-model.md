@@ -50,32 +50,43 @@ on the way, both handles pulling straight up:
 ## Styling part of a text
 
 A shape's typography (`fontSize`, `fontColor`, `fontWeight`, …) applies to its
-whole text. To draw **part** of it differently — one bold word, one phrase in red
-— that `text` becomes a list of runs instead of a single body: each run is
+whole text. To draw **part** of it differently — one bold word, one phrase in red,
+a link — that `text` becomes a list of runs instead of a single body: each run is
 `{ "text": "..." }` plus the fields it overrides, and the runs are concatenated in
 order to form the text.
 
 - A run is
-  `TextRun = { "text": "...", fontColor?, fontSize?, fontFamily?, fontWeight?, fontStyle?, textDecoration? }`
-  — the characters plus any of those six typography fields.
+  `TextRun = { "text": "...", fontColor?, fontSize?, fontFamily?, fontWeight?, fontStyle?, textDecoration?, link?, highlight?, code? }`
+  — the characters, any of those six typography fields, and the three marks below.
   `textAlign` / `verticalAlign` place the whole text, so they stay on the shape
   (or on the record slot) and are not run fields.
 - The runs' `text` values, concatenated in order, **are** the body's characters.
   There are no offsets or lengths to compute: cut the string where the styling
   changes and write the pieces out in order.
-- A run carries only the difference: every field it leaves unset is drawn with
-  the shape's (or the slot's) own typography.
+- A run carries only the difference: every typography field it leaves unset is
+  drawn with the shape's (or the slot's) own.
+- The marks exist on runs alone, never on the shape or the slot; to mark a whole
+  text, write it as one run covering all of it.
+  - `link` — the URL the stretch opens: absolute `http:`, `https:` or `mailto:`
+    only (a relative path is dropped with a warning). It is underlined, and keeps
+    the text's own color.
+  - `highlight` — a CSS color painted behind the stretch (`"auto"` is not one).
+    A half-transparent one (`"#ffd54f80"`) keeps the text readable in the light
+    and the dark theme alike.
+  - `code` — `true` draws the stretch as inline code, in the monospace font, which
+    usually takes more width than the default one.
 - Use a plain text unless part of it has to be drawn differently. A text drawn in
   one style is a plain string — that is the form every reader expects, and runs
   are noise on it.
 - Non-canonical runs are normalized on write: a run list in which nothing is
-  styled collapses back to a plain string, adjacent runs drawn alike merge, and
-  empty runs drop. Prefer writing clean runs, but the file is not rejected for
+  styled or marked collapses back to a plain string, adjacent runs drawn and
+  marked alike merge, and empty runs drop. Prefer writing clean runs, but the file is not rejected for
   them.
 - The same applies inside a `record`: a band's text and each row of a compartment
   take either form. So does a connector's `label.text`.
 - `markdown` is the exception: its text is Markdown source, so it is always a
-  plain string and its emphasis is written in the syntax (`**bold**`).
+  plain string and its emphasis, links and code are written in the syntax
+  (`**bold**`, `[docs](https://example.com)`).
 
 ## Shapes that carry structured content
 

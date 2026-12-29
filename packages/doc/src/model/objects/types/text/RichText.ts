@@ -1,18 +1,15 @@
 import { isObject, isString } from "@jiscribe/basic-validators";
 
-import type { InlineTextStyle } from "./InlineTextStyle";
-import {
-	hasValidInlineTextStyle,
-	TEXT_INLINE_STYLE_KEYS,
-} from "./InlineTextStyle";
+import type { TextRunStyle } from "./TextRunMarks";
+import { hasValidTextRunStyle, TEXT_RUN_STYLE_KEYS } from "./TextRunMarks";
 import { exhaustiveKeysOf } from "../../utils/exhaustiveKeys";
 
 /**
- * One stretch of characters drawn with the same typography — the piece a body of
- * text is styled in. What the run leaves unset is drawn with the slot's own
- * styling, so a run holds the difference and not the whole style.
+ * One stretch of characters drawn with the same typography and carrying the same
+ * marks — the piece a body of text is styled in. What the run leaves unset is drawn
+ * with the slot's own styling, so a run holds the difference and not the whole style.
  */
-export type TextRun = InlineTextStyle & {
+export type TextRun = TextRunStyle & {
 	/**
 	 * The run's characters. A "\n" in it is an authored newline like any other:
 	 * runs partition the text, they do not partition it into lines.
@@ -21,20 +18,21 @@ export type TextRun = InlineTextStyle & {
 };
 
 /**
- * Field names one run may carry: its characters, plus the inline half of a slot's
- * typography. Nothing that places the whole block is here — a run covers part of a
- * text and has nowhere to place it (TEXT_BLOCK_STYLE_KEYS stays on the slot).
+ * Field names one run may carry: its characters, the inline half of a slot's
+ * typography, and the marks, which a slot has no counterpart of. Nothing that places
+ * the whole block is here — a run covers part of a text and has nowhere to place it
+ * (TEXT_BLOCK_STYLE_KEYS stays on the slot).
  */
 export const TEXT_RUN_KEYS = exhaustiveKeysOf<TextRun>()([
 	"text",
-	...TEXT_INLINE_STYLE_KEYS,
+	...TEXT_RUN_STYLE_KEYS,
 ] as const);
 
 /**
  * One body of text: a plain string when all of it is drawn with the slot's own
  * typography, a list of runs when parts of it are not. Both forms hold the same
  * characters (`richTextToPlain` is the bridge), and the plain string is the
- * canonical form whenever no run carries styling (`normalizeRichText`) —
+ * canonical form whenever no run carries styling or a mark (`normalizeRichText`) —
  * so a text nobody styled is stored exactly as it was before runs existed, and
  * an unstyled document never grows an array.
  *
@@ -50,7 +48,7 @@ export type RichText = string | TextRun[];
  * @returns True when `text` is a string and every present style field has its declared type
  */
 export const isTextRun = (value: unknown): value is TextRun =>
-	isObject(value) && isString(value.text) && hasValidInlineTextStyle(value);
+	isObject(value) && isString(value.text) && hasValidTextRunStyle(value);
 
 /**
  * Type guard for one body of text.

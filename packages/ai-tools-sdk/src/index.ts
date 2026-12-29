@@ -17,8 +17,10 @@ export {
 	textSlotStyleSchema,
 } from "./textSlotStyleSchema";
 // The vocabulary a tool decorating part of a text shares with the built-in
-// set_text_styles: which characters, and the typography they may carry on their own.
+// set_text_styles: which characters, the typography they may carry on their own, and
+// the marks only a stretch of characters carries.
 export {
 	inlineTextStyleSchema,
 	textMatchSchema,
+	textRunMarkSchema,
 } from "./inlineTextStyleSchema";

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import type { CanvasDoc, ObjectDocDefinition } from "@jiscribe/doc";
+import type { CanvasDoc, ObjectDocDefinition, RichText } from "@jiscribe/doc";
 import { isMissingBounds } from "@jiscribe/doc";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -80,6 +80,31 @@ describe("diagnoseDoc", () => {
 		// The message carries the numbers behind the verdict, so a caller reading one
 		// line knows how much bigger the box has to be.
 		expect(diagnostics[0].message).toMatch(/text overflows rect 60x40/);
+	});
+
+	it("measures inline code in the monospace family it is drawn in", () => {
+		// Sixteen narrow letters: one line in the proportional family, two in the
+		// monospace one, whose every letter is as wide, and the box holds one.
+		const labelled = (text: RichText): CanvasDoc => ({
+			version: 1,
+			root: [
+				{
+					id: "narrow",
+					type: "rect",
+					x: 0,
+					y: 0,
+					width: 100,
+					height: 30,
+					fontSize: 14,
+					text,
+				} as never,
+			],
+		});
+		const letters = "iiiiiiiiiiiiiiii";
+		expect(diagnoseDoc(labelled(letters))).toEqual([]);
+		expect(
+			diagnoseDoc(labelled([{ text: letters, code: true }])),
+		).toMatchObject([{ severity: "error", objectId: "narrow" }]);
 	});
 
 	it("checks the children of a group along with the objects at the root", () => {

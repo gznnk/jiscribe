@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+	clearInlineStyleFromRuns,
 	isEmptyRichText,
 	isSameRichText,
+	joinRichTextLines,
 	mapRichTextRangeStyle,
 	normalizeRichText,
 	readRichTextRangeStyle,
@@ -12,6 +14,7 @@ import {
 	richTextMaxFontSize,
 	richTextToPlain,
 	sliceRichText,
+	splitRichTextLines,
 	styleRichTextMatches,
 	styleRichTextRange,
 } from "../richText";
@@ -121,6 +124,30 @@ describe("normalizeRichText", () => {
 		).toEqual([{ text: "a", fontWeight: "bold" }, { text: "b" }]);
 	});
 
+	it("merges runs only when their marks match too", () => {
+		expect(
+			normalizeRichText([
+				{ text: "a", link: "https://example.com/1" },
+				{ text: "b", link: "https://example.com/1" },
+				{ text: "c", link: "https://example.com/2" },
+				{ text: "d", highlight: "yellow" },
+				{ text: "e", code: true },
+				{ text: "f" },
+			]),
+		).toEqual([
+			{ text: "ab", link: "https://example.com/1" },
+			{ text: "c", link: "https://example.com/2" },
+			{ text: "d", highlight: "yellow" },
+			{ text: "e", code: true },
+			{ text: "f" },
+		]);
+	});
+
+	it("keeps a lone run that carries nothing but a mark", () => {
+		const marked = [{ text: "docs", link: "https://example.com" }];
+		expect(normalizeRichText(marked)).toEqual(marked);
+	});
+
 	it("leaves a plain string alone", () => {
 		expect(normalizeRichText("hello")).toBe("hello");
 	});
@@ -166,7 +193,61 @@ describe("isSameRichText", () => {
 	});
 });
 
+describe("clearInlineStyleFromRuns", () => {
+	it("drops the given typography and keeps the marks beside it", () => {
+		expect(
+			clearInlineStyleFromRuns(
+				[
+					{
+						text: "docs",
+						fontColor: "red",
+						link: "https://example.com",
+						highlight: "yellow",
+						code: true,
+					},
+				],
+				["fontColor"],
+			),
+		).toEqual([
+			{
+				text: "docs",
+				link: "https://example.com",
+				highlight: "yellow",
+				code: true,
+			},
+		]);
+	});
+});
+
+describe("splitRichTextLines / joinRichTextLines", () => {
+	it("carries the marks through the cut and back", () => {
+		const marked = [
+			{ text: "a" },
+			{ text: "b\nc", link: "https://example.com", code: true as const },
+		];
+		const lines = splitRichTextLines(marked);
+		expect(lines).toEqual([
+			[{ text: "a" }, { text: "b", link: "https://example.com", code: true }],
+			[{ text: "c", link: "https://example.com", code: true }],
+		]);
+		expect(richTextToPlain(joinRichTextLines(lines))).toBe("ab\nc");
+		expect(joinRichTextLines(lines)[1]).toMatchObject({
+			link: "https://example.com",
+		});
+	});
+});
+
 describe("sliceRichText", () => {
+	it("keeps the marks of the characters it cuts out", () => {
+		expect(
+			sliceRichText(
+				[{ text: "see " }, { text: "docs", highlight: "yellow", code: true }],
+				3,
+				6,
+			),
+		).toEqual([{ text: " " }, { text: "do", highlight: "yellow", code: true }]);
+	});
+
 	const styled = [
 		{ text: "abc" },
 		{ text: "def", fontWeight: "bold" },
@@ -276,6 +357,37 @@ describe("styleRichTextRange", () => {
 		);
 	});
 
+	it("sets a mark, keeps the ones it does not name, and takes off a null one", () => {
+		const linked = styleRichTextRange("see docs", 4, 8, {
+			link: "https://example.com",
+			code: true,
+		});
+		expect(linked).toEqual([
+			{ text: "see " },
+			{ text: "docs", link: "https://example.com", code: true },
+		]);
+		const unlinked = styleRichTextRange(linked, 4, 8, {
+			link: null,
+			fontWeight: "bold",
+		});
+		// Strict, so a `link` left behind as undefined would fail.
+		expect(unlinked).toStrictEqual([
+			{ text: "see " },
+			{ text: "docs", code: true, fontWeight: "bold" },
+		]);
+	});
+
+	it("takes a mark off the covered characters alone", () => {
+		expect(
+			styleRichTextRange(
+				[{ text: "docs", link: "https://example.com" }],
+				2,
+				4,
+				{ link: null },
+			),
+		).toEqual([{ text: "do", link: "https://example.com" }, { text: "cs" }]);
+	});
+
 	it("never cuts a surrogate pair in half", () => {
 		// "😀" is two code units, so offset 1 lands inside it.
 		expect(styleRichTextRange("a😀b", 1, 2, { fontWeight: "bold" })).toEqual([
@@ -380,6 +492,19 @@ describe("readRichTextRangeStyle", () => {
 		).toEqual({ fontWeight: "bold" });
 	});
 
+	it("reads a mark the whole range shares, and none where only part of it carries it", () => {
+		const linked = [
+			{ text: "ab", link: "https://example.com", code: true as const },
+			{ text: "cd", link: "https://example.com" },
+		];
+		expect(readRichTextRangeStyle(linked, 0, 4, {})).toEqual({
+			link: "https://example.com",
+		});
+		expect(
+			readRichTextRangeStyle([...linked, { text: "e" }], 0, 5, {}),
+		).toEqual({});
+	});
+
 	it("reads the slot's own styling for an unstyled text or an empty range", () => {
 		expect(readRichTextRangeStyle("hello", 0, 5, { fontSize: 12 })).toEqual({
 			fontSize: 12,
@@ -460,5 +585,90 @@ describe("remapRichText", () => {
 			{ text: "dX", fontWeight: "bold" },
 			{ text: "hi" },
 		]);
+	});
+
+	describe("on a linked text", () => {
+		const link = "https://example.com";
+		const linked = (text: string) => ({ text, link });
+
+		it.each([
+			[
+				"a word retyped at its end",
+				[linked("docs v1")],
+				"docs v2",
+				[linked("docs v2")],
+			],
+			["its first letter retyped", [linked("docs")], "Docs", [linked("Docs")]],
+			[
+				"the words after a shared head retyped",
+				[{ text: "see " }, linked("docs")],
+				"see guides",
+				[{ text: "see " }, linked("guides")],
+			],
+			["its head retyped", [linked("設計書")], "仕様書", [linked("仕様書")]],
+			["all of it rewritten", [linked("API")], "料金表", "料金表"],
+			[
+				"words added after it",
+				[linked("docs")],
+				"docs and more",
+				[linked("docs"), { text: " and more" }],
+			],
+			[
+				"words added before it",
+				[linked("docs")],
+				"the docs",
+				[{ text: "the " }, linked("docs")],
+			],
+			[
+				"a letter typed inside it",
+				[linked("docs")],
+				"doXcs",
+				[linked("doXcs")],
+			],
+			[
+				"a stretch reaching out of it retyped",
+				[linked("docs"), { text: " here" }],
+				"doXhere",
+				[linked("do"), { text: "Xhere" }],
+			],
+			[
+				"a letter typed where two links meet",
+				[linked("a"), { text: "b", link: "https://example.com/2" }],
+				"aXb",
+				[
+					linked("a"),
+					{ text: "X" },
+					{ text: "b", link: "https://example.com/2" },
+				],
+			],
+		])("%s", (_label, previous, nextPlain, expected) => {
+			expect(remapRichText(previous, nextPlain)).toEqual(expected);
+		});
+
+		it("carries on the typography, code and highlight where it leaves the link", () => {
+			expect(
+				remapRichText(
+					[
+						{
+							text: "docs",
+							link,
+							fontWeight: "bold",
+							highlight: "yellow",
+							code: true,
+						},
+					],
+					"docs!",
+				),
+			).toEqual([
+				{
+					text: "docs",
+					link,
+					fontWeight: "bold",
+					highlight: "yellow",
+					code: true,
+				},
+				{ text: "!", fontWeight: "bold", highlight: "yellow", code: true },
+			]);
+		});
 	});
 });
