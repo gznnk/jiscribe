@@ -136,8 +136,7 @@ test.describe("driver: context menu", () => {
 
 	// The attribute is what draws an item as unavailable and keeps the keyboard off
 	// it; a pointer press on a command item is refused by ContextMenuHandler (next
-	// test). `toBeDisabled` passes for a disabled form control (or aria-disabled) and
-	// for nothing else, so it also holds the item to being a <button>.
+	// test).
 	test("gates its command items on the button's own disabled attribute", async ({
 		canvas,
 	}) => {
