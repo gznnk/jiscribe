@@ -55,14 +55,14 @@ export const CENTER_ANCHOR_DEPTH_PX = 32;
 const DECLARED_ANCHOR_TIE_TOLERANCE_PX = 1;
 
 /**
- * The gap, as a ratio of the edge, a self-loop's free end keeps from the edge
- * anchor its fixed end already occupies.
+ * The gap, as a ratio of the edge, one end of a self-loop keeps from the edge
+ * anchor its other end already occupies.
  */
 const SELF_LOOP_EDGE_MIN_GAP_RATIO = 0.05;
 
 /**
  * Specifies anchors to exclude from the candidate set. Used to avoid a
- * self-loop connecting to "the same anchor as the fixed side" or degenerating
+ * self-loop's two ends sharing one anchor or degenerating
  * into a center-to-center pair.
  */
 export type AnchorExclusion = {
@@ -207,7 +207,7 @@ const calcNearestNamedAnchor = (
 };
 
 /**
- * Pushes an edge anchor clear of the one the self-loop's fixed end sits on, so
+ * Pushes an edge anchor clear of the one the self-loop's other end sits on, so
  * the two ends never collapse onto the same point. The ratio moves to whichever
  * end of the forbidden band it was already heading for; a push that would run
  * past the edge turns around.

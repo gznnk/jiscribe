@@ -622,6 +622,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **Canvas: A connector brought round to one shape from the center of it opens again.**
+  A connector standing on a shape's center, as one dropped on the middle of a shape
+  does, could have its other end dragged onto that same shape. The end on the center
+  stayed there, which no file may hold for a connector whose two ends are on one
+  shape, and the saved document was refused when opened again. That end now moves to
+  the edge across from the other one, and goes back to the center if the drag leaves
+  the shape.
 - **Canvas: pressing a disabled item of the context menu leaves the menu open.**
   The item ran nothing but closed the menu, because the press still reached the
   label inside the disabled button and was taken as one on the command.

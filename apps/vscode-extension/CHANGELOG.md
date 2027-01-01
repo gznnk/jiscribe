@@ -40,6 +40,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A connector brought round to one shape from the center of it opens again.**
+  A connector standing on a shape's center, as one dropped on the middle of a shape
+  does, could have its other end dragged onto that same shape. The end on the center
+  stayed there, which no file may hold for a connector whose two ends are on one
+  shape, and the file was refused when opened again. That end now moves to
+  the edge across from the other one, and goes back to the center if the drag leaves
+  the shape.
 - **Selecting a shape that cannot be drawn, or editing its text, no longer takes
   the canvas down.**
 - **Enter presses the focused button around a selected shape.** With a shape
