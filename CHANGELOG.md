@@ -203,7 +203,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `diagnose`, `render` and `preview` take a `.png` or `.svg` with a document
   embedded (one `render` or an editor's export wrote) wherever they take a
   document, so `jiscribe render fig.jis.png -o fig.jis.png` draws a diagram
-  again in place. `jiscribe extract <image> -o <out.jis.json>` writes the
+  again in place. Drawing an image not named `.jis.png` / `.jis.svg` over itself is
+  refused, since the document would be lost with it.
+  `jiscribe extract <image> -o <out.jis.json>` writes the
   embedded document out as a canvas file. An image carrying no
   document is an error, where it used to be reported as a JSON syntax error.
 - **CLI: `op` edits a `.jis.png` / `.jis.svg` in place.** The tools run on the
@@ -622,11 +624,6 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
-- **Canvas: a group selected together with a shape inside it is copied once.** A
-  host can ask `ref.current.selection.select` for the two at once, as the
-  `select_objects` tool does; duplicating them wrote the shape twice under one id,
-  and the saved document was refused when opened again. `select` now leaves out what
-  a requested group already holds and reports it in `ignoredIds`.
 - **Canvas: A connector brought round to one shape from the center of it opens again.**
   A connector standing on a shape's center, as one dropped on the middle of a shape
   does, could have its other end dragged onto that same shape. The end on the center
@@ -634,6 +631,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   shape, and the saved document was refused when opened again. That end now moves to
   the edge across from the other one, and goes back to the center if the drag leaves
   the shape.
+- **Canvas: a group selected together with a shape inside it is copied once.** A
+  host can ask `ref.current.selection.select` for the two at once, as the
+  `select_objects` tool does; duplicating them wrote the shape twice under one id,
+  and the saved document was refused when opened again. `select` now leaves out what
+  a requested group already holds and reports it in `ignoredIds`.
 - **Canvas: pressing a disabled item of the context menu leaves the menu open.**
   The item ran nothing but closed the menu, because the press still reached the
   label inside the disabled button and was taken as one on the command.

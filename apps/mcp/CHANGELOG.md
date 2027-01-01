@@ -154,10 +154,6 @@ covers that.
 
 ### Fixed
 
-- **`select_objects` leaves out a shape named together with a group it is in.** Both
-  were selected, and duplicating that selection in the viewer wrote the shape twice
-  under one id, in a file that was refused when opened again. The group holds the
-  shape already; the result names what was left out.
 - **A connector brought round to one shape from the center of it opens again.**
   A connector standing on a shape's center, as one dropped on the middle of a shape
   does, could have its other end dragged onto that same shape. The end on the center
@@ -165,6 +161,10 @@ covers that.
   shape, and the file was refused when opened again. That end now moves to
   the edge across from the other one, and goes back to the center if the drag leaves
   the shape.
+- **`select_objects` leaves out a shape named together with a group it is in.** Both
+  were selected, and duplicating that selection in the viewer wrote the shape twice
+  under one id, in a file that was refused when opened again. The group holds the
+  shape already; the result names what was left out.
 - **The viewer no longer writes to a file nobody edited.** Ctrl+S, opening
   another file and closing the window wrote the drawing out whenever its text
   differed from the file's. A file holding something the viewer cannot take in
