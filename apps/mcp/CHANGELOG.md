@@ -165,6 +165,11 @@ covers that.
   were selected, and duplicating that selection in the viewer wrote the shape twice
   under one id, in a file that was refused when opened again. The group holds the
   shape already; the result names what was left out.
+- **Undo no longer leaves a shape selected beside the group it is in.** With
+  a group and a shape outside it both selected, an undo that put the shape back
+  inside the group kept both selected, and duplicating them wrote the shape twice
+  under one id, in a file that was refused when opened again. Only the group stays
+  selected.
 - **The viewer no longer writes to a file nobody edited.** Ctrl+S, opening
   another file and closing the window wrote the drawing out whenever its text
   differed from the file's. A file holding something the viewer cannot take in

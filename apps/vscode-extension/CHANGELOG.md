@@ -47,6 +47,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shape, and the file was refused when opened again. That end now moves to
   the edge across from the other one, and goes back to the center if the drag leaves
   the shape.
+- **Undo no longer leaves a shape selected beside the group it is in.** With
+  a group and a shape outside it both selected, an undo that put the shape back
+  inside the group kept both selected, and duplicating them wrote the shape twice
+  under one id, in a file that was refused when opened again. Only the group stays
+  selected.
 - **Selecting a shape that cannot be drawn, or editing its text, no longer takes
   the canvas down.**
 - **Enter presses the focused button around a selected shape.** With a shape

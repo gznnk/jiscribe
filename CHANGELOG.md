@@ -634,10 +634,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   the edge across from the other one, and goes back to the center if the drag leaves
   the shape.
 - **Canvas: a group selected together with a shape inside it is copied once.** A
-  host can ask `ref.current.selection.select` for the two at once, as the
-  `select_objects` tool does; duplicating them wrote the shape twice under one id,
-  and the saved document was refused when opened again. `select` now leaves out what
-  a requested group already holds and reports it in `ignoredIds`.
+  host could ask `ref.current.selection.select` for the two at once, as the
+  `select_objects` tool does, and an undo that put a selected shape back
+  inside a group selected beside it kept both; duplicating them wrote the shape
+  twice under one id, and the saved document was refused when opened again. Only the
+  group is now selected, and `select` reports what it left out in `ignoredIds`.
 - **Canvas: pressing a disabled item of the context menu leaves the menu open.**
   The item ran nothing but closed the menu, because the press still reached the
   label inside the disabled button and was taken as one on the command.

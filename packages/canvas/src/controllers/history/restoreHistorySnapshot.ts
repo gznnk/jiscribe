@@ -54,8 +54,8 @@ export const canNavigateHistory = (state: CanvasControllerState): boolean =>
  * fields is deliberately carried over — the zoom, what is on the clipboard, an
  * open modal, the two sidebars, and the selection as far as the restored objects
  * still hold it. The selection is not part of any entry:
- * the ids selected before the swap are simply re-selected if they exist after
- * it, so undoing a property change leaves the shape selected for the next try,
+ * the ids selected before the swap are re-selected if they exist after it, less
+ * those the swap put inside a group selected too (selectRequestedIds), so undoing a property change leaves the shape selected for the next try,
  * while undoing a creation (or redoing a deletion) loses the shape and its
  * selection with it. Neither is the camera: it pans only as far as it takes to
  * show what the swap changed (calcViewportToRevealHistoryChange), stopping at
