@@ -622,6 +622,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **Canvas: a group selected together with a shape inside it is copied once.** A
+  host can ask `ref.current.selection.select` for the two at once, as the
+  `select_objects` tool does; duplicating them wrote the shape twice under one id,
+  and the saved document was refused when opened again. `select` now leaves out what
+  a requested group already holds and reports it in `ignoredIds`.
 - **Canvas: A connector brought round to one shape from the center of it opens again.**
   A connector standing on a shape's center, as one dropped on the middle of a shape
   does, could have its other end dragged onto that same shape. The end on the center

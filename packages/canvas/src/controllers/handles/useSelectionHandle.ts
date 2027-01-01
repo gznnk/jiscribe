@@ -26,7 +26,7 @@ export type CanvasSelectionHandle = {
 	 *
 	 * @param ids - Ids to select; an empty list clears the selection. A connector
 	 *   can only be selected on its own, so one asked for together with anything
-	 *   else is dropped
+	 *   else is dropped, and so is a shape asked for together with a group it is in
 	 * @returns What was applied and which requested ids were dropped
 	 *   (see {@link RequestedSelection}); unknown ids never throw. In preview
 	 *   nothing is applied and every requested id is reported as dropped

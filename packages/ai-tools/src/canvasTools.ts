@@ -1522,7 +1522,7 @@ export const createCanvasToolDescriptors = (
 		"select_objects",
 		[
 			"Select objects as a click would, to point at them while you talk; fit_view on the selection then frames them.",
-			"A connector is selected only on its own: named with anything else it is left out, and the result says so.",
+			"A connector is selected only on its own: named with anything else it is left out, and so is a shape named with a group it is in; the result says so.",
 		].join(" "),
 		{
 			ids: z

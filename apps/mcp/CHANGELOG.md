@@ -154,6 +154,10 @@ covers that.
 
 ### Fixed
 
+- **`select_objects` leaves out a shape named together with a group it is in.** Both
+  were selected, and duplicating that selection in the viewer wrote the shape twice
+  under one id, in a file that was refused when opened again. The group holds the
+  shape already; the result names what was left out.
 - **A connector brought round to one shape from the center of it opens again.**
   A connector standing on a shape's center, as one dropped on the middle of a shape
   does, could have its other end dragged onto that same shape. The end on the center
