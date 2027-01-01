@@ -15,6 +15,14 @@ covers that.
 
 ## [0.14.0] - 2027-01-01
 
+### Security
+
+- **The bundled ws is now 8.23.4** (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr,
+  GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525). A WebSocket peer could exhaust the
+  viewer host's memory, keep it busy or stop it with crafted frames. The host lets a
+  WebSocket in only from a client holding the session token, and never from a page on
+  another origin, so no page from another site could have tried it.
+
 ### Added
 
 - **An image file dropped on the viewer is placed in the diagram.** The file has to
