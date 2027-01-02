@@ -13,7 +13,15 @@ how it is registered. The canvas it draws on — the shapes, the styles, what a
 [engine's changelog](https://github.com/gznnk/jiscribe/blob/main/CHANGELOG.md)
 covers that.
 
-## [Unreleased]
+## [0.14.0] - 2027-01-01
+
+### Security
+
+- **The bundled ws is now 8.23.4** (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr,
+  GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525). A WebSocket peer could exhaust the
+  viewer host's memory, keep it busy or stop it with crafted frames. The host lets a
+  WebSocket in only from a client holding the session token, and never from a page on
+  another origin, so no page from another site could have tried it.
 
 ### Added
 
@@ -154,6 +162,22 @@ covers that.
 
 ### Fixed
 
+- **A connector brought round to one shape from the center of it opens again.**
+  A connector standing on a shape's center, as one dropped on the middle of a shape
+  does, could have its other end dragged onto that same shape. The end on the center
+  stayed there, which no file may hold for a connector whose two ends are on one
+  shape, and the file was refused when opened again. That end now moves to
+  the edge across from the other one, and goes back to the center if the drag leaves
+  the shape.
+- **`select_objects` leaves out a shape named together with a group it is in.** Both
+  were selected, and duplicating that selection in the viewer wrote the shape twice
+  under one id, in a file that was refused when opened again. The group holds the
+  shape already; the result names what was left out.
+- **Undo no longer leaves a shape selected beside the group it is in.** With
+  a group and a shape outside it both selected, an undo that put the shape back
+  inside the group kept both selected, and duplicating them wrote the shape twice
+  under one id, in a file that was refused when opened again. Only the group stays
+  selected.
 - **The viewer no longer writes to a file nobody edited.** Ctrl+S, opening
   another file and closing the window wrote the drawing out whenever its text
   differed from the file's. A file holding something the viewer cannot take in

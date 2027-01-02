@@ -324,7 +324,7 @@ export class ConnectionAnchorEventHandler extends ControlStrategy {
 		const { draft: connectorDraft, startSnapshot: snapshot } = drag;
 
 		// Edit mode: rewrite the entity directly, like polyline vertex editing (no overlay).
-		// The base is the original connector from the drag's start snapshot, so the fixed side and intermediate points always keep their start-time values.
+		// The base is the original connector from the drag's start snapshot, so the intermediate points keep their start-time values, and a fixed side moved off the center (computeEditedEndpoint) is back on it once the drag leaves the shape.
 		if (connectorDraft.kind === "edit") {
 			const { connectorId } = connectorDraft;
 			const baseConnector = snapshot.objects[connectorId];

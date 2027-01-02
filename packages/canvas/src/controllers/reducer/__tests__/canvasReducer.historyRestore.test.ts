@@ -1,5 +1,8 @@
 import type { CanvasDoc } from "@jiscribe/doc";
-import { advanceTextMeasurementGeneration } from "@jiscribe/doc";
+import {
+	advanceTextMeasurementGeneration,
+	createCanvasParser,
+} from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { createTestState } from "./support/createTestState";
@@ -9,6 +12,7 @@ import {
 	testReducerRegistries,
 } from "./support/dispatch";
 import { rectDoc, twoRectsDoc } from "./support/fixtures";
+import { canvasToDoc } from "../../../states/canvas/CanvasMapper";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { UndoCommand } from "../../commands/history/UndoCommand";
@@ -158,6 +162,45 @@ describe("canvasReducer (integration)", () => {
 	});
 
 	/** The chrome is not part of the document an entry holds. */
+	it("keeps only the group selected when undo puts a shape selected beside it back inside", () => {
+		const start = createTestState(
+			{
+				version: 1,
+				root: [
+					{
+						id: "group-1",
+						type: "group",
+						children: [
+							rectDoc("member-1", 0, 0),
+							rectDoc("member-2", 20, 0),
+							rectDoc("member-3", 40, 0),
+						],
+					},
+					rectDoc("outsider", 80, 0),
+				],
+			} as unknown as CanvasDoc,
+			{ selection: selectionOf(["member-1", "outsider"]) },
+		);
+		// Grouped with a shape outside and ungrouped again, member-1 has left group-1.
+		const regrouped = runCommands(start, "group", "ungroup");
+		const picked = applyActions(regrouped, [
+			{ type: "SET_SELECTION", ids: ["group-1", "member-1"] },
+		]);
+		expect(picked.selection.objectIds).toEqual(["group-1", "member-1"]);
+
+		const undone = runCommands(picked, "undo", "undo");
+
+		expect(undone.objects["member-1"].parentId).toBe("group-1");
+		expect(undone.selection.objectIds).toEqual(["group-1"]);
+		const savedText = JSON.stringify(
+			canvasToDoc(
+				runCommands(undone, "duplicate"),
+				testReducerRegistries.objectMapper,
+			),
+		);
+		expect(createCanvasParser().parse(savedText).kind).toBe("ok");
+	});
+
 	it("leaves the chrome's form and both sidebars as they are across undo and redo", () => {
 		const start = createTestState(twoRectsDoc, {
 			selection: selectionOf(["rect-1"]),

@@ -64,7 +64,9 @@ VSCode extension opens as a diagram; everywhere else the file is a plain picture
 The line `render` prints ends in `document embedded` when it did.
 
 Any other `.png` / `.svg` is only a picture, so the diagram goes to whoever is
-given the image only when the name says so.
+given the image only when the name says so. `render` therefore refuses to draw an
+image with any other name over itself (`render fig.png -o fig.png`), which would
+lose the document it carries.
 
 What is embedded is the document as it was read, not as it was drawn: the
 background `render` paints (`--background`, or white for a document that names

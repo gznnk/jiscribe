@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.13.0+9570129c -->
+<!-- jiscribe guide 0.14.0+9570129c -->
 
 # Drawing on a Jiscribe canvas
 

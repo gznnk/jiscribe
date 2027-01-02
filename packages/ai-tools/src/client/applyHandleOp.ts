@@ -314,7 +314,7 @@ export const applyHandleOp = async (
 			const ignoredNote =
 				ignoredIds.length === 0
 					? ""
-					: ` (could not select ${quoteIds(ignoredIds)}: not on the canvas, a connector asked for together with something else, or the canvas is in view-only preview, which selects nothing)`;
+					: ` (could not select ${quoteIds(ignoredIds)}: not on the canvas, a connector asked for together with something else, a shape inside a group asked for too, or the canvas is in view-only preview, which selects nothing)`;
 			return selectedIds.length === 0
 				? {
 						ok: false,

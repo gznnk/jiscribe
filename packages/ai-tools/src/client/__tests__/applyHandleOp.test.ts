@@ -64,6 +64,22 @@ describe("applyHandleOp", () => {
 		expect(result.text).toContain("preview");
 	});
 
+	it("names a shape inside a requested group among the reasons", async () => {
+		const result = await applyHandleOp(
+			{ kind: "selectObjects", ids: ["group-1", "child-1"] },
+			createFakeHandleControl({
+				selectObjects: () => ({
+					selectedIds: ["group-1"],
+					ignoredIds: ["child-1"],
+				}),
+			}),
+		);
+
+		expect(result.ok).toBe(true);
+		expect(result.text).toContain('"child-1"');
+		expect(result.text).toContain("inside a group");
+	});
+
 	it("takes an empty array as clearing the selection, and succeeds", async () => {
 		const result = await applyHandleOp(
 			{ kind: "selectObjects", ids: [] },

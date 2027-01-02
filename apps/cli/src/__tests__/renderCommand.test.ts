@@ -3,6 +3,7 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -114,6 +115,51 @@ describe("render argument handling", () => {
 		expect(code).toBe(1);
 		expect(stdout).toMatch(/^error .* duplicated /m);
 		expect(stderr).toMatch(/does not validate, so there is nothing to render/);
+	});
+
+	it("reports an output path it cannot follow", async () => {
+		const loop = join(workDir, "loop.png");
+		symlinkSync(loop, loop);
+
+		const { code, stderr } = await capture(() =>
+			runRenderCommand([fixture("fitting.jis.json"), "-o", loop]),
+		);
+
+		expect(code).toBe(1);
+		expect(stderr).toMatch(/ELOOP/);
+	});
+
+	describe("over the image the document was read from", () => {
+		const image = join(workDir, "carries-document.svg");
+		const source = JSON.stringify({ version: 1, root: [] });
+		const imageText = `<svg xmlns="http://www.w3.org/2000/svg"><metadata><jiscribe:source xmlns:jiscribe="https://jiscribe.dev/ns/export">${source}</jiscribe:source></metadata></svg>`;
+
+		it.for([
+			["by the same path", () => image],
+			[
+				"through a link",
+				() => {
+					const link = join(workDir, "link.svg");
+					symlinkSync(image, link);
+					return link;
+				},
+			],
+		] as const)(
+			"is refused under a name that leaves the document out, %s",
+			async ([, prepareOutput]) => {
+				writeFileSync(image, imageText);
+				expect(readDocText(image)).toBe(source);
+
+				const { code, stderr } = await capture(() =>
+					runRenderCommand([image, "-o", prepareOutput()]),
+				);
+
+				expect(code).toBe(1);
+				expect(stderr).toMatch(/is the file the document was read from/);
+				expect(stderr).toMatch(/\.jis\.svg/);
+				expect(readFileSync(image, "utf8")).toBe(imageText);
+			},
+		);
 	});
 
 	it("never launches a browser for any of the above", () => {
