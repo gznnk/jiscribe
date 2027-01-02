@@ -93,9 +93,19 @@ export type CanvasThemeTokens = {
  * consumed in JS, so numbers rather than CSS lengths.
  */
 export type CanvasHandleDimensions = {
-	/** Radius of anchor/endpoint/vertex handles */
+	/**
+	 * Radius of the round handles (connection anchors, connector endpoints, vertices
+	 * and the points that insert one). The square handles are sized from it: a resize
+	 * handle is twice this wide with its stroke included, and the diamond of a curve
+	 * handle has sides twice this long, its stroke not included.
+	 */
 	anchorRadius: number;
-	/** Stroke width of anchor/endpoint/vertex handles */
+	/**
+	 * Stroke width of the handles `anchorRadius` sizes; a selection control's pill
+	 * (SelectionControlPill) takes it too. On a resize handle the stroke takes from
+	 * the fill, so a wider one leaves the handle the same size; twice `anchorRadius`
+	 * or more leaves no fill, and the resize handles are then not drawn at all.
+	 */
 	anchorStrokeWidth: number;
 	/** Distance from the shape's top edge to the rotation handle */
 	rotationHandleOffset: number;

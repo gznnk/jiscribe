@@ -3,7 +3,11 @@ import {
 	calcAffineTransformedPoint,
 	degreesToRadians,
 } from "@jiscribe/geometry";
-import type { TransformedFrame } from "@jiscribe/geometry";
+import type {
+	FrameKeyPoints,
+	Point,
+	TransformedFrame,
+} from "@jiscribe/geometry";
 import { memo } from "react";
 
 import { useCanvasTheme } from "../../../../foundation/theme/CanvasThemeContext";
@@ -12,6 +16,65 @@ import { RotateRight } from "../../icons/RotateRight";
 import { getResizeCursorForRotation } from "../../utils/getResizeCursorForRotation";
 import type { ObjectTransformHandles } from "../ObjectTransformHandlesRegistry";
 import { resolveTransformHandles } from "../ObjectTransformHandlesRegistry";
+
+/** A resize handle, named after the key point of the frame it sits on */
+type ResizeAnchor = keyof FrameKeyPoints;
+
+/** The handles that move a horizontal edge, in paint order */
+const HEIGHT_RESIZE_ANCHORS = [
+	"topLeft",
+	"topRight",
+	"bottomLeft",
+	"bottomRight",
+	"topCenter",
+	"bottomCenter",
+] as const satisfies readonly ResizeAnchor[];
+
+/** The handles that move the width alone, painted above HEIGHT_RESIZE_ANCHORS */
+const WIDTH_RESIZE_ANCHORS = [
+	"rightCenter",
+	"leftCenter",
+] as const satisfies readonly ResizeAnchor[];
+
+type ResizeHandleProps = {
+	anchor: ResizeAnchor;
+	/** Center of the handle in world coordinates */
+	point: Point;
+	/** Side of the square in world units, stroke excluded */
+	side: number;
+	strokeWidth: number;
+	/** Rotation of the frame in degrees, which the square's sides stay parallel to */
+	rotation: number;
+	cursor: string;
+};
+
+const ResizeHandle: React.FC<ResizeHandleProps> = ({
+	anchor,
+	point,
+	side,
+	strokeWidth,
+	rotation,
+	cursor,
+}) => (
+	<rect
+		x={point.x - side / 2}
+		y={point.y - side / 2}
+		width={side}
+		height={side}
+		transform={`rotate(${rotation} ${point.x} ${point.y})`}
+		strokeWidth={strokeWidth}
+		data-kind="control"
+		data-id="transform"
+		data-action={`resize:${anchor}`}
+		// Handle colors may hold var(--jiscribe-*), so they are applied via style
+		// (fill/stroke) rather than SVG presentation attributes.
+		style={{
+			fill: theme.handleFill,
+			stroke: theme.handleAccent,
+			cursor,
+		}}
+	/>
+);
 
 type TransformControlsProps = {
 	/**
@@ -64,7 +127,13 @@ const TransformControlsComponent: React.FC<TransformControlsProps> = ({
 
 	// Adjust sizes based on zoom level to maintain consistent visual size
 	const scale = 1 / zoom;
-	const adjustedAnchorRadius = handleDimensions.anchorRadius / zoom;
+	// The stroke is taken out of the side, which leaves it odd at the standard sizes:
+	// the 1px stroke then falls on whole pixels instead of blurring over two.
+	const adjustedResizeHandleSide =
+		Math.max(
+			0,
+			handleDimensions.anchorRadius * 2 - handleDimensions.anchorStrokeWidth,
+		) / zoom;
 	const adjustedStrokeWidth = handleDimensions.anchorStrokeWidth / zoom;
 	const adjustedRotationOffset = handleDimensions.rotationHandleOffset / zoom;
 	const adjustedRotationHitRadius = handleDimensions.rotationHitRadius / zoom;
@@ -117,135 +186,24 @@ const TransformControlsComponent: React.FC<TransformControlsProps> = ({
 		leftCenter: getResizeCursorForRotation(180, rotation, scaleX, scaleY),
 	};
 
+	const resizeAnchors: readonly ResizeAnchor[] = [
+		...(drawsHeightHandles ? HEIGHT_RESIZE_ANCHORS : []),
+		...(drawsWidthHandles ? WIDTH_RESIZE_ANCHORS : []),
+	];
+
 	return (
 		<g>
-			{/* Handle colors may hold var(--jiscribe-*), so they are applied via style
-			    (fill/stroke) rather than SVG presentation attributes. */}
-			{drawsHeightHandles && (
-				<>
-					{/* Corner anchors */}
-					<circle
-						cx={points.topLeft.x}
-						cy={points.topLeft.y}
-						r={adjustedAnchorRadius}
-						strokeWidth={adjustedStrokeWidth}
-						data-kind="control"
-						data-id="transform"
-						data-action="resize:topLeft"
-						style={{
-							fill: theme.handleFill,
-							stroke: theme.handleAccent,
-							cursor: cursors.topLeft,
-						}}
-					/>
-					<circle
-						cx={points.topRight.x}
-						cy={points.topRight.y}
-						r={adjustedAnchorRadius}
-						strokeWidth={adjustedStrokeWidth}
-						data-kind="control"
-						data-id="transform"
-						data-action="resize:topRight"
-						style={{
-							fill: theme.handleFill,
-							stroke: theme.handleAccent,
-							cursor: cursors.topRight,
-						}}
-					/>
-					<circle
-						cx={points.bottomLeft.x}
-						cy={points.bottomLeft.y}
-						r={adjustedAnchorRadius}
-						strokeWidth={adjustedStrokeWidth}
-						data-kind="control"
-						data-id="transform"
-						data-action="resize:bottomLeft"
-						style={{
-							fill: theme.handleFill,
-							stroke: theme.handleAccent,
-							cursor: cursors.bottomLeft,
-						}}
-					/>
-					<circle
-						cx={points.bottomRight.x}
-						cy={points.bottomRight.y}
-						r={adjustedAnchorRadius}
-						strokeWidth={adjustedStrokeWidth}
-						data-kind="control"
-						data-id="transform"
-						data-action="resize:bottomRight"
-						style={{
-							fill: theme.handleFill,
-							stroke: theme.handleAccent,
-							cursor: cursors.bottomRight,
-						}}
-					/>
-
-					{/* Horizontal edge midpoint anchors */}
-					<circle
-						cx={points.topCenter.x}
-						cy={points.topCenter.y}
-						r={adjustedAnchorRadius}
-						strokeWidth={adjustedStrokeWidth}
-						data-kind="control"
-						data-id="transform"
-						data-action="resize:topCenter"
-						style={{
-							fill: theme.handleFill,
-							stroke: theme.handleAccent,
-							cursor: cursors.topCenter,
-						}}
-					/>
-					<circle
-						cx={points.bottomCenter.x}
-						cy={points.bottomCenter.y}
-						r={adjustedAnchorRadius}
-						strokeWidth={adjustedStrokeWidth}
-						data-kind="control"
-						data-id="transform"
-						data-action="resize:bottomCenter"
-						style={{
-							fill: theme.handleFill,
-							stroke: theme.handleAccent,
-							cursor: cursors.bottomCenter,
-						}}
-					/>
-				</>
-			)}
-
-			{/* Vertical edge midpoint anchors */}
-			{drawsWidthHandles && (
-				<>
-					<circle
-						cx={points.rightCenter.x}
-						cy={points.rightCenter.y}
-						r={adjustedAnchorRadius}
-						strokeWidth={adjustedStrokeWidth}
-						data-kind="control"
-						data-id="transform"
-						data-action="resize:rightCenter"
-						style={{
-							fill: theme.handleFill,
-							stroke: theme.handleAccent,
-							cursor: cursors.rightCenter,
-						}}
-					/>
-					<circle
-						cx={points.leftCenter.x}
-						cy={points.leftCenter.y}
-						r={adjustedAnchorRadius}
-						strokeWidth={adjustedStrokeWidth}
-						data-kind="control"
-						data-id="transform"
-						data-action="resize:leftCenter"
-						style={{
-							fill: theme.handleFill,
-							stroke: theme.handleAccent,
-							cursor: cursors.leftCenter,
-						}}
-					/>
-				</>
-			)}
+			{resizeAnchors.map((anchor) => (
+				<ResizeHandle
+					key={anchor}
+					anchor={anchor}
+					point={points[anchor]}
+					side={adjustedResizeHandleSide}
+					strokeWidth={adjustedStrokeWidth}
+					rotation={rotation}
+					cursor={cursors[anchor]}
+				/>
+			))}
 
 			{/* Rotation handle */}
 			{drawsRotationHandle && (

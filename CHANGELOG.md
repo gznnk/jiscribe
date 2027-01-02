@@ -13,6 +13,17 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ## [Unreleased]
 
+### Changed
+
+- **Canvas: the handles that resize a shape are squares, and the ones that bend a
+  polygon's or polyline's curve are diamonds.** The resize handles were the same
+  white circles as the vertices and a connector's ends, so the corners of a
+  rectangle and of a four-cornered polygon looked alike while a drag did different
+  things. A square now changes a size and a circle moves a point. The squares turn
+  with a rotated shape. The curve handles, squares until now, are turned by 45° to
+  stay apart from them. Both still follow
+  `CanvasTheme.handleDimensions.anchorRadius`.
+
 ## [0.14.0] - 2027-01-01
 
 ### Added

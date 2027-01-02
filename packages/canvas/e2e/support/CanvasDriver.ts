@@ -501,13 +501,13 @@ export class CanvasDriver {
 				const centers = cornerSelectors.map((selector) => {
 					const handle = document.querySelector(selector);
 					const matrix =
-						handle instanceof SVGCircleElement ? handle.getScreenCTM() : null;
-					if (!(handle instanceof SVGCircleElement) || matrix === null) {
+						handle instanceof SVGRectElement ? handle.getScreenCTM() : null;
+					if (!(handle instanceof SVGRectElement) || matrix === null) {
 						return null;
 					}
 					const center = new DOMPoint(
-						handle.cx.baseVal.value,
-						handle.cy.baseVal.value,
+						handle.x.baseVal.value + handle.width.baseVal.value / 2,
+						handle.y.baseVal.value + handle.height.baseVal.value / 2,
 					).matrixTransform(matrix);
 					return { x: center.x, y: center.y };
 				});

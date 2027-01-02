@@ -4,7 +4,7 @@ import { useCanvasTheme } from "../../../../foundation/theme/CanvasThemeContext"
 import { theme } from "../../../../foundation/theme/themeTokens";
 import { SELECTED_HANDLE_STROKE_SCALE } from "../../utils/selectedHandleStrokeScale";
 
-/** Pill dimensions in screen pixels — distinct from the circular resize anchors. */
+/** Pill dimensions in screen pixels — distinct from the square resize handles. */
 const PILL_WIDTH = 18;
 const PILL_HEIGHT = 7;
 

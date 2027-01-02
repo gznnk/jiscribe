@@ -34,7 +34,7 @@ type VertexHandleControlsProps = {
 
 /**
  * The curve handles of one polygon or polyline vertex: a line from the vertex to
- * each handle's tip, and a square knob at the tip. A pure render-only component;
+ * each handle's tip, and a diamond knob at the tip. A pure render-only component;
  * VertexHandleDragHandler takes the knobs.
  *
  * Each knob has:
@@ -48,7 +48,8 @@ const VertexHandleControlsComponent: React.FC<VertexHandleControlsProps> = ({
 	zoom = 1,
 }) => {
 	const { handleDimensions } = useCanvasTheme();
-	// As wide as a vertex knob's circle (VertexControls), told apart by its shape.
+	// Side of the square before its 45° turn; as wide as a vertex knob's circle
+	// (VertexControls).
 	const knobSize = (handleDimensions.anchorRadius * 2) / zoom;
 	const strokeWidth = handleDimensions.anchorStrokeWidth / zoom;
 
@@ -76,6 +77,7 @@ const VertexHandleControlsComponent: React.FC<VertexHandleControlsProps> = ({
 							y={tipY - knobSize / 2}
 							width={knobSize}
 							height={knobSize}
+							transform={`rotate(45 ${tipX} ${tipY})`}
 							strokeWidth={strokeWidth}
 							data-kind="control"
 							data-id={objectId}

@@ -112,6 +112,16 @@ describe("VertexControlsLayer - curve handles", () => {
 		});
 	});
 
+	it("turns each handle knob into a diamond about its tip", () => {
+		const container = renderLayer(curvedPolyline, 1);
+
+		expect(
+			[...container.querySelectorAll('[data-action^="vertex-handle:"]')].map(
+				(knob) => knob.getAttribute("transform"),
+			),
+		).toEqual(["rotate(45 80 10)", "rotate(45 130 40)"]);
+	});
+
 	it("draws no handle while no vertex is picked", () => {
 		const container = renderLayer(curvedPolyline, null);
 
