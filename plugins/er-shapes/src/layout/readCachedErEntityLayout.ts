@@ -91,7 +91,7 @@ const readCachedErEntityTextMeasurement = (
  * them again; an edit measures once, in the content resizer, and every reader
  * of the state it returns hits. An entry from an earlier measurement generation
  * (web fonts arriving since) misses, so a layout measured with a fallback font
- * is never handed back.
+ * is never handed back. A write in place to `text` goes unnoticed.
  *
  * @param input - The entity's stated slot widths and slots; matched by the identity of `text` and the value of every other field, so a state spread from another with those untouched hits, and an input with no `text` is computed every time
  * @returns The same layout object for the same inputs until the measurement generation moves on; read only, as every reader of the same entity shares it

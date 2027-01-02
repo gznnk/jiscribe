@@ -5,9 +5,11 @@ import { createContext, useContext } from "react";
  * the document names it with.
  *
  * `loading` covers both halves of "nothing to draw yet": a resolution still in
- * flight, and a `src` nobody has been asked to resolve at all (no `resolveImage`
- * prop). Either way the shape draws its placeholder, so the difference is not
- * one a renderer could act on.
+ * flight (the bytes still on their way, or arrived and still decoding), and a
+ * `src` nobody has been asked to resolve at all (no `resolveImage` prop). Either
+ * way the shape draws its placeholder, so the difference is not one a renderer
+ * could act on. `error` is a file the host could not hand over, or bytes the
+ * browser could not decode as an image.
  */
 export type ResolvedImage =
 	| { status: "loading" }

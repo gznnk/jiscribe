@@ -36,7 +36,7 @@ Everything is re-exported from the package root, so import from
 | `src/points`     | Distance, rotation, outline intersection, curve sampling          |
 | `src/transform`  | Affine transformation and its inverse                             |
 | `src/common`     | Angle conversion and small numeric helpers                        |
-| `src/constants`  | `EPSILON`                                                         |
+| `src/constants`  | `EPSILON`, `IDENTITY_TRANSFORM` and tolerances                    |
 | `src/validators` | Runtime type guards                                               |
 
 Two contracts are worth knowing before writing against this package:

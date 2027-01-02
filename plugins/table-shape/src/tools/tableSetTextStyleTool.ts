@@ -1,14 +1,14 @@
 import {
+	type InlineTextStyle,
+	isRichText,
+	styleRichTextMatches,
+} from "@jiscribe/canvas-sdk/doc";
+import {
 	canonicalizeFontWeight,
 	defineObjectAiTool,
 	inlineTextStyleSchema,
 	textMatchSchema,
 } from "@jiscribe/canvas-sdk/tools";
-import {
-	type InlineTextStyle,
-	isRichText,
-	styleRichTextMatches,
-} from "@jiscribe/doc";
 
 import {
 	describeTableCellRange,

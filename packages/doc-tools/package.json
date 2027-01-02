@@ -9,7 +9,8 @@
 		".": "./src/index.ts",
 		"./file": "./src/file/index.ts",
 		"./canvas-tools": "./src/canvasTools.ts",
-		"./guides": "./src/guides/index.ts"
+		"./guides": "./src/guides/index.ts",
+		"./render-settle": "./src/renderSettle.ts"
 	},
 	"scripts": {
 		"generate:text-widths": "node scripts/buildChromiumTextWidths.mjs",

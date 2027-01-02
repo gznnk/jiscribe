@@ -1,11 +1,10 @@
-import {
-	CONNECTOR_LABEL_TEXT_SLOT_ID,
-	type ConnectorFeatures,
-	type ConnectorLabel,
-} from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type { ConnectorRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
-import type { EndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { isEmptyRichText } from "@jiscribe/doc/rules/text/rich/richText";
+import type {
+	ConnectorRouting,
+	EndpointRef,
+	ConnectorFeatures,
+	ConnectorLabel,
+} from "@jiscribe/doc";
+import { CONNECTOR_LABEL_TEXT_SLOT_ID, isEmptyRichText } from "@jiscribe/doc";
 
 import type { CreateObjectState } from "../types/CreateObjectState";
 

@@ -1,7 +1,9 @@
-import { checkPluginObjectDefinition } from "@jiscribe/doc/definitions/checkPluginObjectDefinition";
-import { createObjectFactoryRegistry } from "@jiscribe/doc/registries/ObjectFactoryRegistry";
-import { createObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
-import { createObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
+import {
+	checkPluginObjectDefinition,
+	createObjectFactoryRegistry,
+	createObjectShapeStyleDefaultsRegistry,
+	createObjectTextStyleDefaultsRegistry,
+} from "@jiscribe/doc";
 
 import {
 	BUILTIN_OBJECT_DEFINITIONS,

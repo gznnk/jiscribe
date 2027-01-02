@@ -56,7 +56,7 @@ export type PropertyPanelBuiltinItem = { type: PropertyPanelBuiltinItemKey };
 /**
  * One row a plugin draws itself, named by an id of its own rather than by a
  * built-in kind — the sibling of the ObjectMenu's `custom` item, and reached
- * through the same public surface (`@jiscribe/canvas/unstable`).
+ * through the same public surface (`@jiscribe/canvas`).
  *
  * The id is what the multi-type merge matches the row by, so two types offering
  * the same row have to spell it the same way. A row that is not slot-aware needs

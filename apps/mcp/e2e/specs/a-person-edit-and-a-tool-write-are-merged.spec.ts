@@ -4,6 +4,7 @@ import { FILE_API_PATHNAME } from "../../src/shared/fileApiRoute";
 import { SECOND_RECT, SINGLE_RECT, twoRectDoc } from "../support/canvasDocs";
 import {
 	expect,
+	expectNoFileState,
 	expectNoViewerError,
 	LOST_EDITS_NOTICE_DURATION_MS,
 	objectCenter,
@@ -131,7 +132,7 @@ test("lets a tool's write win over a drag of the same object, and says so", asyn
 	await expect(warningNotice(page)).toHaveText(
 		`${MERGE_CONFLICT_PREFIX}「hello」`,
 	);
-	await expect(page.locator(".viewer-error")).toHaveCount(0);
+	await expectNoFileState(page);
 	// And the AI is told of it: the tool's own write is only counted, and the
 	// drag it won over is named as dropped
 	await expect
@@ -169,10 +170,10 @@ test("lets a tool's write win over a drag of the same object, and says so", asyn
 		.toBeGreaterThan(secondBox?.x ?? Infinity);
 });
 
-// A regression for the notice of a dropped change staying up for good. It was put
-// in the error bar and cleared only by the person's next edit or the next change
-// to the file, so once both sides had settled it went on standing there, not to be
-// told apart from a failure still going on.
+// A regression for the notice of a dropped change staying up for good. It was shown
+// as what is wrong with the file is, cleared only by the person's next edit or the
+// next change to the file, so once both sides had settled it went on standing there,
+// not to be told apart from a failure still going on.
 test("the notice of a change lost to a tool's write goes on its own", async ({
 	page,
 	canvas,

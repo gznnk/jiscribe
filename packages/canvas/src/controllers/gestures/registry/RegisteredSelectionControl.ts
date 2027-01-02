@@ -1,4 +1,4 @@
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import type { ObjectType } from "@jiscribe/doc";
 import type { FC } from "react";
 
 import { ControlStrategy } from "./ControlStrategy";
@@ -14,10 +14,10 @@ import type {
 	SelectionControlLayer,
 	SelectionControlProps,
 } from "../../ui/controls/SelectionControlTypes";
-import { claimDrag } from "../../utils/claimDrag";
-import { closeStencilPopups } from "../../utils/closeStencilPopups";
 import { commitEdit } from "../../utils/commitEdit";
 import { createCowObjects } from "../../utils/cowObjects";
+import { closeStencilPopups } from "../../utils/uiState/closeStencilPopups";
+import { claimDrag } from "../utils/claimDrag";
 
 /**
  * data-action namespace for selection controls. Keeps them out of the built-in

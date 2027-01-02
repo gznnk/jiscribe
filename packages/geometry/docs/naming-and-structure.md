@@ -146,7 +146,7 @@ rather than throwing or returning a degenerate value: `calcPolyBoundingBox`,
 ## Directory structure
 
 - `src/common` — general utilities (unit conversion, basic numeric helpers)
-- `src/constants` — shared constants (`EPSILON`)
+- `src/constants` — shared constants (`EPSILON`, `IDENTITY_TRANSFORM` and tolerances)
 - `src/geometry` — shape calculations (bounding boxes, key points, intersection, conversion)
 - `src/points` — point calculations (distance, rotation, outline hits, curve sampling)
 - `src/transform` — affine transformation and its inverse

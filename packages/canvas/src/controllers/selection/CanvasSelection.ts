@@ -53,11 +53,12 @@ export type ObjectPartSelection = {
 export type CanvasSelection = {
 	/**
 	 * The selected objects' ids, in the order they were selected. Shapes, groups
-	 * and connectors alike, with one rule the writers keep: a connector is
+	 * and connectors alike, with two rules the writers keep. A connector is
 	 * selected on its own — one of them, never alongside a shape
 	 * (selectConnectorAlone / determineClickSelection / selectRequestedIds).
 	 * Readers that need the connector therefore ask for it by that shape
-	 * (getSelectedConnectorId).
+	 * (getSelectedConnectorId). And no id stands beside a group that holds it, at any
+	 * depth (determineClickSelection / autoSelectParentGroups / selectRequestedIds).
 	 */
 	objectIds: readonly string[];
 
@@ -73,13 +74,3 @@ export type CanvasSelection = {
 	 */
 	part: ObjectPartSelection | null;
 };
-
-/**
- * Nothing selected. One frozen instance every clearing writer hands over
- * (clearAllSelection / resetUiState / a press on empty canvas), so a clear that
- * changes nothing leaves the reference memoized readers compare by.
- */
-export const EMPTY_SELECTION: CanvasSelection = Object.freeze({
-	objectIds: Object.freeze([]),
-	part: null,
-});

@@ -1,4 +1,4 @@
-import { AUTO_COLOR } from "@jiscribe/doc/model/objects/utils/autoColor";
+import { AUTO_COLOR } from "@jiscribe/doc";
 import { memo, useRef } from "react";
 
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";

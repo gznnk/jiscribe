@@ -26,7 +26,7 @@ Skip conditions:
 An external change usually touches a few objects, so the doc is not rebuilt whole.
 `canvasToStateReusing` (`states/canvas/CanvasMapper.ts`) makes the same walk as
 `canvasToState`, and compares each incoming object with the node of the same id in the
-present entry's doc (`resolveDocSnapshot`) as JSON, key order aside (`isSameJsonValue`).
+present entry's doc (`readCachedSnapshotDoc`) as JSON, key order aside (`isSameJsonValue`).
 The same walk answers the identical-content skip above.
 
 - **An object** keeps its live state when its node is equal, it sits under the same
@@ -82,7 +82,7 @@ see [Data Model and Persistence](./03-data-model-and-persistence.md) and [Design
 ## Save Notification: useNotifySaveRequest
 
 When a commit records history (`recordHistoryIfNeeded`), and when undo / redo and the like restore history
-(`controllers/utils/restoreHistorySnapshot.ts`), the state's `saveRequest` advances (its `version` goes up by one and
+(`controllers/history/restoreHistorySnapshot.ts`), the state's `saveRequest` advances (its `version` goes up by one and
 a fresh `nonce` is issued). `useNotifySaveRequest` (`controllers/hooks/useNotifySaveRequest.ts`) responds by notifying
 the parent via `onCommit(doc, saveNonce)`.
 

@@ -26,7 +26,7 @@ const entriesByOutlineRegistry = new WeakMap<
  *
  * Sound only because canvas states are never mutated, so a state the reducer
  * still holds keeps the outline it was computed from whatever fields the
- * calculator reads (the callout's `tail`).
+ * calculator reads (the callout's `tail`); a write in place goes unnoticed.
  *
  * @param obj - A state the reducer holds (never one assembled or written in place), whose identity is the cache key; frame-ness is the caller's to check
  * @param outlineRegistry - Per-canvas ObjectOutlineRegistry; outlines are never shared between two registries

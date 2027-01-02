@@ -1,12 +1,13 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
+import { createTestPathDrawMode } from "../../../__tests__/support/createTestPathDraw";
 import { createTestSnapshot } from "../../../__tests__/support/createTestSnapshot";
 import type { CanvasControllerState, DocSnapshot } from "../../../CanvasTypes";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
-import { EMPTY_SELECTION } from "../../../selection/CanvasSelection";
+import { EMPTY_SELECTION } from "../../../utils/uiState/emptySelection";
 import { RedoCommand } from "../RedoCommand";
 
 const registries = createTestRegistries();
@@ -121,6 +122,16 @@ describe("RedoCommand", () => {
 		expect(RedoCommand.execute(state, registries)).toBe(state);
 	});
 
+	it("leaves the state as it is when run while a path is being placed", () => {
+		const state = makeState({
+			past: [],
+			present: snapshotPrev,
+			future: [snapshotNext],
+			mode: createTestPathDrawMode(),
+		});
+		expect(RedoCommand.execute(state, registries)).toBe(state);
+	});
+
 	describe("canExecute", () => {
 		it("is executable when there is a future", () => {
 			expect(
@@ -162,6 +173,20 @@ describe("RedoCommand", () => {
 					registries,
 				),
 			).toBe(true);
+		});
+
+		it("is not executable while a path is being placed", () => {
+			expect(
+				RedoCommand.canExecute(
+					makeState({
+						past: [],
+						present: snapshotPrev,
+						future: [snapshotNext],
+						mode: createTestPathDrawMode(),
+					}),
+					registries,
+				),
+			).toBe(false);
 		});
 
 		it("is not executable while editing text", () => {

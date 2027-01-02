@@ -66,11 +66,14 @@ function calcAdjustedAxisCoord(
  *
  * @param position - the click coordinate at right-click time
  * @param menuRef - ref of the menu element (used to measure its actual size)
+ * @param itemCount - number of entries the menu lists; a change re-measures it,
+ *   since the list can be swapped while the menu stays open
  * @returns the adjusted display coordinates
  */
 export function useContextMenuPosition(
 	position: ContextMenuPosition,
 	menuRef: RefObject<HTMLDivElement | null>,
+	itemCount: number,
 ): AdjustedMenuPosition {
 	const viewportElementRef = useCanvasViewportElementRef();
 	const [adjustedPosition, setAdjustedPosition] =
@@ -115,7 +118,7 @@ export function useContextMenuPosition(
 				areaRect.bottom,
 			),
 		});
-	}, [position, menuRef, viewportElementRef]);
+	}, [position, menuRef, viewportElementRef, itemCount]);
 
 	return adjustedPosition;
 }

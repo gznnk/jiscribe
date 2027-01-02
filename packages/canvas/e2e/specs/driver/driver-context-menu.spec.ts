@@ -134,13 +134,9 @@ test.describe("driver: context menu", () => {
 		await expect.poll(() => canvas.objectIndex(back)).toBe(1);
 	});
 
-	// The two item kinds are wired differently: a callback item drops its onClick
-	// when disabled, while a command item keeps its data-action whatever its state.
-	// What holds the press back is then the native button's `disabled` and nothing
-	// else — a MenuItem that stopped being a <button>, or that moved the part onto
-	// an inner element, would hand every press straight to ContextMenuHandler. So
-	// the assertion is on the attribute itself: `toBeDisabled` passes for a
-	// disabled form control (or aria-disabled) and for nothing else.
+	// The attribute is what draws an item as unavailable and keeps the keyboard off
+	// it; a pointer press on a command item is refused by ContextMenuHandler (next
+	// test).
 	test("gates its command items on the button's own disabled attribute", async ({
 		canvas,
 	}) => {
@@ -162,9 +158,8 @@ test.describe("driver: context menu", () => {
 		).toBeEnabled();
 	});
 
-	// The menu's own visibility says nothing here: a press a disabled button
-	// swallows is retargeted to its ancestors, reaches the viewport under the menu
-	// and closes it from there, exactly as a press beside the menu would.
+	// Pointer events still reach the label inside a disabled button, so the press
+	// arrives as one on the command, which has to refuse it.
 	test("runs nothing when a disabled command item is pressed", async ({
 		canvas,
 	}) => {
@@ -177,10 +172,14 @@ test.describe("driver: context menu", () => {
 		await canvas.page
 			.locator(selectors.contextMenuCommand("group"))
 			.click({ force: true });
+		// Let React commit whatever the press did, or a menu about to close still
+		// reads as open.
+		await canvas.waitForGestureBatch();
 
 		expect(
 			await canvas.captureObjects(),
 			"nothing was grouped, and nothing was moved by the press falling through",
 		).toEqual(before);
+		expect(await canvas.contextMenuVisible(), "the menu stays open").toBe(true);
 	});
 });

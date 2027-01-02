@@ -1,4 +1,4 @@
-import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { textSlotPart, vertexPart } from "../../../utils/partAddress";

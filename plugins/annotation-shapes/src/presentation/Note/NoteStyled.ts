@@ -11,7 +11,6 @@ export const NoteBodyPath = styled.path<StrokePaintProps & FillPaintProps>`
 	${fillPaint}
 	stroke-linejoin: round;
 	pointer-events: auto;
-	cursor: grab;
 
 	&:focus {
 		outline: none;

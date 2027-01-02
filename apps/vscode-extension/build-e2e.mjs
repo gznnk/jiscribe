@@ -41,7 +41,7 @@ try {
 		// Keeps the bundle names flat next to the sources' own layout
 		outbase: e2eDir,
 		outdir: outDir,
-		// The tests import workspace packages (@jiscribe/doc/...) to build fixtures,
+		// The tests import workspace packages (@jiscribe/doc) to build fixtures,
 		// and node resolves nothing from out/, so everything goes into the bundle
 		bundle: true,
 		// vscode: injected by the extension host.

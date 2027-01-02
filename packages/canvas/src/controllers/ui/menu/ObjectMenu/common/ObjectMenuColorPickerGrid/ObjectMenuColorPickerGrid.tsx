@@ -1,7 +1,4 @@
-﻿import {
-	AUTO_COLOR,
-	isAutoColor,
-} from "@jiscribe/doc/model/objects/utils/autoColor";
+﻿import { AUTO_COLOR, isAutoColor } from "@jiscribe/doc";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 
 import {

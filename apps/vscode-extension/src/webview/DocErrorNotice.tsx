@@ -63,8 +63,8 @@ export function DocErrorNotice({ error }: { error: DocViewError }) {
  * It swallows every pointer event rather than letting them through: a commit
  * from the canvas replaces the whole document, so one gesture here would
  * overwrite the text the user is in the middle of repairing. The notice sits
- * bottom-left — the toolbar owns the top edge and the canvas's own error toast
- * the bottom-right — and says the editing is paused, so the block does not read
+ * bottom-left — the toolbar owns the top edge and the canvas's own notices the
+ * bottom centre — and says the editing is paused, so the block does not read
  * as the canvas having frozen.
  *
  * @param error What is wrong with the text currently in the editor.

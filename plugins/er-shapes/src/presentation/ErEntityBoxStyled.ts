@@ -13,7 +13,6 @@ export const ErEntityBody = styled.rect<FillPaintProps>`
 	${fillPaint}
 	stroke: none;
 	pointer-events: all;
-	cursor: grab;
 `;
 
 /** One slot's hit area: invisible, but capturing, so its data-part reaches the gesture. */
@@ -21,7 +20,6 @@ export const ErEntitySlotHitArea = styled.rect`
 	fill: transparent;
 	stroke: none;
 	pointer-events: all;
-	cursor: grab;
 `;
 
 /**
@@ -37,7 +35,6 @@ export const ErEntityDivider = styled.line<StrokePaintProps>`
 export const ErEntityOutline = styled.rect<StrokePaintProps>`
 	fill: none;
 	${strokePaint}
-	cursor: grab;
 
 	&:focus {
 		outline: none;

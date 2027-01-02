@@ -1,6 +1,5 @@
-import { DocOperationError } from "@jiscribe/doc/ops/errors";
-import type * as RoutingModule from "@jiscribe/doc/ops/routing";
-import { routeConnectors } from "@jiscribe/doc/ops/routing";
+import { DocOperationError, routeConnectors } from "@jiscribe/doc";
+import type * as DocModule from "@jiscribe/doc";
 import { describe, expect, it, vi } from "vitest";
 
 import { buildChainDoc, layoutRegistries } from "./support/layoutFixtures";
@@ -9,8 +8,8 @@ import { createCanvasReducer } from "../../../../reducer/canvasReducer";
 import { createInitialControllerState } from "../../../../reducer/createInitialControllerState";
 import type { ExecutableCommand } from "../../../CommandTypes";
 
-vi.mock("@jiscribe/doc/ops/routing", async (importOriginal) => ({
-	...(await importOriginal<typeof RoutingModule>()),
+vi.mock("@jiscribe/doc", async (importOriginal) => ({
+	...(await importOriginal<typeof DocModule>()),
 	routeConnectors: vi.fn(),
 }));
 

@@ -2,7 +2,7 @@ import type {
 	SelectionControlContext,
 	SelectionControlEvent,
 	SelectionControlResult,
-} from "@jiscribe/canvas";
+} from "@jiscribe/canvas-sdk";
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 

@@ -1,6 +1,6 @@
-import type { ObjectTextRegionCalculator } from "@jiscribe/canvas";
+import type { ObjectTextRegionCalculator } from "@jiscribe/canvas-sdk";
 import { calcLabelBoxSize } from "@jiscribe/canvas-sdk";
-import type { TextSlot } from "@jiscribe/doc";
+import type { TextSlot } from "@jiscribe/canvas-sdk/doc";
 import type { Dimensions, Rect } from "@jiscribe/geometry";
 
 import type { GroupMarkerDirection } from "../../schema/shared/GroupMarkerFields";

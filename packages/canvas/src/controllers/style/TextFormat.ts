@@ -5,7 +5,7 @@ import type {
 	CoreStyleIntentKind,
 	StyleIntentValueType,
 } from "./StyleIntent";
-import { isBoldFontWeight } from "../utils/isBoldFontWeight";
+import { isBoldFontWeight } from "./utils/isBoldFontWeight";
 
 /** One of the formats a press or a keystroke turns on and off over the selected text. */
 export type TextFormat = "bold" | "italic" | "underline" | "strikethrough";

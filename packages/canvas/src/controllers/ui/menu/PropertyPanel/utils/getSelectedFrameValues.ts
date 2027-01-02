@@ -1,6 +1,7 @@
-import { calcFrameKeyPoints, isTransformedFrame } from "@jiscribe/geometry";
+import { calcFrameKeyPoints } from "@jiscribe/geometry";
 import type { TransformedFrame } from "@jiscribe/geometry";
 
+import { readTransformedFrame } from "../../../../../states/objects/utils/readTransformedFrame";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 
 /** The five numbers the layout section states about the selection's frame. */
@@ -25,7 +26,7 @@ const getSelectedFrame = (
 	}
 	const frame =
 		objectIds.length > 1 ? state.multiSelectGroup : state.objects[objectIds[0]];
-	return frame && isTransformedFrame(frame) ? frame : null;
+	return frame ? readTransformedFrame(frame) : null;
 };
 
 /**

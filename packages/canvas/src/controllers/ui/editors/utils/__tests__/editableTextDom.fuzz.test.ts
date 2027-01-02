@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 
-import type { InlineTextStyle } from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { InlineTextStyle, RichText } from "@jiscribe/doc";
 import {
 	isSameRichText,
 	normalizeRichText,
 	richTextToPlain,
-} from "@jiscribe/doc/rules/text/rich/richText";
+} from "@jiscribe/doc";
 import { describe, it } from "vitest";
 
 import {

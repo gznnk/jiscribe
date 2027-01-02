@@ -1,16 +1,16 @@
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
+import { RectFeatures } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { TEXT_SLOT_PART_KIND } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import { textSlotPart } from "../../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
+import { registerTextSlotParts } from "../../../../parts/kinds/__tests__/support/textSlotPartRegistry";
 import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
-import { registerTextSlotParts } from "../../../../selection/__tests__/support/textSlotPartRegistry";
 import { textSlotPartSelection } from "../../../../selection/__tests__/support/textSlotPartSelection";
 import type { ObjectPartSelection } from "../../../../selection/CanvasSelection";
-import { readTextEditDraft } from "../../../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../../../utils/uiState/readTextEditDraft";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
 import type { Mods } from "../../../registry/ObjectBehaviorTypes";
 import { ObjectEventHandler } from "../ObjectEventHandler";

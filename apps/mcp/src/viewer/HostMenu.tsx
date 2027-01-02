@@ -1,4 +1,5 @@
-// The host menu, shown in the toolbar's host slot ahead of the file name: the
+// The host menu, shown in the toolbar's host slot ahead of the file name (in the
+// view-only bar instead while the canvas is view-only, see ./CanvasSurface): the
 // actions the process owning the canvas host offers (see ../shared/hostActionsRoute).
 //
 // A browser viewer's host offers none, and then CanvasSurface puts no slot up for
@@ -23,7 +24,8 @@ export type HostMenuProps = {
 	onAction: (action: HostActionName) => void;
 	/**
 	 * The tokens of the theme the canvas is drawn with. The menu sits inside the
-	 * toolbar, so it takes its colors from there rather than from the page
+	 * toolbar, or the view-only bar drawn in its colors, so it takes its colors
+	 * from there rather than from the page
 	 */
 	tokens: CanvasTheme["tokens"];
 };

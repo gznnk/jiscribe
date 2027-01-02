@@ -1,8 +1,8 @@
 import {
 	insertPngTextChunk,
 	PNG_SOURCE_KEYWORD,
-} from "@jiscribe/doc/png-source";
-import { replaceCanvasSourceInSvgText } from "@jiscribe/doc/svg-source";
+	replaceCanvasSourceInSvgText,
+} from "@jiscribe/doc";
 
 /**
  * The canvas documents and canvas images the e2e suites open.

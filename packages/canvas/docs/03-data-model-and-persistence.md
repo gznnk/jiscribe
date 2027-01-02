@@ -62,6 +62,7 @@ The saved format is `CanvasDoc` (`@jiscribe/doc`, `model/canvas/CanvasDoc.ts`).
 - Connector (`type: "connector"`) … Each endpoint references its target shape via `source` / `target` using an `owner{type,id}` plus an `anchor`. Connectors are placed only directly under `root` and are never children of a group. At least one endpoint must be owned (a connector with both ends free is invalid).
 - Color fields (`stroke` / `fontColor` / `fill`) … In addition to a concrete CSS color, they may take the sentinel value `"auto"` (follow the theme). `"auto"` is resolved to the theme's foreground color at render time (see [Rendering and Theme](./08-rendering-and-theme.md)). The default `stroke` / `fontColor` for a new shape is `"auto"`.
 - Numeric fields (coordinates / sizes / rotation) … Rounded to `PRECISION` **where the State turns into a Doc**, not where a gesture or command computes them. The Doc's geometry is derived from the State's (`x = cx - width / 2`), so rounding upstream does not survive the derivation; fixing the precision at the one boundary also covers the paths that round nothing of their own (group transforms, plugin controls, `createDocOps`). The rounding functions live in `@jiscribe/doc`'s `rules/rounding/roundDocNumbers.ts`.
+- Polygon / polyline vertices (`points`) … A vertex may carry `handleIn` / `handleOut`, offsets from it in world units and axes, which bend the segment between two vertices into a cubic Bézier (`PolyVertex` in `@jiscribe/geometry`); a handle left out is a zero offset, and a polygon's closing segment takes the last `handleOut` and the first `handleIn`. Handles belong to `geometry: "poly"`, which the polygon and the polyline declare; the connector's `geometry: "route"` holds plain waypoints, and the parser warns about and removes a handle on them as on any unknown key. The handles round as coordinates do, and one written is kept, a zero offset included, so a document round-trips spelled the same.
 - For the full format specification, see `../../doc-schema/assets/jiscribe.schema.json`; `../../doc-schema/assets/ai-guide.md` is the prose introduction to it.
 
 ### An `image` names a file; the canvas never reads one
@@ -75,16 +76,32 @@ Reading the file is the host's, through the `resolveImage` prop on `<Canvas>`:
 it is handed the `src` untouched and answers with a `Blob`,
 the way `onOpenReference` is handed a `meta.reference`. The canvas neither
 resolves nor validates the path — the one reading of it every host shares is
-`splitDocRelativePath` (`@jiscribe/doc`). Omit the prop, reject the promise, or
-have no `<Canvas>` around the tree at all, and the shape draws a placeholder
-rather than nothing; an image never silently disappears from the drawing.
+`splitDocRelativePath` (`@jiscribe/doc`). Omit the prop, reject the promise,
+answer with bytes the browser cannot decode as an image, or have no `<Canvas>`
+around the tree at all, and the shape draws a placeholder rather than nothing;
+an image never silently disappears from the drawing.
 
 What arrives is kept per `src` (`useDocImages`) as a blob URL the live `<image>`
 draws from, plus the same bytes as a `data:` URI, which is what an export writes:
 `.jis.svg` and PNG both inline the bytes, since a blob URL names nothing outside
-the tab it was made in. An image whose file never arrived is dropped from the
-exported file — it is the placeholder's own drawing that a viewer of a diagram
+the tab it was made in. An image whose file never arrived, or arrived and did
+not decode, is dropped from the exported file — it is the placeholder's own drawing that a viewer of a diagram
 gets, never a dead reference.
+
+The ways in are the host's too. One is the `findImageSrc` prop: the canvas hands it a
+file dropped on the drawing and places an `image` under the `src` it answers with
+(`useImageDrop`, then the `PLACE_IMAGES` action), or says that the file has to be put
+in the document's folder when the answer is null. A page is never told where a dropped
+file lies, so the hosts look for the same file, by name and contents, in that folder
+(`findDocImageSrc`, `@jiscribe/doc`); none of them writes one there. The dropped bytes
+become what is kept for that `src`, so the shape is drawn without a `resolveImage`.
+
+The other is the `pickImage` prop, behind the "Add Image..." item of the empty
+canvas's context menu (`useImagePick`): the host shows a picker of its own and answers
+with the `src` and the bytes of the file chosen, or null when the user chose none. A
+host can list what there is to choose from with `listDocImageSrcs` (`@jiscribe/doc`).
+What the two share, from holding the images back during a drag to `PLACE_IMAGES`, is
+`useImagePlacement`.
 
 ### Text Model Asymmetry (a shape's `text` vs. a connector's `label`)
 
@@ -136,13 +153,14 @@ prevents errors from slipping through.
 Each failure surfaces as its own `kind` (a JSON syntax error, a structure error, a semantic error, or an unexpected
 exception during validation). Success (`ok`) carries, besides the doc, `warnings` reporting what was removed, kept unread or settled.
 
-Validation happens in two stages, preceded by a step that rewrites the forms the format no longer writes and one
-that removes unknown content, and followed by one that settles groups of fewer than two members. If the structure does not hold,
+Validation happens in two stages, preceded by a check of how deep the document nests, a step that rewrites the
+forms the format no longer writes and one that removes unknown content, and followed by one that settles groups of fewer than two members. If the structure does not hold,
 semantic validation is not reached. What each stage of one document's passage looks at, and what it does about
 what it finds:
 
 | Stage                                                                                  | What it looks at                                                                                                                                                                                                                                           | Result                                                                                                                |
 | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `checkNestingDepth`                                                                    | How many objects and arrays sit inside one another, whatever holds them: groups, `meta`, unknown keys, objects of unregistered types                                                                                                                       | Error, and no later stage runs                                                                                        |
 | `migrateDoc`                                                                           | The old forms the format once wrote: a source body written as styled runs, an empty list of runs                                                                                                                                                           | Rewritten into the current form — a warning either way                                                                |
 | `stripUnknownContent`                                                                  | Enum fields holding a string outside the known set, in objects and in `view` (`open` / `scroll`); objects of unregistered types; connectors anchored to an unknown kind                                                                                    | Value removed; object kept opaque, or removed when it has no id (cascading); connector removed — a warning either way |
 | `checkStructure`                                                                       | The document's own frame: `version`, the legacy top-level `connectors`, `$schema`, `background`, `view`, each `root` entry's `id` / `type` / `meta`, a group's `children`; every name the frame does not hold at the root, in `view` and in `view.padding` | Error; warning carrying `unknownKeyPath` for an unknown name                                                          |
@@ -153,6 +171,11 @@ what it finds:
 | `settleGroupTree`                                                                      | Every group's number of members, innermost first                                                                                                                                                                                                           | A group holding none dropped; one holding one dissolved, its member taking its place — a warning either way           |
 
 The removal and the group settling run last and only once both error gates have passed: a document that will not open has nothing to save, and a corrupt group is reported rather than settled.
+
+Every later stage walks the tree by recursion, and so do the hosts, down to the `JSON.stringify` of a save.
+`checkNestingDepth` therefore refuses a document nested past `MAX_NESTING_DEPTH` before any of them runs, rather
+than letting it open and then fail to be drawn or saved. It judges the document as written, so content a later
+stage would have removed or flattened counts too.
 
 1. **Migrating an old form `migrateDoc`** — Rewrites a field written in a form the format no longer writes: a
    `"source"` body written as styled runs (read as its plain text), and an empty list of runs (read as the empty
@@ -170,7 +193,8 @@ The removal and the group settling run last and only once both error gates have 
    they are reported as the `ok` result's `warnings` and the rest of the document still loads. `ok.doc` is the
    stripped doc, so saving it is what makes the removal stick. An object of an unregistered type is not removed: it
    stays in place as an **opaque object** (`OpaqueObjectDoc`), untouched inside, and is reported in `warnings` as
-   well. It needs an id to be referred to and kept in place, so only one without an id is removed (cascading to
+   well, with `keptOnSave` set: the only warning about content a save does not lose, which `collectLossyContent`
+   leaves out of the list a host shows before it saves. It needs an id to be referred to and kept in place, so only one without an id is removed (cascading to
    connectors pointing at what it held; a group it leaves with fewer than two members is settled in step 5).
 3. **Structural validation `checkStructure`** — Validates each node's type and required fields.
    Type-specific validation is delegated to the doc-validator registry the parser built, and only the recursion into a

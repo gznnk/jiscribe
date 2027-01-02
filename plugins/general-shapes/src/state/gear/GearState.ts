@@ -1,4 +1,4 @@
-import type { CreateObjectState } from "@jiscribe/canvas";
+import type { CreateObjectState } from "@jiscribe/canvas-sdk";
 
 import type { GearFeatures } from "../../schema/gear/GearDoc";
 

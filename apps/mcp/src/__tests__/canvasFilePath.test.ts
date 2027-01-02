@@ -62,13 +62,50 @@ describe("the path argument of the tools", () => {
 		).toMatch(/^error: path must be an absolute path/);
 	});
 
-	it("refuses a path that names another kind of file", async () => {
+	it("refuses a path that names another kind of file, naming both kinds it takes", async () => {
+		const notesPath = join("/tmp", "jiscribe-mcp-notes.txt");
 		const result = await client.callTool("add_objects", {
-			path: join("/tmp", "jiscribe-mcp-notes.txt"),
+			path: notesPath,
 			objects: [{ type: "rect", x: 0, y: 0 }],
 		});
 
-		expect(result.text).toMatch(/^error: path must name a canvas file/);
+		expect(result.text).toBe(
+			`error: path must name a canvas file (.jis, .jis.json, .jiscribe, .jiscribe.json) or an image carrying one (.jis.png, .jis.svg), but got: ${notesPath}`,
+		);
+	});
+
+	it.each([
+		["a plain .png", "plain.png"],
+		["an .svg in capitals", "plain.SVG"],
+	])(
+		"refuses %s, saying an image is taken only under a .jis.png / .jis.svg name",
+		async (_label, fileName) => {
+			const imagePath = join("/tmp", fileName);
+			const result = await client.callTool("list_objects", {
+				path: imagePath,
+			});
+
+			expect(result.text).toBe(
+				`error: path must name a canvas file (.jis, .jis.json, .jiscribe, .jiscribe.json) or an image carrying one (.jis.png, .jis.svg), but got: ${imagePath}. An image is read and edited only under the name .jis.png / .jis.svg: rename it`,
+			);
+		},
+	);
+
+	it("refuses an image of another format without the rename hint", async () => {
+		const jpegPath = join("/tmp", "x.jis.jpg");
+		const result = await client.callTool("list_objects", { path: jpegPath });
+
+		expect(result.text).toBe(
+			`error: path must name a canvas file (.jis, .jis.json, .jiscribe, .jiscribe.json) or an image carrying one (.jis.png, .jis.svg), but got: ${jpegPath}`,
+		);
+	});
+
+	it("refuses a relative image path as relative, not as the wrong kind", async () => {
+		const result = await client.callTool("list_objects", { path: "x.png" });
+
+		expect(result.text).toBe(
+			"error: path must be an absolute path, but got: x.png",
+		);
 	});
 
 	it("treats the same file named two ways as one, so undo reaches the write made through the other", async () => {

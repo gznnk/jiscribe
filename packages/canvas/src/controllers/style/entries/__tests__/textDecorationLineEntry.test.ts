@@ -1,4 +1,4 @@
-import { createObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
+import { createObjectTextStyleDefaultsRegistry } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { TextSlots } from "../../../../states/objects/types/TextSlots";

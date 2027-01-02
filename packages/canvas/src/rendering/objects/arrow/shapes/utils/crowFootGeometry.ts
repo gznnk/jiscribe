@@ -1,7 +1,4 @@
-import {
-	CROW_FOOT_HALF_HEIGHT,
-	CROW_FOOT_LENGTH,
-} from "@jiscribe/doc/rules/arrow/arrowHeadDimensions";
+import { CROW_FOOT_HALF_HEIGHT, CROW_FOOT_LENGTH } from "@jiscribe/doc";
 
 /**
  * Path builders for the ER crow's foot cardinality marks, laid out on the

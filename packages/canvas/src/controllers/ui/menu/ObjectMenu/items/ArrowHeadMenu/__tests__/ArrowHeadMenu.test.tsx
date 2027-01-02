@@ -52,7 +52,7 @@ const render = (canvasState: CanvasControllerState): void => {
 					readSelectionStyle(canvasState, kind, defaultCanvasRegistries)
 				}
 			>
-				<ArrowHeadMenu canvasState={canvasState} />
+				<ArrowHeadMenu openSectionId={canvasState.objectMenuOpenId} />
 			</SelectionStyleReaderContext.Provider>,
 		);
 	});

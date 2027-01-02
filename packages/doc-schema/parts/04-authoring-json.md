@@ -28,7 +28,7 @@ The top level must always have `version` / `root` (the array may be empty).
 
 - Include **`version: 1`** at the top level (required, fixed value).
 - Give every object a **unique `id`** and a **`type`**.
-- `rect` and every other box shape use `x`,`y` (top-left) + `width`,`height`. Two types differ: `ellipse` takes `cx`,`cy` (center) + `rx`,`ry` (radii), and `text` takes `x`,`y` alone.
+- `rect` and every other box shape use `x`,`y` (top-left, before any rotation) + `width`,`height`; one that leaves `height` out and is turned or flipped vertically stores the middle of its own top edge at `(x + width / 2, y)` instead. Two types differ: `ellipse` takes `cx`,`cy` (center) + `rx`,`ry` (radii), and `text` takes `x`,`y` alone.
 - Put `connector` in `root` (top level, mixed with the objects), and express its endpoints with `source` / `target` (EndpointRef).
 - A connector must have **at least one owned endpoint** (`source` or `target` referencing an object). Both endpoints `free` is invalid.
 - Leave `points` **out** unless a specific route matters. Without it the engine routes the whole path, which is almost always what you want.

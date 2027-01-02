@@ -6,8 +6,7 @@
 // e.g. `import { standardCanvasToolSet, standardDocOps } from "@jiscribe/doc-tools/canvas-tools";`
 
 import { createCanvasToolSet, toCanvasCapabilities } from "@jiscribe/ai-tools";
-import { createDocOps } from "@jiscribe/doc";
-import { offerTextMeasurement } from "@jiscribe/doc/unstable";
+import { createDocOps, offerTextMeasurement } from "@jiscribe/doc";
 import { standardDocPlugins } from "@jiscribe/standard-shapes/doc";
 import { standardAiToolPlugins } from "@jiscribe/standard-shapes/tools";
 

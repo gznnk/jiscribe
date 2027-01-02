@@ -9,7 +9,6 @@ export const SvgContentGroup = styled.g`
 export const SvgHitRect = styled.rect`
 	fill: transparent;
 	pointer-events: auto;
-	cursor: grab;
 
 	&:focus {
 		outline: none;

@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { createTestPathDrawMode } from "../../__tests__/support/createTestPathDraw";
 import { textSlotPartSelection } from "../../selection/__tests__/support/textSlotPartSelection";
 import { resolveInteractionStatus } from "../useInteractionHandle";
 
 /**
  * Locks down which interactions count as busy. The rule is a contract hosts
  * wait on, and its whole point is that waiting terminates — so what is left out
- * (an armed drawing tool, an open modal) matters as much as what is in.
+ * (an armed drawing tool, an open modal, preview) matters as much as what is in.
  */
 
 type StatusInput = Parameters<typeof resolveInteractionStatus>[0];
@@ -26,6 +27,7 @@ const idleState: StatusInput = {
 	selection: { objectIds: [], part: null },
 	objects: { r1: slottedRect },
 	activeModal: null,
+	previewOwner: null,
 };
 
 const resolve = (overrides: Partial<StatusInput> = {}) =>
@@ -46,6 +48,9 @@ const armedTool = {
 	preset: { id: "process", objectType: "rect" },
 } as unknown as StatusInput["mode"];
 
+/** A polyline tool that has placed vertices. */
+const pathOpen = createTestPathDrawMode();
+
 describe("resolveInteractionStatus", () => {
 	it("reports an untouched canvas as idle", () => {
 		expect(resolve()).toEqual({
@@ -53,7 +58,9 @@ describe("resolveInteractionStatus", () => {
 			isInertialScrolling: false,
 			editingTextId: null,
 			drawingShapeType: null,
+			isDrawingPath: false,
 			modal: null,
+			isPreviewing: false,
 			isBusy: false,
 		});
 	});
@@ -80,9 +87,18 @@ describe("resolveInteractionStatus", () => {
 
 	it("is not busy for an armed drawing tool, which waits on nobody's schedule", () => {
 		const status = resolve({ mode: armedTool });
+		expect(status.isDrawingPath).toBe(false);
 		expect(status.drawingShapeType).toBe("rect");
 		expect(status.drag).toBeNull();
 		expect(status.isBusy).toBe(false);
+	});
+
+	it("is busy once a path holds a vertex, which an external write would discard", () => {
+		const status = resolve({ mode: pathOpen });
+		expect(status.isDrawingPath).toBe(true);
+		expect(status.drawingShapeType).toBe("polyline");
+		expect(status.drag).toBeNull();
+		expect(status.isBusy).toBe(true);
 	});
 
 	it("keeps reporting the tool through the drag that draws with it, which is busy", () => {
@@ -97,6 +113,16 @@ describe("resolveInteractionStatus", () => {
 		expect(status.isBusy).toBe(false);
 	});
 
+	it("reports preview whoever entered it", () => {
+		expect(resolve({ previewOwner: "host" }).isPreviewing).toBe(true);
+		expect(resolve({ previewOwner: "toggle" }).isPreviewing).toBe(true);
+	});
+
+	it("is not busy in preview, which ends on nobody's schedule and survives a write", () => {
+		expect(resolve({ previewOwner: "host" }).isBusy).toBe(false);
+		expect(resolve({ previewOwner: "toggle" }).isBusy).toBe(false);
+	});
+
 	it("derives isBusy from the fields it reports, so a true is always explainable", () => {
 		for (const overrides of [
 			{},
@@ -104,13 +130,17 @@ describe("resolveInteractionStatus", () => {
 			{ inertialScrolling: true },
 			textEdit,
 			{ mode: armedTool },
+			{ mode: pathOpen },
 			{ activeModal: "export" as const },
+			{ previewOwner: "host" as const },
+			{ previewOwner: "toggle" as const },
 		]) {
 			const status = resolve(overrides);
 			expect(status.isBusy).toBe(
 				status.drag !== null ||
 					status.isInertialScrolling ||
-					status.editingTextId !== null,
+					status.editingTextId !== null ||
+					status.isDrawingPath,
 			);
 		}
 	});

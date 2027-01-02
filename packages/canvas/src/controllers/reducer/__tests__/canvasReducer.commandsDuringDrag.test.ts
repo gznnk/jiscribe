@@ -151,5 +151,20 @@ describe("canvasReducer (integration)", () => {
 					.commitVersion,
 			).toBe(copied.commitVersion + 1);
 		});
+
+		it("refuses dropped images mid-drag", () => {
+			const placeImages: CanvasAction = {
+				type: "PLACE_IMAGES",
+				images: [{ src: "a.png", naturalSize: { width: 10, height: 10 } }],
+				center: { x: 0, y: 0 },
+			};
+			const idle = createState(false);
+			const dragging = createState(true);
+
+			expect(applyActions(dragging, [placeImages])).toBe(dragging);
+			expect(applyActions(idle, [placeImages]).commitVersion).toBe(
+				idle.commitVersion + 1,
+			);
+		});
 	});
 });

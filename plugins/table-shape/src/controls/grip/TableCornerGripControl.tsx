@@ -1,17 +1,16 @@
-import type { SelectionControlProps } from "@jiscribe/canvas";
-import {
-	canvasThemeCssVars as theme,
-	SELECTION_OUTLINE_WIDTH,
-} from "@jiscribe/canvas-sdk";
+import type { SelectionControlProps } from "@jiscribe/canvas-sdk";
+import { canvasThemeCssVars as theme } from "@jiscribe/canvas-sdk";
 import {
 	calcAffineTransformedPoint,
 	degreesToRadians,
 } from "@jiscribe/geometry";
 import { memo } from "react";
 
-import { GRIP_REACH } from "./tableGripMetrics";
+import { calcTableGripEdges } from "./calcTableGripEdges";
+import { GRIP_BORDER_WIDTH, GRIP_REACH } from "./tableGripMetrics";
 import { TableGripCell, TableGripHitArea } from "./TableGripStyled";
 import { readCachedTableLayout } from "../../layout/readCachedTableLayout";
+import { resolveTableStrokeWidth } from "../../layout/resolveTableStrokeWidth";
 import type { TableState } from "../../state/TableState";
 import { calcSegmentPlacement } from "../shared/calcSegmentPlacement";
 
@@ -32,8 +31,11 @@ const TableCornerGripControlComponent: React.FC<
 	const { id, cx, cy, rotation, scaleX, scaleY } = object;
 	const { columnEdgeXs, rowEdgeYs } = readCachedTableLayout(object);
 	const radians = degreesToRadians(rotation);
-	const centreX = columnEdgeXs[0] - GRIP_REACH / 2;
-	const centreY = rowEdgeYs[0] - GRIP_REACH / 2;
+	const borderOutset = resolveTableStrokeWidth(object) / 2;
+	const [leftEdge] = calcTableGripEdges(columnEdgeXs, borderOutset);
+	const [topEdge] = calcTableGripEdges(rowEdgeYs, borderOutset);
+	const centreX = leftEdge - GRIP_REACH / 2;
+	const centreY = topEdge - GRIP_REACH / 2;
 	const { transform, length } = calcSegmentPlacement(
 		calcAffineTransformedPoint(
 			centreX - GRIP_REACH / 2,
@@ -63,7 +65,7 @@ const TableCornerGripControlComponent: React.FC<
 				y={-thickness / 2}
 				width={length}
 				height={thickness}
-				strokeWidth={SELECTION_OUTLINE_WIDTH}
+				strokeWidth={GRIP_BORDER_WIDTH}
 				style={{ fill: theme.surface, stroke: theme.borderSubtle }}
 			/>
 			<TableGripHitArea

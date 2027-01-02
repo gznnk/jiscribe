@@ -1,4 +1,4 @@
-import type { ObjectTextSlotRegionsCalculator } from "@jiscribe/canvas";
+import type { ObjectTextSlotRegionsCalculator } from "@jiscribe/canvas-sdk";
 import type { Dimensions } from "@jiscribe/geometry";
 
 import type { TableLayoutSource } from "../layout/calcTableLayout";

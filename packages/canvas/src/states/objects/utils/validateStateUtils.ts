@@ -1,51 +1,49 @@
 import {
 	isArray,
+	isBoolean,
 	isCssSafeValue,
 	isNumber,
 	isString,
 } from "@jiscribe/basic-validators";
-import type { ArrowStyleDoc } from "@jiscribe/doc/model/objects/base/ArrowStyleDoc";
 import {
 	ARROW_SCALE_MAX,
 	ARROW_SCALE_MIN,
-} from "@jiscribe/doc/model/objects/base/ArrowStyleDoc";
-import type { FillStyleDoc } from "@jiscribe/doc/model/objects/base/FillStyleDoc";
-import type { RadiusStyleDoc } from "@jiscribe/doc/model/objects/base/RadiusStyleDoc";
-import { CORNER_RADIUS_MIN } from "@jiscribe/doc/model/objects/base/RadiusStyleDoc";
-import type { StrokeStyleDoc } from "@jiscribe/doc/model/objects/base/StrokeStyleDoc";
-import { STROKE_WIDTH_MIN } from "@jiscribe/doc/model/objects/base/StrokeStyleDoc";
-import type { LABEL_TEXT_KEYS } from "@jiscribe/doc/model/objects/base/TextStyleDoc";
-import { isArrowType } from "@jiscribe/doc/model/objects/types/ArrowType";
-import { isOwnedEndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import type { GeometryType } from "@jiscribe/doc/model/objects/types/GeometryType";
-import { GEOMETRY_SIZE_MIN } from "@jiscribe/doc/model/objects/types/GeometryType";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
-import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
-import { isStrokeDashType } from "@jiscribe/doc/model/objects/types/StrokeDashType";
-import type { InlineTextStyle } from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import { isTextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
-import { FONT_SIZE_MIN } from "@jiscribe/doc/model/objects/types/text/TextBaseStyle";
-import type {
-	TextSlot,
-	TextSlotStyle,
-} from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import {
+	CORNER_RADIUS_MIN,
+	STROKE_WIDTH_MIN,
+	isArrowType,
+	isOwnedEndpointRef,
+	GEOMETRY_SIZE_MIN,
+	isPoly,
+	isRoute,
+	isStrokeDashType,
+	isTextAlign,
+	FONT_SIZE_MIN,
 	isTextRows,
 	BODY_TEXT_SLOT_ID,
-} from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import type { TextType } from "@jiscribe/doc/model/objects/types/text/TextType";
-import {
 	isPlainText,
 	isSingleBodyText,
-} from "@jiscribe/doc/model/objects/types/text/TextType";
-import { isVerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
-import { isAutoColor } from "@jiscribe/doc/model/objects/utils/autoColor";
-import {
+	isVerticalAlign,
+	isAutoColor,
 	OPACITY_MAX,
 	OPACITY_MIN,
-} from "@jiscribe/doc/model/objects/utils/opacity";
-import { validateEndpointRef } from "@jiscribe/doc/validators/fieldGroups/validateEndpointRef";
+	validateEndpointRef,
+} from "@jiscribe/doc";
+import type {
+	ArrowStyleDoc,
+	FillStyleDoc,
+	RadiusStyleDoc,
+	StrokeStyleDoc,
+	LABEL_TEXT_KEYS,
+	GeometryType,
+	ObjectType,
+	InlineTextStyle,
+	RichText,
+	TextSlot,
+	TextSlotStyle,
+	TextType,
+	TransformFeatures,
+} from "@jiscribe/doc";
+import { isTransform } from "@jiscribe/geometry";
 
 import { isCssColor } from "../../../foundation/color/isCssColor";
 import { isTextStyleState } from "../base/TextStyleState";
@@ -115,12 +113,32 @@ export const isValidAutoHeightState = (
 	o.autoHeight === undefined || (geometry === "rect" && o.autoHeight === true);
 
 /**
- * Validates Poly geometry (the points array). `minPoints` is the minimum point count,
+ * Validates the points array of a poly or route geometry. `minPoints` is the minimum point count,
  * which each poly type declares beside its features (POLYLINE_MIN_POINTS /
  * POLYGON_MIN_POINTS) and passes to the Doc-side `validatePolyFields` as well.
+ *
+ * `allowHandles` is true for the poly geometry, whose vertices' handles, where
+ * present, are offsets of finite numbers (isPoly); the route geometry (a
+ * connector) refuses a vertex holding a handle at all, since a paste reaches the
+ * state through this check alone and would otherwise put one there.
  */
-export const isValidPolyState = (o: StateRecord, minPoints: number): boolean =>
-	isPoly(o) && o.points.length >= minPoints;
+export const isValidPolyState = (
+	o: StateRecord,
+	minPoints: number,
+	allowHandles: boolean,
+): boolean => {
+	if (allowHandles) {
+		return isPoly(o) && o.points.length >= minPoints;
+	}
+	return (
+		isRoute(o) &&
+		o.points.length >= minPoints &&
+		o.points.every(
+			(point: Record<string, unknown>) =>
+				point.handleIn === undefined && point.handleOut === undefined,
+		)
+	);
+};
 
 /**
  * Connector invariant: at least one endpoint must be owned.
@@ -149,6 +167,34 @@ export const isValidColorValue = (value: unknown): boolean =>
 /** Validates TransformState (rotation / scaleX / scaleY are numbers). */
 export const isValidTransformState = (o: StateRecord): boolean =>
 	isTransformState(o);
+
+/**
+ * Validates the transform fields per flag the type declares
+ * (readTransformFeatures): `rotation` / `scaleX` / `scaleY` (isTransform) for
+ * `turnAndFlip`, `lockAspectRatio` absent or boolean for `aspectLock`. A field of a
+ * flag left undeclared is not checked: the canvas reads past it
+ * (readTransformedFrame) and the mapper writes none back.
+ *
+ * @param o - The state, read as a plain record
+ * @param features - The type's readTransformFeatures
+ */
+export const isValidDeclaredTransformState = (
+	o: StateRecord,
+	features: TransformFeatures,
+): boolean =>
+	(!features.turnAndFlip || isTransform(o)) &&
+	(!features.aspectLock ||
+		o.lockAspectRatio === undefined ||
+		isBoolean(o.lockAspectRatio));
+
+/**
+ * Validates the resize floors (ResizeFloorState) any frame state may carry:
+ * `minWidth` / `minHeight` absent or numbers, whatever the type declares about
+ * its transform.
+ */
+export const isValidResizeFloorState = (o: StateRecord): boolean =>
+	(o.minWidth === undefined || isNumber(o.minWidth)) &&
+	(o.minHeight === undefined || isNumber(o.minHeight));
 
 /**
  * How one field's value is checked at the paste boundary: true when the value is

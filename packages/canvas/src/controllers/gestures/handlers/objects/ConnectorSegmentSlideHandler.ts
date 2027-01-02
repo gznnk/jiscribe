@@ -1,4 +1,4 @@
-import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
+import { PRECISION } from "@jiscribe/doc";
 import { roundToDecimal } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 
@@ -8,10 +8,9 @@ import {
 } from "../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState, SnapFeedback } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { collectConnectorVertexPoints } from "../../../utils/calcConnectorBoundingBox";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
 import { createCowObjects } from "../../../utils/cowObjects";
-import { writeDragFeedback } from "../../../utils/writeDragFeedback";
+import { collectConnectorVertexPoints } from "../../../utils/extent/calcConnectorBoundingBox";
 import type {
 	CanvasEvent,
 	GestureHandler,
@@ -25,6 +24,7 @@ import {
 	SNAP_THRESHOLD_PX,
 } from "../utils/snap/findSnap";
 import { isSnapSuppressed } from "../utils/snap/isSnapSuppressed";
+import { writeDragFeedback } from "../utils/writeDragFeedback";
 
 const TARGET_ACTION_PREFIX = "segment-slide:";
 

@@ -1,4 +1,4 @@
-import type { ObjectLabelBackdropRegion } from "@jiscribe/canvas";
+import type { ObjectLabelBackdropRegion } from "@jiscribe/canvas-sdk";
 
 import type { AwsGroupState } from "../state/AwsGroupState";
 

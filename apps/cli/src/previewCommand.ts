@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { parseArgs } from "node:util";
 
@@ -9,6 +9,7 @@ import { readPreviewAssets } from "./preview/previewAssets";
 import { collectPreviewImages } from "./preview/previewImages";
 import { resolvePreviewOptions } from "./preview/previewOptions";
 import { buildPreviewPage } from "./preview/previewPage";
+import { readDocText } from "./readDocText";
 import { formatDiagnosticLine, formatWarningLine } from "./reportLines";
 
 const USAGE = "usage: jiscribe preview <file> -o <out.html>\n";
@@ -48,7 +49,7 @@ export const runPreviewCommand = (argv: readonly string[]): number => {
 
 	let text: string;
 	try {
-		text = readFileSync(options.input, "utf8");
+		text = readDocText(options.input);
 	} catch (error) {
 		process.stderr.write(
 			`cannot read ${options.input}: ${error instanceof Error ? error.message : String(error)}\n`,

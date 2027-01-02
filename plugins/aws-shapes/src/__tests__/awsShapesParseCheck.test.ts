@@ -1,5 +1,5 @@
+import { supportsAutoHeight } from "@jiscribe/canvas-sdk/doc";
 import { createParseCheckSuite } from "@jiscribe/canvas-sdk/testing";
-import { supportsAutoHeight } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import {

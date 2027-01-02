@@ -33,7 +33,6 @@ export const ImagePlaceholderMark = styled.path`
 export const ImageHitRect = styled.rect`
 	fill: transparent;
 	pointer-events: auto;
-	cursor: grab;
 
 	&:focus {
 		outline: none;

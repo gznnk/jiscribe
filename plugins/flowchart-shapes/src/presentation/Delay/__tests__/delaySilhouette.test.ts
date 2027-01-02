@@ -1,4 +1,4 @@
-import type { ObjectDocOutlineCalculator } from "@jiscribe/doc";
+import type { ObjectDocOutlineCalculator } from "@jiscribe/canvas-sdk/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 

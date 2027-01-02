@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+	decideMainWindowRestore,
 	getDisplayedCanvasPath,
 	getScratchCanvasPath,
 	listStartupCanvasCandidates,
@@ -159,6 +160,37 @@ describe("tryOpenCanvasCandidates", () => {
 			await tryOpenCanvasCandidates(["/last.jis", "/scratch.jis"], tryOpen),
 		).toBeNull();
 		expect(tryOpen.mock.calls).toEqual([["/last.jis"]]);
+	});
+});
+
+describe("decideMainWindowRestore", () => {
+	const hostShowing = (openPath: string | null, hasVisibleViewer: boolean) => ({
+		getOpenPath: () => openPath,
+		hasVisibleViewer: () => hasVisibleViewer,
+	});
+
+	it("opens the startup canvas when no host is running", () => {
+		expect(decideMainWindowRestore(null)).toBe("openStartupCanvas");
+	});
+
+	it("opens the startup canvas when the host has nothing on display", () => {
+		// A host started only to draw an image for a document tool: putting its
+		// viewer up would show an empty page
+		expect(decideMainWindowRestore(hostShowing(null, false))).toBe(
+			"openStartupCanvas",
+		);
+	});
+
+	it("puts the viewer up again for a host showing a file with no window", () => {
+		expect(decideMainWindowRestore(hostShowing("plan.jis", false))).toBe(
+			"openVisibleViewer",
+		);
+	});
+
+	it("only shows the window when its viewer is still connected", () => {
+		expect(decideMainWindowRestore(hostShowing("plan.jis", true))).toBe(
+			"showMainWindow",
+		);
 	});
 });
 

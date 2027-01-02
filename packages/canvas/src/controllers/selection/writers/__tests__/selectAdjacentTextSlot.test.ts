@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { CanvasControllerState } from "../../../CanvasTypes";
+import { createTextSlotPartRegistry } from "../../../parts/kinds/__tests__/support/textSlotPartRegistry";
 import { selectionOf } from "../../__tests__/support/selectionOf";
-import { createTextSlotPartRegistry } from "../../__tests__/support/textSlotPartRegistry";
 import {
 	getTextSlotCycle,
 	selectAdjacentTextSlot,

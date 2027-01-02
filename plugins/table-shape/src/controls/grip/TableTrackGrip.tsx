@@ -1,11 +1,7 @@
-import {
-	canvasThemeCssVars as theme,
-	SELECTION_OUTLINE_WIDTH,
-} from "@jiscribe/canvas-sdk";
+import { canvasThemeCssVars as theme } from "@jiscribe/canvas-sdk";
 import type { Point } from "@jiscribe/geometry";
-import { memo } from "react";
 
-import { GRIP_THICKNESS } from "./tableGripMetrics";
+import { GRIP_BORDER_WIDTH, GRIP_THICKNESS } from "./tableGripMetrics";
 import {
 	TableGripCell,
 	TableGripHitArea,
@@ -26,10 +22,12 @@ const GRIP_LABEL_FONT_SIZE = 10;
 const GRIP_LABEL_FONT_FAMILY = "Arial, Helvetica, sans-serif";
 
 type TableTrackGripProps = {
-	/** The grip's centre line's start, in world coordinates; already offset clear of the table's edge. */
+	/** The grip's centre line's start, in world coordinates; already offset clear of the table's border. */
 	from: Point;
 	/** Its end, in world coordinates; swapping the two only turns the grip end for end. */
 	to: Point;
+	/** Where the heading is centred, in world coordinates: the middle of the track, which the first and last grips are not centred on (calcTableGripEdges). */
+	labelPoint: Point;
 	/** The table the grip belongs to, as `data-id`. */
 	objectId: string;
 	/** The whole `data-action`, track index included, which is what routes the click to a track. */
@@ -42,7 +40,7 @@ type TableTrackGripProps = {
 
 /**
  * One row's or one column's grip: a heading cell laid against the track it
- * stands for, abutting the table's edge, lettered or numbered as a spreadsheet
+ * stands for, abutting the table's border, lettered or numbered as a spreadsheet
  * heads its columns and rows. Clicking it selects that whole track, and Shift or
  * Ctrl / Meta grow or trim a pick of several (createTableTrackGripHandler); a
  * different selection from the tracks' cells, and what makes Delete mean
@@ -58,13 +56,15 @@ type TableTrackGripProps = {
  * + the table's id + the action naming the track). The label takes no pointer
  * either, so no press resolves to it instead of the control. The grips are
  * drawn under the selection outline (the table's `selectionControls`), which
- * runs over the cell's side against the table, and under the core handles; so
+ * runs over the cell's side against a table with a thin border, and under the
+ * core handles; so
  * the resize handle at the middle of the left or top edge takes the press where
  * it overlaps the cell.
  */
-const TableTrackGripComponent: React.FC<TableTrackGripProps> = ({
+export const TableTrackGrip: React.FC<TableTrackGripProps> = ({
 	from,
 	to,
+	labelPoint,
 	objectId,
 	action,
 	label,
@@ -74,7 +74,6 @@ const TableTrackGripComponent: React.FC<TableTrackGripProps> = ({
 	const thickness = GRIP_THICKNESS;
 	const fill = selected ? SELECTED_GRIP_FILL : theme.surface;
 	const ink = selected ? theme.handleAccent : theme.foregroundMuted;
-	const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
 
 	return (
 		<>
@@ -84,15 +83,13 @@ const TableTrackGripComponent: React.FC<TableTrackGripProps> = ({
 					y={-thickness / 2}
 					width={length}
 					height={thickness}
-					// World units, not divided by the zoom: the selection outline it
-					// abuts scales with the content, and the two read as one line weight.
-					strokeWidth={SELECTION_OUTLINE_WIDTH}
+					strokeWidth={GRIP_BORDER_WIDTH}
 					style={{ fill, stroke: theme.borderSubtle }}
 				/>
 			</g>
 			<TableGripLabel
-				x={mid.x}
-				y={mid.y}
+				x={labelPoint.x}
+				y={labelPoint.y}
 				textAnchor="middle"
 				dominantBaseline="central"
 				fontSize={GRIP_LABEL_FONT_SIZE}
@@ -115,5 +112,3 @@ const TableTrackGripComponent: React.FC<TableTrackGripProps> = ({
 		</>
 	);
 };
-
-export const TableTrackGrip = memo(TableTrackGripComponent);

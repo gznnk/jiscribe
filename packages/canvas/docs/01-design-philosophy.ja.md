@@ -16,7 +16,7 @@ canvas のコードを読む・書くうえでの判断基準。実装の細部�
 - State はフラット（ID キーの `Record`）に正規化し、編集操作での探索・更新を速くする
   → [データモデルと永続化](./03-data-model-and-persistence.ja.md)
 - keyPoints は参照比較ベースでキャッシュして変化したオブジェクトだけ再計算し、snapCandidates は
-  keyPoints が変わったときだけ作り直す（`handleGesture` のドラッグ開始時のキャッシュ更新）
+  keyPoints が変わったときだけ作り直す（`handleGesture` がドラッグ開始時に呼ぶ `resolveSnapCandidates`）
 - 正当性チェックは内部の各所で重複させず、入力の境界に寄せる（原則 4）
 
 ## 2. ロジックは可能な限り純粋関数で書く

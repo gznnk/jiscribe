@@ -4,6 +4,7 @@ import { SINGLE_RECT, singleRectDoc } from "../support/canvasDocs";
 import {
 	expect,
 	expectNoViewerError,
+	fileStateNotice,
 	LOST_EDITS_NOTICE_DURATION_MS,
 	selectObject,
 	test,
@@ -13,9 +14,9 @@ import {
 const NUDGE_STEP = 10;
 
 /**
- * What the viewer puts under the parse error while the file cannot be read
- * (BROKEN_FILE_NOTE in src/viewer/useDocSync.ts). Repeated here rather than
- * imported, since it belongs to the module the page is built from
+ * What the viewer says while the file cannot be parsed (BROKEN_FILE_NOTE in
+ * src/viewer/useDocSync.ts). Repeated here rather than imported, since it belongs
+ * to the module the page is built from
  */
 const BROKEN_FILE_NOTE =
 	"ファイルが壊れています。読めるようになるまで、この画面の編集は保存されません";
@@ -33,8 +34,8 @@ const PAST_SAVE_DEBOUNCE_MS = 1_000;
 // broken-file or missing-file error up — and, for a broken one, kept refusing to
 // save — until some other change came along and threw the unsaved edits away.
 
-// The other half of lost edits going as a notice: a broken file is a state rather
-// than something that happened, and the error saying so outlasts any notice
+// The other half of the notice of lost edits going on its own: a broken file is a
+// state rather than something that happened, and the notice saying so stays
 test("keeps the broken-file error up for as long as the file is broken", async ({
 	page,
 	workspace,
@@ -47,11 +48,11 @@ test("keeps the broken-file error up for as long as the file is broken", async (
 	await openInViewer(filePath);
 
 	await writeFile(filePath, "{ not json", "utf8");
-	await expect(page.locator(".viewer-error")).toContainText(BROKEN_FILE_NOTE);
+	await expect(fileStateNotice(page)).toContainText(BROKEN_FILE_NOTE);
 
 	// Nothing to wait on: the point is that nothing happens
 	await page.waitForTimeout(LOST_EDITS_NOTICE_DURATION_MS + 1_000);
-	await expect(page.locator(".viewer-error")).toContainText(BROKEN_FILE_NOTE);
+	await expect(fileStateNotice(page)).toContainText(BROKEN_FILE_NOTE);
 });
 
 test("clears the broken-file error and saves again once the file is put back as it was", async ({
@@ -68,7 +69,7 @@ test("clears the broken-file error and saves again once the file is put back as 
 	await openInViewer(filePath);
 
 	await writeFile(filePath, "{ not json", "utf8");
-	await expect(page.locator(".viewer-error")).toContainText(BROKEN_FILE_NOTE);
+	await expect(fileStateNotice(page)).toContainText(BROKEN_FILE_NOTE);
 
 	await writeFile(filePath, originalText, "utf8");
 	await expectNoViewerError(page);
@@ -97,7 +98,7 @@ test("saves an edit made while the file was broken once it is put back as it was
 	await openInViewer(filePath);
 
 	await writeFile(filePath, "{ not json", "utf8");
-	await expect(page.locator(".viewer-error")).toContainText(BROKEN_FILE_NOTE);
+	await expect(fileStateNotice(page)).toContainText(BROKEN_FILE_NOTE);
 
 	await selectObject(canvas, SINGLE_RECT.id);
 	await canvas.nudge("right", { large: true });
@@ -130,7 +131,7 @@ test("clears the missing-file error once the file is put back as it was", async 
 	await openInViewer(filePath);
 
 	await rm(filePath);
-	await expect(page.locator(".viewer-error")).toContainText("ENOENT");
+	await expect(fileStateNotice(page)).toContainText("ENOENT");
 
 	await writeFile(filePath, originalText, "utf8");
 	await expectNoViewerError(page);

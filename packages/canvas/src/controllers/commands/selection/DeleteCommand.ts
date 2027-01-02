@@ -3,14 +3,15 @@
 	type ParentState,
 } from "../../../states/objects/base/ParentState";
 import type { CanvasControllerState } from "../../CanvasTypes";
+import { cleanupConnectorsOnDelete } from "./utils/cleanupConnectorsOnDelete";
+import { commitPartDeletion } from "../../parts/utils/commitPartDeletion";
+import type { DeletableParts } from "../../parts/utils/readDeletableParts";
+import { readDeletableParts } from "../../parts/utils/readDeletableParts";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
-import { EMPTY_SELECTION } from "../../selection/CanvasSelection";
 import { collectObjectPartIds } from "../../selection/readers/collectObjectPartIds";
-import type { DeletableParts } from "../../selection/readers/readDeletableParts";
-import { readDeletableParts } from "../../selection/readers/readDeletableParts";
-import { cleanupConnectorsOnDelete } from "../../utils/cleanupConnectorsOnDelete";
-import { closeStencilPopups } from "../../utils/closeStencilPopups";
-import { commitPartDeletion } from "../../utils/commitPartDeletion";
+import { closeStencilPopups } from "../../utils/uiState/closeStencilPopups";
+import { EMPTY_SELECTION } from "../../utils/uiState/emptySelection";
+import { isDrawingPath } from "../../utils/uiState/isDrawingPath";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**
@@ -70,6 +71,11 @@ export const DeleteCommand: ExecutableCommand = {
 	},
 
 	canExecute: (state, registries) => {
+		// A path being placed takes the key back from the selection, which Ctrl+A
+		// or a host can still fill meanwhile (RemoveLastPathPointCommand).
+		if (isDrawingPath(state)) {
+			return false;
+		}
 		// A picked part claims the key where its type registers a deletion for its
 		// kind; a kind registering none has said Delete is not about its parts, so
 		// the key means what it means for the selected objects.

@@ -1,5 +1,5 @@
 import type { CanvasDoc } from "@jiscribe/doc";
-import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/unstable";
+import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { diagnoseDoc } from "../diagnoseDoc";

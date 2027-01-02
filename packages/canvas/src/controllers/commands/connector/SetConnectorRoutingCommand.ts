@@ -1,7 +1,9 @@
-import { isOrthogonalRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
-import type { ConnectorRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
-import { isSelfLoopConnector } from "@jiscribe/doc/rules/connector/isSelfLoopConnector";
-import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
+import {
+	isOrthogonalRouting,
+	isSelfLoopConnector,
+	PRECISION,
+} from "@jiscribe/doc";
+import type { ConnectorRouting } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 import { roundToDecimal } from "@jiscribe/geometry";
 
@@ -9,7 +11,7 @@ import type { ConnectorState } from "../../../states/objects/connector/Connector
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { getSelectedConnectorId } from "../../selection/readers/getSelectedConnectorId";
-import { collectConnectorVertexPoints } from "../../utils/calcConnectorBoundingBox";
+import { collectConnectorVertexPoints } from "../../utils/extent/calcConnectorBoundingBox";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**

@@ -698,6 +698,45 @@ test.describe("canvas handle / interaction", () => {
 		await expect.poll(() => canvas.isDrawingMode()).toBe(true);
 		expect(
 			await handle.evaluate((h) => h.interaction.getStatus()),
-		).toMatchObject({ drawingShapeType: "ellipse", drag: null, isBusy: false });
+		).toMatchObject({
+			drawingShapeType: "ellipse",
+			isDrawingPath: false,
+			drag: null,
+			isBusy: false,
+		});
+	});
+
+	test("counts a path being placed vertex by vertex as busy until it is finished", async ({
+		canvas,
+	}) => {
+		const handle = await readCanvasHandle(canvas.page);
+		await canvas.page.click(selectors.toolButton("Polyline"));
+		await expect.poll(() => canvas.isDrawingMode()).toBe(true);
+		expect(
+			await handle.evaluate((h) => h.interaction.getStatus()),
+		).toMatchObject({
+			drawingShapeType: "polyline",
+			isDrawingPath: false,
+			isBusy: false,
+		});
+
+		// The vertices live only in the canvas until the path is finished, and
+		// an external write would discard them.
+		await canvas.clickAt({ x: 300, y: 300 });
+		await expect
+			.poll(() => handle.evaluate((h) => h.interaction.getStatus()))
+			.toMatchObject({ isDrawingPath: true, drag: null, isBusy: true });
+
+		await canvas.clickAt({ x: 500, y: 320 });
+		await canvas.page.keyboard.press("Enter");
+		await expect
+			.poll(() => handle.evaluate((h) => h.interaction.getStatus()), {
+				message: "finishing the path ends the busy state",
+			})
+			.toMatchObject({
+				drawingShapeType: null,
+				isDrawingPath: false,
+				isBusy: false,
+			});
 	});
 });

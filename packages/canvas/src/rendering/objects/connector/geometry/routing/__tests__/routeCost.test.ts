@@ -212,25 +212,9 @@ describe("calcRouteCost", () => {
 			sourceClearance: null,
 			targetClearance: null,
 		};
-		const spikeCost = calcRouteCost(spike, spike, noObstacles);
-		const cleanCost = calcRouteCost(clean, clean, noObstacles);
-		expect(spikeCost.crossings).toBe(0);
-		expect(cleanCost.crossings).toBe(0);
+		const spikeCost = calcRouteCost(spike, spike, 0, noObstacles);
+		const cleanCost = calcRouteCost(clean, clean, 0, noObstacles);
 		expect(spikeCost.reversals).toBe(1);
 		expect(cleanCost.reversals).toBe(0);
-	});
-
-	it("crossings reflects the crossing count of simplifiedElbow", () => {
-		const elbow = [
-			{ x: 0, y: 100 },
-			{ x: 200, y: 100 },
-		];
-		const cost = calcRouteCost(elbow, elbow, {
-			source: box,
-			target: null,
-			sourceClearance: null,
-			targetClearance: null,
-		});
-		expect(cost.crossings).toBe(1);
 	});
 });

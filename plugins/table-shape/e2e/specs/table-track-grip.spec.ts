@@ -124,21 +124,64 @@ test.describe("table track grips", () => {
 			throw new Error("no grips drawn");
 		}
 
-		// The drawn cells and the pressable regions both run up to the table's
-		// edges, as a sheet's headings do.
-		expect(Math.abs(rowFace.x + rowFace.width - box.x)).toBeLessThanOrEqual(1);
-		expect(
-			Math.abs(columnFace.y + columnFace.height - box.y),
-		).toBeLessThanOrEqual(1);
-		expect(Math.abs(rowGrip.x + rowGrip.width - box.x)).toBeLessThanOrEqual(1);
-		expect(
-			Math.abs(columnGrip.y + columnGrip.height - box.y),
-		).toBeLessThanOrEqual(1);
+		// The drawn cells, their own border included, run up to the outer side of
+		// the table's border, 1 px outside its box at the default width; the
+		// pressable regions stop short of it by half the cell's 1.5 px border.
+		expect(rowFace.x + rowFace.width).toBeCloseTo(box.x - 1, 0);
+		expect(columnFace.y + columnFace.height).toBeCloseTo(box.y - 1, 0);
+		expect(rowGrip.x + rowGrip.width).toBeCloseTo(box.x - 1.75, 0);
+		expect(columnGrip.y + columnGrip.height).toBeCloseTo(box.y - 1.75, 0);
 
 		// The resize handles on the left and top edges overlap the grips, and are
 		// drawn over them.
 		expect(await isResizeHandleOnTop(canvas, "leftCenter")).toBe(true);
 		expect(await isResizeHandleOnTop(canvas, "topCenter")).toBe(true);
+	});
+
+	test("stands off a thick border, the end grips and the corner meeting around it and the headings staying on their tracks", async ({
+		canvas,
+	}) => {
+		const id = await canvas.placeShape("Table");
+		await canvas.openObjectMenu("border-style");
+		await canvas.setNumberInput("strokeWidth", 16);
+
+		const box = await tableOutlineRect(canvas, id);
+		const firstColumn = (await trackGrip(
+			canvas,
+			"columnGrip",
+			0,
+		).boundingBox())!;
+		const lastColumn = (await trackGrip(
+			canvas,
+			"columnGrip",
+			1,
+		).boundingBox())!;
+		const firstRow = (await trackGrip(canvas, "rowGrip", 0).boundingBox())!;
+		const corner = (await cornerGrip(canvas).boundingBox())!;
+
+		// The border reaches 8 px outside the box, the cell's own 0.75 px short of it.
+		expect(firstColumn.y + firstColumn.height).toBeCloseTo(box.y - 8.75, 0);
+		expect(firstRow.x + firstRow.width).toBeCloseTo(box.x - 8.75, 0);
+		expect(firstColumn.x).toBeCloseTo(box.x - 8, 0);
+		expect(lastColumn.x + lastColumn.width).toBeCloseTo(
+			box.x + box.width + 8,
+			0,
+		);
+		expect(corner.x + corner.width).toBeCloseTo(firstColumn.x, 0);
+		expect(corner.y + corner.height).toBeCloseTo(firstRow.y, 0);
+
+		// A fresh table's columns are each half its width.
+		for (const [trackIndex, middle] of [
+			[0, box.x + box.width / 4],
+			[1, box.x + (box.width * 3) / 4],
+		] as const) {
+			const label = (await trackGripLabel(
+				canvas,
+				"columnGrip",
+				trackIndex,
+			).boundingBox())!;
+			expect(label.x + label.width / 2).toBeCloseTo(middle, 0);
+		}
 	});
 
 	test("is drawn under the selection outline, the boundary and trailing-edge strips over it", async ({
@@ -180,8 +223,9 @@ test.describe("table track grips", () => {
 			throw new Error("no grip drawn");
 		}
 
-		// A fresh table's columns are each half its width.
-		expect(Math.abs(columnGrip.width - box.width / 2)).toBeLessThanOrEqual(1);
+		// A fresh table's columns are each half its width; the first grip runs on
+		// over the default border, 1 px outside the box.
+		expect(columnGrip.width).toBeCloseTo(box.width / 2 + 1, 0);
 		expect(
 			Math.abs(nextGrip.x - (columnGrip.x + columnGrip.width)),
 		).toBeLessThanOrEqual(1);

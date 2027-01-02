@@ -20,7 +20,7 @@ afterEach(() => {
 
 const render = (
 	busyLabel: typeof BUSY_LABEL | null,
-	isChromeExpanded: boolean,
+	isFullWidthToolbarShown: boolean,
 	locale = "en",
 ): HTMLDivElement => {
 	const container = document.createElement("div");
@@ -30,7 +30,7 @@ const render = (
 			<CanvasLocaleContext.Provider value={locale}>
 				<BusyIndicator
 					busyLabel={busyLabel}
-					isChromeExpanded={isChromeExpanded}
+					isFullWidthToolbarShown={isFullWidthToolbarShown}
 				/>
 			</CanvasLocaleContext.Provider>,
 		);
@@ -60,9 +60,11 @@ describe("BusyIndicator", () => {
 	});
 
 	it.each([
-		["expanded, under the full-width toolbar", true, 8],
-		["collapsed, below the toolbar's pills", false, TOOLBAR_PILL_BOTTOM + 8],
-	])("sits a small gap down with the chrome %s", (_name, isExpanded, top) => {
-		expect(statusOf(render(BUSY_LABEL, isExpanded)).style.top).toBe(`${top}px`);
+		["under the full-width toolbar", true, 8],
+		["below the toolbar's pills", false, TOOLBAR_PILL_BOTTOM + 8],
+	])("sits a small gap down %s", (_name, isFullWidthToolbarShown, top) => {
+		expect(
+			statusOf(render(BUSY_LABEL, isFullWidthToolbarShown)).style.top,
+		).toBe(`${top}px`);
 	});
 });

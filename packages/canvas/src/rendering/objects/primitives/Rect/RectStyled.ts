@@ -7,7 +7,6 @@ export const RectElement = styled.rect<StrokePaintProps & FillPaintProps>`
 	${strokePaint}
 	${fillPaint}
 	pointer-events: auto;
-	cursor: grab;
 
 	&:focus {
 		outline: none;

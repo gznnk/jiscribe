@@ -1,4 +1,4 @@
-import { createDocOps, type CanvasDoc } from "@jiscribe/doc";
+import { createDocOps, type CanvasDoc } from "@jiscribe/canvas-sdk/doc";
 import { describe, expect, it } from "vitest";
 
 import { umlDocPlugin } from "../doc";

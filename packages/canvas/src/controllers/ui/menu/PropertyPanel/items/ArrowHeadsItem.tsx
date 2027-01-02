@@ -1,6 +1,5 @@
-import { ArrowTypes } from "@jiscribe/doc/model/objects/types/ArrowType";
-import type { ArrowType } from "@jiscribe/doc/model/objects/types/ArrowType";
-import { SHAPE_STYLE_FALLBACK } from "@jiscribe/doc/rules/style/shapeStyleFallback";
+import { ArrowTypes, SHAPE_STYLE_FALLBACK } from "@jiscribe/doc";
+import type { ArrowType } from "@jiscribe/doc";
 import { memo } from "react";
 
 import type { BuiltinItemProps } from "./BuiltinItemProps";
@@ -96,9 +95,9 @@ const ArrowEndField: React.FC<{
  * Below it, the size both heads share (`arrowScale`) in percent. The row stays
  * while both ends are None, the size being kept for when a head is set.
  */
-const ArrowHeadsItemComponent: React.FC<BuiltinItemProps> = ({
-	onStyleIntent,
-}) => {
+const ArrowHeadsItemComponent: React.FC<
+	Pick<BuiltinItemProps, "onStyleIntent">
+> = ({ onStyleIntent }) => {
 	const messages = useCanvasMessages();
 	const startArrow = useSelectionStyle("startArrow");
 	const endArrow = useSelectionStyle("endArrow");

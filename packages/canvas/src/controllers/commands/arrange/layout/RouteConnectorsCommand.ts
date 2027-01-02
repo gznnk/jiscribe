@@ -1,7 +1,9 @@
-import { builtinObjectDocDefinitions } from "@jiscribe/doc/definitions/builtin/builtinObjectDocDefinitions";
-import { resolveDocDefinitions } from "@jiscribe/doc/definitions/resolveDocDefinitions";
-import { DocOperationError } from "@jiscribe/doc/ops/errors";
-import { routeConnectors } from "@jiscribe/doc/ops/routing";
+import {
+	builtinObjectDocDefinitions,
+	resolveDocDefinitions,
+	DocOperationError,
+	routeConnectors,
+} from "@jiscribe/doc";
 
 import { MIN_LAYOUT_NODES, hasLayoutScope } from "./resolveLayoutScope";
 import type { CanvasPlugin } from "../../../../plugin/CanvasPlugin";

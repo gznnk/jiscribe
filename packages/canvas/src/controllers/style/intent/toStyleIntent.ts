@@ -1,14 +1,16 @@
-import type { ARROW_STYLE_KEYS } from "@jiscribe/doc/model/objects/base/ArrowStyleDoc";
-import type { FILL_STYLE_KEYS } from "@jiscribe/doc/model/objects/base/FillStyleDoc";
-import type { RADIUS_STYLE_KEYS } from "@jiscribe/doc/model/objects/base/RadiusStyleDoc";
-import type { STROKE_STYLE_KEYS } from "@jiscribe/doc/model/objects/base/StrokeStyleDoc";
-import type { LABEL_TEXT_KEYS } from "@jiscribe/doc/model/objects/base/TextStyleDoc";
-import type { ArrowType } from "@jiscribe/doc/model/objects/types/ArrowType";
-import type { StrokeDashType } from "@jiscribe/doc/model/objects/types/StrokeDashType";
-import type { TextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
-import type { TEXT_SLOT_STYLE_KEYS } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import { isTextVerticalBasis } from "@jiscribe/doc/model/objects/types/text/TextVerticalBasis";
-import type { VerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
+import type {
+	ARROW_STYLE_KEYS,
+	FILL_STYLE_KEYS,
+	RADIUS_STYLE_KEYS,
+	STROKE_STYLE_KEYS,
+	LABEL_TEXT_KEYS,
+	ArrowType,
+	StrokeDashType,
+	TextAlign,
+	TEXT_SLOT_STYLE_KEYS,
+	VerticalAlign,
+} from "@jiscribe/doc";
+import { isTextVerticalBasis } from "@jiscribe/doc";
 
 import { coerceStyleValue } from "./coerceStyleValue";
 import type {

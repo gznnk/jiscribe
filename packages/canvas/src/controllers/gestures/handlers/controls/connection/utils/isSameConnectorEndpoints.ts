@@ -1,4 +1,4 @@
-import { isSameEndpoint } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import { isSameEndpoint } from "@jiscribe/doc";
 
 import type { ConnectorState } from "../../../../../../states/objects/connector/ConnectorState";
 

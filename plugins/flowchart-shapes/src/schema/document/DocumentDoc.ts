@@ -1,6 +1,13 @@
-import { DEFAULT_FONT_FAMILY, AUTO_COLOR } from "@jiscribe/canvas-sdk/doc";
-import { DEFAULT_FILL, DEFAULT_STROKE_WIDTH } from "@jiscribe/doc";
-import type { CreateObjectType, ObjectFeatures } from "@jiscribe/doc";
+import {
+	DEFAULT_FONT_FAMILY,
+	AUTO_COLOR,
+	DEFAULT_FILL,
+	DEFAULT_STROKE_WIDTH,
+} from "@jiscribe/canvas-sdk/doc";
+import type {
+	CreateObjectType,
+	ObjectFeatures,
+} from "@jiscribe/canvas-sdk/doc";
 
 /**
  * Amplitude of the bottom wave as a fraction of the height. The wave band

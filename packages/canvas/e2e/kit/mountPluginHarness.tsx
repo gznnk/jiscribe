@@ -19,7 +19,9 @@ import type {
 	CanvasHandle,
 	CanvasParser,
 	CanvasPlugin,
+	FindImageSrc,
 	OpenReferencePayload,
+	PickImage,
 	ResolveImage,
 	StencilCategory,
 	ToolbarItem,
@@ -78,6 +80,18 @@ export type PluginHarnessParams = {
 	 * images at all wants; pass one whenever a spec drives an `image`.
 	 */
 	resolveImage?: ResolveImage;
+	/**
+	 * Stands in for the host that finds a dropped image in the document's folder.
+	 * Omit it and the canvas takes no dropped file, which leaves an exported PNG
+	 * dropped on it to the page's own restore; with it the canvas claims an image
+	 * drop, and the page restores the PNG all the same.
+	 */
+	findImageSrc?: FindImageSrc;
+	/**
+	 * Stands in for the host's picker of images. Omit it and the context menu of the
+	 * empty canvas offers no image to add.
+	 */
+	pickImage?: PickImage;
 };
 
 const emptyDoc: CanvasDoc = { version: 1, root: [] };
@@ -88,6 +102,8 @@ type HarnessAppProps = {
 	stencilBar: StencilBarOptions;
 	stencilLibrarySections: StencilCategory[] | undefined;
 	resolveImage: ResolveImage | undefined;
+	findImageSrc: FindImageSrc | undefined;
+	pickImage: PickImage | undefined;
 	parser: CanvasParser;
 };
 
@@ -99,7 +115,8 @@ type HarnessAppProps = {
  * empty one, ?libraryOpen keeps it but mounts expanded with
  * the shape library alone open, and
  * ?defaultToolbar keeps it but gives the canvas its default top bar instead of
- * the page's. The query switches combine.
+ * the page's, and ?viewOnly mounts it with the `viewOnly` prop set. The query
+ * switches combine.
  * Restoring a dropped jiscribe export PNG (with .jis in its iTXt) is a
  * contract scenario/image-export-roundtrip depends on, so the harness provides it too.
  */
@@ -109,9 +126,14 @@ function HarnessApp({
 	stencilBar,
 	stencilLibrarySections,
 	resolveImage,
+	findImageSrc,
+	pickImage,
 	parser,
 }: HarnessAppProps) {
 	const [loadedDoc, setLoadedDoc] = useState<CanvasDoc>(emptyDoc);
+	const [isViewOnly, setIsViewOnly] = useState(() =>
+		new URLSearchParams(window.location.search).has("viewOnly"),
+	);
 	const canvasHandleRef = useRef<CanvasHandle>(null);
 
 	// Hook for a spec to trigger external sync (a doc swap from the parent, SYNC_EXTERNAL).
@@ -129,6 +151,16 @@ function HarnessApp({
 			setLoadedDoc(result.doc);
 		};
 	}, [parser]);
+
+	// Hook for a spec to flip the live `viewOnly` prop, as a host would.
+	// ui/preview-view-only.spec depends on it.
+	useEffect(() => {
+		(
+			window as unknown as {
+				__setHarnessViewOnly?: (isViewOnly: boolean) => void;
+			}
+		).__setHarnessViewOnly = setIsViewOnly;
+	}, []);
 
 	// The imperative handle reaches a host through the ref prop and nowhere else:
 	// none of what it answers is readable off the DOM. api/canvas-handle.spec
@@ -235,7 +267,10 @@ function HarnessApp({
 				theme={darkCanvasTheme}
 				initialConfig={initialConfig}
 				resolveImage={resolveImage}
+				findImageSrc={findImageSrc}
+				pickImage={pickImage}
 				onOpenReference={handleOpenReference}
+				viewOnly={isViewOnly}
 				toolbar={
 					pageToolbarSections ? { sections: pageToolbarSections } : undefined
 				}
@@ -286,6 +321,8 @@ export function mountPluginHarness(params: PluginHarnessParams): void {
 				stencilBar={stencilBar}
 				stencilLibrarySections={params.stencilLibrarySections}
 				resolveImage={params.resolveImage}
+				findImageSrc={params.findImageSrc}
+				pickImage={params.pickImage}
 				parser={parser}
 			/>
 		</React.StrictMode>,

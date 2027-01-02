@@ -308,4 +308,26 @@ describe("diagnoseDoc on arrowheads drawn over a bend", () => {
 			"endArrow (FilledTriangle) is drawn 18.0px back along the line, but the line bends 10.0px from its last point",
 		]);
 	});
+
+	it("passes over a polyline with a curved segment, and looks at one whose handles bend nothing", () => {
+		expect(
+			diagnoseArrowHeads([
+				polyline([
+					{ x: 0, y: 0 },
+					{ x: 100, y: 0, handleOut: { x: 0, y: 5 } },
+					{ x: 100, y: 10 },
+				]),
+			]),
+		).toEqual([]);
+		// The first handleIn and the last handleOut of an open line bend no segment.
+		expect(
+			diagnoseArrowHeads([
+				polyline([
+					{ x: 0, y: 0, handleIn: { x: 5, y: 5 } },
+					{ x: 100, y: 0, handleOut: { x: 0, y: 0 } },
+					{ x: 100, y: 10, handleOut: { x: 5, y: 5 } },
+				]),
+			]),
+		).toHaveLength(1);
+	});
 });

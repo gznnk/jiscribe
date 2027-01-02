@@ -1,4 +1,4 @@
-import type { ObjectPartKindDefinition } from "@jiscribe/canvas";
+import type { ObjectPartKindDefinition } from "@jiscribe/canvas-sdk";
 import { TEXT_STYLE_INTENT_KINDS } from "@jiscribe/canvas-sdk";
 
 import { listErEntityColumnSourcesForRemoval } from "../columns/removeErEntityColumns";

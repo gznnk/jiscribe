@@ -45,4 +45,21 @@ export type ObjectFactory = {
 		overrides?: Record<string, unknown>,
 		minSize?: number,
 	): ObjectDoc | null;
+
+	/**
+	 * Create an ObjectDoc whose vertices are the given points, in the given order.
+	 * Returns null when there are fewer points than the type's minimum.
+	 *
+	 * The presence of this method beside `createDocFromBounds` indicates that the
+	 * shape can be drawn vertex by vertex. One without `createDocFromBounds` is
+	 * not drawn that way (`ObjectFactoryRegistry.supportsPathDrawing` is false
+	 * for it), since the drawing tool is armed only for a shape that has it.
+	 *
+	 * @param points - The vertices in drawing order, in the document's coordinate space. The doc must not share the array or its points with the caller, who goes on editing them; copy them
+	 * @param overrides - Field values replacing the type's defaults; the id and the vertices are the factory's and cannot be replaced
+	 */
+	createDocFromPoints?(
+		points: readonly Point[],
+		overrides?: Record<string, unknown>,
+	): ObjectDoc | null;
 };

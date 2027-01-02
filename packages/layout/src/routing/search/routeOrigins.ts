@@ -83,15 +83,19 @@ export const collectOrigins = (
 			origins.push(anchor, tip);
 		}
 	}
-	const frame = growBox(
-		{
-			left: Math.min(...origins.map(({ x }) => x)),
-			top: Math.min(...origins.map(({ y }) => y)),
-			right: Math.max(...origins.map(({ x }) => x)),
-			bottom: Math.max(...origins.map(({ y }) => y)),
-		},
-		EDGE_ROUTE_MARGIN * 2,
-	);
+	const originsBox: BoundingBox = {
+		left: Infinity,
+		top: Infinity,
+		right: -Infinity,
+		bottom: -Infinity,
+	};
+	for (const { x, y } of origins) {
+		originsBox.left = Math.min(originsBox.left, x);
+		originsBox.top = Math.min(originsBox.top, y);
+		originsBox.right = Math.max(originsBox.right, x);
+		originsBox.bottom = Math.max(originsBox.bottom, y);
+	}
+	const frame = growBox(originsBox, EDGE_ROUTE_MARGIN * 2);
 	origins.push(
 		{ x: frame.left, y: frame.top },
 		{ x: frame.right, y: frame.top },

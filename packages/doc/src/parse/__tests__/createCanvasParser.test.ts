@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { builtinObjectDocDefinitions } from "../../definitions/builtin/builtinObjectDocDefinitions";
+import { isLostOnSave } from "../../model/types/SemanticDiagnostic";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
+import { OVER_ARGUMENT_LIMIT } from "../../ops/__tests__/support/overArgumentLimit";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import type { ObjectDocValidator } from "../../plugin/ObjectDocValidator";
 import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
@@ -10,8 +12,8 @@ import type { CanvasParseResult } from "../createCanvasParser";
 import { createCanvasParser } from "../createCanvasParser";
 
 // createCanvasParser builds a dedicated (non-global) registry from a preset/plugin
-// composition and runs the staged pipeline behind `parse` (JSON.parse → migrateDoc →
-// stripUnknownContent → checkStructure → per-type checks → checkSemantics → unknown-key
+// composition and runs the staged pipeline behind `parse` (JSON.parse → checkNestingDepth →
+// migrateDoc → stripUnknownContent → checkStructure → per-type checks → checkSemantics → unknown-key
 // removal → settleGroupTree). The first suite exercises the composition contract, the second the
 // pipeline's wiring through the default parser (kind dispatch, ordering, the no-throw
 // contract); the individual validation rules are covered by checkStructure.test.ts /
@@ -369,6 +371,36 @@ describe("parse: the staged pipeline", () => {
 				expect(result.warnings[0].message).toBe(
 					'Object type "rectangle" is not a type this build knows: the object is kept as it is but not drawn.',
 				);
+			}
+		});
+
+		it("tells the warnings a save loses content for from the one about an object it keeps", () => {
+			const result = parse(
+				text(
+					validDoc([
+						rect("r1", { zzUnknown: 1, strokeDashType: "wavy" }),
+						{ id: "u", type: "rectangle" },
+						{ type: "rectangle" },
+					]),
+				),
+			);
+			expect(result.kind).toBe("ok");
+			if (result.kind === "ok") {
+				expect(
+					result.warnings
+						.filter(isLostOnSave)
+						.map((warning) => warning.path)
+						.sort(),
+				).toEqual([
+					"root[0].strokeDashType",
+					"root[0].zzUnknown",
+					"root[2].type",
+				]);
+				expect(
+					result.warnings
+						.filter((warning) => !isLostOnSave(warning))
+						.map((warning) => warning.path),
+				).toEqual(["root[1].type"]);
 			}
 		});
 
@@ -950,6 +982,42 @@ describe("parse: the staged pipeline", () => {
 		});
 	});
 
+	describe("a document nested too deep to be walked", () => {
+		const DEEPER_THAN_THE_STACK = 20_000;
+		const rectText = text(rect("leaf"));
+		/** Built as text: JSON.stringify overflows on the value itself. */
+		const nestedGroupsText = (groupCount: number): string =>
+			`{"version":1,"root":[${Array.from(
+				{ length: groupCount },
+				(_, i) =>
+					`{"id":"g${i}","type":"group","children":[${text(rect(`r${i}`))},`,
+			).join("")}${rectText}${"]}".repeat(groupCount)}]}`;
+
+		it("refuses groups nested past the stack as a structure-error naming the outermost one", () => {
+			const result = parse(nestedGroupsText(DEEPER_THAN_THE_STACK));
+			expect(result.kind).toBe("structure-error");
+			if (result.kind === "structure-error") {
+				expect(
+					result.diagnostics.map(({ path, id }) => ({ path, id })),
+				).toEqual([{ path: "root[0]", id: "g0" }]);
+			}
+		});
+
+		it("refuses an unknown key's value nested past the stack the same way", () => {
+			const result = parse(
+				`{"version":1,"root":[${rectText}],"zz":${"[".repeat(DEEPER_THAN_THE_STACK)}${"]".repeat(DEEPER_THAN_THE_STACK)}}`,
+			);
+			expect(result.kind).toBe("structure-error");
+			if (result.kind === "structure-error") {
+				expect(result.diagnostics.map(({ path }) => path)).toEqual(["zz"]);
+			}
+		});
+
+		it("opens 120 groups inside one another", () => {
+			expect(parse(nestedGroupsText(120)).kind).toBe("ok");
+		});
+	});
+
 	describe("no-throw contract", () => {
 		it.each(["", "null", "123", "true", '"str"', "[]", "{}", "[1,2,3]"])(
 			"returns a union without throwing for input %j",
@@ -1229,4 +1297,191 @@ describe("parse: the staged pipeline", () => {
 			}
 		});
 	});
+});
+
+describe("parse: a poly shape's curve handles", () => {
+	const curvedPolygon = {
+		id: "p1",
+		type: "polygon",
+		points: [
+			{ x: 0, y: 0, handleOut: { x: 30, y: 0 } },
+			{ x: 100, y: 0, handleIn: { x: -30, y: 0 }, handleOut: { x: 0, y: 0 } },
+			{ x: 50, y: 80 },
+		],
+	};
+
+	it("keeps a polygon's and a polyline's handles, with no warning", () => {
+		const curvedPolyline = {
+			id: "l1",
+			type: "polyline",
+			points: [
+				{ x: 0, y: 0, handleIn: { x: 5, y: 5 } },
+				{ x: 100, y: 0, handleIn: { x: 0, y: -40 }, handleOut: { x: 9, y: 9 } },
+			],
+		};
+		const result = parse(text(validDoc([curvedPolygon, curvedPolyline])));
+		expect(result.kind).toBe("ok");
+		if (result.kind !== "ok") {
+			return;
+		}
+		expect(result.warnings).toEqual([]);
+		expect(result.doc.root).toEqual([curvedPolygon, curvedPolyline]);
+	});
+
+	it("drops an unknown name inside a handle and keeps the handle", () => {
+		const result = parse(
+			text(
+				validDoc([
+					{
+						...curvedPolygon,
+						points: [
+							{ x: 0, y: 0, handleOut: { x: 30, y: 0, z: 1 } },
+							...curvedPolygon.points.slice(1),
+						],
+					},
+				]),
+			),
+		);
+		expect(result.kind).toBe("ok");
+		if (result.kind !== "ok") {
+			return;
+		}
+		expect(result.warnings.map((warning) => warning.path)).toEqual([
+			"root[0].points[0].handleOut.z",
+		]);
+		expect(result.doc.root[0]).toEqual(curvedPolygon);
+	});
+
+	it("rejects a handle that is not an offset of numbers, at its own path", () => {
+		const result = parse(
+			text(
+				validDoc([
+					{
+						...curvedPolygon,
+						points: [
+							curvedPolygon.points[0],
+							{ x: 100, y: 0, handleIn: { x: "a", y: 0 } },
+							curvedPolygon.points[2],
+						],
+					},
+				]),
+			),
+		);
+		expect(result.kind).toBe("structure-error");
+		if (result.kind !== "structure-error") {
+			return;
+		}
+		expect(result.diagnostics).toContainEqual(
+			expect.objectContaining({
+				path: "root[0].points[1].handleIn",
+				severity: "error",
+			}),
+		);
+	});
+
+	it("still warns about and drops a connector vertex's handle", () => {
+		const result = parse(
+			text(
+				validDoc([
+					rect("a"),
+					rect("b", { x: 100 }),
+					{
+						id: "c1",
+						type: "connector",
+						source: { owner: { id: "a" }, anchor: { kind: "center" } },
+						target: { owner: { id: "b" }, anchor: { kind: "center" } },
+						routing: "straight",
+						points: [{ x: 50, y: 50, handleIn: { x: 1, y: 1 } }],
+					},
+				]),
+			),
+		);
+		expect(result.kind).toBe("ok");
+		if (result.kind !== "ok") {
+			return;
+		}
+		expect(result.warnings.map((warning) => warning.path)).toEqual([
+			"root[2].points[0].handleIn",
+		]);
+		expect(result.doc.root[2]).toMatchObject({ points: [{ x: 50, y: 50 }] });
+		expect(result.doc.root[2]).not.toHaveProperty(["points", 0, "handleIn"]);
+	});
+
+	it("warns about and drops a connector vertex's malformed handle rather than failing", () => {
+		const result = parse(
+			text(
+				validDoc([
+					rect("a"),
+					rect("b", { x: 100 }),
+					{
+						id: "c1",
+						type: "connector",
+						source: { owner: { id: "a" }, anchor: { kind: "center" } },
+						target: { owner: { id: "b" }, anchor: { kind: "center" } },
+						routing: "straight",
+						points: [{ x: 50, y: 50, handleIn: "x" }],
+					},
+				]),
+			),
+		);
+		expect(result.kind).toBe("ok");
+		if (result.kind !== "ok") {
+			return;
+		}
+		expect(result.warnings.map((warning) => warning.path)).toEqual([
+			"root[2].points[0].handleIn",
+		]);
+		expect(result.doc.root[2]).toMatchObject({ points: [{ x: 50, y: 50 }] });
+		expect(result.doc.root[2]).not.toHaveProperty(["points", 0, "handleIn"]);
+	});
+});
+
+describe("createCanvasParser: one shape with more invalid entries than a call can take as arguments", () => {
+	it("opens a polyline whose vertices each carry an unknown enum value, with a warning per vertex", () => {
+		const points = Array.from({ length: OVER_ARGUMENT_LIMIT }, (_, index) => ({
+			x: index,
+			y: 0,
+			textAlign: "zzUnknown",
+		}));
+
+		const result = parse(
+			text(validDoc([{ id: "p1", type: "polyline", points }])),
+		);
+
+		if (result.kind !== "ok") {
+			throw new Error(`expected ok, got ${result.kind}`);
+		}
+		expect(result.warnings.map(({ path }) => path)).toEqual(
+			points.map((_, index) => `root[0].points[${index}].textAlign`),
+		);
+	}, 20_000);
+
+	it("reports every run of a connector label whose text is not a string", () => {
+		const runs = Array.from({ length: OVER_ARGUMENT_LIMIT }, () => ({
+			text: 1,
+		}));
+
+		const result = parse(
+			text(
+				validDoc([
+					rect("r1"),
+					{
+						id: "c1",
+						type: "connector",
+						points: [],
+						source: { owner: { id: "r1" }, anchor: { kind: "center" } },
+						target: { anchor: { kind: "free", point: { x: 99, y: 99 } } },
+						label: { text: runs },
+					},
+				]),
+			),
+		);
+
+		if (result.kind !== "structure-error") {
+			throw new Error(`expected structure-error, got ${result.kind}`);
+		}
+		expect(result.diagnostics.map(({ path }) => path)).toEqual(
+			runs.map((_, index) => `root[1].label.text[${index}].text`),
+		);
+	}, 20_000);
 });

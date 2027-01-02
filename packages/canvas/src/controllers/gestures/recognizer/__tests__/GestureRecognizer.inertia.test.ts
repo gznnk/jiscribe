@@ -125,7 +125,11 @@ const makeEvent = (
 	button,
 });
 
-const setup = () => {
+const setup = (
+	shouldFlingFromDrag: GestureRecognizerConfig["shouldFlingFromDrag"] = (
+		button,
+	) => button === 1 || button === 2,
+) => {
 	const events: Gesture[] = [];
 	const config: GestureRecognizerConfig = {
 		gestureCallback: (g) => events.push(g),
@@ -137,9 +141,9 @@ const setup = () => {
 				drag: null,
 			},
 		},
-		// Mirrors the policy the canvas injects: the recognizer's contract is "ask
-		// the policy", not "know which buttons pan".
-		shouldFlingFromDrag: (button) => button === 1 || button === 2,
+		// By default a stand-in for the policy the canvas injects: the
+		// recognizer's contract is "ask the policy", not "know which buttons pan".
+		shouldFlingFromDrag,
 		wrapFrameDispatch: (dispatchFrame) => dispatchFrame(),
 	};
 	const recognizer = new GestureRecognizer(config);
@@ -203,6 +207,20 @@ const flickAndRelease = (
 };
 
 describe("GestureRecognizer - inertial scrolling after a released pan", () => {
+	it("asks the policy with the press's button, pointer type and target kind", () => {
+		const shouldFlingFromDrag = vi.fn(() => true);
+		const harness = setup(shouldFlingFromDrag);
+		const { releaseTime } = flickAndRelease(harness, { button: LEFT_BUTTON });
+
+		expect(shouldFlingFromDrag).toHaveBeenCalledWith(
+			LEFT_BUTTON,
+			"mouse",
+			"canvas",
+		);
+		flushRaf(releaseTime + FRAME_MS);
+		expect(harness.flings().length).toBeGreaterThan(0);
+	});
+
 	it("keeps scrolling in the drag direction, by the velocity times the frame length", () => {
 		const harness = setup();
 		const { releaseTime, velocity } = flickAndRelease(harness);

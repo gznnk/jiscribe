@@ -54,11 +54,7 @@ const render = (
 					readSelectionStyle(canvasState, kind, defaultCanvasRegistries)
 				}
 			>
-				<StrokeWidthItem
-					canvasState={canvasState}
-					onStyleIntent={onStyleIntent}
-					onTransformUpdate={vi.fn()}
-				/>
+				<StrokeWidthItem onStyleIntent={onStyleIntent} />
 			</SelectionStyleReaderContext.Provider>,
 		);
 	});

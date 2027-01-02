@@ -1,9 +1,17 @@
 import type React from "react";
-import { type Dispatch, useEffect, useMemo, useRef } from "react";
+import {
+	type Dispatch,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useReducer,
+	useRef,
+} from "react";
 import { flushSync } from "react-dom";
 
 import type { CanvasGestureHandling } from "../CanvasGestureHandling";
 import type { CanvasControllerState } from "../CanvasTypes";
+import { isFlingablePanDrag } from "../gestures/handlers/canvas/utils/isFlingablePanDrag";
 import { isViewportPanDrag } from "../gestures/handlers/canvas/utils/isViewportPanDrag";
 import { GestureRecognizer } from "../gestures/recognizer/GestureRecognizer";
 import type {
@@ -28,6 +36,13 @@ export type UseGestureRecognizerParams = {
 	 * under (the recognizer itself stays unaware of it).
 	 */
 	gestureHandling: CanvasGestureHandling;
+	/**
+	 * Whether a mouse / pen move with no button held fires a hover gesture
+	 * (the recognizer's shouldEmitHover). Given the latest canvas state at the
+	 * moment the move is processed; the latest function passed is the one called.
+	 * Omitted = no hover gestures.
+	 */
+	shouldEmitHover?: (canvasState: CanvasControllerState) => boolean;
 };
 
 export type UseGestureRecognizerReturn = {
@@ -36,8 +51,10 @@ export type UseGestureRecognizerReturn = {
 	resetGestureState: () => void;
 	/**
 	 * Dispatches the gestures of the pointer events still queued for the next frame,
-	 * synchronously (see GestureRecognizer.processPendingBatch); a no-op when none are
-	 * queued. For input that dispatches outside the recognizer and must land after them.
+	 * synchronously (see GestureRecognizer.processPendingBatch), and has the caller's
+	 * `flushSync` commit the gestures already dispatched but left to React's scheduler
+	 * (createAdaptiveFrameCommit's fallback); a no-op when there are neither. For input
+	 * that dispatches outside the recognizer and must land after them.
 	 * Not wrapped in `flushSync`: call it inside your own `flushSync` when the following
 	 * code reads state those gestures change.
 	 */
@@ -61,6 +78,7 @@ export const useGestureRecognizer = ({
 	svgRef,
 	canvasState,
 	gestureHandling,
+	shouldEmitHover,
 }: UseGestureRecognizerParams): UseGestureRecognizerReturn => {
 	// Hold the GestureRecognizer instance in a ref
 	const recognizerRef = useRef<GestureRecognizer | null>(null);
@@ -73,6 +91,20 @@ export const useGestureRecognizer = ({
 	const gestureHandlingRef = useRef<CanvasGestureHandling>(gestureHandling);
 	gestureHandlingRef.current = gestureHandling;
 
+	// Same pattern again: the instance is built once, the predicate may change
+	const shouldEmitHoverRef = useRef(shouldEmitHover);
+	shouldEmitHoverRef.current = shouldEmitHover;
+
+	// Whether a gesture was dispatched since the last commit
+	const hasUncommittedGestureRef = useRef(false);
+	useLayoutEffect(() => {
+		hasUncommittedGestureRef.current = false;
+	});
+	const [, forceCommit] = useReducer(
+		(commitCount: number) => commitCount + 1,
+		0,
+	);
+
 	// Lazily initialize the instance into the ref to guarantee "created only once".
 	// (useMemo may discard its memoized value and recompute, creating a second
 	//  instance; a ref is never discarded. The constructor is side-effect-free, so
@@ -83,6 +115,7 @@ export const useGestureRecognizer = ({
 		// Recognized gestures are dispatched to the reducer as GESTURE actions
 		// (the GestureRecognizer class itself stays React-independent via the callback contract)
 		const gestureCallback: GestureCallback = (gesture) => {
+			hasUncommittedGestureRef.current = true;
 			dispatch({
 				type: "GESTURE",
 				gesture,
@@ -100,10 +133,17 @@ export const useGestureRecognizer = ({
 			// recognizer passes only the target kind.
 			shouldPinchFromDrag: (targetKind) =>
 				isViewportPanDrag(targetKind, canvasStateRef.current),
-			// A released middle-/right-button pan leaves a fling behind instead of
-			// stopping dead: those are exactly the drags CanvasEventHandler pans with, wherever
-			// they land. The same test excludes touch pans, which arrive as button 0.
-			shouldFlingFromDrag: (button) => button === 1 || button === 2,
+			// A released pan leaves a fling behind instead of stopping dead, read
+			// through the same ref as the pinch policy.
+			shouldFlingFromDrag: (button, pointerType, targetKind) =>
+				isFlingablePanDrag(
+					button,
+					pointerType,
+					targetKind,
+					canvasStateRef.current,
+				),
+			shouldEmitHover: () =>
+				shouldEmitHoverRef.current?.(canvasStateRef.current) ?? false,
 			// Commit each frame's gestures before that frame paints; on React 19's
 			// default lane the commit would land after the paint, one frame late.
 			// Heavy documents fall back to the default lane to keep the frame rate.
@@ -131,10 +171,16 @@ export const useGestureRecognizer = ({
 			pointerHandlers: recognizerRef.current!.getHandlers(),
 			wheelHandler: recognizerRef.current!.getWheelHandler(),
 			resetGestureState: () => recognizerRef.current?.cancelPendingGesture(),
-			processPendingGestures: () =>
-				recognizerRef.current?.processPendingBatch(),
+			processPendingGestures: () => {
+				recognizerRef.current?.processPendingBatch();
+				// flushSync flushes nothing while the only updates pending are ones the
+				// scheduler was given; an update of its own takes them along.
+				if (hasUncommittedGestureRef.current) {
+					forceCommit();
+				}
+			},
 		}),
-		[],
+		[forceCommit],
 	);
 
 	return handlers;

@@ -1,6 +1,13 @@
-import { AUTO_COLOR, DEFAULT_FONT_FAMILY } from "@jiscribe/canvas-sdk/doc";
-import { DEFAULT_FILL, DEFAULT_STROKE_WIDTH } from "@jiscribe/doc";
-import type { CreateObjectType, ObjectFeatures } from "@jiscribe/doc";
+import {
+	AUTO_COLOR,
+	DEFAULT_FONT_FAMILY,
+	DEFAULT_FILL,
+	DEFAULT_STROKE_WIDTH,
+} from "@jiscribe/canvas-sdk/doc";
+import type {
+	CreateObjectType,
+	ObjectFeatures,
+} from "@jiscribe/canvas-sdk/doc";
 
 /**
  * A terminal window (the same frame as the browser, with a shell prompt in the title bar instead of the buttons), used for CLIs and shell sessions.

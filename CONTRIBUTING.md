@@ -106,10 +106,13 @@ The full e2e suite is heavy; CI runs it on pull requests targeting `main`.
 
 These are not style preferences — ESLint fails the build on them.
 
-- **Plugins are external.** Packages under `plugins/` may import
-  `@jiscribe/canvas`, `@jiscribe/canvas-sdk` and their `/doc` entry points.
-  Reaching into `@jiscribe/canvas/unstable` or any `src/` path is rejected.
-  `@jiscribe/canvas-sdk` is the single supported surface for shape authoring.
+- **Plugins are external.** Code under `plugins/*/src` and `plugins/*/e2e` may import
+  `@jiscribe/canvas-sdk` and its `/doc` and `/tools` entry points, which name
+  what they pass on one by one. Importing `@jiscribe/canvas`, `@jiscribe/doc`
+  or any `src/` path directly is rejected. `@jiscribe/canvas-sdk` is the single
+  supported surface for shape authoring.
+- **No deep imports into `@jiscribe/doc`.** Take it from the root, or the
+  testing kit from `./testing`.
 - **The document layer stays headless.** `packages/doc` — the document model,
   the plugin contract, the parser, the ops, the text metrics and the file I/O —
   and the equivalent layers in `canvas-sdk` and the plugins must not import
@@ -121,6 +124,9 @@ These are not style preferences — ESLint fails the build on them.
 - **No double casts in the Doc↔State boundary.** `as unknown as` is banned under
   `packages/canvas/src/states` and `packages/doc/src/{model,rules,validators,plugin,definitions,registries,parse}`; use
   `rebrand<T>()` instead.
+- **A `WeakMap` is made in a `readCached*` file only.** `new WeakMap` anywhere else
+  under a `src/` is rejected, tests and benchmarks aside; see
+  [Caches](#caches).
 
 ## Reuse before you write
 
@@ -142,7 +148,8 @@ type or function anywhere else.
 `old`/`new`). Don't abbreviate into ambiguity, and don't repeat the type in the
 name (`idRemap`, not `idMap`). Validators are named by return value: `is*` for
 predicates returning `boolean`, `validate*` for functions returning
-`SemanticDiagnostic[]`. Type guards take a parameter named `value`.
+`SemanticDiagnostic[]`. Type guards take a parameter named `value`. A function
+that reads a cache is named `readCached*` ([Caches](#caches)).
 
 **Comments.** Write what the code cannot say: constraints, intent, non-obvious
 reasons. Don't restate the code, justify the design, or compare alternatives. If
@@ -160,6 +167,28 @@ one of them. Verify any edge-case claim you write by actually evaluating it.
 Comments in this repository are written in English. A few older files still
 carry Japanese ones; leave them where they are, since translating a file is a
 change of its own and does not belong inside an unrelated one.
+
+### Caches
+
+A call has to show that a cache may answer it, and a search for `readCached` has to
+list the caches.
+
+- A function that itself reads a cache is named `readCached*`: one kept at module
+  scope, or in a field it writes on an argument that is not itself a cache
+  (`DocSnapshot.doc`). One that fills such a cache from outside is named
+  `write*Cache`.
+- A `calc*` function never reads such a cache itself. It may call a `readCached*`
+  one, and does not take the name over for it.
+- A cache made with a `WeakMap` sits in its own file, named after the function that
+  reads it. ESLint enforces this one; a cache in a plain `Map` it cannot tell from
+  any other `Map`, so the name is yours to get right.
+- The JSDoc says what has to be unchanged for the last answer to be handed back, and
+  whether a write in place to the key goes unnoticed.
+
+Not caches in this sense: state an object keeps for itself (a private field, a closure
+its factory made); an argument whose whole purpose is to be the cache (`pointCache`,
+a `VisibilityIndex`); what React memoises or a ref holds; and a single
+value built on first use, such as a parser or a lookup table.
 
 ## Commits and pull requests
 

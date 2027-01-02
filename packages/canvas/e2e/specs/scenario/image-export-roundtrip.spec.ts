@@ -768,12 +768,11 @@ test("exports the selected shape alone when the scope is the selection", async (
 	await page.keyboard.press("Escape");
 	await expect(page.getByTestId("export-dialog")).toHaveCount(0);
 
-	// Right-clicking empty space keeps the selection made beforehand.
-	await canvas.selectAt({ x: 200, y: 150 });
+	// Right-clicking the shape selects it before the menu opens.
 	const svg = await downloadViaExportDialog(
 		page,
 		canvas,
-		{ x: 900, y: 650 },
+		{ x: 200, y: 150 },
 		"svg",
 		{ scope: "selection" },
 	);
@@ -1095,10 +1094,9 @@ test("closes the dialog on Escape without clearing the selection", async ({
 }) => {
 	await canvas.drawShape("Rectangle", { x: 150, y: 120 }, { x: 400, y: 260 });
 	await canvas.deselect();
-	await canvas.selectAt({ x: 275, y: 190 });
 
-	// The context menu opens only on a right-click in empty space, which keeps the selection.
-	await canvas.openContextMenu({ x: 700, y: 500 });
+	// Right-clicking the shape selects it before the menu opens.
+	await canvas.openContextMenu({ x: 275, y: 190 });
 	await canvas.clickContextMenuCommand("export");
 	await expect(page.getByTestId("export-dialog")).toBeVisible();
 

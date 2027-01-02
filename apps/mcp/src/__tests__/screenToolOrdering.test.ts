@@ -43,10 +43,10 @@ vi.mock("../canvasStore", async (importActual) => {
 	const actual = await importActual<typeof canvasStoreModule>();
 	return {
 		...actual,
-		toCanvasFilePath: async (path: string) => {
+		toCanvasDocPath: async (path: string) => {
 			const delayMs = mocked.resolveDelaysMs.shift() ?? 0;
 			await new Promise((resolve) => setTimeout(resolve, delayMs));
-			return await actual.toCanvasFilePath(path);
+			return await actual.toCanvasDocPath(path);
 		},
 	};
 });

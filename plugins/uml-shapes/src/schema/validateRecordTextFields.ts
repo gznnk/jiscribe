@@ -1,11 +1,15 @@
 import { isObject, isString } from "@jiscribe/basic-validators";
-import type { ObjectDocValidator } from "@jiscribe/canvas-sdk/doc";
+import type {
+	ObjectDocValidator,
+	RichText,
+	SemanticDiagnostic,
+} from "@jiscribe/canvas-sdk/doc";
 import {
 	validateRichTextContent,
 	validateTextSlotStyleFields,
+	richTextToPlain,
+	TEXT_SLOT_STYLE_KEYS,
 } from "@jiscribe/canvas-sdk/doc";
-import type { RichText, SemanticDiagnostic } from "@jiscribe/doc";
-import { richTextToPlain, TEXT_SLOT_STYLE_KEYS } from "@jiscribe/doc";
 
 import {
 	isRecordListTextSlotId,

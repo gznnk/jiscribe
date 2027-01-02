@@ -1,4 +1,4 @@
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
+import type { ObjectFeatures } from "@jiscribe/doc";
 import { describe, it, expect } from "vitest";
 
 import { createFrameStateValidator } from "../createFrameStateValidator";
@@ -198,4 +198,50 @@ describe("createFrameStateValidator extra predicate", () => {
 		expect(isValid({ ...validFrame, width: -1 })).toBe(false);
 		expect(called).toBe(false);
 	});
+});
+
+describe("createFrameStateValidator per transform flag", () => {
+	it("checks the turn fields for turnAndFlip alone", () => {
+		const isValid = createFrameStateValidator(
+			features({ transform: { turnAndFlip: true } }),
+		);
+		const turned = { ...validFrame, rotation: 90, scaleX: -1, scaleY: 1 };
+
+		expect(isValid(turned)).toBe(true);
+		expect(isValid(validFrame)).toBe(false);
+		expect(isValid({ ...turned, scaleX: 2 })).toBe(false);
+		expect(isValid({ ...turned, lockAspectRatio: "yes" })).toBe(true);
+	});
+
+	it("checks the aspect lock for aspectLock alone, and no turn", () => {
+		const isValid = createFrameStateValidator(
+			features({ transform: { aspectLock: true } }),
+		);
+
+		expect(isValid(validFrame)).toBe(true);
+		expect(isValid({ ...validFrame, lockAspectRatio: true })).toBe(true);
+		expect(isValid({ ...validFrame, lockAspectRatio: "yes" })).toBe(false);
+		expect(isValid({ ...validFrame, rotation: "turned" })).toBe(true);
+	});
+
+	it.each([
+		["no transform", {}],
+		["aspectLock", { transform: { aspectLock: true } }],
+		["transform true", { transform: true }],
+	] as const)(
+		"refuses a resize floor that is not a number, declaring %s",
+		(_label, extra: Partial<ObjectFeatures>) => {
+			const isValid = createFrameStateValidator(features(extra));
+			const base = {
+				...validFrame,
+				rotation: 0,
+				scaleX: 1,
+				scaleY: 1,
+			};
+
+			expect(isValid({ ...base, minWidth: 40, minHeight: 20 })).toBe(true);
+			expect(isValid({ ...base, minWidth: "40" })).toBe(false);
+			expect(isValid({ ...base, minHeight: "20" })).toBe(false);
+		},
+	);
 });

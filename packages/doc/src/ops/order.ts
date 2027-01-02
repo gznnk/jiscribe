@@ -1,4 +1,8 @@
-import { requireObject, requireObjects } from "./utils/objectAccess";
+import {
+	replaceSiblingRange,
+	requireObject,
+	requireObjects,
+} from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { DocDefinitions } from "../plugin/DocDefinitions";
@@ -10,14 +14,6 @@ import type { DocDefinitions } from "../plugin/DocDefinitions";
  */
 export type ZOrderPlacement = "front" | "back" | "forward" | "backward";
 
-/** Rewrite a parent array in place, since the doc tree holds the array itself. */
-const replaceSiblings = (
-	siblings: ObjectDoc[],
-	ordered: readonly ObjectDoc[],
-): void => {
-	siblings.splice(0, siblings.length, ...ordered);
-};
-
 /** Gather the targets at one end, keeping the order they already sit in among themselves. */
 const moveToEnd = (
 	siblings: ObjectDoc[],
@@ -26,8 +22,10 @@ const moveToEnd = (
 ): void => {
 	const moved = siblings.filter((object) => targetIds.has(object.id));
 	const stayed = siblings.filter((object) => !targetIds.has(object.id));
-	replaceSiblings(
+	replaceSiblingRange(
 		siblings,
+		0,
+		siblings.length,
 		end === "front" ? [...stayed, ...moved] : [...moved, ...stayed],
 	);
 };

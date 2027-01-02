@@ -217,4 +217,94 @@ describe("createViewerRegistry", () => {
 		expect(socket.terminatedCount).toBe(1);
 		expect(registry.openSockets()).toEqual([]);
 	});
+
+	it("cuts the drawer too when the host is torn down", () => {
+		const registry = createTestRegistry();
+		const drawer = createFakeSocket();
+		registry.registerDrawer(drawer);
+
+		registry.terminateAll();
+
+		expect(drawer.terminatedCount).toBe(1);
+		expect(registry.openDrawerSockets()).toEqual([]);
+	});
+});
+
+describe("the drawer in createViewerRegistry", () => {
+	it("is kept out of the viewers: not counted, not sent a broadcast", () => {
+		const registry = createTestRegistry();
+		const drawer = createFakeSocket();
+		registry.registerDrawer(drawer);
+
+		registry.broadcast({ type: "closeViewer" });
+
+		expect(registry.openDrawerSockets()).toEqual([drawer]);
+		expect(registry.openSockets()).toEqual([]);
+		expect(registry.countOpenSockets()).toBe(0);
+		expect(registry.hasVisibleViewer()).toBe(false);
+		expect(registry.hasHeadlessViewer()).toBe(false);
+		expect(drawer.sentFrames).toEqual([]);
+	});
+
+	it("ends the wait for a drawer, and leaves the wait for a viewer running", async () => {
+		const registry = createTestRegistry();
+		const waitingForViewer = registry.waitForViewer(50);
+		const waitingForDrawer = registry.waitForDrawer(1_000);
+
+		registry.registerDrawer(createFakeSocket());
+
+		expect(await waitingForDrawer).toBe(true);
+		expect(await waitingForViewer).toBe(false);
+	});
+
+	it("is not what a viewer connecting ends the wait for a drawer with", async () => {
+		const registry = createTestRegistry();
+		const waitingForDrawer = registry.waitForDrawer(50);
+
+		registry.register(createFakeSocket(), true);
+
+		expect(await waitingForDrawer).toBe(false);
+	});
+
+	it("starts no part of the host's lifetime, coming or going", async () => {
+		let goneCount = 0;
+		const registry = createTestRegistry({
+			onViewersGone: () => {
+				goneCount += 1;
+			},
+		});
+		const viewer = createFakeSocket();
+		const drawer = createFakeSocket();
+		registry.register(viewer, false);
+		registry.registerDrawer(drawer);
+
+		// The drawer leaving while a viewer stays starts no grace period
+		closeSocket(drawer);
+		registry.unregister(drawer);
+		await new Promise((resolve) => setTimeout(resolve, 80));
+		expect(goneCount).toBe(0);
+
+		// A drawer present does not hold the host up once the viewers are gone
+		registry.registerDrawer(createFakeSocket());
+		closeSocket(viewer);
+		registry.unregister(viewer);
+		await waitFor(() => goneCount === 1);
+	});
+
+	it("does not count as a window having connected, for the grace period", async () => {
+		let goneCount = 0;
+		const registry = createTestRegistry({
+			onViewersGone: () => {
+				goneCount += 1;
+			},
+		});
+		const drawer = createFakeSocket();
+		registry.registerDrawer(drawer);
+
+		closeSocket(drawer);
+		registry.unregister(drawer);
+
+		await new Promise((resolve) => setTimeout(resolve, 80));
+		expect(goneCount).toBe(0);
+	});
 });

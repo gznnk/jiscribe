@@ -1,6 +1,13 @@
-import { DEFAULT_FONT_FAMILY, AUTO_COLOR } from "@jiscribe/canvas-sdk/doc";
-import { DEFAULT_FILL, DEFAULT_STROKE_WIDTH } from "@jiscribe/doc";
-import type { CreateObjectType, ObjectFeatures } from "@jiscribe/doc";
+import {
+	DEFAULT_FONT_FAMILY,
+	AUTO_COLOR,
+	DEFAULT_FILL,
+	DEFAULT_STROKE_WIDTH,
+} from "@jiscribe/canvas-sdk/doc";
+import type {
+	CreateObjectType,
+	ObjectFeatures,
+} from "@jiscribe/canvas-sdk/doc";
 
 /**
  * A diamond used for conditional branches in flowcharts.

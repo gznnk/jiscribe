@@ -82,7 +82,9 @@ export function stripUnknownContent(
 
 	const warnings: SemanticDiagnostic[] = [];
 	const strippedView = stripUnknownViewFields(data.view);
-	warnings.push(...strippedView.warnings);
+	for (const warning of strippedView.warnings) {
+		warnings.push(warning);
+	}
 
 	// IDs of every removed object, descendants included, for the connector cascade.
 	const removedIds = new Set<string>();
@@ -96,7 +98,9 @@ export function stripUnknownContent(
 	const strippedRoot = mapObjectTree(data.root, "root", {
 		enter: (node, path) => {
 			const stripped = stripObjectNode(node, path, registry);
-			warnings.push(...stripped.warnings);
+			for (const warning of stripped.warnings) {
+				warnings.push(warning);
+			}
 			stripped.removedIds.forEach((removedId) => removedIds.add(removedId));
 			if (stripped.node !== undefined && stripped.node.type === "connector") {
 				pathByKeptConnector.set(stripped.node, path);

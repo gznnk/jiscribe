@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
+import { OVER_ARGUMENT_LIMIT } from "../../ops/__tests__/support/overArgumentLimit";
 import { createDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
 import { checkStructure as checkStructureWithRegistry } from "../checkStructure";
 
@@ -536,4 +537,37 @@ describe("checkStructure: happy path", () => {
 		]);
 		expect(checkStructure(valid)).toEqual([]);
 	});
+});
+
+describe("checkStructure: many diagnostics", () => {
+	it("reports more errors below one group than a call can take as arguments", () => {
+		const errors = checkStructure(
+			doc([
+				group("outer", [
+					group("inner", new Array<null>(OVER_ARGUMENT_LIMIT).fill(null)),
+				]),
+			]),
+		);
+
+		expect(errors).toHaveLength(OVER_ARGUMENT_LIMIT);
+		expect(errors[OVER_ARGUMENT_LIMIT - 1].path).toBe(
+			`root[0].children[0].children[${OVER_ARGUMENT_LIMIT - 1}]`,
+		);
+	});
+
+	it("reports more unknown names in one object than a call can take as arguments", () => {
+		const points = Array.from({ length: OVER_ARGUMENT_LIMIT }, (_, index) => ({
+			x: index,
+			y: 0,
+			zzUnknown: 1,
+		}));
+
+		const diagnostics = checkStructure(
+			doc([{ id: "p1", type: "polyline", points }]),
+		);
+
+		expect(diagnostics).toHaveLength(OVER_ARGUMENT_LIMIT);
+		expect(diagnostics[0].severity).toBe("warning");
+		expect(diagnostics[OVER_ARGUMENT_LIMIT - 1].message).toContain("zzUnknown");
+	}, 20_000);
 });

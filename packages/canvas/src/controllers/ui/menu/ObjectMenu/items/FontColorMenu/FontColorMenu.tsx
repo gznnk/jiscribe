@@ -1,9 +1,8 @@
-﻿import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
+﻿import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc";
 import { memo, useRef } from "react";
 
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
 import { resolveAutoColor } from "../../../../../../rendering/objects/utils/resolveAutoColor";
-import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { toggleAction } from "../../../../../gestures/handlers/menu/utils/menuActions";
 import {
 	isMixedSelectionValue,
@@ -19,14 +18,14 @@ import {
 	ObjectMenuButton,
 	ObjectMenuItemPositioner,
 } from "../../ObjectMenuStyled";
-import type { StyleIntentUpdater } from "../../ObjectMenuTypes";
+import type { ObjectMenuItemProps } from "../../ObjectMenuTypes";
 
 const SECTION_ID = "font-color";
 
-type FontColorMenuProps = {
-	canvasState: CanvasControllerState;
-	onStyleIntent: StyleIntentUpdater;
-};
+type FontColorMenuProps = Pick<
+	ObjectMenuItemProps,
+	"openSectionId" | "onStyleIntent"
+>;
 
 /**
  * Font color menu.
@@ -35,12 +34,12 @@ type FontColorMenuProps = {
  * this component only retrieves and displays the current color.
  */
 const FontColorMenuComponent: React.FC<FontColorMenuProps> = ({
-	canvasState,
+	openSectionId,
 	onStyleIntent,
 }) => {
 	const messages = useCanvasMessages();
 	const menuItemRef = useRef<HTMLDivElement>(null);
-	const isOpen = canvasState.objectMenuOpenId === SECTION_ID;
+	const isOpen = openSectionId === SECTION_ID;
 	const { submenuRef, placement, offsetX } = useSubmenuPosition(
 		menuItemRef,
 		isOpen,

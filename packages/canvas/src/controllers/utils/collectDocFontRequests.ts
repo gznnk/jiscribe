@@ -1,10 +1,14 @@
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
-import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import type { TextSlot } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import { isTextRows } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
-import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
+import type {
+	ObjectType,
+	RichText,
+	TextSlot,
+	ObjectTextStyleDefaultsRegistry,
+} from "@jiscribe/doc";
+import {
+	DEFAULT_FONT_FAMILY,
+	isTextRows,
+	TEXT_STYLE_FALLBACK,
+} from "@jiscribe/doc";
 
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isTextStyleState } from "../../states/objects/base/TextStyleState";

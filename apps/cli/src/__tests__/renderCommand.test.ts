@@ -1,11 +1,20 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { validateDoc } from "@jiscribe/doc-tools";
+import { RENDER_CONTENT_MARGIN } from "@jiscribe/doc-tools/file";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import { RENDER_CONTENT_MARGIN } from "../render/renderOptions";
+import { readDocText } from "../readDocText";
 import { runRenderCommand } from "../renderCommand";
 
 const fixture = (name: string): string =>
@@ -108,6 +117,51 @@ describe("render argument handling", () => {
 		expect(stderr).toMatch(/does not validate, so there is nothing to render/);
 	});
 
+	it("reports an output path it cannot follow", async () => {
+		const loop = join(workDir, "loop.png");
+		symlinkSync(loop, loop);
+
+		const { code, stderr } = await capture(() =>
+			runRenderCommand([fixture("fitting.jis.json"), "-o", loop]),
+		);
+
+		expect(code).toBe(1);
+		expect(stderr).toMatch(/ELOOP/);
+	});
+
+	describe("over the image the document was read from", () => {
+		const image = join(workDir, "carries-document.svg");
+		const source = JSON.stringify({ version: 1, root: [] });
+		const imageText = `<svg xmlns="http://www.w3.org/2000/svg"><metadata><jiscribe:source xmlns:jiscribe="https://jiscribe.dev/ns/export">${source}</jiscribe:source></metadata></svg>`;
+
+		it.for([
+			["by the same path", () => image],
+			[
+				"through a link",
+				() => {
+					const link = join(workDir, "link.svg");
+					symlinkSync(image, link);
+					return link;
+				},
+			],
+		] as const)(
+			"is refused under a name that leaves the document out, %s",
+			async ([, prepareOutput]) => {
+				writeFileSync(image, imageText);
+				expect(readDocText(image)).toBe(source);
+
+				const { code, stderr } = await capture(() =>
+					runRenderCommand([image, "-o", prepareOutput()]),
+				);
+
+				expect(code).toBe(1);
+				expect(stderr).toMatch(/is the file the document was read from/);
+				expect(stderr).toMatch(/\.jis\.svg/);
+				expect(readFileSync(image, "utf8")).toBe(imageText);
+			},
+		);
+	});
+
 	it("never launches a browser for any of the above", () => {
 		// The render path imports playwright on demand, so a run that failed before
 		// reaching it cannot have loaded the driver.
@@ -154,11 +208,9 @@ describe.skipIf(!isHarnessBuilt)("render in a browser", () => {
 		expect(height % 2).toBe(0);
 		expect(width).toBeGreaterThan(400);
 		expect(height).toBeGreaterThan(100);
-		// The .jis.json is embedded, so the image reopens for editing.
-		expect(png.includes(Buffer.from("jiscribe"))).toBe(true);
 	}, 120_000);
 
-	it("draws the same document to an SVG carrying its source", async (ctx) => {
+	it("draws the same document to an SVG", async (ctx) => {
 		const output = join(workDir, "fitting.svg");
 		const { code, stderr } = await capture(() =>
 			runRenderCommand([fixture("fitting.jis.json"), "-o", output]),
@@ -171,8 +223,120 @@ describe.skipIf(!isHarnessBuilt)("render in a browser", () => {
 		const svg = readFileSync(output, "utf8");
 		expect(svg).toMatch(/^<\?xml version="1\.0"/);
 		expect(svg).toMatch(/<svg width="\d+" height="\d+" viewBox=/);
-		expect(svg).toContain("jiscribe:source");
 	}, 120_000);
+
+	it("draws a document nested close to the depth the parser accepts", async (ctx) => {
+		const createRect = (id: string) => ({
+			id,
+			type: "rect",
+			x: 0,
+			y: 0,
+			width: 10,
+			height: 10,
+		});
+		let nested: unknown = createRect("innermost");
+		for (let i = 0; i < 120; i++) {
+			nested = {
+				id: `g${i}`,
+				type: "group",
+				children: [createRect(`r${i}`), nested],
+			};
+		}
+		const input = join(workDir, "nested-groups.jis.json");
+		writeFileSync(input, JSON.stringify({ version: 1, root: [nested] }));
+		const output = join(workDir, "nested-groups.svg");
+
+		const { code, stderr } = await capture(() =>
+			runRenderCommand([input, "-o", output]),
+		);
+		if (code === 1 && /needs a Chromium-based browser/.test(stderr)) {
+			ctx.skip();
+			return;
+		}
+		expect(stderr).toBe("");
+		expect(code).toBe(0);
+		expect(readFileSync(output, "utf8").match(/<rect /g)?.length).toBe(
+			// The 121 shapes and the background
+			122,
+		);
+		// The failure this guards against is a wait with no end
+	}, 30_000);
+
+	describe("the document the image carries", () => {
+		/** The fixture as the parser reads it — what an image of it has to reopen as. */
+		const fittingDocJson = JSON.stringify(
+			validateDoc(readFileSync(fixture("fitting.jis.json"), "utf8")).doc,
+		);
+
+		it.for(["png", "svg"])(
+			"is the document that was read, without the background the render painted (%s)",
+			{ timeout: 120_000 },
+			async (extension, ctx) => {
+				const output = join(workDir, `source.jis.${extension}`);
+				const { code, stdout, stderr } = await capture(() =>
+					runRenderCommand([
+						fixture("fitting.jis.json"),
+						"-o",
+						output,
+						"--background",
+						"#123456",
+					]),
+				);
+				if (code === 1 && /needs a Chromium-based browser/.test(stderr)) {
+					ctx.skip();
+					return;
+				}
+				expect(code).toBe(0);
+				expect(stdout).toMatch(/^rendered .*, document embedded$/m);
+				expect(fittingDocJson).not.toContain("background");
+				expect(readDocText(output)).toBe(fittingDocJson);
+			},
+		);
+
+		it.for(["png", "svg"])(
+			"is left out of an output not named .jis.%s",
+			{ timeout: 120_000 },
+			async (extension, ctx) => {
+				const output = join(workDir, `plain.${extension}`);
+				const { code, stdout, stderr } = await capture(() =>
+					runRenderCommand([fixture("fitting.jis.json"), "-o", output]),
+				);
+				if (code === 1 && /needs a Chromium-based browser/.test(stderr)) {
+					ctx.skip();
+					return;
+				}
+				expect(code).toBe(0);
+				expect(stdout).not.toMatch(/document embedded/);
+				expect(() => readDocText(output)).toThrow(
+					/no jiscribe document is embedded/,
+				);
+			},
+		);
+
+		it("is drawn again in place, to the same bytes, when the image is the input", async (ctx) => {
+			const image = join(workDir, "in-place.jis.png");
+			const first = await capture(() =>
+				runRenderCommand([fixture("fitting.jis.json"), "-o", image]),
+			);
+			if (
+				first.code === 1 &&
+				/needs a Chromium-based browser/.test(first.stderr)
+			) {
+				ctx.skip();
+				return;
+			}
+			expect(first.code).toBe(0);
+			const firstBytes = readFileSync(image);
+
+			vi.restoreAllMocks();
+			const second = await capture(() =>
+				runRenderCommand([image, "-o", image]),
+			);
+			expect(second.stderr).toBe("");
+			expect(second.code).toBe(0);
+			expect(readFileSync(image).equals(firstBytes)).toBe(true);
+		}, 240_000);
+	});
 
 	it("gives byte-identical output for the same input twice", async (ctx) => {
 		const first = join(workDir, "repeat-a.png");

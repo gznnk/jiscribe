@@ -2,7 +2,7 @@ import type {
 	SelectionControlContext,
 	SelectionControlEvent,
 	SelectionControlResult,
-} from "@jiscribe/canvas";
+} from "@jiscribe/canvas-sdk";
 
 import { parseTableTrailingEdgeAxis } from "./parseTableTrailingEdgeAxis";
 import type { TableState } from "../../state/TableState";

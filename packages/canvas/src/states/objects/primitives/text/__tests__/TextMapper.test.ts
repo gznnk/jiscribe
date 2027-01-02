@@ -1,5 +1,5 @@
-import type { TextDoc } from "@jiscribe/doc/model/objects/primitives/TextDoc";
-import { calcTextObjectFrameSize } from "@jiscribe/doc/rules/text/object/calcTextObjectFrameSize";
+import type { TextDoc } from "@jiscribe/doc";
+import { calcTextObjectFrameSize } from "@jiscribe/doc";
 import { calcFrameKeyPoint } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 

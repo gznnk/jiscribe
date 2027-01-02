@@ -1,11 +1,14 @@
-import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/rules/connector/isConnectorDrawnOrthogonal";
-import { resolveConnectorEnds } from "@jiscribe/doc/rules/connector/resolveConnectorEnds";
-import { resolveCurvedConnectorSpans } from "@jiscribe/doc/rules/connector/resolveCurvedConnectorPath";
+import {
+	isConnectorDrawnOrthogonal,
+	resolveConnectorEnds,
+	resolveCurvedConnectorSpans,
+} from "@jiscribe/doc";
 import { calcPolyBoundingBox, type BoundingBox } from "@jiscribe/geometry";
 
 import { readEndpointOwnerShape } from "./resolveConnectorPoints";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { ConnectorState } from "../../../../../states/objects/connector/ConnectorState";
+import { readTransformedFrame } from "../../../../../states/objects/utils/readTransformedFrame";
 import type { ObjectAnchorRegionRegistry } from "../../../registry/ObjectAnchorRegionRegistry";
 import type { ObjectExtraConnectPointsRegistry } from "../../../registry/ObjectExtraConnectPointsRegistry";
 import type { ObjectOutlineRegistry } from "../../../registry/ObjectOutlineRegistry";
@@ -39,14 +42,20 @@ export const calcConnectorPathBound = (
 	anchorRegionRegistry: Pick<ObjectAnchorRegionRegistry, "get">,
 	extraConnectPointsRegistry: Pick<ObjectExtraConnectPointsRegistry, "get">,
 ): BoundingBox | null => {
+	// Each end is read once here and handed on, so a type without turnAndFlip is
+	// copied once per end rather than once per callee.
+	const sourceFrame = sourceObj ? readTransformedFrame(sourceObj) : null;
+	const targetFrame = targetObj ? readTransformedFrame(targetObj) : null;
 	const sourceShape = readEndpointOwnerShape(
 		sourceObj,
+		sourceFrame,
 		outlineRegistry,
 		anchorRegionRegistry,
 		extraConnectPointsRegistry,
 	);
 	const targetShape = readEndpointOwnerShape(
 		targetObj,
+		targetFrame,
 		outlineRegistry,
 		anchorRegionRegistry,
 		extraConnectPointsRegistry,
@@ -77,8 +86,8 @@ export const calcConnectorPathBound = (
 		return calcOrthogonalRouteBound(
 			ends.source,
 			ends.target,
-			sourceObj,
-			targetObj,
+			sourceFrame,
+			targetFrame,
 		);
 	}
 	return calcPolyBoundingBox([ends.source, ...waypoints, ends.target]);

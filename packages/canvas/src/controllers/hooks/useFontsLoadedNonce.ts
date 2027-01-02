@@ -1,4 +1,4 @@
-import { advanceTextMeasurementGeneration } from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
+import { advanceTextMeasurementGeneration } from "@jiscribe/doc";
 import { useEffect, useState } from "react";
 
 /**
@@ -19,7 +19,7 @@ import { useEffect, useState } from "react";
  *
  * Each event advances the text measurement generation before it moves the
  * value, so the render reacting to the new value already reads fresh
- * measurements: a cache keyed on the generation (resolveLabelBackdrops) is not
+ * measurements: a cache keyed on the generation (readCachedCaptionCenter) is not
  * answered from a size taken in the fallback face.
  *
  * @returns A counter starting at 0, incremented once per font-loading event; only its identity matters, so use it as an effect dependency or a memo key rather than reading the value

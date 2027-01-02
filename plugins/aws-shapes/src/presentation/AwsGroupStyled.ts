@@ -25,7 +25,6 @@ export const AwsGroupBody = styled.rect<FillPaintProps>`
 export const AwsGroupHeaderHitArea = styled.rect`
 	fill: transparent;
 	pointer-events: all;
-	cursor: grab;
 
 	&:focus {
 		outline: none;
@@ -40,7 +39,6 @@ export const AwsGroupOutline = styled.rect<StrokePaintProps>`
 	fill: none;
 	${strokePaint}
 	pointer-events: none;
-	cursor: grab;
 
 	&:focus {
 		outline: none;
@@ -59,5 +57,4 @@ export const AwsGroupOutlineHitArea = styled.rect`
 	stroke: transparent;
 	stroke-width: ${FRAME_BORDER_HIT_STROKE_WIDTH};
 	pointer-events: stroke;
-	cursor: grab;
 `;

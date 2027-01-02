@@ -103,6 +103,25 @@ describe("createJiscribeMcpServer", () => {
 		expect(declaration?.description).not.toContain("objects other than");
 	});
 
+	it("loosens get_interaction_status's wait for a path being placed, on this server only", async () => {
+		// The viewer holds a file arriving while vertices are being placed until
+		// the shape is finished (isBusy), so the vertices are not dropped; a host
+		// writing straight into the canvas drops them
+		const description = await client.getToolDescription(
+			"get_interaction_status",
+		);
+		const declaration = canvasToolSet.descriptors.find(
+			(descriptor) => descriptor.name === "get_interaction_status",
+		);
+		expect(description).toContain(
+			"While the user is placing a polyline's or polygon's vertices you may edit too",
+		);
+		expect(declaration?.description).toContain(
+			"a polyline's or polygon's vertices are being placed",
+		);
+		expect(declaration?.description).not.toContain("you may edit too");
+	});
+
 	it("exposes the one-shot creation arguments (autoHeight / textLayout) on an add_objects entry", async () => {
 		const schema = await client.getToolInputProperties("add_objects");
 		expect(Object.keys(schema)).toEqual(

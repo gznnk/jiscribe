@@ -1,5 +1,4 @@
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
-import type { ObjectDocDefinition } from "@jiscribe/doc/plugin/ObjectDocDefinition";
+import type { ObjectDoc, ObjectDocDefinition } from "@jiscribe/doc";
 import type { FC } from "react";
 
 import type { ObjectBehaviorEntry } from "../controllers/gestures/registry/ObjectBehaviorTypes";
@@ -46,7 +45,7 @@ export type ObjectTypeDefinition<
 > = ObjectDocDefinition & {
 	// --- State ---
 
-	/** Doc ↔ State conversion. */
+	/** Doc ↔ State conversion; `toDoc` reads only its state, and its result is kept and shared (see StateToDocMapper). */
 	mapper: ObjectMapperType<TDoc, TState>;
 
 	/** Type-guard that rejects untrusted State entering the canvas from outside (e.g. pasted clipboard data). */
@@ -128,7 +127,7 @@ export type ObjectTypeDefinition<
 
 	/**
 	 * How each fixed connection anchor is shown (ConnectionAnchorSpec): how far its
-	 * source dot sits from the edge, for a type whose own controls occupy the band
+	 * source dot sits from the border's outer side, for a type whose own controls occupy the band
 	 * the dot would land in, and whether it is offered at all. Keyed by the edge
 	 * anchor ids and the ids `extraConnectPoints` declares. Neither changes where a
 	 * connector a doc already attaches lands. One object for the whole type, or a
@@ -199,8 +198,11 @@ export type ObjectTypeDefinition<
 	partKinds?: ObjectPartKindDefinition<TState>[];
 
 	/**
-	 * Which handles the transform frame offers on a single selection. Omitted =
-	 * every handle (eight resize handles + rotation knob). A function is asked per
+	 * Which resize handles the transform frame offers on a single selection.
+	 * Omitted = all eight. The rotation knob is not declared here: it is drawn
+	 * unless the selection holds a frame type never turned (one leaving
+	 * `turnAndFlip` out of `features.transform`, see
+	 * readAllowedSelectionTransforms). A function is asked per
 	 * object, for a type whose objects do not all take the same handles, and must
 	 * return one of a fixed set of values (see ObjectTransformHandlesRegistry).
 	 * Affects the handles only — the selection outline, snapping and the bounding

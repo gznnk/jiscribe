@@ -20,11 +20,12 @@ symbol you touch outranks this file where they differ.
   No DOM access, no timers, no module-level state. One gesture's every consequence
   (selection, movement, snapping, what gets committed) is assembled by the handler
   that owns the target, not spread over owners of single fields.
-- **`handleGesture` is a router and the keeper of the drag's lifetime, nothing
-  else.** A fix for how one target behaves goes into that target's handler. When
-  several handlers need the same step, put it in a shared utility and have each of
-  them call it at the event where it applies; do not add the step to the router so
-  that it runs for everyone.
+- **`handleGesture` is a router and the keeper of the drag's and the press's
+  lifetimes (`drag`, `isPressHeld`), nothing else.** A fix for how one target
+  behaves goes into that target's handler. When several handlers need the same
+  step, put it in a shared utility and have each of them call it at the event
+  where it applies; do not add the step to the router so that it runs for
+  everyone.
 - **One handler per `targetKind`.** A kind that needs finer routing gets a router
   in its own folder that delegates to sub-handlers; the list in that router is the
   one place its sub-handlers are named. Do not add a kind for an element that has

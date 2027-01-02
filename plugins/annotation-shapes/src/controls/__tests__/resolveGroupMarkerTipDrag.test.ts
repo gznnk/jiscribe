@@ -1,4 +1,4 @@
-import type { SelectionControlEvent } from "@jiscribe/canvas";
+import type { SelectionControlEvent } from "@jiscribe/canvas-sdk";
 import { describe, expect, it } from "vitest";
 
 import type { GroupMarkerControlState } from "../../state/shared/GroupMarkerControlState";

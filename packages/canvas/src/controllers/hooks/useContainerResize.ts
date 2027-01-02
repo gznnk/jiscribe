@@ -60,7 +60,8 @@ function measureOffset(container: HTMLElement): MeasuredOffset | null {
  * @param containerRef - Reference to the container element to observe
  * @param dispatch - The Canvas reducer's dispatch
  * @param layoutKey - A value whose change means React itself re-laid out the
- *   container (whether each sidebar is shown, and the chrome's form).
+ *   container (whether each sidebar is shown, and whether the full-width
+ *   toolbar is).
  *   Compared by identity, so a key covering several flags has to be a primitive
  *   rather than an object; the container is re-measured synchronously after
  *   every commit in which it differs.
@@ -73,7 +74,7 @@ function measureOffset(container: HTMLElement): MeasuredOffset | null {
  * useContainerResize(
  *   containerRef,
  *   dispatch,
- *   `${isStencilLibraryPanelShown(state)}:${isPropertyPanelShown(state)}:${state.isChromeExpanded}`,
+ *   `${isStencilLibraryPanelShown(state)}:${isPropertyPanelShown(state)}:${isFullWidthToolbarShown(state)}`,
  * );
  * ```
  */

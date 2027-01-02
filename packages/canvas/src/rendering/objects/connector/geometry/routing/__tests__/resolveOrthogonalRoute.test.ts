@@ -1,4 +1,4 @@
-import type { AnchorSpec } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import type { AnchorSpec } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
@@ -6,7 +6,7 @@ import type { ObjectState } from "../../../../../../states/objects/base/ObjectSt
 import { calcPathSignature } from "../pathSignature";
 import { resolveOrthogonalRoute } from "../resolveOrthogonalRoute";
 
-/** An unrotated Frame-family state that satisfies isTransformedFrame. */
+/** A state carrying a whole transformed frame. */
 const frameObj = (
 	id: string,
 	cx: number,
@@ -170,6 +170,28 @@ describe("resolveOrthogonalRoute", () => {
 		// endpoints coincide → degenerate path (collapsed to a single point or 2 points)
 		expect(path[0]).toEqual(sourcePoint);
 		expect(path.at(-1)).toEqual(targetPoint);
+	});
+
+	it("routes an owner of a type without turnAndFlip as unturned, a stray turn ignored", () => {
+		const features = { type: "tile", geometry: "rect", transform: {} };
+		const routeFrom = (rotation: number): Point[] =>
+			resolveOrthogonalRoute(
+				connectPoint("rightCenter"),
+				connectPoint("leftCenter"),
+				{ x: 100, y: 50 },
+				{ x: 300, y: 250 },
+				{
+					...frameObj("src", 50, 50, 100, 40, rotation),
+					features,
+				} as unknown as ObjectState,
+				frameObj("tgt", 350, 250, 100, 100),
+			);
+
+		const path = routeFrom(90);
+		// Leaves to the right, as the unturned side faces.
+		expect(path[1].x).toBeGreaterThan(path[0].x);
+		expect(path[1].y).toBe(path[0].y);
+		expect(path).toEqual(routeFrom(0));
 	});
 
 	describe("route stability under cost ties", () => {

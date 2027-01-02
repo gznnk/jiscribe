@@ -1,5 +1,5 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import { createCanvasParser } from "@jiscribe/doc/parse";
+import type { CanvasDoc } from "@jiscribe/doc";
+import { createCanvasParser } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { createTestState } from "./support/createTestState";
@@ -9,9 +9,9 @@ import {
 	canvasToState,
 } from "../../../states/canvas/CanvasMapper";
 import type { CanvasControllerState } from "../../CanvasTypes";
+import { readCachedSnapshotDoc } from "../../history/readCachedSnapshotDoc";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
-import { resolveDocSnapshot } from "../../utils/resolveDocSnapshot";
 import { createCanvasReducer } from "../canvasReducer";
 
 const registries = createTestRegistries();
@@ -44,7 +44,7 @@ const docWithUnknownObject: CanvasDoc = {
 
 /** The document the canvas would hand the host on save. */
 const savedDoc = (state: CanvasControllerState): CanvasDoc =>
-	resolveDocSnapshot(state.history.present, registries.objectMapper);
+	readCachedSnapshotDoc(state.history.present, registries.objectMapper);
 
 const rootIdsOf = (doc: CanvasDoc): string[] =>
 	doc.root.map((object) => object.id);

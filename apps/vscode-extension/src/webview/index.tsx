@@ -34,7 +34,10 @@ import {
 	initialDocViewState,
 } from "./docViewState";
 import { exportImageAsBase64 } from "./exportViaCanvasHandle";
+import { createWebviewImageSrcFinder } from "./findImageSrc";
+import { showLossyContent } from "./lossyContent";
 import { createPersistedState, type VscodeStateApi } from "./persistedState";
+import { createWebviewImagePicker } from "./pickImage";
 import { createWebviewImageResolver } from "./resolveImage";
 import { useVscodeColorScheme } from "./useVscodeColorScheme";
 import { vscodeCanvasThemes } from "./vscodeCanvasTheme";
@@ -74,6 +77,17 @@ const imageResolver = createWebviewImageResolver((message) => {
 	vscode.postMessage(message);
 });
 
+/**
+ * Keeps VSCode's own drag handling, which listens further out, off a file drag the
+ * canvas has claimed. VSCode would otherwise take the drag over to open the file
+ * in a tab, unless Shift is held.
+ */
+const keepClaimedDrag = (event: React.DragEvent): void => {
+	if (event.defaultPrevented) {
+		event.stopPropagation();
+	}
+};
+
 const {
 	readPersistedCamera,
 	persistCamera,
@@ -85,9 +99,12 @@ const {
  * Root component of the Canvas editor.
  *
  * State:
- *   - docView: last document that parsed clean plus the current text's error
+ *   - docView: last document that parsed clean plus the current text's error and
+ *     what an edit would lose of it
  *     (see {@link DocViewState}; the canvas stays mounted while an error stands)
  *   - missingEmbeddedSource: image (.jis.svg / .jis.png) has no embedded source
+ *   - isReadOnlyDocument: the document is a read-only stand-in (a git diff side),
+ *     shown view-only, so the canvas commits nothing
  *
  * Error details are surfaced in the Problems panel by the Extension
  * (DiagnosticProvider), so the Webview only holds what it needs to name the
@@ -97,6 +114,7 @@ function App() {
 	const colorScheme = useVscodeColorScheme();
 	const [docView, setDocView] = useState<DocViewState>(initialDocViewState);
 	const [missingEmbeddedSource, setMissingEmbeddedSource] = useState(false);
+	const [isReadOnlyDocument, setIsReadOnlyDocument] = useState(false);
 
 	// Canvas's imperative handle (its `export` namespace renders the image when
 	// saving .jis.svg / .jis.png).
@@ -138,6 +156,25 @@ function App() {
 	// would otherwise re-render it on every broken keystroke.
 	const isEditingPausedRef = useRef(isEditingPaused);
 	isEditingPausedRef.current = isEditingPaused;
+
+	// Both built here rather than beside the image resolver for the pause they read.
+	const [imageSrcFinder] = useState(() =>
+		createWebviewImageSrcFinder(
+			(message) => {
+				vscode.postMessage(message);
+			},
+			() => isEditingPausedRef.current,
+		),
+	);
+	const [imagePicker] = useState(() =>
+		createWebviewImagePicker(
+			(message) => {
+				vscode.postMessage(message);
+			},
+			imageResolver.resolveImage,
+			() => isEditingPausedRef.current,
+		),
+	);
 
 	// Version stamped on the newest update from the Extension, quoted back on
 	// every commit so the Extension can drop one built before a change made
@@ -219,6 +256,7 @@ function App() {
 
 			switch (message.type) {
 				case "update": {
+					setIsReadOnlyDocument(message.isReadOnlyDocument);
 					const docType = message.docType ?? "json";
 
 					// For image docs (svg / png), the Extension has already extracted
@@ -247,7 +285,9 @@ function App() {
 					if (result.kind === "ok") {
 						lastReceivedDocumentVersionRef.current = message.version;
 					}
-					setDocView((prev) => applyParseResult(prev, result));
+					setDocView((prev) =>
+						applyParseResult(prev, result, message.isReadOnlyDocument),
+					);
 					break;
 				}
 
@@ -273,6 +313,16 @@ function App() {
 					// Settles the resolveImage request the canvas is waiting on.
 					imageResolver.handleImageResolved(message);
 					break;
+
+				case "imageSrcFound":
+					// Settles the search for a dropped image the canvas is waiting on.
+					imageSrcFinder.handleImageSrcFound(message);
+					break;
+
+				case "imagePicked":
+					// Settles the choice of an image the canvas is waiting on.
+					imagePicker.handleImagePicked(message);
+					break;
 			}
 		};
 
@@ -284,7 +334,7 @@ function App() {
 		return () => {
 			window.removeEventListener("message", handleExtensionMessage);
 		};
-	}, []);
+	}, [imageSrcFinder, imagePicker]);
 
 	// Notify the Extension whenever a document has rendered and the export
 	// handle is available. This effect runs after the Canvas commits (the handle
@@ -299,6 +349,12 @@ function App() {
 		}
 	}, [docView.doc]);
 
+	useEffect(() => {
+		if (canvasRef.current) {
+			showLossyContent(canvasRef.current.notices, docView.lossyContent);
+		}
+	}, [docView.lossyContent]);
+
 	// Display priority:
 	// missing source > Canvas (with the error as an overlay) > error notice > loading
 
@@ -311,6 +367,9 @@ function App() {
 			<div
 				style={{ width: "100%", height: "100vh", position: "relative" }}
 				onKeyDownCapture={handleKeyDownCapture}
+				onDragEnter={keepClaimedDrag}
+				onDragOver={keepClaimedDrag}
+				onDrop={keepClaimedDrag}
 			>
 				<Canvas
 					doc={docView.doc}
@@ -327,6 +386,9 @@ function App() {
 					ref={canvasRef}
 					onExportImage={handleExportImage}
 					resolveImage={imageResolver.resolveImage}
+					findImageSrc={imageSrcFinder.findImageSrc}
+					pickImage={imagePicker.pickImage}
+					viewOnly={isReadOnlyDocument}
 				/>
 				{docView.error && <DocEditingPausedOverlay error={docView.error} />}
 			</div>

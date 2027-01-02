@@ -1,5 +1,4 @@
-import type { ViewDoc } from "@jiscribe/doc/model/canvas/ViewDoc";
-import type { MetaDoc } from "@jiscribe/doc/model/objects/base/MetaDoc";
+import type { ViewDoc, MetaDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { createTestState } from "./support/createTestState";

@@ -1,13 +1,14 @@
-import { toCanvasFilePath } from "./canvasStore";
+import { toCanvasDocPath } from "./canvasStore";
 import type { PathLock } from "./pathLock";
 
 /**
  * Resolve a tool's `path` argument and run a task under that file's lock, the
  * lock being taken in the order the calls arrived.
  *
- * @param path The path as the AI gave it; checked and resolved by
- *   toCanvasFilePath, whose CanvasFileError is what the returned promise
- *   rejects with when the path is refused
+ * @param path The path as the AI gave it: a canvas file or an image carrying
+ *   its diagram, checked and resolved by toCanvasDocPath, whose
+ *   CanvasFileError is what the returned promise rejects with when the path is
+ *   refused
  * @param task The work on the file. It receives the resolved path, which is
  *   the lock key and the path to read, write and key the change log by
  */
@@ -17,7 +18,7 @@ export type CanvasFileLock = <T>(
 ) => Promise<T>;
 
 /**
- * Create the gate every tool naming a canvas file goes through.
+ * Create the gate every tool naming a canvas file or an image goes through.
  *
  * Resolving a path through its links is asynchronous, and resolutions started
  * together finish in any order. Queuing on the lock as each one finished would
@@ -42,7 +43,7 @@ export function createCanvasFileLock(withPathLock: PathLock): CanvasFileLock {
 		// Wrapped in an object so the admission settles on queuing, not on the
 		// task's completion
 		const admitted = admissionTail.then(async () => {
-			const filePath = await toCanvasFilePath(path);
+			const filePath = await toCanvasDocPath(path);
 			return { queued: withPathLock(filePath, () => task(filePath)) };
 		});
 		admissionTail = admitted.catch(() => undefined);

@@ -1,4 +1,4 @@
-import type { CanvasPlugin } from "@jiscribe/canvas";
+import type { CanvasPlugin } from "@jiscribe/canvas-sdk";
 
 import { ER_ENTITY_COLUMN_COMMANDS } from "./commands/erEntityColumnCommands";
 import { ER_ENTITY_COLUMN_SELECTION_COMMANDS } from "./commands/erEntityColumnSelectionCommands";

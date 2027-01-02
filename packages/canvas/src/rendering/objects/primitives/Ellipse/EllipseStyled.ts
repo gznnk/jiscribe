@@ -7,7 +7,6 @@ export const EllipseElement = styled.ellipse<StrokePaintProps & FillPaintProps>`
 	${strokePaint}
 	${fillPaint}
 	pointer-events: auto;
-	cursor: grab;
 
 	&:focus {
 		outline: none;

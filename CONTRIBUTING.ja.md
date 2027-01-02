@@ -99,10 +99,13 @@ e2e スイート全体は重い。`main` を対象とした Pull Request では 
 
 これらはスタイルの好みではなく、違反すると ESLint がビルドを落とす。
 
-- **プラグインは外部である。** `plugins/` 配下のパッケージが import してよいのは
-  `@jiscribe/canvas`、`@jiscribe/canvas-sdk` と、それぞれの `/doc` エントリポイント
-  だけ。`@jiscribe/canvas/unstable` や `src/` パスへの参照は拒否される。図形
-  オーサリングでサポートされる唯一の窓口が `@jiscribe/canvas-sdk` である。
+- **プラグインは外部である。** `plugins/*/src` と `plugins/*/e2e` 配下のコードが import してよいのは
+  `@jiscribe/canvas-sdk` と、その `/doc`・`/tools` エントリポイントだけで、これらは
+  渡す名前を 1 つずつ名指しする。`@jiscribe/canvas`・`@jiscribe/doc` の直接の import や
+  `src/` パスへの参照は拒否される。図形オーサリングでサポートされる唯一の窓口が
+  `@jiscribe/canvas-sdk` である。
+- **`@jiscribe/doc` の深い import をしない。** ルートから取る。テスト用の
+  キットだけは `./testing` から取る。
 - **ドキュメント層はヘッドレスを保つ。** `packages/doc`（ドキュメントモデル・
   プラグイン契約・パーサー・ops・テキスト計測・ファイル I/O）、および canvas-sdk と
   プラグインの同等の層は、`react`、`react-dom`、`@emotion/*`、`@jiscribe/canvas`、
@@ -113,6 +116,8 @@ e2e スイート全体は重い。`main` を対象とした Pull Request では 
 - **Doc↔State 境界で二重キャストをしない。** `packages/canvas/src/states` と
   `packages/doc/src/{model,rules,validators,plugin,definitions,registries,parse}` の配下では `as unknown as` を禁止して
   いる。代わりに `rebrand<T>()` を使うこと。
+- **`WeakMap` は `readCached*` のファイルでだけ作る。** テストとベンチマークを除き、`src/`
+  配下のほかの場所での `new WeakMap` は拒否される。[キャッシュ](#キャッシュ) を参照。
 
 ## 書く前に再利用する
 
@@ -131,7 +136,8 @@ e2e スイート全体は重い。`main` を対象とした Pull Request では 
 `clonedId`。対になる概念は対称に保つ（`src`/`cloned`、`old`/`new`）。曖昧になるまで
 省略せず、名前に型を繰り返さない（`idMap` ではなく `idRemap`）。バリデーターは戻り値
 で命名する。`boolean` を返す述語は `is*`、`SemanticDiagnostic[]` を返す関数は
-`validate*`。型ガードの引数名は `value` とする。
+`validate*`。型ガードの引数名は `value` とする。キャッシュを読む関数は `readCached*`
+とする（[キャッシュ](#キャッシュ)）。
 
 **コメント。** コードが語れないことを書く。制約、意図、自明でない理由である。コードを
 言い換えない。設計を正当化しない。代替案と比較しない。ドキュメントに書いてあるなら、
@@ -147,6 +153,27 @@ e2e スイート全体は重い。`main` を対象とした Pull Request では 
 
 このリポジトリのコメントは日本語で書かれている。英語でのコントリビュートは歓迎するが、
 無関係な変更のついでに既存コメントを機械翻訳しないこと。
+
+### キャッシュ
+
+呼び出しを見ればキャッシュが答えうることが分かり、`readCached` を検索すればキャッシュの
+一覧になるようにする。
+
+- 自分でキャッシュを読む関数は `readCached*` と名付ける。対象は、モジュール直下に置いた
+  キャッシュと、それ自体はキャッシュでない引数のフィールドに書き込むもの
+  （`DocSnapshot.doc`）である。そのキャッシュを外から埋める関数は `write*Cache` とする。
+- `calc*` の関数は、そうしたキャッシュを自分では読まない。`readCached*` の関数を呼ぶのは
+  よく、呼んだからといって名前を引き継がない。
+- `WeakMap` で作るキャッシュは、それを読む関数の名前を付けた専用のファイルに置く。これは
+  ESLint が強制する。普通の `Map` に持つキャッシュは他の `Map` と見分けられないので、
+  名前は書く側が守る。
+- JSDoc には、何が変わっていなければ前回の答えを返すのかと、キーをその場で書き換えたときに
+  気づかないのかどうかを書く。
+
+ここで言うキャッシュに当たらないもの: オブジェクトが自分の状態として持つもの（private
+フィールド、ファクトリーが作ったクロージャ）、キャッシュであることが役目の引数
+（`pointCache`・`VisibilityIndex`）、React のメモ化や ref が持つもの、最初に
+使うときに 1 つだけ作る値（パーサーや参照表など）。
 
 ## コミットと Pull Request
 

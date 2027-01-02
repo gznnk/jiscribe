@@ -1,36 +1,32 @@
+import type { TransformedFrame } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
-import type { EndpointOwner } from "../../../model/objects/connector/EndpointOwner";
 import { resolveConnectorEnds } from "../resolveConnectorEnds";
 import type { ConnectorPathFields } from "../resolveConnectorEnds";
 import { resolveCurvedConnectorPath } from "../resolveCurvedConnectorPath";
 
 /** A 100x60 frame centered at (cx, cy), rotated by `rotation` degrees. */
 const frameShape = (
-	id: string,
 	cx: number,
 	cy: number,
 	rotation = 0,
-): EndpointOwner =>
-	({
-		id,
-		type: "rect",
-		cx,
-		cy,
-		width: 100,
-		height: 60,
-		rotation,
-		scaleX: 1,
-		scaleY: 1,
-	}) as unknown as EndpointOwner;
+): TransformedFrame => ({
+	cx,
+	cy,
+	width: 100,
+	height: 60,
+	rotation,
+	scaleX: 1,
+	scaleY: 1,
+});
 
 const resolve = (
 	connector: ConnectorPathFields,
-	sourceOwner: EndpointOwner | null,
-	targetOwner: EndpointOwner | null,
+	sourceFrame: TransformedFrame | null,
+	targetFrame: TransformedFrame | null,
 ) => {
-	const sourceShape = { owner: sourceOwner };
-	const targetShape = { owner: targetOwner };
+	const sourceShape = { frame: sourceFrame, geometry: "rect" } as const;
+	const targetShape = { frame: targetFrame, geometry: "rect" } as const;
 	const ends = resolveConnectorEnds(connector, sourceShape, targetShape);
 	if (ends === null) {
 		throw new Error("ends do not resolve");
@@ -58,7 +54,7 @@ describe("resolveCurvedConnectorPath", () => {
 				target: { anchor: { kind: "free", point: { x: 600, y: 200 } } },
 				routing: "curved",
 			},
-			frameShape("a", 200, 200, 30),
+			frameShape(200, 200, 30),
 			null,
 		);
 		const [span] = curve?.spans ?? [];
@@ -74,7 +70,7 @@ describe("resolveCurvedConnectorPath", () => {
 				target: { anchor: { kind: "free", point: { x: 500, y: 400 } } },
 				routing: "curved",
 			},
-			frameShape("a", 200, 200),
+			frameShape(200, 200),
 			null,
 		);
 		const dx = ends.target.x - ends.source.x;
@@ -101,7 +97,7 @@ describe("resolveCurvedConnectorPath", () => {
 				routing: "curved",
 				points,
 			},
-			frameShape("a", 200, 200),
+			frameShape(200, 200),
 			null,
 		);
 		expect(curve?.spans).toHaveLength(3);
@@ -110,7 +106,7 @@ describe("resolveCurvedConnectorPath", () => {
 	});
 
 	it("gives none for a line not drawn curved", () => {
-		const shape = frameShape("a", 200, 200);
+		const shape = frameShape(200, 200);
 		const owned = {
 			owner: { id: "a" },
 			anchor: { kind: "connectPoint", id: "rightCenter" },

@@ -27,9 +27,9 @@ function parseViewBox(raw: string | null): ViewBox {
 	return { minX, minY, width, height };
 }
 
-/** Kept in sync with ZOOM.IN_FACTOR (constants/zoom.ts) */
+/** Kept in sync with ZOOM.IN_FACTOR (controllers/utils/camera/zoom.ts) */
 const IN_FACTOR = 1.1;
-/** Kept in sync with ZOOM.OUT_FACTOR (constants/zoom.ts) */
+/** Kept in sync with ZOOM.OUT_FACTOR (controllers/utils/camera/zoom.ts) */
 const OUT_FACTOR = 0.9;
 /** Zoom anchor; a fixed point is enough because the factor does not depend on it */
 const ANCHOR = { x: 500, y: 400 };

@@ -7,7 +7,7 @@ import { test, expect } from "../../fixtures";
  * zoom-keyboard.spec only watches the direction (shrink / widen) and the
  * preserved center. The implementation (ZoomInCommand/ZoomOutCommand) snaps to
  * fixed stops the way Miro does (.../75/100/125/150/..., ZOOM_STOPS in
- * constants/zoom.ts), so zooming in and back out always returns to the stop it
+ * controllers/utils/camera/zoom.ts), so zooming in and back out always returns to the stop it
  * started from, 100% for instance. Reverting to a geometric progression
  * (x1.1/x0.9 each time), or stops that drift so 100% is never reached again,
  * survive direction and center checks, so the stop values themselves are pinned

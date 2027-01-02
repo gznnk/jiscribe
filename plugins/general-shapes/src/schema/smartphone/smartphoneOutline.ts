@@ -1,5 +1,5 @@
 import { calcRoundedRectOutline } from "@jiscribe/canvas-sdk/doc";
-import type { ObjectDocOutlineCalculator } from "@jiscribe/doc";
+import type { ObjectDocOutlineCalculator } from "@jiscribe/canvas-sdk/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 
 import { SMARTPHONE_CORNER_RATIO } from "./SmartphoneDoc";

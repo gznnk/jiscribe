@@ -3,7 +3,6 @@
 import { AlignmentMenuContent, AlignmentRow } from "./AlignmentMenuStyled";
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
 import type { CanvasMessageStrings } from "../../../../../../foundation/i18n/CanvasMessagesTypes";
-import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import {
 	setAction,
 	toggleAction,
@@ -24,11 +23,11 @@ import {
 	ObjectMenuButton,
 	ObjectMenuItemPositioner,
 } from "../../ObjectMenuStyled";
+import type { ObjectMenuItemProps } from "../../ObjectMenuTypes";
 
 const SECTION_ID = "alignment";
 
-type AlignmentMenuProps = {
-	canvasState: CanvasControllerState;
+type AlignmentMenuProps = Pick<ObjectMenuItemProps, "openSectionId"> & {
 	/** Whether the vertical row is drawn. Omitted = drawn (see BuiltinItem). */
 	vertical?: boolean;
 };
@@ -59,12 +58,12 @@ const verticalAlignments = [
  * Each button coordinates with the gesture system via data attributes.
  */
 const AlignmentMenuComponent: React.FC<AlignmentMenuProps> = ({
-	canvasState,
+	openSectionId,
 	vertical = true,
 }) => {
 	const messages = useCanvasMessages();
 	const menuItemRef = useRef<HTMLDivElement>(null);
-	const isOpen = canvasState.objectMenuOpenId === SECTION_ID;
+	const isOpen = openSectionId === SECTION_ID;
 	const { submenuRef, placement, offsetX } = useSubmenuPosition(
 		menuItemRef,
 		isOpen,

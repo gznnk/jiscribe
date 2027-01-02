@@ -1,4 +1,4 @@
-import type { PolygonFeatures } from "@jiscribe/doc/model/objects/primitives/PolygonDoc";
+import type { PolygonFeatures } from "@jiscribe/doc";
 
 import type { CreateObjectState } from "../../types/CreateObjectState";
 

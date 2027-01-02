@@ -1,4 +1,4 @@
-import { createCanvasParser } from "@jiscribe/doc";
+import { createCanvasParser } from "@jiscribe/canvas-sdk/doc";
 import { describe, expect, it } from "vitest";
 
 import {

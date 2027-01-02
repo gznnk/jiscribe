@@ -12,7 +12,7 @@ type HelpIconProps = {
  * Used for buttons such as opening the keyboard shortcut list.
  *
  * Drawn at 24px with whole-number coordinates so the stroke-width 2 ring covers
- * whole pixels at its extremes, like every other icon on the bar.
+ * whole pixels at its extremes, like the bar's other hand-drawn icons.
  */
 const HelpIconComponent: React.FC<HelpIconProps> = ({
 	width = 24,

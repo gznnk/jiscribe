@@ -13,6 +13,8 @@ export const defaultCanvasMessages: CanvasMessages = {
 	toolbarStencilLibrary: "Shape library",
 	toolbarPropertyPanel: "Properties",
 	toolbarSidebars: "Sidebars",
+	toolbarPreview: "Preview",
+	previewExit: "Exit preview",
 
 	stencilBarOtherShapes: "Other shapes",
 
@@ -58,6 +60,8 @@ export const defaultCanvasMessages: CanvasMessages = {
 	propertyPanelViewOpenFitAll: "All",
 	propertyPanelViewOpenFitAllTitle: "Fit all",
 	propertyPanelViewScrollContent: "Limit scrolling to the content",
+	propertyPanelAlign: "Align",
+	propertyPanelDistribute: "Distribute",
 	propertyPanelAutoLayout: "Shapes and lines",
 	propertyPanelAutoLayoutTitle: "Rearranges the shapes and redraws the lines",
 	propertyPanelAutoLayoutTopToBottom: "Downward",
@@ -114,6 +118,19 @@ export const defaultCanvasMessages: CanvasMessages = {
 	clipboardWriteError:
 		"Failed to write to the clipboard. Paste inside the app is still available.",
 	exportImageError: "Failed to export the image.",
+	imageUnsupported: "Only image files the diagram can show can be placed.",
+	imageDropNotInFolder:
+		"Put the image in the same folder as the diagram, then drop it again.",
+	imagePlaceError: "Failed to place the image.",
+	noticeUndrawnObjects:
+		"Shapes that could not be drawn: {count}. Their data is kept.",
+
+	noticeShowDetails: "Show details",
+	noticeHideDetails: "Hide details",
+	noticeDismiss: "Close",
+	noticeMinimize: "Minimize",
+	noticeRestoreMinimized: "Show minimized notices ({count})",
+	noticeMoreDetails: "{count} more",
 
 	colorPickerAuto: "Auto",
 	colorPickerAutoTitle: "Auto (follows theme)",

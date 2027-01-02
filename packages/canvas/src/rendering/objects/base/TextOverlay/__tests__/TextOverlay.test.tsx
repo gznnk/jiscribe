@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { RichText } from "@jiscribe/doc";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";

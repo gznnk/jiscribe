@@ -11,9 +11,9 @@ import type { ExecutableCommand } from "../CommandTypes";
  * A shape with a stated height keeps it and only moves its text. One whose
  * document leaves the height out has it derived again on the new basis by the
  * pass the reducer runs right after this one
- * (`reconcileObjectContentSizes` → `calcAutoShapeHeight`), which is what keeps a
- * body switched onto the whole height inside the region its type keeps clear of
- * its own decoration. Switching back to the region removes the field rather than
+ * (`reconcileObjectContentSizes` → `calcAutoShapeHeight`): on the whole height
+ * it is the height the text alone needs, with no room made for the type's own
+ * decoration. Switching back to the region removes the field rather than
  * writing `"region"` into it, that being the reading of its absence
  * (textVerticalBasisEntry).
  */

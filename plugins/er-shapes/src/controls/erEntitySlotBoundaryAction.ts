@@ -1,4 +1,4 @@
-import type { Mods } from "@jiscribe/canvas";
+import type { Mods } from "@jiscribe/canvas-sdk";
 
 /** The boundary between the key gutter and the name, the strip's `data-action` index 0. */
 export const ER_ENTITY_KEY_NAME_BOUNDARY = 0;

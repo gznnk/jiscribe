@@ -1,7 +1,4 @@
-import {
-	isViewOpenMode,
-	isViewScrollMode,
-} from "@jiscribe/doc/model/canvas/ViewDoc";
+import { isViewOpenMode, isViewScrollMode } from "@jiscribe/doc";
 
 import { applyStyleAction } from "./utils/applyStyleAction";
 import { parseMenuAction } from "./utils/menuActions";
@@ -13,7 +10,7 @@ import {
 	isDocumentMetaProperty,
 	isViewPaddingProperty,
 } from "../../../utils/applyDocumentProperty";
-import { closeStencilPopups } from "../../../utils/closeStencilPopups";
+import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
 import type {
 	CanvasEvent,
 	GestureHandler,

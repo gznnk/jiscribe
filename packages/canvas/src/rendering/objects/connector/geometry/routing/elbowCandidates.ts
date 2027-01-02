@@ -64,9 +64,9 @@ export type ElbowCandidate = {
  * Generates elbow candidates between stubs.
  *
  * Enumerates Z shapes passing through the candidate set of vertical channels x / horizontal channels y
- * (both stubs, the ideal crossover, plus **each box's perimeter clearance (edge ± margin)**). Including
- * the box perimeter channels brings wrap-around routes into the candidates, resolving the bends that
- * could not be expressed with fixed stubs alone and used to embed into shapes. L shapes and straight
+ * (the x of both stubs, the ideal crossover, plus **each box's perimeter clearance (edge ± margin)**).
+ * Including the box perimeter channels brings wrap-around routes into the candidates, resolving the bends
+ * that could not be expressed with fixed stubs alone and used to embed into shapes. L shapes and straight
  * lines emerge naturally, collapsed by `simplifyPath`.
  *
  * The **ideal crossover** on each axis is the center of the gap between the two boxes (midway between
@@ -100,7 +100,8 @@ export const elbowCandidates = (
 		gapCenterY(sourceBox, targetBox) ?? (a.y + b.y) / 2,
 	);
 	// Collect the "channel" coordinates that are candidate bend positions.
-	// - x/y of both stub ends (L shape = shortest bend)
+	// - x of both stub ends (L shape = shortest bend). Their y would list the same two L's again: the
+	//   one through y=a.y is the one through x=b.x, and the one through y=b.y the one through x=a.x
 	// - the ideal crossover idealX/idealY (symmetric S/Z-shaped bend centered between the shapes)
 	// - each box's perimeter (edge ± margin) (wrap-around bend; not expressible with straight stubs alone)
 	// Duplicates are removed (the same channel only needs to be evaluated once).
@@ -114,21 +115,23 @@ export const elbowCandidates = (
 		...boxXChannels(targetBox, margin),
 	]);
 	const ys = uniqueNumbers([
-		a.y,
-		b.y,
 		idealY,
 		...boxYChannels(sourceBox, margin),
 		...boxYChannels(targetBox, margin),
-	]);
+	]).filter((y) => y !== a.y && y !== b.y);
 
 	const candidates: ElbowCandidate[] = [];
 	// A route through one vertical channel x (horizontal→vertical→horizontal). If x coincides with an
 	// end or the ideal crossover, the extra points are collapsed by simplifyPath into an L shape / straight
-	// line. x=idealX is the S shape bending at the center between the shapes.
+	// line. x=idealX is the S shape bending at the center between the shapes; an L is centered too when
+	// its horizontal leg runs along the center.
 	for (const x of xs) {
 		candidates.push({
 			elbow: [a, { x, y: a.y }, { x, y: b.y }, b],
-			symmetric: x === idealX,
+			symmetric:
+				x === idealX ||
+				(x === b.x && a.y === idealY) ||
+				(x === a.x && b.y === idealY),
 		});
 	}
 	// A route through one horizontal channel y (vertical→horizontal→vertical). y=idealY is the S shape

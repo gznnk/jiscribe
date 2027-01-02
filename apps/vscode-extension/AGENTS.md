@@ -29,7 +29,12 @@ commit → write-back → dirty, and for the image editors (`.jis.png` /
 `.jis.svg`) save, the fallback when the canvas cannot render (a hidden tab),
 repairing the stale image afterwards, and revert, because the test answers the
 render request in the Webview's place. Out of reach is only what needs the
-Webview to actually draw.
+Webview to actually draw, or a drag to reach it.
+
+**A drag the canvas takes must not bubble to the Webview's window.** VSCode
+listens there (`dragenter` / `dragover`) and covers the Webview with its own
+drop target, which opens the file in a tab; `keepClaimedDrag`
+(`src/webview/index.tsx`) stops the ones already claimed.
 
 **VSCode 1.85.0 needs an existing `XDG_RUNTIME_DIR`.** Under WSL it may point at
 a directory that does not exist; `.vscode-test.mjs` then fails fast with the

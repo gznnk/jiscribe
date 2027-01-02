@@ -31,7 +31,9 @@ export function isExtensionToWebviewMessage(
 		case "update":
 			return (
 				typeof message.data === "string" &&
-				(message.version === undefined || typeof message.version === "number")
+				(message.version === undefined ||
+					typeof message.version === "number") &&
+				typeof message.isReadOnlyDocument === "boolean"
 			);
 		case "requestImageExport":
 			return (
@@ -45,6 +47,14 @@ export function isExtensionToWebviewMessage(
 			return message.ok === true
 				? typeof message.base64 === "string" &&
 						typeof message.mimeType === "string"
+				: message.ok === false && typeof message.error === "string";
+		case "imageSrcFound":
+		case "imagePicked":
+			if (typeof message.requestId !== "string") {
+				return false;
+			}
+			return message.ok === true
+				? typeof message.src === "string" || message.src === null
 				: message.ok === false && typeof message.error === "string";
 		default:
 			return false;

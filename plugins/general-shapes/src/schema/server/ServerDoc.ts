@@ -1,10 +1,13 @@
-import { AUTO_COLOR } from "@jiscribe/canvas-sdk/doc";
 import {
+	AUTO_COLOR,
 	DEFAULT_FILL,
 	DEFAULT_STROKE_WIDTH,
 	LABEL_TEXT_STYLE_DEFAULTS,
-} from "@jiscribe/doc";
-import type { CreateObjectType, ObjectFeatures } from "@jiscribe/doc";
+} from "@jiscribe/canvas-sdk/doc";
+import type {
+	CreateObjectType,
+	ObjectFeatures,
+} from "@jiscribe/canvas-sdk/doc";
 
 /**
  * A server rack (a box divided into stacked units, each with a status light), used for hosts, nodes and running processes in architecture diagrams.

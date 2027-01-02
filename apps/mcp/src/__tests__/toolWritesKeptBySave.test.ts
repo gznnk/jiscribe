@@ -79,6 +79,18 @@ const gridEntry = (
 	...extra,
 });
 
+/** Drops the height of `id`, which then follows its text. */
+const autoHeightOf = (id: string): ToolCall => ({
+	tool: "set_height_mode",
+	args: { ids: [id], mode: "auto" },
+});
+
+/** Turns `id` to `rotation` degrees. */
+const turn = (id: string, rotation: number): ToolCall => ({
+	tool: "set_rotation",
+	args: { ids: [id], rotation },
+});
+
 /** Groups rect-1 and ellipse-1 as group-1. */
 const groupTwo: ToolCall = {
 	tool: "group_objects",
@@ -145,6 +157,23 @@ const BASE_CALLS: readonly ToolCall[] = [
  */
 const TOOL_CASES: Readonly<Record<string, readonly ToolCase[]>> = {
 	add_objects: [
+		{
+			label:
+				"a turned rect whose height follows its text, at a fractional corner",
+			args: {
+				objects: [
+					{
+						type: "rect",
+						x: 10.123456,
+						y: 20.654321,
+						width: 100.333333,
+						text: "a label that wraps onto a few lines",
+						autoHeight: true,
+						rotation: 33.3,
+					},
+				],
+			},
+		},
 		{
 			label: "every creatable type, no text given, at a fractional corner",
 			args: {
@@ -310,6 +339,11 @@ const TOOL_CASES: Readonly<Record<string, readonly ToolCase[]>> = {
 			prepare: [groupTwo],
 			args: { entries: [{ id: "group-1", width: 133.333333 }] },
 		},
+		{
+			label: "a turned rect stating no height, by its width",
+			prepare: [autoHeightOf("rect-2"), turn("rect-2", 70)],
+			args: { entries: [{ id: "rect-2", width: 133.333333 }] },
+		},
 	],
 	set_height_mode: [
 		{
@@ -323,8 +357,28 @@ const TOOL_CASES: Readonly<Record<string, readonly ToolCase[]>> = {
 			],
 			args: { ids: ["rect-1"], mode: "fixed", height: 64.123456 },
 		},
+		{
+			label: "auto on a turned rect",
+			prepare: [turn("rect-1", 37.5)],
+			args: { ids: ["rect-1"], mode: "auto" },
+		},
+		{
+			label: "fixed on a turned rect stating no height",
+			prepare: [turn("rect-1", 37.5), autoHeightOf("rect-1")],
+			args: { ids: ["rect-1"], mode: "fixed", height: 64.123456 },
+		},
 	],
 	set_rotation: [
+		{
+			label: "a rect stating no height, to a fractional angle",
+			prepare: [autoHeightOf("rect-2")],
+			args: { ids: ["rect-2"], rotation: 33.33333 },
+		},
+		{
+			label: "a group holding a rect stating no height",
+			prepare: [autoHeightOf("rect-1"), turn("rect-1", 20), groupTwo],
+			args: { ids: ["group-1"], rotation: 45.5 },
+		},
 		{
 			label: "just short of a whole turn",
 			args: { ids: ["rect-1", "ellipse-1", "text-1"], rotation: 359.9999 },

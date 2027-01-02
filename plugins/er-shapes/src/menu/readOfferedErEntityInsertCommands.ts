@@ -1,6 +1,5 @@
-import type { CanvasSelection } from "@jiscribe/canvas";
+import type { CanvasSelection, LocaleMessages } from "@jiscribe/canvas-sdk";
 import { TEXT_SLOT_PART_KIND } from "@jiscribe/canvas-sdk";
-import type { LocaleMessages } from "@jiscribe/canvas-sdk";
 
 import { ER_ENTITY_INSERT_COMMANDS } from "../commands/erEntityColumnCommands";
 import type {

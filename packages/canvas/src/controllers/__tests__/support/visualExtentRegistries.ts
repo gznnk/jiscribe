@@ -1,6 +1,6 @@
 import type { ObjectVisualBoundsRegistry } from "../../../rendering/objects/registry/ObjectVisualBoundsRegistry";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
-import type { VisualExtentRegistries } from "../../utils/VisualExtentRegistries";
+import type { VisualExtentRegistries } from "../../utils/extent/VisualExtentRegistries";
 
 /**
  * A canvas's visual-extent registries with the visual bounds replaced by a

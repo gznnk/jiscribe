@@ -4,9 +4,9 @@ import type { BoundingBox } from "@jiscribe/geometry";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { MIN_GROUP_DIMENSION } from "../../../states/utils/groupDimensions";
-import { calcUnionBoundingBox } from "../../utils/buildObjectBBoxes";
-import { collectObjectsPoints } from "../../utils/collectObjectPoints";
-import type { ConnectorRouteRegistries } from "../../utils/VisualExtentRegistries";
+import { calcUnionBoundingBox } from "../../utils/extent/buildObjectBBoxes";
+import { collectObjectsPoints } from "../../utils/extent/collectObjectPoints";
+import type { ConnectorRouteRegistries } from "../../utils/extent/VisualExtentRegistries";
 
 export const MULTI_SELECT_GROUP = {
 	/** Fixed ID for the temporary multi-select group object */

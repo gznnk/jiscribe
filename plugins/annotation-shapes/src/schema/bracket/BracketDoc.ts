@@ -1,6 +1,12 @@
-import { AUTO_COLOR } from "@jiscribe/canvas-sdk/doc";
-import { DEFAULT_STROKE_WIDTH, LABEL_TEXT_STYLE_DEFAULTS } from "@jiscribe/doc";
-import type { CreateObjectType, ObjectFeatures } from "@jiscribe/doc";
+import {
+	AUTO_COLOR,
+	DEFAULT_STROKE_WIDTH,
+	LABEL_TEXT_STYLE_DEFAULTS,
+} from "@jiscribe/canvas-sdk/doc";
+import type {
+	CreateObjectType,
+	ObjectFeatures,
+} from "@jiscribe/canvas-sdk/doc";
 
 import type { GroupMarkerDirectionField } from "../shared/GroupMarkerFields";
 import { GROUP_MARKER_DIRECTION_DEFAULT } from "../shared/GroupMarkerFields";

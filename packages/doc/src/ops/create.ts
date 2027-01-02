@@ -1,4 +1,4 @@
-import { calcPolyBoundingBox, type Point } from "@jiscribe/geometry";
+import { calcPolyBoundingBox, type PolyVertex } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
@@ -9,6 +9,7 @@ import {
 	isBlockLayoutText,
 } from "./utils/extraFields";
 import { type AllocateId, createIdAllocator } from "./utils/ids";
+import { placeRectObjectCenter } from "./utils/objectGeometry";
 import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { DocDefinitions } from "../plugin/DocDefinitions";
 import { requireValidObjectDoc } from "./utils/objectValidation";
@@ -31,6 +32,10 @@ import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { TextLayout } from "../model/objects/types/text/TextLayout";
 import { isSingleBodyText } from "../model/objects/types/text/TextType";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
+import {
+	isAnchoredByTopEdge,
+	readObjectHeight,
+} from "../rules/geometry/objectBounds";
 import { calcPointDocCenter } from "../rules/geometry/pointDocDrawnTopLeft";
 import { readNumber, readPoints } from "../rules/geometry/readGeometryFields";
 import {
@@ -73,9 +78,9 @@ export type AddObjectParams = StyleParams & {
 	 * pentagon for a polygon, a horizontal segment for a polyline). **`x`, `y`, `width` and
 	 * `height` are ignored when this is given** — the shape sits and spans where the vertices
 	 * put it. Accepted only by a type built from vertices, and at least 2 of them (3 for a
-	 * polygon).
+	 * polygon). A vertex may carry `handleIn` / `handleOut` (PolyVertex).
 	 */
-	points?: readonly Point[];
+	points?: readonly PolyVertex[];
 	/**
 	 * Clockwise rotation in degrees about the shape's own centre, normalized to [0, 360).
 	 * Ignored by a type that has no rotation of its own.
@@ -285,7 +290,8 @@ const roundCreatedGeometry = (
 			created.ry = roundDocSize(readNumber(created.ry));
 			break;
 		case "poly":
-			writeDocPoints(created, readPoints(created.points));
+		case "route":
+			writeDocPoints(created, readPoints(created.points), definition.features);
 			break;
 		case "point":
 			created.x = roundDocCoordinate(readNumber(created.x));
@@ -318,6 +324,35 @@ const spellAsCanvasSaves = (
 	return isSingleBodyText(definition.features.text)
 		? omitEmptyBodyText(created)
 		: created;
+};
+
+/**
+ * Turn the box top-left a created rect was placed by into the pair it stores where that
+ * pair anchors its own top edge instead (isAnchoredByTopEdge: no height, turned or
+ * flipped vertically), so the box getObjectBounds reports for it starts at the `x` / `y`
+ * the call named. Measured on the finished object: its derived height reads the styling
+ * and the type's own properties, which are on it only now.
+ */
+const placeTopEdgeAnchoredCreation = (
+	created: ObjectRecord,
+	definitions: DocDefinitions,
+): void => {
+	if (!isAnchoredByTopEdge(created, definitions)) {
+		return;
+	}
+	const size = {
+		width: readNumber(created.width),
+		height: readObjectHeight(created, definitions),
+	};
+	placeRectObjectCenter(
+		created,
+		{
+			x: readNumber(created.x) + size.width / 2,
+			y: readNumber(created.y) + size.height / 2,
+		},
+		size,
+		definitions,
+	);
 };
 
 /**
@@ -389,8 +424,9 @@ const buildObject = (
 		// stores the corner as it is drawn — the local (-w/2, -h/2) corner already
 		// turned by the object's own rotation — so going from the top-left this call
 		// names to the center `createDoc` takes needs the measured box and that angle. A
-		// rect doc stores its untransformed corner, which no angle enters, hence the
-		// plain half-width below.
+		// rect is built from its untransformed corner, which no angle enters, hence the
+		// plain half-width below; one storing no height is re-placed once finished
+		// (placeTopEdgeAnchoredCreation).
 		created = factory.createDoc(
 			calcPointDocCenter(
 				{ x: params.x, y: params.y },
@@ -473,6 +509,7 @@ const buildObject = (
 		);
 	}
 	created = spellAsCanvasSaves(created as ObjectRecord, definition);
+	placeTopEdgeAnchoredCreation(created as ObjectRecord, definitions);
 
 	// Last, so it sees the finished object. The parameters above are each checked as
 	// they are applied, but `extraProps` is an open door: only the type knows which names it
@@ -510,7 +547,8 @@ const buildObject = (
  *   (group / connector / svg and the like), when a height, or a width other than a block
  *   text's, is given for a point-geometry type, for `text` on a type holding no text,
  *   when the factory rejects the given size,
- *   when `points` are given to a type not built from vertices or are too few, for a
+ *   when `points` are given to a type not built from vertices, are too few, or carry
+ *   handles that are not finite (requirePolyPoints), for a
  *   rotation that is not finite, for a `textLayout` on a type that declares none, for
  *   `autoHeight` on a type whose height cannot follow its text or alongside a `height`,
  *   for a styling property the type's features do not admit (a `rx` on an ellipse, a
@@ -571,6 +609,8 @@ export const addObjects = (
 		staged.push(created);
 	});
 
-	doc.root.push(...staged);
+	for (const created of staged) {
+		doc.root.push(created);
+	}
 	return staged.map((created) => created.id);
 };

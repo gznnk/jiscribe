@@ -1,4 +1,4 @@
-import type { StrokeDashType } from "@jiscribe/doc/model/objects/types/StrokeDashType";
+import type { StrokeDashType } from "@jiscribe/doc";
 
 export function getStrokeDasharray(
 	dashType?: StrokeDashType,

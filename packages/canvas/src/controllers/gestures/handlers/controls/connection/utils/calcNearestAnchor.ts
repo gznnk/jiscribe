@@ -1,21 +1,21 @@
-import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
+import type {
+	ExtraConnectPoint,
+	CenterAnchorSpec,
+	ConnectPointAnchorSpec,
+	EdgeAnchorSpec,
+	GeometryType,
+} from "@jiscribe/doc";
 import {
 	ConnectPointIds,
-	type CenterAnchorSpec,
-	type ConnectPointAnchorSpec,
-	type EdgeAnchorSpec,
-} from "@jiscribe/doc/model/objects/types/EndpointRef";
-import {
 	calcConnectPoint,
 	calcEdgeAnchorPoint,
 	calcExtraConnectPoint,
-} from "@jiscribe/doc/rules/connector/calcConnectPoint";
-import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
+	PRECISION,
+} from "@jiscribe/doc";
 import {
 	calcEuclideanDistance,
 	calcInverseAffineTransformedPoint,
 	degreesToRadians,
-	isTransformedFrame,
 	roundToDecimal,
 	type Point,
 	type Rect,
@@ -25,6 +25,7 @@ import {
 import { calcEdgeAnchorFromPoint } from "../../../../../../rendering/objects/connector/geometry/calcEdgeAnchorFromPoint";
 import type { ConnectionAnchors } from "../../../../../../rendering/objects/registry/ObjectConnectionAnchorsRegistry";
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
+import { readTransformedFrame } from "../../../../../../states/objects/utils/readTransformedFrame";
 
 /**
  * How near the cursor has to be to a named anchor — the center, an edge midpoint
@@ -54,14 +55,14 @@ export const CENTER_ANCHOR_DEPTH_PX = 32;
 const DECLARED_ANCHOR_TIE_TOLERANCE_PX = 1;
 
 /**
- * The gap, as a ratio of the edge, a self-loop's free end keeps from the edge
- * anchor its fixed end already occupies.
+ * The gap, as a ratio of the edge, one end of a self-loop keeps from the edge
+ * anchor its other end already occupies.
  */
 const SELF_LOOP_EDGE_MIN_GAP_RATIO = 0.05;
 
 /**
  * Specifies anchors to exclude from the candidate set. Used to avoid a
- * self-loop connecting to "the same anchor as the fixed side" or degenerating
+ * self-loop's two ends sharing one anchor or degenerating
  * into a center-to-center pair.
  */
 export type AnchorExclusion = {
@@ -139,6 +140,7 @@ const isBetterNamedAnchor = (
  */
 const calcNearestNamedAnchor = (
 	frame: TransformedFrame,
+	geometry: GeometryType | undefined,
 	cursorX: number,
 	cursorY: number,
 	exclude: AnchorExclusion | undefined,
@@ -165,6 +167,7 @@ const calcNearestNamedAnchor = (
 		const point = calcConnectPoint(
 			frame,
 			connectPointId,
+			geometry,
 			context.outline,
 			context.anchorRegion,
 		);
@@ -204,7 +207,7 @@ const calcNearestNamedAnchor = (
 };
 
 /**
- * Pushes an edge anchor clear of the one the self-loop's fixed end sits on, so
+ * Pushes an edge anchor clear of the one the self-loop's other end sits on, so
  * the two ends never collapse onto the same point. The ratio moves to whichever
  * end of the forbidden band it was already heading for; a push that would run
  * past the edge turns around.
@@ -270,7 +273,7 @@ const isCursorInsideFrame = (
  * Objects without a frame have no anchors to choose between and return center.
  *
  * @param obj - The shape being connected to; anything but a frame yields center.
- *   Its `features.geometry`, when stamped, is what lands an edge position on an
+ *   Its `features.geometry`, when stamped, is what lands an anchor on an
  *   ellipse's arc rather than on its box
  * @param cursorX - Cursor position in world coordinates
  * @param cursorY - Cursor position in world coordinates
@@ -292,7 +295,8 @@ export function calcNearestAnchor(
 	exclude?: AnchorExclusion,
 	context?: AnchorSnapContext,
 ): CenterAnchorSpec | ConnectPointAnchorSpec | EdgeAnchorSpec {
-	if (!isTransformedFrame(obj)) {
+	const frame = readTransformedFrame(obj);
+	if (!frame) {
 		return { kind: "center" };
 	}
 
@@ -302,8 +306,10 @@ export function calcNearestAnchor(
 			? snapContext.zoom
 			: 1;
 
+	const geometry = obj.features?.geometry;
 	const nearestNamed = calcNearestNamedAnchor(
-		obj,
+		frame,
+		geometry,
 		cursorX,
 		cursorY,
 		exclude,
@@ -316,7 +322,7 @@ export function calcNearestAnchor(
 
 	const cursor = { x: cursorX, y: cursorY };
 	const edgeAnchor = calcEdgeAnchorFromPoint(
-		obj,
+		frame,
 		cursor,
 		snapContext.anchorRegion,
 	);
@@ -325,10 +331,11 @@ export function calcNearestAnchor(
 	// with an outline is judged by its drawn edge and not by its bounding box.
 	// Skipped when center is excluded (a self-loop), which is exactly the case
 	// where the interior has to resolve to an edge position instead.
-	if (!exclude?.center && isCursorInsideFrame(obj, cursor)) {
+	if (!exclude?.center && isCursorInsideFrame(frame, cursor)) {
 		const landing = calcEdgeAnchorPoint(
-			obj,
+			frame,
 			edgeAnchor,
+			geometry,
 			snapContext.outline,
 			snapContext.anchorRegion,
 		);

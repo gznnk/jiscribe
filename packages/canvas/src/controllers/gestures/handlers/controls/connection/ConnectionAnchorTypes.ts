@@ -1,4 +1,4 @@
-import { ConnectPointIds } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import { ConnectPointIds } from "@jiscribe/doc";
 
 /**
  * Selectable anchor position on a shape as a single token — the geometric

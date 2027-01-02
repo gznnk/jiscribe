@@ -4,7 +4,7 @@ import { useMemoAcrossMoveDrag } from "../../../../hooks/useMemoAcrossMoveDrag";
 import { useCanvasRegistries } from "../../../../registries/CanvasRegistriesContext";
 import { getSelectedConnectorId } from "../../../../selection/readers/getSelectedConnectorId";
 import { readPickedPartStyleIntentKinds } from "../../../../selection/readers/readPickedPartStyleIntentKinds";
-import { collectDescendantIds } from "../../../../utils/collectDescendantIds";
+import { collectDescendantIds } from "../../../../utils/tree/collectDescendantIds";
 import { mergeSectionsByKey } from "../../utils/mergeSectionsByKey";
 import type { PropertyPanelRegistry } from "../PropertyPanelRegistry";
 import { PROPERTY_PANEL_SECTIONS } from "../propertyPanelSections";

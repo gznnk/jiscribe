@@ -1,4 +1,4 @@
-import { AUTO_COLOR } from "@jiscribe/doc/model/objects/utils/autoColor";
+import { AUTO_COLOR } from "@jiscribe/doc";
 
 /**
  * Whether a label's background, as stored, is the knockout: omitted or

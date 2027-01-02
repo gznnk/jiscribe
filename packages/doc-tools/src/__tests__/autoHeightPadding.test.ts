@@ -44,9 +44,9 @@ const topSetDoc = (type: string, verticalAlign: string): CanvasDoc => ({
 
 describe("diagnoseDoc on a type declaring its auto-height padding", () => {
 	it("checks the shape at the height that padding derives", () => {
-		// A top-set body on the frame basis always reaches past the cylinder's cap
-		// (see calcAutoShapeHeight), and the region it reports scales with the
-		// height the shape is checked at.
+		// A top-set body on the frame basis reaches past the cylinder's cap at the
+		// height derived for it (see calcAutoShapeHeight), and the region it reports
+		// scales with the height the shape is checked at.
 		const [unpadded] = diagnoseDoc(topSetDoc("db", "top"));
 		const [padded] = diagnoseDoc(topSetDoc(PADDED_DB_TYPE, "top"));
 

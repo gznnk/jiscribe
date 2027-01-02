@@ -2,8 +2,8 @@ import styled from "@emotion/styled";
 import {
 	TEXT_BOX_PADDING_X,
 	TEXT_BOX_PADDING_Y,
-} from "@jiscribe/doc/rules/text/block/textBoxPadding";
-import { TEXT_LINE_HEIGHT } from "@jiscribe/doc/rules/text/layout/textLineHeight";
+	TEXT_LINE_HEIGHT,
+} from "@jiscribe/doc";
 
 /** The label box's corner radius in world units, which the backdrop painted under it in SVG (ConnectorLabel) rounds by too. */
 export const LABEL_BOX_CORNER_RADIUS = 2;
@@ -32,8 +32,6 @@ export const LabelBox = styled.div`
 	white-space: pre-wrap;
 	word-break: break-word;
 	user-select: none;
-	/* The box itself is the drag handle for label.position / label.offset. */
-	cursor: move;
 `;
 
 /**

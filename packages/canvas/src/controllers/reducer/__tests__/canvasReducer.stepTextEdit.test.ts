@@ -1,4 +1,4 @@
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { RichText } from "@jiscribe/doc";
 import { describe, expect, it, vi } from "vitest";
 
 import { createTestState } from "./support/createTestState";
@@ -8,11 +8,11 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { TextSlots } from "../../../states/objects/types/TextSlots";
 import { readRichTextSlot } from "../../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../../CanvasTypes";
+import { createTextSlotPartKindDefinition } from "../../parts/kinds/textSlotPartKind";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../selection/__tests__/support/textSlotPartSelection";
-import { createTextSlotPartKindDefinition } from "../../selection/partKinds/textSlotPartKind";
-import { readTextEditDraft } from "../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../utils/uiState/readTextEditDraft";
 import type { CanvasAction } from "../CanvasActions";
 import { createCanvasReducer } from "../canvasReducer";
 

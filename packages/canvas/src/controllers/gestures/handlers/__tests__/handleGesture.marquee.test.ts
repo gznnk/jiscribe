@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import { PolylineFeatures, type CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
@@ -7,6 +7,8 @@ import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createInitialControllerState } from "../../../reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { MULTI_SELECT_GROUP } from "../../../selection/readers/createMultiSelectGroup";
+import { calcObjectBoundingBox } from "../../../utils/extent/calcObjectBoundingBox";
+import { listObjectBBoxEntries } from "../../../utils/extent/listObjectBBoxEntries";
 import type { Gesture } from "../../recognizer/GestureRecognizerTypes";
 import { handleGesture } from "../handleGesture";
 
@@ -109,6 +111,24 @@ describe("handleGesture - area selection (marquee)", () => {
 		expect(state.multiSelectGroup?.height).toBeCloseTo(140);
 	});
 
+	it("lists the same boxes in bboxEntries at dragStart", () => {
+		const state = handleGesture(
+			stateWithRects(),
+			dragGesture("dragStart", 0, 0, 0, 0),
+			registries,
+		);
+
+		const snapshot = state.drag!.startSnapshot;
+		expect(snapshot.bboxEntries.map(({ id }) => id)).toEqual([
+			"r1",
+			"r2",
+			"far",
+		]);
+		expect(snapshot.bboxEntries).toEqual(
+			listObjectBBoxEntries(snapshot.bboxes),
+		);
+	});
+
 	it("selects nothing when the sweep contains no object fully", () => {
 		let state = stateWithRects();
 		state = handleGesture(
@@ -140,5 +160,33 @@ describe("handleGesture - area selection (marquee)", () => {
 			registries,
 		);
 		expect(state.drag).toBeNull();
+	});
+
+	it("measures a curved poly by its bulge, the box calcObjectBoundingBox gives", () => {
+		const base = stateWithRects();
+		// Peaks at y = -60 between vertices lying on y = 0.
+		const arch = {
+			id: "arch",
+			type: "polyline",
+			features: PolylineFeatures,
+			points: [
+				{ x: 0, y: 0, handleOut: { x: 0, y: -80 } },
+				{ x: 100, y: 0, handleIn: { x: 0, y: -80 } },
+			],
+		} as unknown as ObjectState;
+		const state = handleGesture(
+			deepFreezeState({
+				...base,
+				objects: { ...base.objects, arch },
+				rootIds: [...base.rootIds, "arch"],
+			}),
+			dragGesture("dragStart", 0, 0, 0, 0),
+			registries,
+		);
+
+		const box = state.drag?.startSnapshot.bboxes.arch;
+		expect(box).toEqual(calcObjectBoundingBox(arch, { arch }));
+		expect(box?.top).toBeCloseTo(-60, 0);
+		expect(box?.bottom).toBe(0);
 	});
 });

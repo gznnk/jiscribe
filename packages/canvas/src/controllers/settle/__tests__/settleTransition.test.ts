@@ -12,7 +12,7 @@ import type { CanvasRegistries } from "../../registries/CanvasRegistries";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { createCowObjects, isCowObjects } from "../../utils/cowObjects";
-import { createInertDrag } from "../../utils/createInertDrag";
+import { createInertDrag } from "../../utils/uiState/createInertDrag";
 import { SETTLE_KINDS } from "../settleKinds";
 import type { SettleKind } from "../settleKinds";
 import { SettleStepRegistry } from "../SettleStepRegistry";
@@ -162,7 +162,7 @@ describe("settleTransition", () => {
 	it("leaves a view a view mid-drag", () => {
 		const draggingState = viewState({
 			// Only that a drag is open matters here.
-			drag: createInertDrag({} as DragStartSnapshot),
+			drag: createInertDrag({} as DragStartSnapshot, {}),
 		});
 		const registries = registriesWithSteps([]);
 
@@ -173,7 +173,7 @@ describe("settleTransition", () => {
 
 	it("flattens a view mid-drag before the dependents kind on a transition that committed", () => {
 		const committedState = viewState({
-			drag: createInertDrag({} as DragStartSnapshot),
+			drag: createInertDrag({} as DragStartSnapshot, {}),
 			commitVersion: state.commitVersion + 1,
 		});
 		const viewSeenBy: Partial<Record<SettleKind, boolean>> = {};

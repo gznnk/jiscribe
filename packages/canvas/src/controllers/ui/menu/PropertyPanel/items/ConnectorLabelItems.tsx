@@ -16,8 +16,7 @@
  * Text section's rows.
  */
 
-import { AUTO_COLOR } from "@jiscribe/doc/model/objects/utils/autoColor";
-import { SHAPE_STYLE_FALLBACK } from "@jiscribe/doc/rules/style/shapeStyleFallback";
+import { AUTO_COLOR, SHAPE_STYLE_FALLBACK } from "@jiscribe/doc";
 import { memo } from "react";
 
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";

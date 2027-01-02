@@ -36,7 +36,7 @@ const keyPoints = calcFrameKeyPoints(frame);
 | `src/points`     | 距離、回転、輪郭上の交点、曲線サンプリング                         |
 | `src/transform`  | アフィン変換とその逆変換                                           |
 | `src/common`     | 角度変換と小さな数値ユーティリティ                                 |
-| `src/constants`  | `EPSILON`                                                          |
+| `src/constants`  | `EPSILON`, `IDENTITY_TRANSFORM` など                               |
 | `src/validators` | 実行時の型ガード                                                   |
 
 このパッケージを使う前に押さえておきたい契約が 2 つある。

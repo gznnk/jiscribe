@@ -1,4 +1,4 @@
-import type { ObjectContentResizeContext } from "@jiscribe/canvas";
+import type { ObjectContentResizeContext } from "@jiscribe/canvas-sdk";
 
 import { resizeTableHoldingEdges } from "./resizeTableHoldingEdges";
 import type { TableState } from "./TableState";

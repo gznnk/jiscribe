@@ -6,7 +6,7 @@ import { basename } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { getFontFaceIndex } from "../fontFaceIndex";
+import { readCachedFontFaceIndex } from "../fontFaceIndex";
 
 const LATIN_A = 0x41;
 const HIRAGANA_A = 0x3042;
@@ -18,7 +18,7 @@ const fileNameFor = (
 	italic: boolean,
 	codePoint: number,
 ): string | null => {
-	const filePath = getFontFaceIndex(
+	const filePath = readCachedFontFaceIndex(
 		family,
 		fontWeight,
 		italic,
@@ -26,9 +26,9 @@ const fileNameFor = (
 	return filePath == null ? null : basename(filePath);
 };
 
-describe("getFontFaceIndex", () => {
+describe("readCachedFontFaceIndex", () => {
 	it("names a .woff that exists on disk for a covered code point", () => {
-		const filePath = getFontFaceIndex(
+		const filePath = readCachedFontFaceIndex(
 			"Source Sans 3",
 			"normal",
 			false,
@@ -80,12 +80,14 @@ describe("getFontFaceIndex", () => {
 	});
 
 	it("answers null for a family the canvas does not ship", () => {
-		expect(getFontFaceIndex("Comic Sans MS", "normal", false)).toBeNull();
+		expect(
+			readCachedFontFaceIndex("Comic Sans MS", "normal", false),
+		).toBeNull();
 	});
 
 	it("hands back the same index for the same family, weight and style", () => {
-		expect(getFontFaceIndex("Caveat", "normal", false)).toBe(
-			getFontFaceIndex("Caveat", "400", false),
+		expect(readCachedFontFaceIndex("Caveat", "normal", false)).toBe(
+			readCachedFontFaceIndex("Caveat", "400", false),
 		);
 	});
 });

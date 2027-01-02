@@ -20,7 +20,7 @@ Concrete examples:
   → [Data Model and Persistence](./03-data-model-and-persistence.md)
 - keyPoints are cached on a reference-comparison basis so only the objects that
   changed are recomputed, and snapCandidates are rebuilt only when the keyPoints changed
-  (the cache update at drag start in `handleGesture`)
+  (`resolveSnapCandidates`, which `handleGesture` calls at drag start)
 - Validity checks are not duplicated throughout the internals; they are concentrated
   at the input boundary (Principle 4)
 

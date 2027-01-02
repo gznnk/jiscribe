@@ -2,13 +2,13 @@ import {
 	CONNECTOR_LABEL_DEFAULTS,
 	type ConnectorLabel,
 	CONNECTOR_LABEL_TEXT_SLOT_ID,
-} from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+} from "@jiscribe/doc";
 import { calcPolylineLength, type Point } from "@jiscribe/geometry";
 
 import { isConnectorLabelPart } from "../../../../rendering/objects/connector/ConnectorLabel/isConnectorLabelPart";
 import {
 	listConnectorDrawnLinePoints,
-	resolveConnectorPointsCached,
+	readCachedConnectorPoints,
 	resolveEndpointOwner,
 } from "../../../../rendering/objects/connector/geometry/endpoints";
 import { calcConnectorLabelAnchor } from "../../../../rendering/objects/connector/geometry/label/calcConnectorLabelAnchor";
@@ -34,16 +34,15 @@ import type {
 	SnapFeedback,
 } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { applyLabelPlacement } from "../../../utils/applyLabelPlacement";
-import { claimDrag } from "../../../utils/claimDrag";
-import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
 import { createCowObjects } from "../../../utils/cowObjects";
-import { writeDragFeedback } from "../../../utils/writeDragFeedback";
+import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
 import type {
 	CanvasEvent,
 	GestureHandler,
 } from "../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../utils/claimDrag";
+import { applyLabelPlacement } from "../utils/applyLabelPlacement";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
 import { selectPartByClick } from "../utils/selectPartByClick";
 import {
@@ -56,6 +55,7 @@ import {
 import { isSnapSuppressed } from "../utils/snap/isSnapSuppressed";
 import { snapLabelOffsetToLine } from "../utils/snapLabelOffsetToLine";
 import { snapLabelPositionToMidpoints } from "../utils/snapLabelPositionToMidpoints";
+import { writeDragFeedback } from "../utils/writeDragFeedback";
 
 type LabeledConnector = {
 	connector: ConnectorState;
@@ -328,7 +328,7 @@ const handleDrag = (
 	}
 	const { connector, label } = labeled;
 
-	const resolved = resolveConnectorPointsCached(
+	const resolved = readCachedConnectorPoints(
 		connector,
 		resolveEndpointOwner(snapshot.objects, connector.source),
 		resolveEndpointOwner(snapshot.objects, connector.target),

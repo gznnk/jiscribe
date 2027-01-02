@@ -1,14 +1,14 @@
-import type { ViewDoc, ViewOpenMode } from "@jiscribe/doc/model/canvas/ViewDoc";
-import { resolveViewPadding } from "@jiscribe/doc/rules/view/resolveViewPadding";
+import type { ViewDoc, ViewOpenMode } from "@jiscribe/doc";
+import { resolveViewPadding } from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 import { type Dispatch, type RefObject, useLayoutEffect, useRef } from "react";
 
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import type { CanvasAction } from "../reducer/CanvasActions";
-import { calcContentBounds } from "../utils/calcContentBounds";
-import { calcInitialCameraFromView } from "../utils/calcInitialCameraFromView";
-import type { VisualExtentRegistries } from "../utils/VisualExtentRegistries";
-import { ZOOM } from "../utils/zoom";
+import { calcInitialCameraFromView } from "../utils/camera/calcInitialCameraFromView";
+import { ZOOM } from "../utils/camera/zoom";
+import { calcContentBounds } from "../utils/extent/calcContentBounds";
+import type { VisualExtentRegistries } from "../utils/extent/VisualExtentRegistries";
 
 type InitialViewOpenOptions = {
 	/**

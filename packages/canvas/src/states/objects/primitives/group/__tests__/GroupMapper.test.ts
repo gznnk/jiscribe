@@ -1,5 +1,4 @@
-import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
-import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/RectDoc";
+import type { GroupDoc, RectDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { groupToDoc, groupToState } from "../GroupMapper";

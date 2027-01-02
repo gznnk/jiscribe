@@ -67,6 +67,20 @@ describe("createPolyBehavior().moveByDelta", () => {
 		]);
 	});
 
+	it("moves each vertex with its handle offsets unchanged", () => {
+		const result = polylineBehavior.moveByDelta(
+			makePolyline([
+				{ x: 0, y: 0, handleOut: { x: 10, y: 5 } },
+				{ x: 80, y: 0, handleIn: { x: 0, y: 0 } },
+			] as PolylineState["points"]),
+			{ x: 3, y: 4 },
+		);
+		expect(result.points).toEqual([
+			{ x: 3, y: 4, handleOut: { x: 10, y: 5 } },
+			{ x: 83, y: 4, handleIn: { x: 0, y: 0 } },
+		]);
+	});
+
 	it("does not mutate the original state", () => {
 		const src = makePolygon([{ x: 0, y: 0 }]);
 		polygonBehavior.moveByDelta(src, { x: 5, y: 5 });

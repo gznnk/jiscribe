@@ -45,7 +45,6 @@ export const ArrowGroup = styled.g<{ alpha?: number }>`
 export const ArrowPolygon = styled.polygon<ArrowPaintProps>`
 	${arrowPaint}
 	pointer-events: auto;
-	cursor: grab;
 `;
 
 /**
@@ -55,7 +54,6 @@ export const ArrowPolygon = styled.polygon<ArrowPaintProps>`
 export const ArrowPolyline = styled.polyline<ArrowPaintProps>`
 	${arrowPaint}
 	pointer-events: auto;
-	cursor: grab;
 `;
 
 /**
@@ -67,7 +65,6 @@ export const ArrowPolyline = styled.polyline<ArrowPaintProps>`
 export const ArrowPath = styled.path<ArrowPaintProps>`
 	${arrowPaint}
 	pointer-events: auto;
-	cursor: grab;
 `;
 
 /**
@@ -77,5 +74,4 @@ export const ArrowPath = styled.path<ArrowPaintProps>`
 export const ArrowCircle = styled.circle<ArrowPaintProps>`
 	${arrowPaint}
 	pointer-events: auto;
-	cursor: grab;
 `;

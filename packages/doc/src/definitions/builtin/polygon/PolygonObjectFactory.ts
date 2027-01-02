@@ -2,7 +2,10 @@ import { roundToDecimal } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 
 import type { ObjectDoc } from "../../../model/objects/base/ObjectDoc";
-import { POLYGON_DOC_DEFAULTS } from "../../../model/objects/primitives/PolygonDoc";
+import {
+	POLYGON_DOC_DEFAULTS,
+	POLYGON_MIN_POINTS,
+} from "../../../model/objects/primitives/PolygonDoc";
 import type { ObjectFactory } from "../../../plugin/ObjectFactory";
 import { calcDrawBounds } from "../../../rules/geometry/calcDrawBounds";
 
@@ -70,6 +73,20 @@ export const PolygonObjectFactory: ObjectFactory = {
 			// The id and geometry (points) are decided by the factory; not overridable via overrides.
 			id: crypto.randomUUID(),
 			points: buildPolygonPoints(bounds.left + rx, bounds.top + ry, rx, ry),
+		} as ObjectDoc);
+	},
+
+	createDocFromPoints(points, overrides) {
+		if (points.length < POLYGON_MIN_POINTS) {
+			return null;
+		}
+		// Cloned for the same reason as in createDoc; it copies `points` as well.
+		return structuredClone({
+			...POLYGON_DOC_DEFAULTS,
+			...overrides,
+			// The id and geometry (points) are decided by the factory; not overridable via overrides.
+			id: crypto.randomUUID(),
+			points,
 		} as ObjectDoc);
 	},
 };

@@ -1,7 +1,10 @@
-import type { ObjectDoc, RichText } from "@jiscribe/doc";
-import { isEmptyRichText, isRichText, richTextToPlain } from "@jiscribe/doc";
-import type { TextMeasureFont } from "@jiscribe/doc/unstable";
-import { CONNECTOR_LABEL_DEFAULTS } from "@jiscribe/doc/unstable";
+import type { ObjectDoc, RichText, TextMeasureFont } from "@jiscribe/doc";
+import {
+	isEmptyRichText,
+	isRichText,
+	richTextToPlain,
+	CONNECTOR_LABEL_DEFAULTS,
+} from "@jiscribe/doc";
 import type { Rect } from "@jiscribe/geometry";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 

@@ -1,6 +1,8 @@
 import { isNumber, isObject } from "@jiscribe/basic-validators";
-import type { ObjectDocValidator } from "@jiscribe/canvas-sdk/doc";
-import type { SemanticDiagnostic } from "@jiscribe/doc";
+import type {
+	ObjectDocValidator,
+	SemanticDiagnostic,
+} from "@jiscribe/canvas-sdk/doc";
 
 import { CALLOUT_TAIL_SIDES, isCalloutTailSide } from "./CalloutDoc";
 

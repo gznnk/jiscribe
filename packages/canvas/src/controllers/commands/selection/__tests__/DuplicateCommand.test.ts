@@ -53,6 +53,9 @@ const makeState = (params: {
 		multiSelectGroup: null,
 		lastDuplicate: null,
 		commitVersion: 0,
+		// Unmeasured, so the reveal of the copies leaves it alone.
+		viewport: { minX: 0, minY: 0, width: 0, height: 0, zoom: 1 },
+		scrollLimit: { hostConfig: null },
 		...params,
 	}) as unknown as CanvasControllerState;
 

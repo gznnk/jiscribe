@@ -1,5 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
+import type { CanvasDoc, ObjectDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -7,6 +6,7 @@ import {
 	buildCaptionedFanDoc,
 	buildCaptionedKeptEndDoc,
 	buildChainDoc,
+	buildFixedRegionDoc,
 	buildGroupedDoc,
 	buildKeptEndsDoc,
 	buildMixedDoc,
@@ -25,7 +25,7 @@ import { createCanvasReducer } from "../../../../reducer/canvasReducer";
 import { createInitialControllerState } from "../../../../reducer/createInitialControllerState";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { reconcileConnectorVertices } from "../../../../utils/reconcileConnectorVertices";
-import { sortObjectIdsByZOrder } from "../../../../utils/sortObjectIdsByZOrder";
+import { sortObjectIdsByZOrder } from "../../../../utils/tree/sortObjectIdsByZOrder";
 import {
 	LayoutLeftToRightCommand,
 	LayoutTopToBottomCommand,
@@ -180,6 +180,20 @@ describe("the layout commands write what the doc op writes", () => {
 			LayoutLeftToRightCommand.id,
 			"LR",
 		);
+	});
+
+	it("for a rect container of a type never turned, resized around its members", () => {
+		const arranged = expectSameAsDocOps(
+			buildFixedRegionDoc(),
+			["fixed-1", "rect-3"],
+			LayoutLeftToRightCommand.id,
+			"LR",
+		);
+
+		expect(arranged.objects["fixed-1"]).not.toMatchObject({
+			width: 600,
+			height: 500,
+		});
 	});
 
 	it("for a group among the nodes", () => {

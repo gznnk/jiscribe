@@ -72,4 +72,25 @@ test.describe("resize", () => {
 		// The ratio survives, allowing for rounding error
 		expect(endWidth / endHeight).toBeCloseTo(startRatio, 1);
 	});
+
+	test("saves a width of at least 1 when the rightCenter handle is dragged onto the left edge", async ({
+		canvas,
+	}) => {
+		const id = await canvas.drawShape(
+			"Rectangle",
+			{ x: 400, y: 200 },
+			{ x: 600, y: 320 },
+		);
+		const rect = canvas.objectById(id);
+		const width = await rect.getAttribute("width");
+
+		await canvas.dragTransformHandle("rightCenter", { x: 400, y: 260 });
+
+		await expect.poll(() => rect.getAttribute("width")).not.toBe(width);
+		const doc = await canvas.savedDoc();
+		const saved = (doc.root as unknown as { id: string; width: number }[]).find(
+			(entry) => entry.id === id,
+		);
+		expect(saved?.width).toBeGreaterThanOrEqual(1);
+	});
 });

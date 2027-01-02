@@ -1,9 +1,9 @@
+import { useObjectShapeStyleDefaultsRegistry } from "@jiscribe/canvas-sdk";
 import {
 	calcAffineTransformedPoint,
 	degreesToRadians,
 } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
-import { memo } from "react";
 
 import { ErEntityGrip, GRIP_OFFSET } from "./ErEntityGrip";
 import type { ErEntityState } from "../state/ErEntityState";
@@ -16,8 +16,6 @@ export type ErEntityGripStripItem = {
 	start: number;
 	/** Where it ends, in the same coordinate. */
 	end: number;
-	/** The heading drawn on it. */
-	label: string;
 	/** Whether its part is among the picked ones. */
 	selected: boolean;
 };
@@ -25,6 +23,8 @@ export type ErEntityGripStripItem = {
 type ErEntityGripStripProps = {
 	/** The entity the grips stand beside; its transform is what they are placed through. */
 	object: ErEntityState;
+	/** Canvas zoom (1 = 100%); the grips stand off the border and are sized by it so they keep their place and size on screen. */
+	zoom: number;
 	/** The control's `data-action`; each grip appends its own part id to it. */
 	action: string;
 	/** Which edge the grips line: the left one heads the rows, the top one the lanes. */
@@ -36,14 +36,16 @@ type ErEntityGripStripProps = {
 };
 
 /**
- * A strip of grips laid against one edge of the entity, as a table's track
- * grips are (TableTrackGrips): each runs the full length of what it stands for,
- * so neighbours abut and only their borders part them. The outward offset is
- * taken in the entity's local coordinates before the transform, which puts the
- * grips outside a rotated or flipped entity too.
+ * A strip of grips laid along one edge of the entity: each is handed the full
+ * length of what it stands for, so neighbours' pressable regions abut. They
+ * stand off the outer side of the entity's border, which is centred on the edge
+ * and grows on screen with the zoom, so a thick one never runs under them. The
+ * outward offset is taken in the entity's local coordinates before the
+ * transform, which puts the grips outside a rotated or flipped entity too.
  */
-const ErEntityGripStripComponent: React.FC<ErEntityGripStripProps> = ({
+export const ErEntityGripStrip: React.FC<ErEntityGripStripProps> = ({
 	object,
+	zoom,
 	action,
 	side,
 	edge,
@@ -51,7 +53,12 @@ const ErEntityGripStripComponent: React.FC<ErEntityGripStripProps> = ({
 }) => {
 	const { id, cx, cy, rotation, scaleX, scaleY } = object;
 	const radians = degreesToRadians(rotation);
-	const lead = edge - GRIP_OFFSET;
+	const { strokeWidth } =
+		useObjectShapeStyleDefaultsRegistry().resolveShapeStyle(
+			object.type,
+			object,
+		);
+	const lead = edge - strokeWidth / 2 - GRIP_OFFSET / zoom;
 	const toWorld = (across: number, along: number): Point =>
 		side === "left"
 			? calcAffineTransformedPoint(
@@ -75,19 +82,17 @@ const ErEntityGripStripComponent: React.FC<ErEntityGripStripProps> = ({
 
 	return (
 		<>
-			{items.map(({ partId, start, end, label, selected }) => (
+			{items.map(({ partId, start, end, selected }) => (
 				<ErEntityGrip
 					key={partId}
 					from={toWorld(lead, start)}
 					to={toWorld(lead, end)}
+					zoom={zoom}
 					objectId={id}
 					action={`${action}:${partId}`}
-					label={label}
 					selected={selected}
 				/>
 			))}
 		</>
 	);
 };
-
-export const ErEntityGripStrip = memo(ErEntityGripStripComponent);

@@ -1,10 +1,9 @@
-import { SHAPE_STYLE_FALLBACK } from "@jiscribe/canvas-sdk/doc";
 import type { Rect } from "@jiscribe/geometry";
 
 import { readCachedCellTextHeight } from "./readCachedCellTextHeight";
-import { readTableCellTextSlotIdRow } from "../schema/tableCellTextSlotIdCache";
+import { resolveTableStrokeWidth } from "./resolveTableStrokeWidth";
+import { readCachedTableCellTextSlotIdRow } from "../schema/readCachedTableCellTextSlotId";
 import {
-	TABLE_DOC_DEFAULTS,
 	TABLE_MIN_COLUMN_WIDTH,
 	TABLE_MIN_ROW_HEIGHT,
 } from "../schema/TableDoc";
@@ -101,16 +100,6 @@ const calcRowFloor = (
 	);
 
 /**
- * Rule width the cells are measured against: the same three steps the drawing
- * resolves its stroke through (ObjectShapeStyleDefaultsRegistry), which is what
- * keeps the measured cell and the drawn one the same width.
- */
-const resolveTableStrokeWidth = (state: TableLayoutSource): number =>
-	state.strokeWidth ??
-	TABLE_DOC_DEFAULTS.strokeWidth ??
-	SHAPE_STYLE_FALLBACK.strokeWidth;
-
-/**
  * The table's width: the column widths summed, which is all of the layout the
  * width is — no cell is measured for it, so the content resizer can tell whether a
  * dragged width differs from the columns before it lays the table out.
@@ -175,7 +164,7 @@ export const calcTableLayout = (state: TableLayoutSource): TableLayout => {
 	const strokeWidth = resolveTableStrokeWidth(state);
 
 	const cellIdsByRow = rows.map((_, rowIndex) =>
-		readTableCellTextSlotIdRow(rowIndex, columns.length),
+		readCachedTableCellTextSlotIdRow(rowIndex, columns.length),
 	);
 	const rowFloors = rows.map((_, rowIndex) =>
 		calcRowFloor(cellIdsByRow[rowIndex], columns, state.text, strokeWidth),

@@ -1,16 +1,19 @@
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { CanvasRegistries } from "../../../registries/CanvasRegistries";
-import { calcScrollBounds } from "../../../utils/calcScrollBounds";
-import { clampScrolledCamera } from "../../../utils/clampScrolledCamera";
-import { isSameCamera } from "../../../utils/isSameCamera";
-import { resolveScrollWallPadding } from "../../../utils/resolveScrollWallPadding";
+import { calcScrollBounds } from "../../../utils/camera/calcScrollBounds";
+import { clampScrolledCamera } from "../../../utils/camera/clampScrolledCamera";
+import { isSameCamera } from "../../../utils/camera/isSameCamera";
+import { resolveScrollWallPadding } from "../../../utils/camera/resolveScrollWallPadding";
+import { isPanKeyPan } from "../../../utils/uiState/panKeyState";
+import { isPreviewPanTarget } from "../../../utils/uiState/previewState";
 import type { Gesture } from "../../recognizer/GestureRecognizerTypes";
 
 /**
  * Whether this gesture is one of the deliberate view scrolls the limit applies
  * to: the wheel (Ctrl held makes it a zoom, which is never limited), the grab
- * pan of a middle-/right-button drag, the one-finger touch pan, and the fling a
- * released pan leaves behind.
+ * pan of a middle-/right-button drag, the one-finger touch pan, the pan of any
+ * drag not on a menu in preview, the Space pan, and the fling a released pan
+ * leaves behind.
  *
  * Every other way the view moves is left alone — the scroll a drag carries with
  * it (the wheel turned mid-drag, a drag held at the container edge), a zoom, a
@@ -18,7 +21,10 @@ import type { Gesture } from "../../recognizer/GestureRecognizerTypes";
  * drag's own scroll would snap away the moment the drag ended, which is the
  * opposite of what dragging to the edge is for.
  */
-const isViewScroll = (gesture: Gesture): boolean => {
+const isViewScroll = (
+	gesture: Gesture,
+	previousState: CanvasControllerState,
+): boolean => {
 	switch (gesture.type) {
 		case "wheel":
 			return !gesture.mods.ctrl;
@@ -27,11 +33,15 @@ const isViewScroll = (gesture: Gesture): boolean => {
 		case "dragStart":
 		case "drag":
 			// Middle/right button is the grab pan; a one-finger touch drag on the
-			// background pans too (both routed by CanvasEventHandler).
+			// background pans too (both routed by CanvasEventHandler), and in
+			// preview so does every drag not on a menu, and a Space pan
+			// (handleGesture's routing).
 			return (
 				gesture.button === 1 ||
 				gesture.button === 2 ||
-				(gesture.pointerType === "touch" && gesture.targetKind === "canvas")
+				(gesture.pointerType === "touch" && gesture.targetKind === "canvas") ||
+				isPreviewPanTarget(previousState, gesture.targetKind) ||
+				isPanKeyPan(previousState, gesture)
 			);
 		default:
 			return false;
@@ -68,7 +78,7 @@ export const limitViewScroll = (
 ): CanvasControllerState => {
 	const { scrollLimit } = nextState;
 	if (
-		!isViewScroll(gesture) ||
+		!isViewScroll(gesture, previousState) ||
 		isSameCamera(nextState.viewport, previousState.viewport)
 	) {
 		return nextState;

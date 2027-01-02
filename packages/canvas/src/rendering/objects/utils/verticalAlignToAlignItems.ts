@@ -1,4 +1,4 @@
-import type { VerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
+import type { VerticalAlign } from "@jiscribe/doc";
 import type React from "react";
 
 /**

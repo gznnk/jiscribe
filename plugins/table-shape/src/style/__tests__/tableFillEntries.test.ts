@@ -1,7 +1,12 @@
-import { createCanvasRegistries } from "@jiscribe/canvas";
-import type { ObjectPartSelection } from "@jiscribe/canvas";
-import { TEXT_SLOT_PART_KIND } from "@jiscribe/canvas-sdk";
-import type { ICanvasRegistries, StyleContext } from "@jiscribe/canvas-sdk";
+import {
+	createCanvasRegistries,
+	TEXT_SLOT_PART_KIND,
+} from "@jiscribe/canvas-sdk";
+import type {
+	ObjectPartSelection,
+	ICanvasRegistries,
+	StyleContext,
+} from "@jiscribe/canvas-sdk";
 import { describe, expect, it } from "vitest";
 
 import { tableDefinition } from "../../definition";

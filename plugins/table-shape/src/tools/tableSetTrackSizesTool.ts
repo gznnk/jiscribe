@@ -110,7 +110,7 @@ const describeTrackSizes = (grid: TableGrid, axis: TableAxis): string =>
 export const tableSetTrackSizesTool = defineObjectAiTool({
 	name: "table_set_track_sizes",
 	description: [
-		"Set the widths of columns or the heights of rows. The table is as wide as its columns summed, so widening one widens it rightwards.",
+		"Set the widths of columns or the heights of rows. The table is as wide as its columns summed and as tall as its rows, and its own top-left corner stays where it is drawn: a wider column moves its right edge and a taller row its bottom edge, along the table's own axes when it is rotated.",
 		`A column is at least ${TABLE_MIN_COLUMN_WIDTH}px wide. A row's height is a floor its text may exceed, never clipped; "auto" takes the floor away.`,
 		TABLE_ADDRESSING_NOTE,
 	].join(" "),

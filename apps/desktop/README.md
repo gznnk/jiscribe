@@ -61,8 +61,9 @@ in the system browser, and pages are granted no permission but the clipboard.
   neither can be opened, the window says so and why, and an AI client can still
   open one.
 - **There is no menu bar** (on macOS, only the app menu and Edit). The viewer
-  draws a menu of its own with **Open…**, which opens a canvas file in the
-  window the same as `open_canvas`, and **Quit**.
+  draws a menu of its own with **Open…**, which opens a canvas file (or a
+  `.jis.png` / `.jis.svg` carrying one) in the window the same as
+  `open_canvas`, and **Quit**.
 - **Closing the window hides it**; the app keeps serving MCP. Starting the app
   again brings the window back instead of starting a second copy, showing the
   canvas again if one is still open.

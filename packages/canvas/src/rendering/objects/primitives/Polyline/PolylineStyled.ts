@@ -7,7 +7,6 @@ import { strokePaint } from "../../utils/shapePaint";
 export const PolylineElement = styled.polyline<StrokePaintProps>`
 	${strokePaint}
 	pointer-events: none;
-	cursor: grab;
 	fill: none;
 
 	&:focus {
@@ -17,7 +16,27 @@ export const PolylineElement = styled.polyline<StrokePaintProps>`
 
 export const PolylineHitArea = styled.polyline`
 	pointer-events: stroke;
-	cursor: grab;
+	fill: none;
+	stroke: transparent;
+	stroke-width: ${LINE_HIT_STROKE_WIDTH};
+	stroke-linecap: round;
+	stroke-linejoin: round;
+`;
+
+/** PolylineElement's paint on a `<path>`, for a polyline whose segments curve. */
+export const PolylinePathElement = styled.path<StrokePaintProps>`
+	${strokePaint}
+	pointer-events: none;
+	fill: none;
+
+	&:focus {
+		outline: none;
+	}
+`;
+
+/** PolylineHitArea on a `<path>`, for a polyline whose segments curve. */
+export const PolylinePathHitArea = styled.path`
+	pointer-events: stroke;
 	fill: none;
 	stroke: transparent;
 	stroke-width: ${LINE_HIT_STROKE_WIDTH};

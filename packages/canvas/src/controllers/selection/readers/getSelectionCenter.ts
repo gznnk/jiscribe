@@ -1,5 +1,5 @@
 import type { CanvasControllerState } from "../../CanvasTypes";
-import { calcObjectBoundingBox } from "../../utils/calcObjectBoundingBox";
+import { calcObjectBoundingBox } from "../../utils/extent/calcObjectBoundingBox";
 
 /**
  * Returns the current center coordinates of the selected objects.

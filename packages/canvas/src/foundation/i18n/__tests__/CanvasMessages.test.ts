@@ -21,10 +21,15 @@ describe("resolveCanvasMessages", () => {
 		);
 	});
 
-	it("names the Arrange section 重なりとグループ in Japanese, after the two things it holds", () => {
+	it("names the Arrange section 重なり・整列・グループ in Japanese, after the three things it holds", () => {
 		expect(jaCanvasMessages.propertyPanelSectionArrange).toBe(
-			"重なりとグループ",
+			"重なり・整列・グループ",
 		);
+	});
+
+	it("names the preview's exit after leaving, not after the toggle that enters", () => {
+		expect(resolveCanvasMessages("ja").previewExit).toBe("プレビューを終了");
+		expect(resolveCanvasMessages("en").previewExit).toBe("Exit preview");
 	});
 
 	it("language subtag fallback -> ja-JP resolves to the ja dictionary", () => {

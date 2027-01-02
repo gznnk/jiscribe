@@ -1,5 +1,4 @@
-import { textSlotPart } from "@jiscribe/canvas";
-import { createFrameObject } from "@jiscribe/canvas-sdk";
+import { textSlotPart, createFrameObject } from "@jiscribe/canvas-sdk";
 import type { Rect } from "@jiscribe/geometry";
 
 import { calcRecordTextSlotRegions } from "./calcRecordTextSlotRegions";

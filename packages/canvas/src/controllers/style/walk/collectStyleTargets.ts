@@ -1,7 +1,7 @@
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ObjectPartSelection } from "../../selection/CanvasSelection";
-import { collectDescendantIds } from "../../utils/collectDescendantIds";
+import { collectDescendantIds } from "../../utils/tree/collectDescendantIds";
 
 /** One object a style intent reaches, and how it is addressed. */
 export type StyleTarget = {

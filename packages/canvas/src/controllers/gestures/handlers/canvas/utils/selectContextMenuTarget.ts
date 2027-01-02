@@ -1,10 +1,11 @@
 import type { ObjectPartKindRegistry } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
+import { clearAllSelection } from "../../../../selection/writers/clearAllSelection";
 import { selectConnectorAlone } from "../../../../selection/writers/selectConnectorAlone";
-import { selectObjectByClick } from "../../../../selection/writers/selectObjectByClick";
-import type { ConnectorRouteRegistries } from "../../../../utils/VisualExtentRegistries";
+import type { ConnectorRouteRegistries } from "../../../../utils/extent/VisualExtentRegistries";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
-import { getAncestors } from "../../objects/utils/getAncestors";
+import { getAncestors } from "../../utils/getAncestors";
+import { selectObjectByClick } from "../../utils/selectObjectByClick";
 import { selectPartByClick } from "../../utils/selectPartByClick";
 
 /**
@@ -29,8 +30,15 @@ const NON_ADDITIVE_MODS = {
  * landed on the label box, nothing below it otherwise, so a Delete from the menu
  * takes what was pointed at.
  *
- * Only the kinds a left click would select are handled; a control handle, the
- * menu itself and the canvas background keep the selection as it is.
+ * The canvas background drops the selection, as a left click there does, so the
+ * menu that opens is the canvas's own (see ContextMenu); a gap between the
+ * members of a multi-selection is background too. While a drawing tool is armed
+ * every shape is inert and the gesture lands on the background wherever it is
+ * made, so nothing is dropped then: clearing would disarm the tool and discard
+ * a path being placed (clearAllSelection).
+ *
+ * A control handle and a menu (the context menu itself included) keep the
+ * selection as it is.
  *
  * @param state - Current canvas controller state
  * @param event - The right-button or longPress event; its targetKind /
@@ -39,10 +47,11 @@ const NON_ADDITIVE_MODS = {
  *   selected connector's drawn route through (see createMultiSelectGroup), and
  *   the part kinds a connector's label pick is checked against
  *   (selectPartByClick)
- * @returns The state with the target selected, or state itself when the gesture
- *   landed on nothing selectable, on a shape already selected (itself or
- *   through an ancestor group), or on a connector already selected with the
- *   same pick below it
+ * @returns The state with the target selected, or with the selection cleared
+ *   when the gesture landed on the background. state itself when it landed on
+ *   a control or a menu, on the background with nothing selected or a drawing
+ *   tool armed, on a shape already selected (itself or through an ancestor
+ *   group), or on a connector already selected with the same pick below it
  */
 export function selectContextMenuTarget(
 	state: CanvasControllerState,
@@ -51,6 +60,14 @@ export function selectContextMenuTarget(
 		objectPartKind: ObjectPartKindRegistry;
 	},
 ): CanvasControllerState {
+	// Before the lookup below: the background's targetId names no object.
+	if (event.targetKind === "canvas") {
+		if (state.mode.kind === "draw" || state.selection.objectIds.length === 0) {
+			return state;
+		}
+		return clearAllSelection(state);
+	}
+
 	const { targetId } = event;
 	if (!targetId || !state.objects[targetId]) {
 		return state;

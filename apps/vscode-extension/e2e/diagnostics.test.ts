@@ -124,6 +124,27 @@ describe("canvas file diagnostics", () => {
 		await document.save();
 	});
 
+	it("leaves content the canvas drops to the JSON schema, which warns of it already", async () => {
+		const uri = await writeFixtureFile(
+			fixtureDirectory,
+			"unknown-key.jis",
+			JSON.stringify({ version: 1, root: [], zzUnknown: 1 }),
+		);
+
+		await openInCustomEditor(uri, CANVAS_EDITOR_VIEW_TYPE);
+		await waitFor(
+			() => vscode.languages.getDiagnostics(uri).length > 0,
+			"the JSON schema's warning on the unknown key",
+		);
+		await delay(QUIET_WINDOW_MS);
+
+		const diagnostics = vscode.languages.getDiagnostics(uri);
+		assert.equal(diagnostics.length, 1);
+		assert.match(diagnostics[0].message, /zzUnknown/);
+		assert.equal(diagnostics[0].severity, vscode.DiagnosticSeverity.Warning);
+		assert.deepEqual(jiscribeDiagnostics(uri), []);
+	});
+
 	it("leaves broken JSON to the JSON language service", async () => {
 		const uri = await writeFixtureFile(
 			fixtureDirectory,

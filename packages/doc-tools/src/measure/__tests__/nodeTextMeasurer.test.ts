@@ -1,7 +1,4 @@
-import {
-	layoutVisualLines,
-	offerTextMeasurement,
-} from "@jiscribe/doc/unstable";
+import { layoutVisualLines, offerTextMeasurement } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { nodeTextMeasurement } from "../nodeTextMeasurer";

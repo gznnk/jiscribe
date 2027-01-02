@@ -9,6 +9,7 @@ import {
 	twoConnectedRects,
 	twoRects,
 } from "./support/docFixtures";
+import { OVER_ARGUMENT_LIMIT } from "./support/overArgumentLimit";
 import { columnCardDefinition } from "./support/pluginFixtures";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
@@ -1538,5 +1539,23 @@ describe("remapConnectPoints", () => {
 		expect(() =>
 			columnOps.remapConnectPoints(columnDoc(), "missing", {}),
 		).toThrow("object not found: missing");
+	});
+});
+
+describe("connectMany with many entries", () => {
+	it("adds more connectors than a call can take as arguments", () => {
+		const doc = twoRects();
+		const entry = { sourceId: "rect-1", targetId: "rect-2" };
+
+		const ids = docOps.connectMany(
+			doc,
+			new Array<typeof entry>(OVER_ARGUMENT_LIMIT).fill(entry),
+		);
+
+		expect(ids).toHaveLength(OVER_ARGUMENT_LIMIT);
+		expect(doc.root).toHaveLength(OVER_ARGUMENT_LIMIT + 2);
+		expect(doc.root[OVER_ARGUMENT_LIMIT + 1].id).toBe(
+			`connector-${OVER_ARGUMENT_LIMIT}`,
+		);
 	});
 });

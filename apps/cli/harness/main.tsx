@@ -5,12 +5,14 @@ import type {
 	CanvasDoc,
 	CanvasHandle,
 } from "@jiscribe/canvas";
+import { mountSettledDoc } from "@jiscribe/doc-tools/render-settle";
 import { standardPlugins } from "@jiscribe/standard-shapes";
 import { createRoot } from "react-dom/client";
 
 import "@jiscribe/canvas/fonts.css";
 import "katex/dist/katex.min.css";
 
+import { collectUndecodableImageSources } from "./collectUndecodableImageSources";
 import type {
 	HarnessRenderRequest,
 	HarnessRenderResult,
@@ -18,7 +20,6 @@ import type {
 } from "./harnessBridge";
 import { HARNESS_GLOBAL } from "./harnessBridge";
 import { resolveHarnessImage } from "./resolveHarnessImage";
-import { waitForDocImages } from "./waitForDocImages";
 
 // Module scope, so re-rendering never hands Canvas a new config object. The set is
 // the one @jiscribe/doc-tools validates with, so a document the CLI accepts is a
@@ -40,6 +41,12 @@ const root = createRoot(container);
 let generation = 0;
 
 /**
+ * Every `src` the latest mount's resolver handed bytes for. Made afresh per
+ * mount, so a late arrival for an earlier mount lands in that mount's own set.
+ */
+let resolvedSourcesOfLatestMount = new Set<string>();
+
+/**
  * Mounts the document and resolves once the canvas has handed back its handle.
  * The `key` forces a remount rather than an update: a render is a one-shot
  * snapshot, and a fresh canvas cannot carry over a camera or a selection from
@@ -47,6 +54,13 @@ let generation = 0;
  */
 const mountDoc = (doc: CanvasDoc): Promise<CanvasHandle> => {
 	generation += 1;
+	const resolvedSources = new Set<string>();
+	resolvedSourcesOfLatestMount = resolvedSources;
+	const resolveImage = async (src: string): Promise<Blob> => {
+		const blob = await resolveHarnessImage(src);
+		resolvedSources.add(src);
+		return blob;
+	};
 	return new Promise<CanvasHandle>((resolve) => {
 		root.render(
 			<Canvas
@@ -55,7 +69,7 @@ const mountDoc = (doc: CanvasDoc): Promise<CanvasHandle> => {
 				initialConfig={initialConfig}
 				theme={lightCanvasTheme}
 				stencilBar={stencilBar}
-				resolveImage={resolveHarnessImage}
+				resolveImage={resolveImage}
 				autoFocus={false}
 				ref={(handle: CanvasHandle | null) => {
 					if (handle) {
@@ -65,37 +79,6 @@ const mountDoc = (doc: CanvasDoc): Promise<CanvasHandle> => {
 			/>,
 		);
 	});
-};
-
-const nextFrame = (): Promise<void> =>
-	new Promise((resolve) => {
-		requestAnimationFrame(() => {
-			resolve();
-		});
-	});
-
-/**
- * Waits until the drawing has stopped changing: two frames for React to commit
- * and the browser to lay out, then the font loads the layout kicked off.
- *
- * Fonts are fetched per unicode-range as text needs them, so nothing is pending
- * until something has been drawn — `document.fonts.ready` before the first paint
- * resolves immediately and means nothing. Hence frames first, then fonts, then
- * frames again for the relayout the arriving faces cause. Images are the same
- * shape of wait: the canvas asks for them once it has drawn the document, and
- * the snapshot has to be taken after they have landed.
- *
- * @returns How many images were still loading when the wait for them gave up, for the caller to pass on
- */
-const settle = async (): Promise<number> => {
-	await nextFrame();
-	await nextFrame();
-	await document.fonts.ready;
-	const unsettledImageCount = await waitForDocImages();
-	await nextFrame();
-	await document.fonts.ready;
-	await nextFrame();
-	return unsettledImageCount;
 };
 
 const blobToBase64 = async (blob: Blob): Promise<string> => {
@@ -113,16 +96,23 @@ const blobToBase64 = async (blob: Blob): Promise<string> => {
 const render = async (
 	request: HarnessRenderRequest,
 ): Promise<HarnessRenderResult> => {
-	// Mounted twice on purpose. A box whose size is derived from its content is
-	// measured while the canvas renders, and on the first pass the JP faces have
-	// not arrived yet — so the first mount is what makes the browser fetch them,
-	// and the second is the one measured with them present.
-	await mountDoc(request.doc);
-	await settle();
-	const handle = await mountDoc(request.doc);
 	// The second mount is the one photographed, so it is its images that are
 	// either in the snapshot or missing from it.
-	const unsettledImageCount = await settle();
+	const { handle, unsettledImageCount } = await mountSettledDoc(
+		() => mountDoc(request.doc),
+		document,
+	);
+	// The hit rect beside a placeholder is what carries the shape's id; the
+	// group marking the failure carries none.
+	const failedImageObjectIds = Array.from(
+		document.querySelectorAll('g[data-image-status="error"] > [data-id]'),
+		(element) => element.getAttribute("data-id") ?? "",
+	);
+	const undecodableImageSources = collectUndecodableImageSources(
+		request.doc,
+		failedImageObjectIds,
+		resolvedSourcesOfLatestMount,
+	);
 
 	const exportOptions = {
 		region: request.region,
@@ -136,7 +126,12 @@ const render = async (
 		if (svg === null) {
 			throw new Error("canvas produced no SVG");
 		}
-		return { format: "svg", svg, unsettledImageCount };
+		return {
+			format: "svg",
+			svg,
+			unsettledImageCount,
+			undecodableImageSources,
+		};
 	}
 
 	const capture = await handle.export.capturePng({
@@ -153,6 +148,7 @@ const render = async (
 		pixelHeight: capture.pixelHeight,
 		region: capture.region,
 		unsettledImageCount,
+		undecodableImageSources,
 	};
 };
 

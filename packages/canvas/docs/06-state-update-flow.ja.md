@@ -16,6 +16,7 @@
 | `GESTURE`                   | ポインタ/ホイール由来のジェスチャー                                                   | `handleGesture` → [ジェスチャシステム](./04-gesture-system.ja.md)                                                                      |
 | `COMMAND`                   | ショートカット/メニュー/ツールバーのコマンド（undo/redo 含む）                        | `handleCommand` → [コマンドシステム](./05-command-system.ja.md)                                                                        |
 | `PASTE`                     | クリップボードデータの適用                                                            | `handlePaste`                                                                                                                          |
+| `PLACE_IMAGES`              | 落とされたか選ばれた画像の配置（ホストが `src` を答えた後）                           | `handlePlaceImages`                                                                                                                    |
 | `STYLE_INTENT`              | ObjectMenu / プロパティサイドバーが述べる 1 つのスタイル編集（プレビュー / コミット） | `applyStyleIntent` → [スタイルシステム](./10-style-properties.ja.md)                                                                   |
 | `TRANSFORM_PROPERTY_UPDATE` | プロパティサイドバーの枠の数値入力（プレビュー / コミット）                           | `handleTransformPropertyUpdate` → 変形ドラッグと同じリサイズ / 回転ユーティリティ                                                      |
 | `DOCUMENT_PROPERTY_UPDATE`  | プロパティサイドバーのキャンバス節（プレビュー / コミット）                           | `applyDocumentProperty` — `state.background` か `state.view` の 1 項目を書く（`mergeViewDoc` で正規化）。`null` で消してホストに任せる |
@@ -59,8 +60,10 @@
 表示・`LOAD_DOCUMENT`・`SYNC_EXTERNAL`）は確定を通さない。そこで導く値は mapper が導き、
 履歴のエントリは host が渡した doc そのものになる。undo・redo・履歴の巻き戻しは確定を
 通るが、group の `structure` の段だけは何もしない。履歴の 1 件を丸ごと採り入れた遷移で、
-そこにある子 1 個の group も記録された文書の一部だからである。段の見分け方は
-`groupStructureSettleStep` にある。
+そこにある子 1 個の group も記録された文書の一部だからである。ドラッグの objects が開いた時点の
+もの（`drag.objectsBeforeDrag`）に戻った遷移でも何もしない。Alt ドラッグが複製を取り消して離した遷移がこれに当たる
+（[ジェスチャーシステム](./04-gesture-system.ja.md)の「Alt ドラッグで選択を複製する」参照）。
+段の見分け方は `groupStructureSettleStep` にある。
 
 ## 履歴記録（commitVersion）
 
@@ -95,7 +98,7 @@ undo / redo / revert はその `source` をそのまま戻す（`restoreHistoryS
 （`calcViewportToRevealHistoryChange`）も 2 つのエントリがコミットしたオブジェクトマップを参照で
 比べるので、その後の再計測で新しくなった箱は変更と読まれない。
 
-- **Doc は present のエントリだけが持つキャッシュ。**`resolveDocSnapshot` が最初の読み出し
+- **Doc は present のエントリだけが持つキャッシュ。**`readCachedSnapshotDoc` が最初の読み出し
   （保存・外部同期の比較）で組み立ててエントリにメモ化する。`present` を離れるエントリは
   書き換えず、キャッシュを外した複製（`dropDocCache`）に置き換えるので、past と future は
   状態だけを持つ。

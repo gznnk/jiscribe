@@ -1,5 +1,7 @@
-import { createCanvasRegistries } from "@jiscribe/canvas";
-import { TEXT_SLOT_PART_KIND } from "@jiscribe/canvas-sdk";
+import {
+	createCanvasRegistries,
+	TEXT_SLOT_PART_KIND,
+} from "@jiscribe/canvas-sdk";
 import type {
 	CanvasControllerState,
 	ICanvasRegistries,

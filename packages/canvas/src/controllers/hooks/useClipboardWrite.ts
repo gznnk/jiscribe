@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import type { NotifyError } from "./useErrorNotification";
+import type { NotifyError } from "./useCanvasNotices";
 import type { ClipboardData } from "../commands/selection/ClipboardData";
 
 /**
@@ -9,7 +9,7 @@ import type { ClipboardData } from "../commands/selection/ClipboardData";
  * Keeping this side effect outside Command.execute preserves the pure-function contract of commands.
  *
  * @param internalClipboard - current value of the Canvas internal clipboard
- * @param notifyError - error-toast notifier, called on each write failure
+ * @param notifyError - shows the user a warning notice, called on each write failure
  */
 export const useClipboardWrite = (
 	internalClipboard: ClipboardData | null,

@@ -15,16 +15,6 @@ import { selectors } from "../../support/selectors";
  * view lands exactly on the drag distance.
  */
 
-type ViewBox = { minX: number; minY: number; width: number; height: number };
-
-function parseViewBox(raw: string | null): ViewBox {
-	if (!raw) {
-		throw new Error("cannot read the viewBox");
-	}
-	const [minX, minY, width, height] = raw.trim().split(/\s+/).map(Number);
-	return { minX, minY, width, height };
-}
-
 /** Frame-paced steps; the last of them is what the release velocity is measured across. */
 const FLICK_STEPS = 6;
 const FLICK_STEP_PX = 40;
@@ -46,7 +36,7 @@ async function flickLeft(canvas: CanvasDriver): Promise<void> {
 }
 
 const readMinX = async (canvas: CanvasDriver): Promise<number> =>
-	parseViewBox(await canvas.getViewBox()).minX;
+	(await canvas.readViewBox()).minX;
 
 /**
  * Start recording whether the object menu ever enters the DOM, from now on.
@@ -81,7 +71,7 @@ test.describe("inertial pan", () => {
 		canvas,
 	}) => {
 		await flickLeft(canvas);
-		const justAfterRelease = parseViewBox(await canvas.getViewBox());
+		const justAfterRelease = await canvas.readViewBox();
 
 		// Dragging left moves the view right, so the fling keeps increasing minX.
 		await expect
@@ -90,20 +80,10 @@ test.describe("inertial pan", () => {
 			})
 			.toBeGreaterThan(justAfterRelease.minX + FLING_MARGIN_PX);
 
-		// It stops on its own: two reads a moment apart land on the same place.
-		await expect
-			.poll(
-				async () => {
-					const first = await readMinX(canvas);
-					await canvas.page.waitForTimeout(150);
-					return (await readMinX(canvas)) === first;
-				},
-				{ timeout: 10000, message: "the fling comes to rest" },
-			)
-			.toBe(true);
+		// It stops on its own.
+		const settled = await canvas.waitForViewToSettle();
 
 		// The fling only pans: the zoom factor is untouched.
-		const settled = parseViewBox(await canvas.getViewBox());
 		expect(settled.width).toBeCloseTo(justAfterRelease.width, 3);
 	});
 
@@ -111,7 +91,7 @@ test.describe("inertial pan", () => {
 		canvas,
 	}) => {
 		await flickLeft(canvas);
-		const justAfterRelease = parseViewBox(await canvas.getViewBox());
+		const justAfterRelease = await canvas.readViewBox();
 
 		await expect
 			.poll(() => readMinX(canvas), {

@@ -50,15 +50,47 @@ something in the viewer, it is written back, so the next read shows what they
 changed. No canvas state is kept in the tools themselves.
 
 Every path a tool takes is absolute and names a canvas file (`.jis`, or the
-longer `.jis.json` / `.jiscribe` / `.jiscribe.json`); anything else is refused,
-so a tool can never rewrite a file of another kind. The path is resolved
+longer `.jis.json` / `.jiscribe` / `.jiscribe.json`) or, for the tools that
+work on the document alone, an image carrying its diagram (`.jis.png` /
+`.jis.svg`, see below); anything else is refused, so a tool can never rewrite
+a file of another kind. The path is resolved
 through its symbolic links first: one file named two ways is one file to the
 lock and the record of its changes that `get_changes` and `undo` read, a
 `.jis` that is a link is edited where it leads,
 and a link to a file of another kind is refused. The one exception is an
 `image` shape's `src`, which is relative to the directory its `.jis` lives in
 and cannot climb out of it — so a drawing and the pictures it names travel
-together.
+together. A person places one by dropping an image file on the viewer: it has to be
+in that directory or one below it already, since the viewer only names it and copies
+nothing.
+
+A `.jis.png` / `.jis.svg` (what `jiscribe render` writes, or a canvas saved as
+one) is edited as the document embedded in it. A tool that only reads answers
+from that document and writes nothing. A change has the image drawn again:
+the host is started if it is not running (with nothing on display and no
+window put up), launches a window-less Chromium of its own beside any viewer,
+and draws the edited document there the way `jiscribe render` would (scale 1,
+a 40 px margin unless the document sets `view.padding`, on white unless it
+names a background). The image is then replaced in one write with that
+drawing and the document together. When no browser can be started, or the
+drawing fails, the call fails and the image is left as it was. An `image`
+shape that could not be drawn is drawn as a placeholder, and the reply says
+so. That window closes after five minutes without a draw, and the host with it
+when nothing else is on display. An image that is not there is created by
+`open_canvas`, not by these tools.
+
+`open_canvas` shows a `.jis.png` / `.jis.svg` in the viewer as the document it
+carries, and the tools that need a viewer act on it as on a `.jis`. A missing
+one is created first, as a missing `.jis` is: an empty canvas drawn in that
+window-less Chromium; when it cannot be drawn, nothing is created and the call
+fails.
+A person's edits there are saved the same way a tool's are: the image is drawn
+again in that window-less Chromium (put up as soon as the image is shown, and
+kept while it is) and replaced with the drawing and the document together. A
+save that cannot be drawn writes nothing, and a notice in the viewer says why.
+Drawing makes a save slower; an edit made just before switching files or
+closing the viewer can be lost when its drawing takes longer than the few
+seconds those wait.
 
 Four families of tools, 78 in all:
 
@@ -66,11 +98,16 @@ Four families of tools, 78 in all:
   `diagnose_canvas` / `get_changes` / `measure_text` / `add_ellipses` /
   `export_image`.
   `open_canvas` takes `headless`, which gives the AI a canvas to look at without
-  putting a window on screen. `export_image` has the viewer draw the canvas on
+  putting a window on screen, and `viewOnly`, which leaves the user's window
+  only to look at (pan and zoom, no editing) until the next `open_canvas`
+  without it. `export_image` has the viewer draw the canvas on
   display to a PNG (at a `scale`, default 2, the long edge capped at 8192 px) or
   an SVG and writes it to a file for a person, without handing the picture
-  back to the AI; the file has to be under the directory of the `.jis` on
-  display, and is never named `.jis.png` / `.jis.svg`. `get_changes` tells
+  back to the AI; the file has to be under the directory of the file on
+  display. An output named `.jis.png` / `.jis.svg` is instead the file on
+  display as last saved, drawn in the window-less Chromium the document tools
+  draw in and written carrying its diagram, whole, as the document tools redraw an image,
+  beside the file on display and never over it. `get_changes` tells
   the AI what changed in a file since the session last asked — a person's
   edits in the viewer, another session's tools, another editor — write by
   write, with each changed key's value before and after, without the file
@@ -127,11 +164,16 @@ token the page fetches from `/api/session` (a window left over from a host
 that served another directory on the same port cannot write into this one).
 The same checks guard `POST /api/action`, through which the viewer's menu asks
 the process owning the host for what it offers (the desktop app's file dialog
-and quit; this server offers nothing, and `/api/session` says so).
+and quit; this server offers nothing, and `/api/session` says so), and
+`POST /api/image-src`, which is handed the name, length and SHA-256 of a file
+dropped on the viewer and answers with where the same file lies under the
+diagram's directory, if it does.
 The file API writes only the file on display and reads only the images a
 diagram points at (reads check the `Host` alone, since a page elsewhere can
 embed such an image but not read it), never a path outside the diagram's
-directory, symbolic links included. Every write is parsed as a canvas document
+directory, symbolic links included. While an image is being drawn again, the
+images its document points at are read from that image's directory under a
+one-off key the host makes for the draw and forgets once it is done. Every write is parsed as a canvas document
 first, names the revision the window last synced (`If-Match`, the SHA-256 the
 host put on the `openCanvas` / `docChanged` frame) and goes through the same
 per-file lock the tools use, so a person's save and the AI's write cannot
@@ -143,13 +185,25 @@ by the text on it, or its type — what was not saved. A newer file that arrives
 being typed waits until the person lets go. The window knows a document by
 the host that sent it as well as by its path, so a file of the same name in
 another directory starts afresh — its undo history does not reach back into
-the previous file — while a reconnect to the same host keeps it. An edit is
-written only to the document it was made on: before another file goes on
-display the window writes out what it holds, and an edit the canvas hands over
-after the switch is reported in a notice rather than saved into the new file.
+the previous file — while a reconnect to the same host keeps it. Nothing is
+written until someone edits: Ctrl+S, another file going on display or the
+window closing leaves a file nobody edited as it was. An edit is written only to
+the document it was made on: before another file goes on display the window
+writes out what it holds, and an edit the canvas hands over after the switch is
+reported in a notice rather than saved into the new file.
 Such notices go on their own after a few seconds, since there is nothing left
-to resolve; the error bar is kept for what lasts until it is fixed — a broken
-or missing file, a write that failed.
+to resolve. What lasts until it is fixed — a broken or missing file, a write
+that failed — is a notice that stays until then; it can be minimized to a ⚠
+mark, not dismissed, and a broken file's lists what the parser found under its
+"Show details" button. A file can also hold something the window cannot take in
+(a key or a value it does not know, an old way of writing one): it is drawn
+without it, and the first edit saved, here or by a tool, drops it from the file
+or rewrites it. A notice says how much of it there is, listed under "Show
+details", and stays until it is closed or the file has none any more; a save
+that loses it is told in a notice of its own. While view-only, when the window
+writes nothing, it is not shown. Notices are drawn over the bottom of the
+canvas. Should the canvas itself fail to draw, a bar in its place says so, along
+with whatever else there is to say.
 
 `open_canvas` with `headless: true` opens a window-less Chromium instead, so the
 15 screen-side tools have something to work with while the user's screen stays

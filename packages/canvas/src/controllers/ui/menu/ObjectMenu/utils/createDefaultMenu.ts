@@ -1,10 +1,11 @@
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
+import type { ObjectFeatures } from "@jiscribe/doc";
 import {
 	acceptsTextEmphasisStyle,
 	hasLabelFill,
 	textStyleKeysOf,
-} from "@jiscribe/doc/model/objects/types/text/TextType";
+} from "@jiscribe/doc";
 
+import { offersVerticalAlign } from "../../utils/offersVerticalAlign";
 import type { ObjectMenuItem, ObjectMenuSection } from "../ObjectMenuTypes";
 
 /**
@@ -20,8 +21,8 @@ import type { ObjectMenuItem, ObjectMenuSection } from "../ObjectMenuTypes";
  * section id a connector's label background sits under too, so the merge across
  * selected types keeps it for every type offering it there. The alignment item
  * follows the fields the text accepts ({@link textStyleKeysOf}): none for a text
- * taking no `textAlign`, and no vertical row for one taking no `verticalAlign`
- * (a caption, having no slack to move through).
+ * taking no `textAlign`, and no vertical row where {@link offersVerticalAlign}
+ * says no.
  */
 export const createDefaultMenu = (
 	features: ObjectFeatures,
@@ -60,14 +61,10 @@ export const createDefaultMenu = (
 			items.push({ type: "textFormat" });
 		}
 		if (textStyleKeys.includes("textAlign")) {
-			// A point's height is measured from its own text, so no vertical value
-			// has slack to move through; the horizontal row stays because a short
-			// line still shifts inside the box its longest line widened.
 			items.push(
-				features.geometry === "point" ||
-					!textStyleKeys.includes("verticalAlign")
-					? { type: "textAlignment", vertical: false }
-					: { type: "textAlignment" },
+				offersVerticalAlign(features)
+					? { type: "textAlignment" }
+					: { type: "textAlignment", vertical: false },
 			);
 		}
 		sections.push({ id: "text", items });

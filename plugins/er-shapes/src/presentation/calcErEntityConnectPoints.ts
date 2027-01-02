@@ -1,4 +1,4 @@
-import type { ExtraConnectPoint } from "@jiscribe/canvas";
+import type { ExtraConnectPoint } from "@jiscribe/canvas-sdk";
 
 import { readCachedErEntityLayout } from "../layout/readCachedErEntityLayout";
 import type { ErEntityLayoutInput } from "../layout/readErEntityLayoutSource";

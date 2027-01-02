@@ -103,7 +103,7 @@ export type CanvasHandleDimensions = {
 	rotationIconSize: number;
 	/** Hit-test radius of the rotation handle */
 	rotationHitRadius: number;
-	/** Distance from the shape's edge to its connection anchors */
+	/** Distance from the outer side of the shape's border (from its edge, for a type without one) to its connection anchors */
 	connectionAnchorOffset: number;
 };
 

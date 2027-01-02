@@ -21,8 +21,9 @@ jobs:
     # Pinned while ubuntu-latest moves to 26.04: the Playwright suites run about
     # 1.8x slower there (canvas 12.5m → 22.6m).
     runs-on: ubuntu-24.04
-    # The whole run takes about 35 minutes on 24.04 as of 2026-10.
-    timeout-minutes: 45
+    # The whole run takes about 55 to 60 minutes on 24.04, estimated 2027-01 from a run
+    # that 45 minutes cut off in its last suite.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
 

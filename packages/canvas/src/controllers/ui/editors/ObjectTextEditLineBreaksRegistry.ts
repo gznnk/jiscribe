@@ -1,4 +1,4 @@
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import type { ObjectType } from "@jiscribe/doc";
 
 import type {
 	ObjectTextEditLineBreaksResolver,

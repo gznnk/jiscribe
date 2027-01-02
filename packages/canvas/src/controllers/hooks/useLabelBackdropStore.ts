@@ -7,11 +7,11 @@ import type { MovePreview } from "../../rendering/layers/content/MovePreview";
 import type { LabelBackdropStore } from "../../rendering/objects/LabelBackdropStoreContext";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import type { CanvasDragDetail } from "../CanvasTypes";
-import { resolveLabelBackdrops } from "../utils/resolveLabelBackdrops";
+import { resolveLabelBackdrops } from "./utils/resolveLabelBackdrops";
 import type {
 	LabelBackdropDrag,
 	LabelBackdropRegistries,
-} from "../utils/resolveLabelBackdrops";
+} from "./utils/resolveLabelBackdrops";
 import type { SnapshotRenderScope } from "../utils/SnapshotRenderScope";
 
 type UseLabelBackdropStoreParams = {

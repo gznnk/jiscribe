@@ -1,8 +1,5 @@
-import type { ConnectPointId } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import {
-	calcConnectPoint,
-	calcConnectPointDirection,
-} from "@jiscribe/doc/rules/connector/calcConnectPoint";
+import type { ConnectPointId } from "@jiscribe/doc";
+import { calcConnectPoint, calcConnectPointDirection } from "@jiscribe/doc";
 import {
 	calcFrameBoxFeatures,
 	degreesToRadians,
@@ -62,7 +59,7 @@ export const endpoint = (
 	};
 	const box = calcFrameBoxFeatures(frame);
 	return {
-		point: calcConnectPoint(frame, FACE_KEY[face]),
+		point: calcConnectPoint(frame, FACE_KEY[face], "rect"),
 		direction: calcConnectPointDirection(frame, FACE_KEY[face]),
 		box,
 	};

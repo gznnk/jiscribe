@@ -1,10 +1,5 @@
-import {
-	GroupFeatures,
-	type GroupDoc,
-} from "@jiscribe/doc/model/objects/primitives/GroupDoc";
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
-import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/RectDoc";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import type { RectDoc, ObjectType, GroupDoc } from "@jiscribe/doc";
+import { GroupFeatures, RectFeatures } from "@jiscribe/doc";
 import { describe, it, expect } from "vitest";
 
 import {

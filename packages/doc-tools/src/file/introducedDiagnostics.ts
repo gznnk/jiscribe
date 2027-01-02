@@ -51,7 +51,7 @@ const digestText = (text: string): string =>
 	createHash("sha256").update(text).digest("hex");
 
 /** Keeps a text's diagnostic keys, dropping the least recently used past the cap. */
-const rememberDiagnosticKeys = (
+const writeDiagnosticKeysCache = (
 	digest: string,
 	counts: ReadonlyMap<string, number>,
 ): void => {
@@ -66,15 +66,17 @@ const rememberDiagnosticKeys = (
 };
 
 /** The diagnostic keys of a text, validated only when no earlier call has seen the same text. */
-const readDiagnosticKeys = (text: string): ReadonlyMap<string, number> => {
+const readCachedDiagnosticKeys = (
+	text: string,
+): ReadonlyMap<string, number> => {
 	const digest = digestText(text);
 	const cached = diagnosticKeysByDigest.get(digest);
 	if (cached !== undefined) {
-		rememberDiagnosticKeys(digest, cached);
+		writeDiagnosticKeysCache(digest, cached);
 		return cached;
 	}
 	const counts = countDiagnosticKeys(validateDoc(text).diagnostics);
-	rememberDiagnosticKeys(digest, counts);
+	writeDiagnosticKeysCache(digest, counts);
 	return counts;
 };
 
@@ -113,10 +115,10 @@ export function findIntroducedDiagnostics(
 	const baselineCounts =
 		baselineText === undefined
 			? new Map<string, number>()
-			: readDiagnosticKeys(baselineText);
+			: readCachedDiagnosticKeys(baselineText);
 
 	const nextDiagnostics = validateDoc(nextText).diagnostics;
-	rememberDiagnosticKeys(
+	writeDiagnosticKeysCache(
 		digestText(nextText),
 		countDiagnosticKeys(nextDiagnostics),
 	);

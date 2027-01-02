@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { type Dispatch, useMemo, useReducer } from "react";
 
 import type {
@@ -30,6 +30,9 @@ import type { CanvasRegistries } from "../registries/CanvasRegistries";
  *   taking its default (closed, every section expanded). Only read at mount
  *   time — the panels belong to the user from then on, and their changes come
  *   back out through `onSidebarsChange`.
+ * @param isViewOnly - Starts the canvas in the host's preview, so the first
+ *   paint already has no chrome. Only read at mount time; Canvas follows later
+ *   changes of the `viewOnly` prop with SET_HOST_VIEW_ONLY.
  */
 export const useCanvasReducer = (
 	canvasDoc: CanvasDoc,
@@ -37,6 +40,7 @@ export const useCanvasReducer = (
 	initialCamera?: Camera,
 	scrollBoundsConfig?: ScrollBoundsConfig,
 	initialSidebars?: CanvasInitialSidebars,
+	isViewOnly = false,
 ): [CanvasControllerState, Dispatch<CanvasAction>] => {
 	const reducer = useMemo(() => createCanvasReducer(registries), [registries]);
 	return useReducer(reducer, undefined, () =>
@@ -46,6 +50,7 @@ export const useCanvasReducer = (
 			initialCamera,
 			scrollBoundsConfig,
 			initialSidebars,
+			isViewOnly,
 		),
 	);
 };

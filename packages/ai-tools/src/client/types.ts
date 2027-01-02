@@ -31,7 +31,7 @@ export type CapturePng = (
 export type AiSelectionResult = {
 	/** The ids actually selected */
 	selectedIds: readonly string[];
-	/** The ids that could not be selected (not on the canvas, a connector named together with something else, and so on) */
+	/** The ids that could not be selected (not on the canvas, a connector named together with something else, every id while the canvas is in preview, and so on) */
 	ignoredIds: readonly string[];
 };
 
@@ -171,7 +171,8 @@ export type AiHandleControl = {
 	hitTest: (target: Point | Rect, tolerance?: number) => readonly string[];
 	/**
 	 * Reads what the user is doing to the canvas at this moment: whether a drag is
-	 * under way, which text is open for editing, whether a modal is open.
+	 * under way, which text is open for editing, whether a modal is open, and
+	 * whether the canvas is in preview.
 	 *
 	 * @returns A snapshot of that instant; null when there is no canvas
 	 */

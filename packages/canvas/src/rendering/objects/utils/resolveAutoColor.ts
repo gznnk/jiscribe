@@ -1,5 +1,4 @@
-import { DEFAULT_FILL } from "@jiscribe/doc/model/objects/base/FillStyleDoc";
-import { AUTO_COLOR } from "@jiscribe/doc/model/objects/utils/autoColor";
+import { DEFAULT_FILL, AUTO_COLOR } from "@jiscribe/doc";
 
 import { theme } from "../../../foundation/theme/themeTokens";
 

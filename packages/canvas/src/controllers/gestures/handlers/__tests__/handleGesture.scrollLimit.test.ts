@@ -1,5 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { ViewDoc } from "@jiscribe/doc/model/canvas/ViewDoc";
+import type { CanvasDoc, ViewDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { canvasToState } from "../../../../states/canvas/CanvasMapper";
@@ -168,6 +167,66 @@ describe("handleGesture - scroll limit", () => {
 		const next = apply(createState(5, 5, 10), grabPan(-500));
 
 		expect(next.viewport.minX).toBe(10);
+	});
+
+	it("stops the pan of a left drag on a shape in preview", () => {
+		const state = deepFreezeState({
+			...createState(5, 5, 10),
+			previewOwner: "toggle",
+		});
+		const leftPanOnRect = (type: "dragStart" | "drag"): Gesture =>
+			({
+				...grabPan(-500),
+				type,
+				button: 0,
+				targetKind: "object",
+				targetId: "rect-2",
+			}) as unknown as Gesture;
+
+		const next = apply(
+			state,
+			leftPanOnRect("dragStart"),
+			leftPanOnRect("drag"),
+		);
+
+		expect(next.drag?.kind).toBe("pan");
+		expect(next.viewport.minX).toBe(10);
+	});
+
+	describe("a Space pan of a left drag on a shape", () => {
+		const leftPanOnRect = (type: "dragStart" | "drag"): Gesture =>
+			({
+				...grabPan(-500),
+				type,
+				button: 0,
+				pointerType: "mouse",
+				targetKind: "object",
+				targetId: "rect-2",
+			}) as unknown as Gesture;
+		const heldState = (): CanvasControllerState =>
+			deepFreezeState({ ...createState(5, 5, 10), isPanKeyHeld: true });
+
+		it("is stopped at the wall", () => {
+			const next = apply(
+				heldState(),
+				leftPanOnRect("dragStart"),
+				leftPanOnRect("drag"),
+			);
+
+			expect(next.drag?.kind).toBe("pan");
+			expect(next.viewport.minX).toBe(10);
+		});
+
+		it("is stopped at the wall after Space is let go mid-drag", () => {
+			const started = apply(heldState(), leftPanOnRect("dragStart"));
+			const next = apply(
+				{ ...started, isPanKeyHeld: false },
+				leftPanOnRect("drag"),
+			);
+
+			expect(next.drag?.kind).toBe("pan");
+			expect(next.viewport.minX).toBe(10);
+		});
 	});
 
 	it("does not limit a Ctrl+wheel zoom, wherever it leaves the view", () => {

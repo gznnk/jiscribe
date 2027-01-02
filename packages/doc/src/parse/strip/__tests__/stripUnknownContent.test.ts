@@ -93,6 +93,7 @@ describe("stripUnknownContent", () => {
 		expect(result.warnings[0].message).toBe(
 			'Object type "hexagram" is not a type this build knows: the object is kept as it is but not drawn.',
 		);
+		expect(result.warnings[0].keptOnSave).toBe(true);
 	});
 
 	it("keeps an unknown-type child in its place among the group's children", () => {
@@ -141,6 +142,7 @@ describe("stripUnknownContent", () => {
 		expect(result.warnings[0].path).toBe("root[1].type");
 		expect(result.warnings[0].id).toBeUndefined();
 		expect(result.warnings[0].message).toContain("will be dropped on save");
+		expect(result.warnings[0].keptOnSave).toBeUndefined();
 	});
 
 	it("keeps a group whose children were all removed, emptied (left to settleGroupTree)", () => {

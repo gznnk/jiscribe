@@ -1,4 +1,4 @@
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { RichText } from "@jiscribe/doc";
 import type { BoundingBox } from "@jiscribe/geometry";
 import { type Dispatch, useCallback, useMemo } from "react";
 
@@ -12,8 +12,8 @@ import { toggleTextFormatCommandId } from "../commands/text/ToggleTextFormatComm
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 import type { TextFormat } from "../style/TextFormat";
-import { graftTextEditDraft } from "../utils/graftTextEditDraft";
-import { readOpenTextEdit } from "../utils/readOpenTextEdit";
+import { graftTextEditDraft } from "../textEdit/graftTextEditDraft";
+import { readOpenTextEdit } from "../textEdit/readOpenTextEdit";
 
 /** The TextEditorLayer callbacks, named as its props so they can be spread onto it. */
 type TextEditorHandlers = {

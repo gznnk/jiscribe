@@ -62,11 +62,7 @@ const render = (
 					readSelectionStyle(canvasState, kind, defaultCanvasRegistries)
 				}
 			>
-				<ArrowHeadsItem
-					canvasState={canvasState}
-					onStyleIntent={onStyleIntent}
-					onTransformUpdate={vi.fn()}
-				/>
+				<ArrowHeadsItem onStyleIntent={onStyleIntent} />
 			</SelectionStyleReaderContext.Provider>,
 		);
 	});

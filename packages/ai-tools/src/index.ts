@@ -35,6 +35,7 @@ export {
 	isAiDocOp,
 	MAX_DESCRIBE_CHARS,
 	MAX_SUMMARY_CHARS,
+	MIN_OBJECT_BOX_SIZE,
 } from "./canvasOps";
 export { type CanvasToolArgs, type CanvasToolDescriptor } from "./canvasTools";
 export { type CanvasToolSet, createCanvasToolSet } from "./canvasToolSet";

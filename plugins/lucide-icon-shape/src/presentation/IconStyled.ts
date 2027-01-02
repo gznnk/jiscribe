@@ -10,7 +10,6 @@ export const IconHitArea = styled.rect`
 	fill: transparent;
 	stroke: none;
 	pointer-events: auto;
-	cursor: grab;
 
 	&:focus {
 		outline: none;

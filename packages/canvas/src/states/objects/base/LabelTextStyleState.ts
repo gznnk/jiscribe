@@ -1,7 +1,4 @@
-import type {
-	LABEL_TEXT_KEYS,
-	LabelTextStyleDoc,
-} from "@jiscribe/doc/model/objects/base/TextStyleDoc";
+import type { LABEL_TEXT_KEYS, LabelTextStyleDoc } from "@jiscribe/doc";
 
 /**
  * A `features.text: "label"` caption's own fields in runtime state: the doc's,

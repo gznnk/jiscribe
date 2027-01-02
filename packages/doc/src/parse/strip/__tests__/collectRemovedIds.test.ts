@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { OVER_ARGUMENT_LIMIT } from "../../../ops/__tests__/support/overArgumentLimit";
 import { collectRemovedIds } from "../collectRemovedIds";
 
 describe("collectRemovedIds", () => {
@@ -29,5 +30,22 @@ describe("collectRemovedIds", () => {
 		["a non-object", "nope", []],
 	])("handles %s", (_label, node, expected) => {
 		expect(collectRemovedIds(node)).toEqual(expected);
+	});
+});
+
+describe("collectRemovedIds over many nodes", () => {
+	it("collects more ids below one child than a call can take as arguments", () => {
+		const children: { id: string }[] = [];
+		for (let index = 0; index < OVER_ARGUMENT_LIMIT; index += 1) {
+			children.push({ id: `n${index}` });
+		}
+
+		const ids = collectRemovedIds({
+			id: "outer",
+			children: [{ id: "inner", children }],
+		});
+
+		expect(ids).toHaveLength(OVER_ARGUMENT_LIMIT + 2);
+		expect(ids.slice(0, 3)).toEqual(["outer", "inner", "n0"]);
 	});
 });

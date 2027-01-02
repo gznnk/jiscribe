@@ -12,7 +12,7 @@ import type {
 import {
 	createFrameDocValidator,
 	createFrameObjectFactory,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 
 /** The `factory` of an {@link ObjectDocDefinition}, which `@jiscribe/doc` does not name on its own. */
 type ObjectFactory = NonNullable<ObjectDocDefinition["factory"]>;

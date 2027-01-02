@@ -1,15 +1,9 @@
 import {
 	calcFrameKeyPoints,
 	calcKeyPointsBoundingBox,
-	isTransformedFrame,
 } from "@jiscribe/geometry";
-import type {
-	FrameKeyPoints,
-	Point,
-	TransformedFrame,
-} from "@jiscribe/geometry";
+import type { FrameKeyPoints, Point } from "@jiscribe/geometry";
 
-import { getAncestors } from "./utils/getAncestors";
 import type { ObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import {
 	parsePartAddress,
@@ -21,6 +15,7 @@ import {
 	readRichTextSlot,
 	resolveTextSlotId,
 } from "../../../../states/objects/types/TextSlots";
+import { readTransformedFrame } from "../../../../states/objects/utils/readTransformedFrame";
 import type {
 	AxisLockFeedback,
 	CanvasControllerState,
@@ -28,21 +23,27 @@ import type {
 } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
-import { determineClickSelection } from "../../../selection/writers/determineClickSelection";
-import { selectObjectByClick } from "../../../selection/writers/selectObjectByClick";
 import { selectTextSlot } from "../../../selection/writers/selectTextSlot";
-import { buildSelectedIdsWithDescendants } from "../../../utils/buildSelectedIdsWithDescendants";
-import { claimDrag } from "../../../utils/claimDrag";
-import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
-import { moveSelection } from "../../../utils/moveSelection";
+import { moveSelection } from "../../../utils/move/moveSelection";
+import { readAllowedSelectionTransforms } from "../../../utils/readAllowedSelectionTransforms";
+import { buildSelectedIdsWithDescendants } from "../../../utils/tree/buildSelectedIdsWithDescendants";
+import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
 import type {
 	CanvasEvent,
 	GestureHandler,
 } from "../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../utils/claimDrag";
 import { calcLockedAxis, ORIGIN_SNAP_PX } from "../utils/axisLock";
 import { commitTextEditUnlessTouchPress } from "../utils/commitTextEditUnlessTouchPress";
+import { determineClickSelection } from "../utils/determineClickSelection";
+import {
+	discardUnmovedAltDragCopies,
+	duplicateSelectionOnAltDrag,
+} from "../utils/duplicateSelectionOnAltDrag";
+import { getAncestors } from "../utils/getAncestors";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
+import { selectObjectByClick } from "../utils/selectObjectByClick";
 import { selectPartByClick } from "../utils/selectPartByClick";
 import {
 	buildSnapFeedback,
@@ -299,7 +300,8 @@ function handleObjectDrag(
 }
 
 /**
- * Handles selection at the start of a drag.
+ * Handles selection at the start of a drag, and with Alt held, swaps the
+ * selection for copies of it (duplicateSelectionOnAltDrag).
  */
 function handleObjectDragStart(
 	canvasState: CanvasControllerState,
@@ -351,12 +353,13 @@ function handleObjectDragStart(
 		eventStartMultiSelectGroup = newMultiSelectGroup;
 
 		// Also add the keyPoints of the new multiSelectGroup
-		if (newMultiSelectGroup && isTransformedFrame(newMultiSelectGroup)) {
+		const newMultiSelectFrame = newMultiSelectGroup
+			? readTransformedFrame(newMultiSelectGroup)
+			: null;
+		if (newMultiSelectGroup && newMultiSelectFrame) {
 			keyPoints = {
 				...keyPoints,
-				[newMultiSelectGroup.id]: calcFrameKeyPoints(
-					newMultiSelectGroup as TransformedFrame,
-				),
+				[newMultiSelectGroup.id]: calcFrameKeyPoints(newMultiSelectFrame),
 			};
 		}
 	}
@@ -387,12 +390,23 @@ function handleObjectDragStart(
 					selectedIds,
 					startSnapshot.objects,
 				),
+				allowedSelectionTransforms: readAllowedSelectionTransforms(
+					startSnapshot.objects,
+					selectedIds,
+				),
 			},
 		},
 	);
 
-	// Run the drag handling
-	return handleObjectDrag(nextState, event, registries);
+	// With Alt held the drag runs on copies of the selection. After claimDrag,
+	// whose snapshot fields would otherwise overwrite the copies'.
+	const dragStartState = duplicateSelectionOnAltDrag(
+		nextState,
+		event,
+		registries,
+	);
+
+	return handleObjectDrag(dragStartState, event, registries);
 }
 
 /**
@@ -404,6 +418,13 @@ function handleObjectDragEnd(
 	registries: ICanvasRegistries,
 ): CanvasControllerState {
 	const draggedState = handleObjectDrag(canvasState, event, registries);
+
+	// Taking back copies that never moved writes nothing to commit.
+	const discardedState = discardUnmovedAltDragCopies(draggedState);
+	if (discardedState !== null) {
+		return discardedState;
+	}
+
 	return commitEditIfChanged(canvasState, draggedState);
 }
 
@@ -414,7 +435,8 @@ function handleObjectDragEnd(
  * Shape-agnostic, since each shape's handling is resolved dynamically via the registry.
  *
  * Note: the drag's start snapshot is frozen by handleGesture(); this handler only
- * patches it at dragStart (the committed text edit, the finalized selection).
+ * patches it at dragStart (the committed text edit, the finalized selection, the
+ * copies an Alt drag moves).
  */
 export const ObjectEventHandler: GestureHandler = {
 	supports(event: CanvasEvent): boolean {

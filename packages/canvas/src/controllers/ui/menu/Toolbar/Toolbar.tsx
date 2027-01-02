@@ -22,9 +22,11 @@ import {
 	type ResolvedToolbarSection,
 } from "./utils/resolveToolbarSections";
 import { useCanvasMessages } from "../../../../foundation/i18n/CanvasMessagesContext";
+import { TogglePreviewCommand } from "../../../commands/view/TogglePreviewCommand";
 import { ToggleSidebarsCommand } from "../../../commands/view/ToggleSidebarsCommand";
 import { commandAction } from "../../../gestures/handlers/menu/utils/menuActions";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
+import { PreviewIcon } from "../../icons/PreviewIcon";
 import { SidebarIcon } from "../../icons/SidebarIcon";
 import { StencilCategoryMenu } from "../StencilLibrary/StencilCategoryMenu";
 import { StencilLibraryItem } from "../StencilLibrary/StencilLibraryItem";
@@ -52,8 +54,9 @@ type ToolbarProps = {
 	 * The chrome's form (`CanvasControllerState.isChromeExpanded`): the pressed
 	 * look of the `sidebarsToggle` item, and the form of the bar — the
 	 * full-width bar while true, the two corner pills (each section on its
-	 * `collapsedAlign` side) while false. Canvas places the bar from the same
-	 * value: above the viewport for the one, inside it for the other.
+	 * `collapsedAlign` side) while false. Canvas places the bar from
+	 * `isFullWidthToolbarShown`: above the viewport for the full-width bar,
+	 * inside it for the pills.
 	 */
 	isChromeExpanded: boolean;
 };
@@ -80,13 +83,15 @@ const toolbarItemKey = (item: ResolvedToolbarItem, index: number): string => {
  * sidebar toggles, the zoom readout and any command buttons and host slots the
  * host declared. While the chrome is expanded it is one full-width bar; while
  * collapsed, two pills floating over the top corners (see
- * arrangeToolbarPills).
+ * arrangeToolbarPills). Canvas does not mount it in preview, where the only
+ * control is PreviewExitButton, so its `previewToggle` item is always drawn
+ * unpressed, as the way in.
  *
  * - Shape tools operate through the gesture system (data-kind="menu").
  * - Zoom +/-, the readout and every `command` item go through the command
  *   system (ToolbarHandler → handleCommand), the same path as the keyboard
- *   shortcuts and the context menu. So do the sidebar toggles and the switch
- *   for both, wherever the host asked for those items. The help modal and the
+ *   shortcuts and the context menu. So do the sidebar toggles, the switch
+ *   for both and the preview toggle, wherever the host asked for those items. The help modal and the
  *   panels themselves are rendered by Canvas from reducer state.
  *
  * Everything the bar draws from arrives as a prop except whether each command
@@ -190,6 +195,19 @@ const ToolbarComponent: React.FC<ToolbarProps> = ({
 						isOpen={isChromeExpanded}
 					>
 						<SidebarIcon edge="both" />
+					</ToolbarToggleButton>
+				);
+			case "previewToggle":
+				return (
+					<ToolbarToggleButton
+						type="button"
+						aria-label={messages.toolbarPreview}
+						title={messages.toolbarPreview}
+						aria-pressed={false}
+						data-action={commandAction(TogglePreviewCommand.id)}
+						isOpen={false}
+					>
+						<PreviewIcon />
 					</ToolbarToggleButton>
 				);
 			case "divider":

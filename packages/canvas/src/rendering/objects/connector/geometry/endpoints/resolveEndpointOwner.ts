@@ -1,4 +1,4 @@
-import type { EndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import type { EndpointRef } from "@jiscribe/doc";
 
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 

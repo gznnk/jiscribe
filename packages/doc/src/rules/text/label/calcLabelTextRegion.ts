@@ -5,7 +5,7 @@ import {
 	unionBoundingBoxes,
 } from "@jiscribe/geometry";
 
-import { calcLabelTextBoxSize } from "./calcLabelTextBoxSize";
+import { readCachedLabelTextBoxSize } from "./readCachedLabelTextBoxSize";
 import type {
 	TextSlot,
 	TextSlotStyle,
@@ -37,7 +37,7 @@ export const calcLabelTextRegion = (
 	body: Partial<TextSlot> | undefined,
 	typeDefaults: TextSlotStyle | undefined,
 ): Rect => {
-	const { width, height } = calcLabelTextBoxSize(body, typeDefaults);
+	const { width, height } = readCachedLabelTextBoxSize(body, typeDefaults);
 	return {
 		x: -width / 2,
 		y: box.height / 2 + LABEL_TEXT_GAP,

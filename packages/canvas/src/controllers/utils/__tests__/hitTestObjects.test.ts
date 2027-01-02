@@ -1,3 +1,4 @@
+import type { PolyVertex } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -35,7 +36,7 @@ const frame = (
 
 const poly = (
 	id: string,
-	points: Array<{ x: number; y: number }>,
+	points: Array<PolyVertex>,
 	features?: Record<string, unknown>,
 ): ObjectState =>
 	({ id, type: "polyline", points, features }) as unknown as ObjectState;
@@ -147,6 +148,44 @@ describe("hitTestObjects", () => {
 		expect(hitTestObjects({ x: 50, y: 50 }, open, ["p1"], registries)).toEqual(
 			[],
 		);
+	});
+
+	it("hits a curved polyline on its bulge and misses its chord", () => {
+		// Peaks at (50, -60): 3/4 of the handles' common height.
+		const objects = toMap([
+			poly("p1", [
+				{ x: 0, y: 0, handleOut: { x: 0, y: -80 } },
+				{ x: 100, y: 0, handleIn: { x: 0, y: -80 } },
+			]),
+		]);
+		expect(
+			hitTestObjects({ x: 50, y: -60 }, objects, ["p1"], registries),
+		).toEqual(["p1"]);
+		expect(
+			hitTestObjects({ x: 50, y: 0 }, objects, ["p1"], registries),
+		).toEqual([]);
+	});
+
+	it("hits the inside of a curved polygon's bulge past its vertices", () => {
+		// The closing segment bulges left of x = 0, to x = -60 at its middle.
+		const objects = toMap([
+			poly(
+				"p1",
+				[
+					{ x: 0, y: 0, handleIn: { x: -80, y: 0 } },
+					{ x: 100, y: 0 },
+					{ x: 100, y: 100 },
+					{ x: 0, y: 100, handleOut: { x: -80, y: 0 } },
+				],
+				{ type: "polygon", geometry: "poly", fill: true },
+			),
+		]);
+		expect(
+			hitTestObjects({ x: -40, y: 50 }, objects, ["p1"], registries),
+		).toEqual(["p1"]);
+		expect(
+			hitTestObjects({ x: -70, y: 50 }, objects, ["p1"], registries),
+		).toEqual([]);
 	});
 
 	it("hits a connector along the line it is drawn on", () => {

@@ -1,9 +1,11 @@
-import type { ArrowType } from "@jiscribe/doc/model/objects/types/ArrowType";
-import type { StrokeDashType } from "@jiscribe/doc/model/objects/types/StrokeDashType";
-import type { TextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
-import type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import type { TextVerticalBasis } from "@jiscribe/doc/model/objects/types/text/TextVerticalBasis";
-import type { VerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
+import type {
+	ArrowType,
+	StrokeDashType,
+	TextAlign,
+	TextSlotStyle,
+	TextVerticalBasis,
+	VerticalAlign,
+} from "@jiscribe/doc";
 
 /**
  * What a style edit means, as the surface that asks for it states it: "paint the

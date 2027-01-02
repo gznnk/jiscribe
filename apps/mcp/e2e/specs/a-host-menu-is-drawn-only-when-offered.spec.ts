@@ -20,6 +20,7 @@ import { SINGLE_RECT, singleRectDoc } from "../support/canvasDocs";
 import {
 	expect,
 	expectFileOnDisplay,
+	expectNoFileState,
 	expectNoViewerError,
 	selectObject,
 	test,
@@ -176,6 +177,34 @@ test("draws the offered actions and asks the host for the one chosen", async ({
 	await expectNoViewerError(page);
 });
 
+test("moves the menu into the view-only bar, where its dropdown opens over the canvas", async ({
+	page,
+	mcp,
+	workspace,
+	openInViewer,
+}) => {
+	const filePath = await workspace.writeDoc(
+		"drawing.jis.json",
+		singleRectDoc(),
+	);
+	await announceHostActions(page, ["openFile", "quit"]);
+	const actionRequests = await recordActionRequests(page);
+	await openInViewer(filePath);
+
+	await mcp.callTool("open_canvas", { path: filePath, viewOnly: true });
+
+	const viewOnlyBar = page.locator(".viewer-view-only-bar");
+	await expect(viewOnlyBar.getByTestId("host-menu")).toBeVisible();
+	await expect(menuButton(page)).toHaveCount(1);
+	await menuButton(page).click();
+	// A click lands only on what is on top, so this also shows the dropdown is not
+	// under the canvas the bar sits above
+	await page.getByTestId("host-menu-item:quit").click();
+	await expect.poll(() => actionRequests.length).toBe(1);
+	expect(actionRequests[0].body).toBe(JSON.stringify({ action: "quit" }));
+	await expectNoViewerError(page);
+});
+
 test("closes the menu on a press outside it, asking for nothing", async ({
 	page,
 	canvas,
@@ -285,7 +314,7 @@ test("says so in a notice when the host refuses the action", async ({
 	await expect(warningNotice(page)).toContainText(
 		"ファイルを開くダイアログを出せませんでした: 404",
 	);
-	await expect(page.locator(".viewer-error")).toHaveCount(0);
+	await expectNoFileState(page);
 });
 
 test("draws the announced actions it knows and leaves out a name it does not", async ({

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { ArrowTypes } from "@jiscribe/doc/model/objects/types/ArrowType";
+import { ArrowTypes } from "@jiscribe/doc";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";

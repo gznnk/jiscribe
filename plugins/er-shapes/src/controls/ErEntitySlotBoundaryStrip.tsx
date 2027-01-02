@@ -5,7 +5,6 @@ import {
 	radiansToDegrees,
 } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
-import { memo } from "react";
 
 /**
  * How thick the strip is, in screen px, straddling the boundary it follows: wide
@@ -51,7 +50,7 @@ type ErEntitySlotBoundaryStripProps = {
  * other in world coordinates, so a rotated or flipped entity's boundaries carry
  * them.
  */
-const ErEntitySlotBoundaryStripComponent: React.FC<
+export const ErEntitySlotBoundaryStrip: React.FC<
 	ErEntitySlotBoundaryStripProps
 > = ({ from, to, zoom, objectId, action, cursor, showGuide }) => {
 	const length = calcEuclideanDistance(from.x, from.y, to.x, to.y);
@@ -91,7 +90,3 @@ const ErEntitySlotBoundaryStripComponent: React.FC<
 		</g>
 	);
 };
-
-export const ErEntitySlotBoundaryStrip = memo(
-	ErEntitySlotBoundaryStripComponent,
-);

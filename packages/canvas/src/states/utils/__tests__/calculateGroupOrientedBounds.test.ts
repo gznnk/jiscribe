@@ -1,6 +1,7 @@
-import type { Transform } from "@jiscribe/geometry";
+import type { Point, PolyVertex, Transform } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
+import { OVER_ARGUMENT_LIMIT } from "../../../controllers/__tests__/support/overArgumentLimit";
 import type { ObjectState } from "../../objects/base/ObjectState";
 import {
 	calculateGroupOrientedBounds,
@@ -54,7 +55,7 @@ const makeFrame = (
 		...frame,
 	}) as unknown as ObjectState;
 
-const makePoly = (id: string, points: { x: number; y: number }[]) =>
+const makePoly = (id: string, points: PolyVertex[]) =>
 	({
 		id,
 		type: "polyline",
@@ -131,6 +132,23 @@ describe("calculateGroupOrientedBounds", () => {
 		expect(result?.cy).toBeCloseTo(0);
 		expect(result?.width).toBeCloseTo(10);
 		expect(result?.height).toBeCloseTo(10);
+	});
+
+	it("takes in a curved Poly child's bulge past its vertices", () => {
+		const objects = {
+			g: makeGroup(["p1"]),
+			// Peaks at y = -60: 3/4 of the handles' common height.
+			p1: makePoly("p1", [
+				{ x: 0, y: 0, handleOut: { x: 0, y: -80 } },
+				{ x: 100, y: 0, handleIn: { x: 0, y: -80 } },
+			]),
+		};
+
+		const result = calculateGroupOrientedBounds(objects, "g");
+
+		expect(result?.width).toBeCloseTo(100);
+		expect(result?.height).toBeGreaterThan(59.9);
+		expect(result?.height).toBeLessThanOrEqual(60);
 	});
 
 	it("computes the OBB from the points array for Poly-style children", () => {
@@ -399,5 +417,37 @@ describe("calculateOrientedBoundsFromChildIds", () => {
 
 		expect(result?.width).toBeCloseTo(100);
 		expect(result?.height).toBe(MIN_GROUP_DIMENSION);
+	});
+});
+
+describe("a nested group with more corner points than a call can take as arguments", () => {
+	const childIds: string[] = [];
+	const objects = makeObjects({ outer: makeGroup(["inner"]) });
+	for (let index = 0; index < OVER_ARGUMENT_LIMIT / 4; index += 1) {
+		const id = `r${index}`;
+		childIds.push(id);
+		objects[id] = makeFrame(id, { cx: index, cy: 0, width: 10, height: 10 });
+	}
+	objects.inner = { ...makeGroup(childIds), id: "inner" };
+	const expected = {
+		cx: (childIds.length - 1) / 2,
+		cy: 0,
+		width: childIds.length + 9,
+		height: 10,
+	};
+
+	it("encloses them walking the nested group", () => {
+		expect(calculateGroupOrientedBounds(objects, "outer")).toMatchObject(
+			expected,
+		);
+	});
+
+	it("encloses them reusing the nested group's cached points", () => {
+		const pointCache = new Map<string, Point[]>();
+		calculateGroupOrientedBounds(objects, "inner", pointCache);
+
+		expect(
+			calculateGroupOrientedBounds(objects, "outer", pointCache),
+		).toMatchObject(expected);
 	});
 });

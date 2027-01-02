@@ -1,5 +1,7 @@
-import type { ObjectDocValidator } from "@jiscribe/canvas-sdk/doc";
-import type { SemanticDiagnostic } from "@jiscribe/doc";
+import type {
+	ObjectDocValidator,
+	SemanticDiagnostic,
+} from "@jiscribe/canvas-sdk/doc";
 
 import { isKnownIconName } from "./icon/resolveIconName";
 import { suggestIconNames } from "./icon/suggestIconNames";

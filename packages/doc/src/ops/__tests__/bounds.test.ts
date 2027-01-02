@@ -21,6 +21,36 @@ const threeRects = (): CanvasDoc => {
 	return doc;
 };
 
+/** A rect pushed as the file states it, turned by `rotation` degrees when given. */
+const pushRect = (
+	doc: CanvasDoc,
+	id: string,
+	box: Rect,
+	rotation?: number,
+): void => {
+	doc.root.push({
+		id,
+		type: "rect",
+		...box,
+		...(rotation === undefined ? {} : { rotation }),
+	} as unknown as ObjectDoc);
+};
+
+/** A 160x60 rect at (100, 150) turned a quarter: on screen it covers x 150..210, y 100..260. */
+const quarterTurnedRect = (): CanvasDoc => {
+	const doc = emptyDoc();
+	pushRect(doc, "turned", { x: 100, y: 150, width: 160, height: 60 }, 90);
+	return doc;
+};
+
+/** Stored values a round trip through the frame's centre would put a float tail on. */
+const STORED_BOX: Rect = {
+	x: 48.8539,
+	y: 20.1,
+	width: 12.3457,
+	height: 33.3333,
+};
+
 describe("getObjectBounds", () => {
 	it("measures one object", () => {
 		expect(docOps.getObjectBounds(threeRects(), "rect-2")).toEqual({
@@ -40,6 +70,81 @@ describe("getObjectBounds", () => {
 			y: 0,
 			width: 230,
 			height: 100,
+		});
+	});
+
+	it("reports a quarter-turned rect by the box it occupies as drawn", () => {
+		expect(docOps.getObjectBounds(quarterTurnedRect(), "turned")).toEqual({
+			x: 150,
+			y: 100,
+			width: 60,
+			height: 160,
+		});
+	});
+
+	it("reports an eighth-turned rect by the box around its turned frame", () => {
+		const doc = emptyDoc();
+		pushRect(doc, "turned", { x: 0, y: 0, width: 100, height: 100 }, 45);
+
+		const bounds = docOps.getObjectBounds(doc, "turned");
+
+		const halfDiagonal = 50 * Math.SQRT2;
+		expect(bounds?.x).toBeCloseTo(50 - halfDiagonal, 3);
+		expect(bounds?.y).toBeCloseTo(50 - halfDiagonal, 3);
+		expect(bounds?.width).toBeCloseTo(2 * halfDiagonal, 3);
+		expect(bounds?.height).toBeCloseTo(2 * halfDiagonal, 3);
+	});
+
+	it("reports a turned ellipse by its frame's box, larger than its outline", () => {
+		const doc = emptyDoc();
+		doc.root.push({
+			id: "oval",
+			type: "ellipse",
+			cx: 0,
+			cy: 0,
+			rx: 50,
+			ry: 25,
+			rotation: 45,
+		} as unknown as ObjectDoc);
+
+		const bounds = docOps.getObjectBounds(doc, "oval");
+
+		expect(bounds?.width).toBeCloseTo(150 / Math.SQRT2, 3);
+		expect(bounds?.height).toBeCloseTo(150 / Math.SQRT2, 3);
+	});
+
+	it("rounds the box it reports as the doc stores coordinates", () => {
+		const doc = emptyDoc();
+		pushRect(doc, "turned", { x: 0, y: 0, width: 100, height: 100 }, 45);
+
+		const bounds = docOps.getObjectBounds(doc, "turned");
+
+		expect(bounds?.width).toBe(141.4214);
+	});
+
+	it("reports a flipped rect by its stored box", () => {
+		const doc = emptyDoc();
+		doc.root.push({
+			id: "flipped",
+			type: "rect",
+			...STORED_BOX,
+			flipX: true,
+			flipY: true,
+		} as unknown as ObjectDoc);
+
+		expect(docOps.getObjectBounds(doc, "flipped")).toEqual(STORED_BOX);
+	});
+
+	it("measures a group by its members' boxes as drawn", () => {
+		const doc = quarterTurnedRect();
+		docOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 100 });
+		const { groupId } = docOps.groupObjects(doc, ["turned", "rect-1"]);
+
+		expect(docOps.getObjectBounds(doc, groupId)).toEqual({
+			x: 0,
+			y: 0,
+			width: 210,
+			height: 260,
 		});
 	});
 
@@ -91,24 +196,23 @@ describe("bounds of a point-geometry shape", () => {
 		expect(uprightBounds()).toMatchObject({ x: 100, y: 200 });
 	});
 
-	it("keeps a rotated text's box the size it draws", () => {
+	it("reports a quarter-turned text's box with its sides swapped", () => {
 		const upright = uprightBounds();
 		const rotated = docOps.getObjectBounds(textDoc({ rotation: 90 }), "label");
 
-		expect(rotated?.width).toBe(upright.width);
-		expect(rotated?.height).toBe(upright.height);
+		expect(rotated?.width).toBeCloseTo(upright.height, 3);
+		expect(rotated?.height).toBeCloseTo(upright.width, 3);
 	});
 
-	it("centres a rotated text's box on the centre its drawn corner names", () => {
-		const { width, height } = uprightBounds();
+	it("reports a quarter-turned text where it is drawn, the corner it states top-right", () => {
+		const { height } = uprightBounds();
 
 		const rotated = docOps.getObjectBounds(textDoc({ rotation: 90 }), "label");
 
-		// A quarter turn puts the drawn corner half a height to the right of the
-		// centre and half a width above it, so the centre — and with it the
-		// untransformed box this helper answers with — sits that far the other way.
-		expect(rotated?.x).toBeCloseTo(100 - height / 2 - width / 2, 6);
-		expect(rotated?.y).toBeCloseTo(200 + width / 2 - height / 2, 6);
+		// A quarter turn draws the local top-left corner at the top-right of what
+		// the text covers on screen.
+		expect(rotated?.x).toBeCloseTo(100 - height, 3);
+		expect(rotated?.y).toBeCloseTo(200, 3);
 	});
 
 	it("reads a flipped text's corner as the box's right edge", () => {
@@ -183,6 +287,30 @@ describe("getCombinedBounds", () => {
 			width: 230,
 			height: 100,
 		});
+	});
+
+	it("unions the boxes turned objects occupy as drawn", () => {
+		const doc = quarterTurnedRect();
+		pushRect(doc, "other", { x: 300, y: 0, width: 50, height: 50 }, 90);
+
+		expect(docOps.getCombinedBounds(doc)).toEqual({
+			x: 150,
+			y: 0,
+			width: 200,
+			height: 260,
+		});
+	});
+
+	it("rounds the union once, after measuring", () => {
+		const doc = emptyDoc();
+		pushRect(doc, "left", { x: -100, y: 0, width: 100, height: 100 }, 45);
+		pushRect(doc, "right", { x: 30.1, y: 0, width: 10.1, height: 10 });
+
+		const bounds = docOps.getCombinedBounds(doc);
+
+		// Rounding each box first gives 40.2 - -120.7107 = 160.91070000000002.
+		expect(bounds?.x).toBe(-120.7107);
+		expect(bounds?.width).toBe(160.9107);
 	});
 
 	it("returns null for an empty doc", () => {

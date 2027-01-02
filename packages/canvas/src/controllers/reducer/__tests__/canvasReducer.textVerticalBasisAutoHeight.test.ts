@@ -1,5 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
+import type { CanvasDoc, ObjectDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { CanvasPlugin } from "../../../plugin/CanvasPlugin";
@@ -25,10 +24,9 @@ import { createInitialControllerState } from "../createInitialControllerState";
  * The two switches are declared on disjoint sets of the built-ins (only
  * `ellipse` takes the basis, only `rect` takes the derived height), so the shape
  * that needs both is registered here as a plugin type: a box keeping a band at
- * its foot clear, which is what a `document`'s wavy edge is. The band is at one
- * end rather than at both because a region centred on the box gives the two
- * bases the same room, and therefore the same derived height
- * (`calcAutoShapeHeight`).
+ * its foot clear, which is what a `document`'s wavy edge is. A region taking
+ * the whole box would give the two bases the same room, and therefore the same
+ * derived height (`calcAutoShapeHeight`).
  */
 
 /** A box keeping the bottom fifth of its own height clear, as a document's wavy foot does. */
@@ -123,10 +121,9 @@ describe("switching the vertical basis of a shape whose document states no heigh
 
 		const onFrame = shapeOf(switched);
 		expect(onFrame.textVerticalBasis).toBe("frame");
-		// A block centred on the whole height still has to stay inside a region
-		// that sits off centre, so the nearer edge sets the room and the shape has
-		// to be drawn taller to leave the same text the same space.
-		expect(onFrame.height).toBeGreaterThan(onRegion.height);
+		// On the whole height the band's share is room for the text too, so the
+		// same text needs a shorter shape.
+		expect(onFrame.height).toBeLessThan(onRegion.height);
 	});
 
 	it("puts the height back when the switch is undone", () => {

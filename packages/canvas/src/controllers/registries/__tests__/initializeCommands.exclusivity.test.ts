@@ -1,14 +1,15 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { createTestPathDrawMode } from "../../__tests__/support/createTestPathDraw";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { Command, KeyBinding } from "../../commands/CommandTypes";
 import { getPlatformShortcuts } from "../../commands/CommandUtils";
 import { createInitialControllerState } from "../../reducer/createInitialControllerState";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../selection/__tests__/support/vertexPartSelection";
-import { ZOOM } from "../../utils/zoom";
+import { ZOOM } from "../../utils/camera/zoom";
 import { createTestRegistries } from "../createCanvasRegistries";
 
 /**
@@ -129,6 +130,22 @@ const STATE_MATRIX: { name: string; state: CanvasControllerState }[] = [
 		name: "area-selection drag in progress",
 		state: buildState(rectsDoc, {
 			drag: { kind: "marquee", startSnapshot: {} } as never,
+		}),
+	},
+	{
+		name: "path being placed, nothing selected",
+		state: buildState(rectsDoc, {
+			mode: createTestPathDrawMode(),
+			history: historyDepth(1, 1),
+		}),
+	},
+	{
+		// Ctrl+A, or a host, can still select while a path is open.
+		name: "path being placed, one object selected",
+		state: buildState(rectsDoc, {
+			mode: createTestPathDrawMode(),
+			selection: selectionOf(["rect-1"]),
+			history: historyDepth(1, 1),
 		}),
 	},
 	{
@@ -381,7 +398,10 @@ describe("command shortcut routing exclusivity", () => {
 		expect(matchedIds("Tab", { shiftKey: true })).toEqual([
 			"selectPreviousTextSlot",
 		]);
-		expect(matchedIds("KeyZ", { ctrlKey: true })).toEqual(["undo"]);
+		expect(matchedIds("KeyZ", { ctrlKey: true })).toEqual([
+			"removeLastPathPoint",
+			"undo",
+		]);
 		expect(matchedIds("KeyZ", { ctrlKey: true, shiftKey: true })).toEqual([
 			"redo",
 		]);
@@ -389,6 +409,53 @@ describe("command shortcut routing exclusivity", () => {
 		expect(matchedIds("ArrowUp", { shiftKey: true })).toEqual([
 			"move-up-large",
 		]);
-		expect(matchedIds("Delete", {})).toEqual(["delete"]);
+		expect(matchedIds("Delete", {})).toEqual(["removeLastPathPoint", "delete"]);
 	});
+
+	// The sweep only proves no two are available at once; this pins which one is
+	// while a path is open, over the states that would otherwise hand each key to
+	// escapeSelection, start-text-edit, delete or undo.
+	it.each(["mac", "win"] as const)(
+		"hands the drawing keys to the path commands while a path is open on %s",
+		(platform) => {
+			stubPlatform(platform);
+			const historyModifier: Partial<Modifiers> =
+				platform === "mac" ? { metaKey: true } : { ctrlKey: true };
+			const availableIds = (
+				state: CanvasControllerState,
+				code: string,
+				modifiers: Partial<Modifiers> = {},
+			): string[] =>
+				registries.command
+					.findAllByShortcut(
+						keyEvent(code, US_KEY_BY_CODE[code]?.[0] ?? "Unidentified", {
+							ctrlKey: false,
+							shiftKey: false,
+							altKey: false,
+							metaKey: false,
+							...modifiers,
+						}),
+					)
+					.filter((command) => command.canExecute(state, registries))
+					.map((command) => command.id);
+
+			const pathStates = STATE_MATRIX.filter(({ name }) =>
+				name.startsWith("path being placed"),
+			);
+			expect(pathStates).toHaveLength(2);
+			for (const { name, state } of pathStates) {
+				expect(availableIds(state, "Escape"), name).toEqual(["finishPathDraw"]);
+				expect(availableIds(state, "Enter"), name).toEqual(["finishPathDraw"]);
+				expect(availableIds(state, "Delete"), name).toEqual([
+					"removeLastPathPoint",
+				]);
+				expect(availableIds(state, "Backspace"), name).toEqual([
+					"removeLastPathPoint",
+				]);
+				expect(availableIds(state, "KeyZ", historyModifier), name).toEqual([
+					"removeLastPathPoint",
+				]);
+			}
+		},
+	);
 });

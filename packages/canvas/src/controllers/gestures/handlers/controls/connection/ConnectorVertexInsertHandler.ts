@@ -1,5 +1,4 @@
-import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
+import { CONNECTOR_LABEL_TEXT_SLOT_ID, isRoute } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 
 import { isConnectorLabelPart } from "../../../../../rendering/objects/connector/ConnectorLabel/isConnectorLabelPart";
@@ -9,12 +8,11 @@ import type {
 	SnapFeedback,
 } from "../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../registries/ICanvasRegistries";
-import { claimDrag } from "../../../../utils/claimDrag";
 import { commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
-import { writeDragFeedback } from "../../../../utils/writeDragFeedback";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../../utils/claimDrag";
 import { selectPartByClick } from "../../utils/selectPartByClick";
 import {
 	buildSnapFeedback,
@@ -23,6 +21,7 @@ import {
 } from "../../utils/snap/findSnap";
 import { isSnapSuppressed } from "../../utils/snap/isSnapSuppressed";
 import { startConnectorLabelEdit } from "../../utils/startConnectorLabelEdit";
+import { writeDragFeedback } from "../../utils/writeDragFeedback";
 
 /**
  * Handles inserting an intermediate waypoint into a connector segment.
@@ -135,7 +134,7 @@ export class ConnectorVertexInsertHandler extends ControlStrategy {
 		segmentIndex: number,
 	): CanvasControllerState {
 		const connector = state.objects[connectorId];
-		if (!isPoly(connector) || connector.type !== "connector") {
+		if (!isRoute(connector) || connector.type !== "connector") {
 			return state;
 		}
 
@@ -192,7 +191,7 @@ export class ConnectorVertexInsertHandler extends ControlStrategy {
 
 		// Get the starting state from the snapshot that already includes the waypoint inserted at dragStart.
 		const startConnector = dragStartSnapshot.objects[connectorId];
-		if (!isPoly(startConnector) || startConnector.type !== "connector") {
+		if (!isRoute(startConnector) || startConnector.type !== "connector") {
 			return state;
 		}
 

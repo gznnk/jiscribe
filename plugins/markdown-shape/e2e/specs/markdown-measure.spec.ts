@@ -1,4 +1,4 @@
-import type * as CanvasModule from "@jiscribe/canvas";
+import type { TextSlotMeasurement } from "@jiscribe/canvas-sdk";
 import { test, expect } from "@jiscribe/canvas-sdk/testing/e2e";
 import type { Page } from "@playwright/test";
 
@@ -23,7 +23,7 @@ const docTextOf = (root: readonly Record<string, unknown>[]): string =>
 const measureBodies = async (
 	page: Page,
 	ids: readonly string[],
-): Promise<(CanvasModule.TextSlotMeasurement | null)[]> => {
+): Promise<(TextSlotMeasurement | null)[]> => {
 	const handle = await readCanvasHandle(page);
 	await expect
 		.poll(() =>

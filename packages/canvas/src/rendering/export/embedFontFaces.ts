@@ -273,11 +273,16 @@ const toBase64 = (bytes: Uint8Array): string => {
 	return btoa(binary);
 };
 
-// A face is fetched once per export and the same subsets come up on every
-// later one, so the encoded form is kept for the life of the page.
 const dataUriCache = new Map<string, Promise<string | null>>();
 
-const fetchFontDataUri = (
+/**
+ * The face at `url` as a data URI, or null when it cannot be fetched. The same
+ * subsets come up on every export, so each URL is fetched and encoded once for the
+ * life of the page, a failure included.
+ *
+ * @param format - The `format()` its rule names, which picks the media type; not part of the cache key, a URL serving one format
+ */
+const readCachedFontDataUri = (
 	url: string,
 	format: string,
 ): Promise<string | null> => {
@@ -333,7 +338,7 @@ export const embedLoadedFontFaces = async (
 		const candidates = collectFontFaceCandidates(loadedKeys);
 		const embedded = await Promise.all(
 			candidates.map(async ({ resolvedUrl, format, ...face }) => {
-				const dataUri = await fetchFontDataUri(resolvedUrl, format);
+				const dataUri = await readCachedFontDataUri(resolvedUrl, format);
 				return dataUri === null ? null : { ...face, format, dataUri };
 			}),
 		);

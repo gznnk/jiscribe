@@ -1,4 +1,4 @@
-import type { Mods } from "@jiscribe/canvas";
+import type { Mods } from "@jiscribe/canvas-sdk";
 
 /**
  * The boundary index a control's `data-action` carries, or null when it

@@ -18,6 +18,7 @@ what each action means is documented on its type in that file. The main actions 
 | `GESTURE`                   | Gestures originating from pointer/wheel input                                   | `handleGesture` → [Gesture System](./04-gesture-system.md)                                                                                                                                     |
 | `COMMAND`                   | Commands from shortcuts/menus/toolbar (incl. undo/redo)                         | `handleCommand` → [Command System](./05-command-system.md)                                                                                                                                     |
 | `PASTE`                     | Applying clipboard data                                                         | `handlePaste`                                                                                                                                                                                  |
+| `PLACE_IMAGES`              | Images dropped or picked, once the host has named them by a `src`               | `handlePlaceImages`                                                                                                                                                                            |
 | `STYLE_INTENT`              | One style edit stated by the ObjectMenu / properties sidebar (preview / commit) | `applyStyleIntent` → [Style System](./10-style-properties.md)                                                                                                                                  |
 | `TRANSFORM_PROPERTY_UPDATE` | Properties sidebar frame-number input (preview / commit)                        | `handleTransformPropertyUpdate` → the same resize / rotate utilities the transform drag uses                                                                                                   |
 | `DOCUMENT_PROPERTY_UPDATE`  | Properties sidebar Canvas section (preview / commit)                            | `applyDocumentProperty` — writes one field of `state.meta`, `state.background` or one part of `state.view` (normalized by `mergeViewDoc`); `null` drops the setting and the host decides again |
@@ -66,8 +67,10 @@ document whole — the first paint, `LOAD_DOCUMENT`, `SYNC_EXTERNAL` — is not 
 mapper derives those values, and the history entry is the host's own doc. Undo, redo and
 reverting the history are settled, but the group's `structure` step does nothing there: the
 transition adopts a history entry whole, and a group of one member in it is part of the
-document recorded. How the step tells them apart is in
-`groupStructureSettleStep`.
+document recorded. Nor does it on a transition that leaves a drag's objects the ones it
+opened on (`drag.objectsBeforeDrag`), as the release of an Alt drag that takes its copies back does (see "Alt-dragging a
+selection copies it" in [Gesture System](./04-gesture-system.md)). How the step tells them apart
+is in `groupStructureSettleStep`.
 
 ## History Recording (commitVersion)
 
@@ -105,7 +108,7 @@ and the settling passes after the swap compare by reference and only touch what 
 The camera's reveal (`calcViewportToRevealHistoryChange`) diffs the two entries' committed
 object maps by reference too, so boxes a re-measure renewed since do not read as changed.
 
-- **The Doc is a cache of the present entry only.** `resolveDocSnapshot` builds it on first
+- **The Doc is a cache of the present entry only.** `readCachedSnapshotDoc` builds it on first
   read (the save, the external-sync comparison) and memoizes it on the entry. An entry leaving
   `present` is replaced by a copy without it (`dropDocCache`), never written to, so past and
   future hold state only.

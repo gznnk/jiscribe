@@ -1,5 +1,4 @@
-import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
-import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
+import { DEFAULT_FONT_FAMILY, TEXT_STYLE_FALLBACK } from "@jiscribe/doc";
 import { memo } from "react";
 
 import type { BuiltinItemProps } from "./BuiltinItemProps";
@@ -48,7 +47,7 @@ const MIN_FONT_SIZE = 1;
 const MAX_FONT_SIZE = 999;
 
 /** The face the selected text is drawn in, picked from the shipped set. */
-const FontFamilyItemComponent: React.FC<BuiltinItemProps> = () => {
+const FontFamilyItemComponent: React.FC = () => {
 	const messages = useCanvasMessages();
 	usePreviewFonts(messages);
 	const selectionFontFamily = useSelectionStyle("fontFamily");
@@ -78,9 +77,9 @@ const FontFamilyItemComponent: React.FC<BuiltinItemProps> = () => {
 export const FontFamilyItem = memo(FontFamilyItemComponent);
 
 /** How large the selected text is drawn. */
-const FontSizeItemComponent: React.FC<BuiltinItemProps> = ({
-	onStyleIntent,
-}) => {
+const FontSizeItemComponent: React.FC<
+	Pick<BuiltinItemProps, "onStyleIntent">
+> = ({ onStyleIntent }) => {
 	const messages = useCanvasMessages();
 	const fontSize = useSelectionStyle("fontSize");
 
@@ -108,9 +107,9 @@ const FontSizeItemComponent: React.FC<BuiltinItemProps> = ({
 export const FontSizeItem = memo(FontSizeItemComponent);
 
 /** The ink the selected text is drawn in. */
-const FontColorItemComponent: React.FC<BuiltinItemProps> = ({
-	onStyleIntent,
-}) => {
+const FontColorItemComponent: React.FC<
+	Pick<BuiltinItemProps, "onStyleIntent">
+> = ({ onStyleIntent }) => {
 	const messages = useCanvasMessages();
 	const fontColor = useSelectionStyle("fontColor");
 
@@ -138,7 +137,7 @@ export const FontColorItem = memo(FontColorItemComponent);
  * A format nothing selected answers for is left out (a source-language body
  * takes none of them).
  */
-const TextFormatItemComponent: React.FC<BuiltinItemProps> = () => {
+const TextFormatItemComponent: React.FC = () => {
 	const messages = useCanvasMessages();
 	const toggles = useTextFormatToggles();
 	const options = [
@@ -188,7 +187,7 @@ const TextFormatItemComponent: React.FC<BuiltinItemProps> = () => {
 export const TextFormatItem = memo(TextFormatItemComponent);
 
 /** Where the text sits across the width of its region. */
-const TextAlignItemComponent: React.FC<BuiltinItemProps> = () => {
+const TextAlignItemComponent: React.FC = () => {
 	const messages = useCanvasMessages();
 	const textAlign = useSelectedTextAlign();
 
@@ -227,7 +226,7 @@ const TextAlignItemComponent: React.FC<BuiltinItemProps> = () => {
 export const TextAlignItem = memo(TextAlignItemComponent);
 
 /** Where the text sits down the height of its region. */
-const VerticalAlignItemComponent: React.FC<BuiltinItemProps> = () => {
+const VerticalAlignItemComponent: React.FC = () => {
 	const messages = useCanvasMessages();
 	const verticalAlign = useSelectedVerticalAlign();
 
@@ -297,7 +296,7 @@ export const TextLayoutItem = memo(TextLayoutItemComponent);
  * switchable shapes disagree lights neither, and one holding nothing the switch
  * moves reports no value at all (textVerticalBasisEntry).
  */
-const TextVerticalBasisItemComponent: React.FC<BuiltinItemProps> = () => {
+const TextVerticalBasisItemComponent: React.FC = () => {
 	const messages = useCanvasMessages();
 	const selectionBasis = useSelectionStyle("textVerticalBasis");
 	const basis = selectionValueOr(selectionBasis, "region");

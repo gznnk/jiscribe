@@ -1,16 +1,20 @@
+import { createCanvasParser, type CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { createTestState } from "./support/createTestState";
-import { twoRectsDoc } from "./support/fixtures";
+import { runCommands } from "./support/dispatch";
+import { rectDoc, twoRectsDoc } from "./support/fixtures";
+import { canvasToDoc } from "../../../states/canvas/CanvasMapper";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../selection/__tests__/support/textSlotPartSelection";
-import { readTextEditDraft } from "../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../utils/uiState/readTextEditDraft";
 import type { CanvasAction } from "../CanvasActions";
 import { createCanvasReducer } from "../canvasReducer";
 
-const canvasReducer = createCanvasReducer(createTestRegistries());
+const registries = createTestRegistries();
+const canvasReducer = createCanvasReducer(registries);
 
 const bodyOf = (state: CanvasControllerState, id: string): unknown =>
 	(state.objects[id] as unknown as { text?: { body?: { text?: unknown } } })
@@ -60,6 +64,30 @@ describe("canvasReducer / SET_SELECTION", () => {
 		const next = canvasReducer(createState(), setSelection(["gone", "rect-1"]));
 
 		expect(next.selection.objectIds).toEqual(["rect-1"]);
+	});
+
+	it("duplicates a group requested with its own child once, into a document that opens again", () => {
+		const state = createTestState({
+			version: 1,
+			root: [
+				{
+					id: "group-1",
+					type: "group",
+					children: [rectDoc("child-1", 0, 0), rectDoc("child-2", 20, 0)],
+				},
+			],
+		} as unknown as CanvasDoc);
+
+		const duplicated = runCommands(
+			canvasReducer(state, setSelection(["group-1", "child-1"])),
+			"duplicate",
+		);
+
+		expect(Object.keys(duplicated.objects)).toHaveLength(6);
+		const savedText = JSON.stringify(
+			canvasToDoc(duplicated, registries.objectMapper),
+		);
+		expect(createCanvasParser().parse(savedText).kind).toBe("ok");
 	});
 
 	it("clears the UI hanging off the previous selection", () => {

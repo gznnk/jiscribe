@@ -27,10 +27,13 @@ const packageDirCache = new Map<string, string | null>();
  * Directory the family's font files and `@font-face` CSS sit in, resolved
  * through Node so it follows whatever the installer laid out.
  *
+ * Resolved once per family for the life of the process, null included: a package
+ * installed or removed since goes unnoticed.
+ *
  * @param family - One family name, unquoted and case-sensitive
  * @returns The absolute directory, or null for a family the canvas does not ship or a package that is not installed
  */
-export const resolveFontSourceDir = (family: string): string | null => {
+export const readCachedFontSourceDir = (family: string): string | null => {
 	const cached = packageDirCache.get(family);
 	if (cached !== undefined) {
 		return cached;
@@ -77,7 +80,7 @@ export const parseFontStack = (fontFamily: string): string[] =>
  */
 export const isFontStackMeasured = (fontFamily: string): boolean =>
 	parseFontStack(fontFamily).some(
-		(family) => resolveFontSourceDir(family) !== null,
+		(family) => readCachedFontSourceDir(family) !== null,
 	);
 
 /**

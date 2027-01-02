@@ -1,7 +1,7 @@
-import type { ObjectMapperType } from "@jiscribe/canvas";
+import type { ObjectMapperType } from "@jiscribe/canvas-sdk";
 import { createFrameMapper } from "@jiscribe/canvas-sdk";
-import type { RichText, TextSlot } from "@jiscribe/doc";
-import { normalizeRichText } from "@jiscribe/doc";
+import type { RichText, TextSlot } from "@jiscribe/canvas-sdk/doc";
+import { normalizeRichText } from "@jiscribe/canvas-sdk/doc";
 
 import type { RecordState, RecordTextState } from "./RecordState";
 import {

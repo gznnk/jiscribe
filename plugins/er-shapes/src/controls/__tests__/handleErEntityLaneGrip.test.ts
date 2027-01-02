@@ -1,7 +1,7 @@
 import type {
 	SelectionControlContext,
 	SelectionControlEvent,
-} from "@jiscribe/canvas";
+} from "@jiscribe/canvas-sdk";
 import { describe, expect, it } from "vitest";
 
 import type { ErEntityDoc } from "../../schema/ErEntityDoc";

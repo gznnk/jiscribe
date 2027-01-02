@@ -1,4 +1,4 @@
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
+import type { ObjectFeatures } from "@jiscribe/doc";
 import { describe, it, expect } from "vitest";
 
 import { createDefaultMenu } from "../createDefaultMenu";
@@ -81,6 +81,22 @@ describe("createDefaultMenu", () => {
 		]);
 	});
 
+	it("slots on a point geometry -> the vertical row kept, a slot's row being possibly taller than its text", () => {
+		const sections = createDefaultMenu(
+			features({ type: "grid", geometry: "point", text: "slots" }),
+		);
+		expect(sections).toEqual([
+			{
+				id: "text",
+				items: [
+					{ type: "font" },
+					{ type: "textFormat" },
+					{ type: "textAlignment" },
+				],
+			},
+		]);
+	});
+
 	it("source-like -> the text section without the format item", () => {
 		const sections = createDefaultMenu(
 			features({ type: "markdown", transform: true, text: "source" }),
@@ -140,7 +156,7 @@ describe("createDefaultMenu", () => {
 		const sections = createDefaultMenu(
 			features({
 				type: "connector",
-				geometry: "poly",
+				geometry: "route",
 				stroke: true,
 				arrow: true,
 				text: "pathLabel",

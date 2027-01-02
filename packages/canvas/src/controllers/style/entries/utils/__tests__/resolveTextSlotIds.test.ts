@@ -4,9 +4,9 @@ import {
 	createObjectPartKindRegistry,
 	TEXT_SLOT_PART_KIND,
 } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { createTextSlotPartKindDefinition } from "../../../../parts/kinds/textSlotPartKind";
 import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
 import { vertexPartSelection } from "../../../../selection/__tests__/support/vertexPartSelection";
-import { createTextSlotPartKindDefinition } from "../../../../selection/partKinds/textSlotPartKind";
 import {
 	connectorOf,
 	contextOf,

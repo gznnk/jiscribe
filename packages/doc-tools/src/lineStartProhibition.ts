@@ -1,6 +1,5 @@
-import type { RichText } from "@jiscribe/doc";
+import type { RichText, VisualLine } from "@jiscribe/doc";
 import { richTextToPlain } from "@jiscribe/doc";
-import type { VisualLine } from "@jiscribe/doc/unstable";
 
 /**
  * Characters Japanese typesetting does not leave at the head of a line: the ones

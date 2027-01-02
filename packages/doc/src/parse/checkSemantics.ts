@@ -97,7 +97,9 @@ export function checkSemantics(
 				opaqueInnerIds,
 				registry,
 			);
-			errors.push(...sourceErrors, ...targetErrors);
+			for (const error of [...sourceErrors, ...targetErrors]) {
+				errors.push(error);
+			}
 
 			// A self-loop drawn via routeSelfLoop needs both ends pinned to a connectPoint; a center
 			// anchor collapses to null and the connector goes silently undrawn. Reject it here.

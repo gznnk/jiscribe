@@ -37,7 +37,7 @@ describe("diagnoseErEntityLineBreaks", () => {
 				entityDoc({ columns: [{ name: "first\nname" }] }),
 			),
 		).toEqual([
-			`line break in column 0 name: a column's key, name and type are one line tall, so the text after the line break is clipped and not drawn; ${FIX}`,
+			`line break in column 0 name: a column's key, name and type are one line tall, so its lines are cut at the row's top and bottom edges; ${FIX}`,
 		]);
 	});
 
@@ -52,11 +52,11 @@ describe("diagnoseErEntityLineBreaks", () => {
 				}),
 			),
 		).toEqual([
-			`line break in column 1 type (of column "email"): a column's key, name and type are one line tall, so the text after the line break is clipped and not drawn; ${FIX}`,
+			`line break in column 1 type (of column "email"): a column's key, name and type are one line tall, so its lines are cut at the row's top and bottom edges; ${FIX}`,
 		]);
 	});
 
-	it("reports a key written as runs, cut at both edges as the key is centered", () => {
+	it("reports a key written as runs", () => {
 		expect(
 			diagnoseErEntityLineBreaks(
 				entityDoc({
@@ -73,15 +73,19 @@ describe("diagnoseErEntityLineBreaks", () => {
 		]);
 	});
 
-	it("reads the alignment a slot states over its role's", () => {
+	it("reads the alignment a slot states over the default", () => {
 		expect(
 			diagnoseErEntityLineBreaks(
 				entityDoc({
-					columns: [{ name: { text: "first\nname", verticalAlign: "bottom" } }],
+					columns: [
+						{ name: { text: "first\nname", verticalAlign: "bottom" } },
+						{ name: { text: "first\nname", verticalAlign: "top" } },
+					],
 				}),
 			),
 		).toEqual([
 			`line break in column 0 name: a column's key, name and type are one line tall, so the text before the line break is clipped and not drawn; ${FIX}`,
+			`line break in column 1 name: a column's key, name and type are one line tall, so the text after the line break is clipped and not drawn; ${FIX}`,
 		]);
 	});
 

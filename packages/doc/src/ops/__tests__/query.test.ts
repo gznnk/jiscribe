@@ -22,6 +22,21 @@ const slotOps = createDocOps({
 	plugins: [{ id: "slot-plugin", objects: { "slot-card": cardDefinition } }],
 });
 
+/** A 160x60 rect at (100, 150) turned a quarter: on screen it covers x 150..210, y 100..260. */
+const quarterTurnedRectDoc = (): CanvasDoc => {
+	const doc = emptyDoc();
+	doc.root.push({
+		id: "turned",
+		type: "rect",
+		x: 100,
+		y: 150,
+		width: 160,
+		height: 60,
+		rotation: 90,
+	} as unknown as ObjectDoc);
+	return doc;
+};
+
 describe("getObject", () => {
 	it("returns the document's own object, not a copy of it", () => {
 		const doc = twoRects();
@@ -160,6 +175,15 @@ describe("listObjects", () => {
 		expect(docOps.listObjects(doc)[0].text).toBe("Payment failed");
 	});
 
+	it("reports a turned object's box as drawn", () => {
+		expect(docOps.listObjects(quarterTurnedRectDoc())[0].bounds).toEqual({
+			x: 150,
+			y: 100,
+			width: 60,
+			height: 160,
+		});
+	});
+
 	it("is empty for an empty doc", () => {
 		expect(docOps.listObjects(emptyDoc())).toEqual([]);
 	});
@@ -212,6 +236,35 @@ describe("findObjects", () => {
 		expect(
 			foundIds(doc, { within: { x: 0, y: 0, width: 400, height: 100 } }),
 		).toEqual(["rect-1", "rect-2"]);
+	});
+
+	it("tests a turned object's box as drawn against the rect", () => {
+		const doc = quarterTurnedRectDoc();
+
+		expect(
+			foundIds(doc, { within: { x: 150, y: 100, width: 60, height: 160 } }),
+		).toEqual(["turned"]);
+		expect(
+			foundIds(doc, { within: { x: 100, y: 150, width: 160, height: 60 } }),
+		).toEqual([]);
+	});
+
+	it("tests the rounded box it reports against the rect", () => {
+		const doc = emptyDoc();
+		doc.root.push({
+			id: "turned",
+			type: "rect",
+			// Its box as drawn starts at x -20.710648, reported rounded up to -20.7106.
+			x: 0.00003,
+			y: 0,
+			width: 100,
+			height: 100,
+			rotation: 45,
+		} as unknown as ObjectDoc);
+		const [{ bounds }] = docOps.listObjects(doc);
+		expect(bounds?.x).toBe(-20.7106);
+
+		expect(foundIds(doc, { within: bounds! })).toEqual(["turned"]);
 	});
 
 	it("keeps a group's direct children, leaving its grandchildren to it", () => {
@@ -276,6 +329,17 @@ describe("an object of a type this instance does not know", () => {
 			text: null,
 			unknownType: true,
 		});
+	});
+
+	it("reports the box its frame fields state rounded as a known type's is", () => {
+		const doc = emptyDoc();
+		const unroundedObject = {
+			...unknownObjectFields("hexagram-1"),
+			x: 0.123456,
+		};
+		doc.root.push(unroundedObject);
+
+		expect(docOps.listObjects(doc)[0].bounds?.x).toBe(0.1235);
 	});
 
 	it("reports no box when its frame fields are not all numbers, and nothing it holds", () => {

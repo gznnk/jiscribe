@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import {
+	collectStateImageSources,
+	holdsSameImageSources,
+} from "./utils/collectStateImageSources";
+import { decodeImageSize } from "./utils/decodeImageSize";
 import { useLatestRef } from "../../foundation/hooks/useLatestRef";
 import type { ResolveImageBlob } from "../../rendering/export";
 import type {
@@ -8,10 +13,6 @@ import type {
 } from "../../rendering/objects/ResolvedImagesContext";
 import { UNRESOLVED_IMAGE } from "../../rendering/objects/ResolvedImagesContext";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import {
-	collectStateImageSources,
-	holdsSameImageSources,
-} from "../utils/collectStateImageSources";
 
 /**
  * Host implementation that turns an image object's `src` into its bytes.
@@ -20,7 +21,7 @@ import {
  * host's business, the way opening a `meta.reference` is (`onOpenReference`).
  *
  * @param src - The `src` exactly as the document stores it — a path relative to the directory the `.jis` lives in (`splitDocRelativePath` is the shared reading of it)
- * @returns The file's bytes; reject (with anything) for a file that is missing, unreadable or outside the document's directory, and the image draws as a placeholder — throwing synchronously is read the same way as rejecting
+ * @returns The file's bytes; reject (with anything) for a file that is missing, unreadable or outside the document's directory, and the image draws as a placeholder — throwing synchronously is read the same way as rejecting, and bytes the browser cannot decode as an image draw the placeholder too
  */
 export type ResolveImage = (src: string) => Promise<Blob>;
 
@@ -29,6 +30,12 @@ type DocImages = {
 	lookupResolvedImage: ResolvedImageLookup;
 	/** The bytes behind a `src`, or undefined until it is `ready` (and for good once it has failed). */
 	resolveImageBlob: ResolveImageBlob;
+	/**
+	 * Takes `blob` as what `src` resolves to, in place of whatever is held for it,
+	 * so every object naming the file draws these bytes and the host is not asked.
+	 * For bytes known to be the file's and to decode. Referentially stable.
+	 */
+	adoptImage: (src: string, blob: Blob) => void;
 };
 
 /**
@@ -37,8 +44,9 @@ type DocImages = {
  *
  * An object component is a synchronous `FC`, so a shape cannot await its own
  * file. This is where the awaiting happens instead: every `src` the document
- * draws is asked of the host once, and a new lookup identity published on every
- * arrival is what pierces the memo of the shapes drawing it.
+ * draws is asked of the host once, its bytes are decoded before they count as
+ * `ready`, and a new lookup identity published on every arrival is what pierces
+ * the memo of the shapes drawing it.
  *
  * The resolver is read through a ref, so a host passing a new arrow each render
  * re-fetches nothing — the resolutions are keyed by `src` alone. Which means a
@@ -47,7 +55,7 @@ type DocImages = {
  *
  * @param objects - The state's object map, re-read on every change so an image added or removed after mount is picked up
  * @param resolveImage - The host's resolver, or undefined to resolve nothing at all — every image then stays `loading`, i.e. draws its placeholder
- * @returns `lookupResolvedImage`, the lookup to publish through `ResolvedImagesContext`, and `resolveImageBlob`, the same lookup reduced to the bytes an export carries; both change identity on every resolution, and only then
+ * @returns `lookupResolvedImage`, the lookup to publish through `ResolvedImagesContext`, and `resolveImageBlob`, the same lookup reduced to the bytes an export carries; both change identity on every resolution, and only then. `adoptImage` puts bytes in without asking the host
  */
 export const useDocImages = (
 	objects: Record<string, ObjectState>,
@@ -139,13 +147,14 @@ export const useDocImages = (
 			void Promise.resolve()
 				.then(async (): Promise<ResolvedImage> => {
 					const blob = await resolveImageNow(src);
+					const objectUrl = URL.createObjectURL(blob);
+					if ((await decodeImageSize(objectUrl)) === null) {
+						URL.revokeObjectURL(objectUrl);
+						return { status: "error" };
+					}
 					// The blob is kept beside its URL because an export carries the
 					// bytes themselves (inlineExportImages), not a URL of this tab's.
-					return {
-						status: "ready",
-						objectUrl: URL.createObjectURL(blob),
-						blob,
-					};
+					return { status: "ready", objectUrl, blob };
 				})
 				.then(settle, () => {
 					settle({ status: "error" });
@@ -175,5 +184,20 @@ export const useDocImages = (
 		[lookupResolvedImage],
 	);
 
-	return { lookupResolvedImage, resolveImageBlob };
+	// Replacing the entry also discards a resolution still under way for the src,
+	// whose claim is then no longer the current entry.
+	const adoptImage = useCallback((src: string, blob: Blob) => {
+		const replaced = resolvedBySrcRef.current.get(src);
+		if (replaced?.status === "ready") {
+			URL.revokeObjectURL(replaced.objectUrl);
+		}
+		resolvedBySrcRef.current.set(src, {
+			status: "ready",
+			objectUrl: URL.createObjectURL(blob),
+			blob,
+		});
+		setResolvedNonce((previous) => previous + 1);
+	}, []);
+
+	return { lookupResolvedImage, resolveImageBlob, adoptImage };
 };

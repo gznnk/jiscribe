@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import { connectorLabelToState } from "../../../../../states/objects/connector/ConnectorMapper";
+import {
+	createTestPathDrawMode,
+	createTestPathPreview,
+} from "../../../../__tests__/support/createTestPathDraw";
 import type {
 	CanvasControllerState,
 	SnapCandidates,
@@ -13,7 +17,8 @@ import { selectionOf } from "../../../../selection/__tests__/support/selectionOf
 import { textSlotPartSelection } from "../../../../selection/__tests__/support/textSlotPartSelection";
 import { vertexPartSelection } from "../../../../selection/__tests__/support/vertexPartSelection";
 import type { ObjectPartSelection } from "../../../../selection/CanvasSelection";
-import { readTextEditDraft } from "../../../../utils/readTextEditDraft";
+import { listObjectBBoxEntries } from "../../../../utils/extent/listObjectBBoxEntries";
+import { readTextEditDraft } from "../../../../utils/uiState/readTextEditDraft";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
 import { CanvasEventHandler } from "../CanvasEventHandler";
 
@@ -36,6 +41,7 @@ const makeState = (
 		viewport: { minX: 0, minY: 0, width: 800, height: 600, zoom: 1 },
 		commitVersion: 0,
 		drag: null,
+		previewOwner: null,
 		...overrides,
 	}) as unknown as CanvasControllerState;
 
@@ -206,9 +212,9 @@ describe("CanvasEventHandler", () => {
 				clientY: 240,
 			});
 			expect(readTextEditDraft(nextState)).toBeNull();
-			// Pressed on the background, so the selection stays — as it does for a
+			// Pressed on the background, so the selection goes — as it does for a
 			// right click there (see "context menu selection" below).
-			expect(nextState.selection.objectIds).toEqual(["a"]);
+			expect(nextState.selection.objectIds).toEqual([]);
 		});
 	});
 
@@ -216,6 +222,10 @@ describe("CanvasEventHandler", () => {
 		const bboxes = {
 			a: { left: 10, right: 20, top: 10, bottom: 20 },
 			b: { left: 30, right: 40, top: 30, bottom: 40 },
+		};
+		const startSnapshot = {
+			bboxes,
+			bboxEntries: listObjectBBoxEntries(bboxes),
 		};
 		/** A marquee drag already under way, over the bboxes above. */
 		const marqueeDrag = (marquee: {
@@ -232,7 +242,7 @@ describe("CanvasEventHandler", () => {
 				rect,
 				hitIds,
 				baseIds,
-				startSnapshot: { bboxes },
+				startSnapshot,
 				snapFeedback: null,
 				axisLockFeedback: null,
 				edgeScrollEnabled: true,
@@ -260,7 +270,7 @@ describe("CanvasEventHandler", () => {
 				mode: { kind: "normal" },
 				drag: {
 					kind: "inert",
-					startSnapshot: { bboxes },
+					startSnapshot,
 					snapFeedback: null,
 					axisLockFeedback: null,
 					edgeScrollEnabled: false,
@@ -354,6 +364,28 @@ describe("CanvasEventHandler", () => {
 			expect(nextState.selection.objectIds).toEqual(["b", "a"]);
 			expect(marqueeOf(nextState)?.hitIds).toEqual(["a"]);
 			expect(nextState.multiSelectGroup).not.toBeNull();
+		});
+
+		it("an additive drag lists a base id the marquee also encloses once, where the base has it", () => {
+			const state = makeMarqueeState({
+				selection: selectionOf(["b"]),
+				drag: marqueeDrag({
+					startX: 0,
+					startY: 0,
+					endX: 0,
+					endY: 0,
+					hitIds: [],
+					baseIds: ["b"],
+				}),
+			} as Partial<CanvasControllerState>);
+			// The marquee (0,0)-(45,45) encloses a and b; b is already in the base.
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({ type: "drag", last: { x: 45, y: 45 } }),
+				registries,
+			);
+			expect(nextState.selection.objectIds).toEqual(["b", "a"]);
+			expect(marqueeOf(nextState)?.hitIds).toEqual(["a", "b"]);
 		});
 
 		it("an additive drag falls back to the base when the hit set empties", () => {
@@ -560,6 +592,199 @@ describe("CanvasEventHandler", () => {
 			expect(nextState.mode.kind).toBe("normal");
 			expect(nextState.commitVersion).toBe(state.commitVersion);
 		});
+
+		it("drops the rubber band along with the tool it disarms", () => {
+			const state = {
+				...makeDrawEndState({ startX: 100, startY: 100, endX: 180, endY: 160 }),
+				pathPreview: createTestPathPreview(),
+			};
+			const nextState = CanvasEventHandler.handle(state, drawEnd, registries);
+			expect(nextState.mode.kind).toBe("normal");
+			expect(nextState.pathPreview).toBeNull();
+		});
+	});
+
+	describe("draw mode: click", () => {
+		it("disarms a tool not drawn vertex by vertex", () => {
+			const state = makeState({
+				selection: selectionOf([]),
+				mode: { kind: "draw", preset: { id: "rect", objectType: "rect" } },
+			} as unknown as Partial<CanvasControllerState>);
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({ type: "click", last: { x: 0, y: 0 } }),
+				registries,
+			);
+			expect(nextState.mode.kind).toBe("normal");
+		});
+
+		it("closes an open context menu when a drag draws a shape", () => {
+			const state = makeState({
+				selection: selectionOf([]),
+				mode: { kind: "draw", preset: { id: "rect", objectType: "rect" } },
+				contextMenuPosition: { clientX: 10, clientY: 10 },
+			} as unknown as Partial<CanvasControllerState>);
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({
+					type: "dragStart",
+					start: { x: 10, y: 10 },
+					last: { x: 20, y: 20 },
+				}),
+				registries,
+			);
+			expect(nextState.contextMenuPosition).toBeNull();
+			expect(nextState.mode.kind).toBe("draw");
+		});
+
+		it("opens a path with a polyline tool", () => {
+			const state = makeState({
+				selection: selectionOf([]),
+				mode: {
+					kind: "draw",
+					preset: { id: "polyline", objectType: "polyline" },
+				},
+				dragStartCaches: { keyPoints: {}, snapCandidates: null },
+			} as unknown as Partial<CanvasControllerState>);
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({ type: "click", last: { x: 30, y: 40 } }),
+				registries,
+			);
+			expect(nextState.mode).toMatchObject({
+				kind: "draw",
+				path: { points: [{ x: 30, y: 40 }] },
+			});
+		});
+	});
+
+	describe("draw mode: a path open", () => {
+		const pathState = (): CanvasControllerState =>
+			makeState({
+				selection: selectionOf([]),
+				mode: createTestPathDrawMode(),
+				pathPreview: createTestPathPreview(),
+			});
+
+		it("closes an open context menu on a click, adding the vertex", () => {
+			const nextState = CanvasEventHandler.handle(
+				{
+					...pathState(),
+					contextMenuPosition: { clientX: 10, clientY: 10 },
+				},
+				makeEvent({ type: "click", last: { x: 100, y: 100 } }),
+				registries,
+			);
+			expect(nextState.contextMenuPosition).toBeNull();
+			expect(nextState.mode).toMatchObject({
+				kind: "draw",
+				path: { points: { length: 3 } },
+			});
+		});
+
+		it("adds a vertex on a click", () => {
+			const nextState = CanvasEventHandler.handle(
+				pathState(),
+				makeEvent({ type: "click", last: { x: 100, y: 100 } }),
+				registries,
+			);
+			expect(nextState.mode).toMatchObject({
+				kind: "draw",
+				path: {
+					points: [
+						{ x: 0, y: 0 },
+						{ x: 100, y: 0 },
+						{ x: 100, y: 100 },
+					],
+				},
+			});
+		});
+
+		it("leaves a dragStart inert instead of opening a draw drag", () => {
+			const state = {
+				...pathState(),
+				drag: {
+					kind: "inert",
+					startSnapshot: { snapCandidates: null },
+					snapFeedback: null,
+					axisLockFeedback: null,
+					edgeScrollEnabled: false,
+				},
+			} as unknown as CanvasControllerState;
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({
+					type: "dragStart",
+					start: { x: 10, y: 10 },
+					last: { x: 20, y: 20 },
+				}),
+				registries,
+			);
+			expect(nextState.drag?.kind).toBe("inert");
+		});
+
+		it("takes a hover, wherever it lands, without committing an open edit", () => {
+			const state = pathState();
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({ type: "hover", button: -1, last: { x: 70, y: 80 } }),
+				registries,
+			);
+			expect(nextState.pathPreview?.point).toEqual({ x: 70, y: 80 });
+			expect(nextState.mode).toBe(state.mode);
+		});
+
+		describe("drops the rubber band when the view moves under it", () => {
+			it("on a scroll", () => {
+				const nextState = CanvasEventHandler.handle(
+					pathState(),
+					makeEvent({
+						type: "scroll",
+						scrollDelta: { deltaX: 10, deltaY: 0 },
+					}),
+					registries,
+				);
+				expect(nextState.pathPreview).toBeNull();
+				expect(nextState.mode.kind).toBe("draw");
+			});
+
+			it("on a zoom (a pinch arrives as one too)", () => {
+				const nextState = CanvasEventHandler.handle(
+					pathState(),
+					makeEvent({ type: "zoom", zoomScale: 1.1, last: { x: 0, y: 0 } }),
+					registries,
+				);
+				expect(nextState.pathPreview).toBeNull();
+				expect(nextState.mode.kind).toBe("draw");
+			});
+
+			it("on a middle-button pan", () => {
+				const nextState = CanvasEventHandler.handle(
+					pathState(),
+					makeEvent({
+						type: "drag",
+						button: 1,
+						clientDelta: { x: 30, y: 0 },
+					}),
+					registries,
+				);
+				expect(nextState.pathPreview).toBeNull();
+				expect(nextState.mode.kind).toBe("draw");
+			});
+		});
+	});
+
+	describe("hover with no path open", () => {
+		it("returns the state itself, leaving an open text edit open", () => {
+			const state = makeState();
+			expect(
+				CanvasEventHandler.handle(
+					state,
+					makeEvent({ type: "hover", button: -1, last: { x: 70, y: 80 } }),
+					registries,
+				),
+			).toBe(state);
+		});
 	});
 
 	it("a press with an additive modifier keeps the selection but still closes menus", () => {
@@ -648,12 +873,54 @@ describe("CanvasEventHandler", () => {
 			expect(nextState.contextMenuPosition).not.toBeNull();
 		});
 
-		it("keeps the selection when the background is right-clicked", () => {
+		const BACKGROUND_TARGET = { targetKind: "canvas", targetId: "canvas" };
+
+		it("clears the selection when the background is right-clicked", () => {
+			const nextState = CanvasEventHandler.handle(
+				makeTwoRectState(),
+				makeRightClickEvent(BACKGROUND_TARGET),
+				registries,
+			);
+
+			expect(nextState.selection.objectIds).toEqual([]);
+			expect(nextState.contextMenuPosition).not.toBeNull();
+		});
+
+		it("leaves an empty selection as it is when the background is right-clicked", () => {
+			const state = makeTwoRectState({ selection: selectionOf([]) });
+
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeRightClickEvent(BACKGROUND_TARGET),
+				registries,
+			);
+
+			expect(nextState.selection).toBe(state.selection);
+		});
+
+		it("keeps the selection and the armed tool when the background is right-clicked while drawing", () => {
+			// Every shape is inert while a tool is armed, so this is also what a
+			// right click over the selected shape itself arrives as.
+			const state = makeTwoRectState({
+				mode: { kind: "draw", preset: { objectType: "rect" } },
+			} as Partial<CanvasControllerState>);
+
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeRightClickEvent(BACKGROUND_TARGET),
+				registries,
+			);
+
+			expect(nextState.selection.objectIds).toEqual(["b"]);
+			expect(nextState.mode).toBe(state.mode);
+		});
+
+		it("keeps the selection when a menu is right-clicked", () => {
 			const state = makeTwoRectState();
 
 			const nextState = CanvasEventHandler.handle(
 				state,
-				makeRightClickEvent({ targetKind: "canvas", targetId: "canvas" }),
+				makeRightClickEvent({ targetKind: "menu", targetId: "context-menu" }),
 				registries,
 			);
 
@@ -898,5 +1165,92 @@ describe("CanvasEventHandler", () => {
 			registries,
 		);
 		expect(nextState.isOtherShapesPopoverOpen).toBe(false);
+	});
+
+	describe("in preview", () => {
+		/** Previewing with nothing selected or open, as enterPreview leaves it. */
+		const makePreviewState = (
+			overrides: Partial<CanvasControllerState> = {},
+		): CanvasControllerState =>
+			makeState({
+				previewOwner: "toggle",
+				mode: { kind: "normal" },
+				selection: selectionOf([]),
+				...overrides,
+			} as Partial<CanvasControllerState>);
+
+		/** The inert drag handleGesture opens on every dragStart. */
+		const inertDrag = (state: CanvasControllerState) =>
+			({
+				kind: "inert",
+				startSnapshot: { viewport: state.viewport },
+				snapFeedback: null,
+				axisLockFeedback: null,
+				edgeScrollEnabled: false,
+			}) as unknown as CanvasControllerState["drag"];
+
+		it("still scrolls and zooms", () => {
+			const state = makePreviewState();
+			const scrolled = CanvasEventHandler.handle(
+				state,
+				makeEvent({ type: "scroll", scrollDelta: { deltaX: 10, deltaY: 0 } }),
+				registries,
+			);
+			const zoomed = CanvasEventHandler.handle(
+				state,
+				makeEvent({ type: "zoom", zoomScale: 2, last: { x: 0, y: 0 } }),
+				registries,
+			);
+			expect(scrolled.viewport.minX).toBe(10);
+			expect(zoomed.viewport.zoom).toBe(2);
+		});
+
+		it("pans a left drag instead of opening a marquee", () => {
+			const state = makePreviewState();
+			const started = CanvasEventHandler.handle(
+				{ ...state, drag: inertDrag(state) },
+				makeEvent({ type: "dragStart", clientDelta: { x: 20, y: 0 } }),
+				registries,
+			);
+			expect(started.drag?.kind).toBe("pan");
+			expect(started.viewport.minX).toBe(-20);
+
+			const dragged = CanvasEventHandler.handle(
+				started,
+				makeEvent({ type: "drag", clientDelta: { x: 50, y: 10 } }),
+				registries,
+			);
+			expect(dragged.viewport.minX).toBe(-50);
+			expect(dragged.viewport.minY).toBe(-10);
+		});
+
+		it("does not pan the frames of a drag it did not claim", () => {
+			const state = makePreviewState();
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({ type: "drag", clientDelta: { x: 50, y: 10 } }),
+				registries,
+			);
+			expect(nextState).toBe(state);
+		});
+
+		it.each([
+			["a left press", { type: "pressed", button: 0 }],
+			["a left click", { type: "click", button: 0 }],
+			["a double click", { type: "doubleClick", button: 0 }],
+			["a right click", { type: "click", button: 2 }],
+			["a long press", { type: "longPress", button: 0, pointerType: "touch" }],
+		])("changes nothing on %s", (_label, eventOverrides) => {
+			const state = makePreviewState({ stencilLibraryOpenCategory: null });
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({
+					...eventOverrides,
+					clientLast: { x: 5, y: 5 },
+				}),
+				registries,
+			);
+			expect(nextState).toBe(state);
+		});
 	});
 });

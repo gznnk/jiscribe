@@ -95,6 +95,13 @@ export type PointerInternalEvent = InternalEventBase & {
 	 * event (toWheelEvent) — only real touch pointers can enter a pinch.
 	 */
 	pointerType?: string;
+	/**
+	 * DOM `buttons` bitmask: which buttons are held at this event, whether or not
+	 * the recognizer holds a press for them. Read only to decide a hover (0 = none
+	 * held). Absent on the synthesized "longpress" and on a wheel-converted
+	 * pointermove.
+	 */
+	buttons?: number;
 	/** Horizontal wheel delta in screen px; present only on a wheel-converted pointermove, whose in-drag scroll it marks. */
 	deltaX?: number;
 	/** Vertical wheel delta in screen px, positive scrolling the viewport down; feed folds it into the drag's scrollDelta. */
@@ -188,7 +195,8 @@ export type Pressed = {
  * Held state for an in-progress two-finger pinch (pan + zoom). Entered when a second
  * touch pointerdown arrives before the first touch has confirmed a drag, or during a
  * confirmed drag that shouldPinchFromDrag allows converting (closed with dragEnd first);
- * the pending press is discarded (no click fires — two fingers mean pan/zoom, not a tap).
+ * a press that had not confirmed a drag is closed with pressCancel instead (no click
+ * fires — two fingers mean pan/zoom, not a tap).
  * Both pointers' events are consumed here until either lifts; the survivor stays inert
  * until it is lifted and pressed anew.
  */
@@ -226,19 +234,30 @@ type Fling = {
 const NO_MODS: Mods = { shift: false, alt: false, ctrl: false, meta: false };
 
 /**
+ * The button a hover reports: the DOM's value for a move that changed no button.
+ * Fixed rather than read from the event, so a hover can never pass for a
+ * primary-button interaction (isPerTargetInteraction).
+ */
+const NO_BUTTON = -1;
+
+/**
  * Converts raw DOM pointer / wheel events into gestures (pressed / dragStart / drag /
- * dragEnd / click / doubleClick / wheel / pinch / longPress), delivered one at a time
- * via gestureCallback. Two of them outlive their input: after a flingable pan drag is
- * released, inertialScroll fires frame by frame until the fling decays away, closed by
- * a single inertialScrollEnd (see startFlingIfNeeded / stopFling).
+ * dragEnd / click / doubleClick / wheel / pinch / longPress / pressCancel), delivered
+ * one at a time via gestureCallback. A press opened by pressed is closed by exactly
+ * one of click / doubleClick / dragEnd / longPress / pressCancel, or by none when
+ * cancelPendingGesture drops it. Two gestures outlive their input: after a flingable
+ * pan drag is released, inertialScroll fires frame by frame until the fling decays
+ * away, closed by a single inertialScrollEnd (see startFlingIfNeeded / stopFling).
+ * A mouse / pen move with no button held and no press or pinch under way is dropped
+ * unless shouldEmitHover asks for it as a hover.
  *
  * Events are queued by `enqueue` and handled once per frame by `processBatch` (a RAF
  * scheduled in `schedule`): every event is fed in chronological order, then per-frame
  * aggregates fire in `settleBatch` (currently the pending pinch). enqueue thins
- * consecutive same-pointer pointermoves to one drag per frame while a single queue
- * keeps down→move→up arriving in the same frame in chronological order. Each frame's
- * dispatches (a batch or a fling frame) run inside `wrapFrameDispatch`, so the consumer
- * can commit them before that frame paints.
+ * consecutive same-pointer pointermoves to one drag (or hover) per frame while a
+ * single queue keeps down→move→up arriving in the same frame in chronological order.
+ * Each frame's dispatches (a batch or a fling frame) run inside `wrapFrameDispatch`, so
+ * the consumer can commit them before that frame paints.
  *
  * Each Gesture carries world coordinates (start / last / delta) and screen coordinates
  * (clientStart / clientLast / clientDelta). The screen triple exists for the few readers
@@ -252,6 +271,7 @@ export class GestureRecognizer {
 	private canvasStateRef: React.RefObject<RecognizerCanvasState>;
 	private shouldPinchFromDrag: GestureRecognizerConfig["shouldPinchFromDrag"];
 	private shouldFlingFromDrag: GestureRecognizerConfig["shouldFlingFromDrag"];
+	private shouldEmitHover: GestureRecognizerConfig["shouldEmitHover"];
 	private wrapFrameDispatch: GestureRecognizerConfig["wrapFrameDispatch"];
 
 	private pressed: Pressed | null = null;
@@ -303,6 +323,7 @@ export class GestureRecognizer {
 		this.canvasStateRef = config.canvasStateRef;
 		this.shouldPinchFromDrag = config.shouldPinchFromDrag;
 		this.shouldFlingFromDrag = config.shouldFlingFromDrag;
+		this.shouldEmitHover = config.shouldEmitHover;
 		this.wrapFrameDispatch = config.wrapFrameDispatch;
 	}
 
@@ -517,26 +538,25 @@ export class GestureRecognizer {
 					!this.pressed.isNativePointerTarget &&
 					canConvertDrag
 				) {
-					// Close the pan drag first so the drag lifecycle
-					// completes (dragStart saved it; only dragEnd clears it). A pan
-					// changes no doc, so this dragEnd commits nothing.
-					if (this.pressed.dragging) {
-						this.fireGestureFromPressed(this.pressed, {
-							type: "dragEnd",
-							last: this.pressed.last,
-							clientLast: this.pressed.clientLast,
-							delta: {
-								x: this.pressed.last.x - this.pressed.start.x,
-								y: this.pressed.last.y - this.pressed.start.y,
-							},
-							clientDelta: {
-								x: this.pressed.clientLast.x - this.pressed.clientStart.x,
-								y: this.pressed.clientLast.y - this.pressed.clientStart.y,
-							},
-							mods,
-							time,
-						});
-					}
+					// Close the press first: a pan drag with dragEnd so the drag
+					// lifecycle completes (dragStart saved it; only dragEnd clears it;
+					// a pan changes no doc, so this dragEnd commits nothing), a press
+					// short of a drag with pressCancel.
+					this.fireGestureFromPressed(this.pressed, {
+						type: this.pressed.dragging ? "dragEnd" : "pressCancel",
+						last: this.pressed.last,
+						clientLast: this.pressed.clientLast,
+						delta: {
+							x: this.pressed.last.x - this.pressed.start.x,
+							y: this.pressed.last.y - this.pressed.start.y,
+						},
+						clientDelta: {
+							x: this.pressed.clientLast.x - this.pressed.clientStart.x,
+							y: this.pressed.clientLast.y - this.pressed.clientStart.y,
+						},
+						mods,
+						time,
+					});
 					this.startPinch(this.pressed, e, currentClientPos);
 				}
 				return;
@@ -594,7 +614,23 @@ export class GestureRecognizer {
 			return;
 		}
 
-		if (!this.pressed || this.pressed.pointerId !== e.pointerId) {
+		if (this.pressed === null) {
+			// A pinch's fingers are down too, so it rules out a hover as a press
+			// does. So does a button held without a press the recognizer took: one
+			// started on an opted-out element, or one cancelPendingGesture dropped.
+			// The predicate goes last: it is the consumer's code.
+			if (
+				e.type === "pointermove" &&
+				this.pinch === null &&
+				e.buttons === 0 &&
+				(e.pointerType === "mouse" || e.pointerType === "pen") &&
+				(this.shouldEmitHover?.() ?? false)
+			) {
+				this.fireHover(e, currentPos, currentClientPos, mods, time);
+			}
+			return;
+		}
+		if (this.pressed.pointerId !== e.pointerId) {
 			return;
 		}
 
@@ -782,27 +818,25 @@ export class GestureRecognizer {
 			this.clearLongPress();
 			this.releasePointer(e.pointerId);
 
-			if (this.pressed.dragging) {
-				// A cancel carries no usable position — Chromium fires it with client
-				// (0,0) — so the drag ends where the last move left it. Using the
-				// cancel's own coordinates teleported the dragged shape to whatever
-				// world point the screen origin mapped to.
-				this.fireGestureFromPressed(this.pressed, {
-					type: "dragEnd",
-					last: this.pressed.last,
-					clientLast: this.pressed.clientLast,
-					delta: {
-						x: this.pressed.last.x - this.pressed.start.x,
-						y: this.pressed.last.y - this.pressed.start.y,
-					},
-					clientDelta: {
-						x: this.pressed.clientLast.x - this.pressed.clientStart.x,
-						y: this.pressed.clientLast.y - this.pressed.clientStart.y,
-					},
-					mods,
-					time,
-				});
-			}
+			// A cancel carries no usable position — Chromium fires it with client
+			// (0,0) — so the press ends where the last move left it. Using the
+			// cancel's own coordinates teleported the dragged shape to whatever
+			// world point the screen origin mapped to.
+			this.fireGestureFromPressed(this.pressed, {
+				type: this.pressed.dragging ? "dragEnd" : "pressCancel",
+				last: this.pressed.last,
+				clientLast: this.pressed.clientLast,
+				delta: {
+					x: this.pressed.last.x - this.pressed.start.x,
+					y: this.pressed.last.y - this.pressed.start.y,
+				},
+				clientDelta: {
+					x: this.pressed.clientLast.x - this.pressed.clientStart.x,
+					y: this.pressed.clientLast.y - this.pressed.clientStart.y,
+				},
+				mods,
+				time,
+			});
 			this.pressed = null;
 		}
 	}
@@ -876,10 +910,10 @@ export class GestureRecognizer {
 
 	/**
 	 * Enter pinch mode from a press plus a second touch: capture the second pointer
-	 * (the first was captured at its pointerdown) and discard the press without
-	 * firing. For a not-yet-dragging press the tap-or-drag it was waiting to become
-	 * never happens; a converting canvas pan drag was already closed with dragEnd by
-	 * the caller.
+	 * (the first was captured at its pointerdown) and drop the press. The caller has
+	 * already closed it — a not-yet-dragging press with pressCancel (the tap-or-drag
+	 * it was waiting to become never happens), a converting canvas pan drag with
+	 * dragEnd.
 	 */
 	private startPinch(
 		pressed: Pressed,
@@ -1022,7 +1056,13 @@ export class GestureRecognizer {
 	 * lifecycle has already closed and the fling is purely additional movement.
 	 */
 	private startFlingIfNeeded(pressed: Pressed, releaseTime: number): void {
-		if (!(this.shouldFlingFromDrag?.(pressed.button) ?? false)) {
+		if (!(
+			this.shouldFlingFromDrag?.(
+				pressed.button,
+				pressed.pointerType,
+				pressed.targetKind,
+			) ?? false
+		)) {
 			return;
 		}
 
@@ -1164,8 +1204,10 @@ export class GestureRecognizer {
 
 	/**
 	 * Build and fire a Gesture whose identity fields (target / start / button) come from
-	 * the pressed state. Shared by every branch after pointerdown, which differ only in
-	 * type, coordinate snapshot and scrollDelta; the wheel branch has no pressed state.
+	 * the pressed state. Shared by pointerdown and every branch that continues or ends
+	 * the press (pressCancel at a cancel or pinch entry included), which differ only in
+	 * type, coordinate snapshot and scrollDelta; the wheel, hover, pinch and fling
+	 * gestures have no pressed state.
 	 *
 	 * `inputValue` only reads `.value` because the native-pointer qualification was fixed
 	 * at pointerdown, keeping closest() off the per-frame drag path (#123).
@@ -1173,7 +1215,10 @@ export class GestureRecognizer {
 	private fireGestureFromPressed(
 		pressed: Pressed,
 		current: {
-			type: Exclude<GestureType, "wheel" | "pinch" | "inertialScroll">;
+			type: Exclude<
+				GestureType,
+				"wheel" | "pinch" | "inertialScroll" | "hover"
+			>;
 			last: Point;
 			clientLast: Point;
 			delta: Point;
@@ -1219,6 +1264,49 @@ export class GestureRecognizer {
 		});
 	}
 
+	/**
+	 * Fire a hover for a move with no button held. There is no press to take
+	 * the identity fields from, so the target is resolved from this move's own
+	 * target the way pointerdown resolves it, and the gesture starts and ends at
+	 * the pointer.
+	 */
+	private fireHover(
+		e: PointerInternalEvent,
+		currentPos: Point,
+		currentClientPos: Point,
+		mods: Mods,
+		time: number,
+	): void {
+		const target = getGestureTarget(e.target as Element);
+		this.gestureCallback({
+			type: "hover",
+			pointerType: e.pointerType,
+			target: e.target,
+			targetId: target?.id,
+			targetKind: target?.kind,
+			targetPart: target?.part,
+			targetAction: target?.action,
+			start: currentPos,
+			last: currentPos,
+			delta: { x: 0, y: 0 },
+			clientStart: currentClientPos,
+			clientLast: currentClientPos,
+			clientDelta: { x: 0, y: 0 },
+			mods,
+			getHovered: createGetHovered(
+				e.clientX,
+				e.clientY,
+				target === null
+					? undefined
+					: { id: target.id, part: target.part, action: target.action },
+				this.containerRef.current,
+			),
+			time,
+			button: NO_BUTTON,
+			inputValue: getInputValue(e.target),
+		});
+	}
+
 	/** Convert a React.PointerEvent into the internal type. */
 	private toPointerEvent(
 		e: React.PointerEvent<HTMLElement>,
@@ -1236,6 +1324,7 @@ export class GestureRecognizer {
 			target: e.target,
 			timeStamp: e.timeStamp,
 			button: e.button,
+			buttons: e.buttons,
 		};
 	}
 

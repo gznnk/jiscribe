@@ -1,5 +1,4 @@
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
+import type { RichText, TextMeasureFont } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { calcCaretContentOffset } from "../calcCaretContentOffset";

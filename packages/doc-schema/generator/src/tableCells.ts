@@ -2,7 +2,7 @@ import type { ObjectDocDefinition } from "@jiscribe/doc";
 
 /**
  * Table cells for the special types whose cells cannot be derived from features
- * (poly / none geometry, and the opaque boxes of svg / image). Every type not
+ * (poly / route / none geometry, and the opaque boxes of svg / image). Every type not
  * listed here is
  * derived from features + summary.
  */
@@ -49,7 +49,7 @@ export const SPECIAL_TABLE_CELLS: Readonly<
 
 /**
  * Geometry cell per geometry, in the ai-guide spelling (no spaces after the
- * commas). The geometries missing here (poly / none) belong only to types listed
+ * commas). The geometries missing here (poly / route / none) belong only to types listed
  * in SPECIAL_TABLE_CELLS, which never reach this table; rect therefore doubles as
  * the fallback. A point-geometry type names what its size is measured from
  * there too, this cell knowing only that it is measured.

@@ -1,10 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
-import {
-	createDocValidatorRegistry,
-	validateDocKeys,
-} from "@jiscribe/doc/unstable";
+import { createDocValidatorRegistry, validateDocKeys } from "@jiscribe/doc";
 import {
 	standardDocPlugins,
 	standardObjectDocDefinitions,

@@ -1,6 +1,5 @@
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
-import { isTransformedFrame } from "@jiscribe/geometry";
+import type { RichText, ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc";
+import { isFrame } from "@jiscribe/geometry";
 import type { BoundingBox, Rect } from "@jiscribe/geometry";
 import { memo } from "react";
 
@@ -14,7 +13,7 @@ import type { TextStyleState } from "../../../../states/objects/base/TextStyleSt
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { TextFormat } from "../../../style/TextFormat";
-import { readOpenTextEdit } from "../../../utils/readOpenTextEdit";
+import { readOpenTextEdit } from "../../../textEdit/readOpenTextEdit";
 import { resolveTextEditLineBreaks } from "../ObjectTextEditLineBreaksRegistry";
 import type { ObjectTextEditLineBreaksResolver } from "../ObjectTextEditLineBreaksTypes";
 import { resolveTextEditOverflow } from "../ObjectTextEditOverflowRegistry";
@@ -47,8 +46,8 @@ type EditorHandlers = {
  * the text in and the part outline traces.
  *
  * @param overflow - The slot's resolved overflow; a growing slot of an owner with a transformed box may extend to the owner's bottom edge, any other is capped at its region
- * @returns The placement, or null when the slot has no place (no kind
- *   registered, or a connector whose path does not resolve)
+ * @returns The placement, or null when the slot has no place (see
+ *   ObjectPartKindRegistry.resolvePlacement)
  */
 const placeTextEditor = (
 	target: ObjectState & TextStyleState,
@@ -76,7 +75,7 @@ const placeTextEditor = (
 		region,
 		transform,
 		growLimit:
-			overflow === "grow" && isTransformedFrame(target)
+			overflow === "grow" && isFrame(target)
 				? // From the region's top edge down to the shape's bottom edge (local
 					// coordinates, origin at the shape center). A region already at or
 					// below that edge yields 0 rather than a negative length.

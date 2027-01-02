@@ -1,7 +1,7 @@
 import type {
 	ExtraConnectPoint,
 	ObjectExtraConnectPointsCalculator,
-} from "@jiscribe/canvas";
+} from "@jiscribe/canvas-sdk";
 import type { Dimensions, Point } from "@jiscribe/geometry";
 
 import { GROUP_MARKER_TIP_CONNECT_POINT_ID } from "../../schema/shared/groupMarkerConnectPointIds";

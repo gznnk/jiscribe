@@ -1,4 +1,4 @@
-import type { EndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import { type EndpointRef, toEquivalentEdgeAnchor } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../../../states/objects/base/ObjectState";
@@ -193,6 +193,75 @@ describe("computeEditedEndpoint", () => {
 			expect(result.target).toEqual({
 				owner: { id: "rect-2" },
 				anchor: { kind: "connectPoint", id: "bottomCenter" },
+			});
+		});
+
+		describe("with the fixed side on the center", () => {
+			const centerSource: EndpointRef = {
+				owner: { id: "roomy-1" },
+				anchor: { kind: "center" },
+			};
+			const centerBase = (): ConnectorState => ({
+				...baseConnector(),
+				source: centerSource,
+			});
+			const dropTargetAt = (cursor: { x: number; y: number }): ConnectorState =>
+				computeEditedEndpoint(
+					centerBase(),
+					"target",
+					cursor,
+					{ id: "roomy-1", object: roomyRectFrame },
+					centerSource,
+				);
+
+			it("moves the fixed side to the edge across from the dragged end", () => {
+				const result = dropTargetAt({ x: 200, y: 152 });
+
+				expect(result.target.anchor).toEqual({
+					kind: "connectPoint",
+					id: "topCenter",
+				});
+				expect(result.source).toEqual({
+					owner: { id: "roomy-1" },
+					anchor: { kind: "connectPoint", id: "bottomCenter" },
+				});
+			});
+
+			it("puts the two ends on different sides for a drop on the middle of the shape", () => {
+				const result = dropTargetAt({ x: 200, y: 200 });
+
+				const sides = [result.source, result.target].map(
+					({ anchor }) => toEquivalentEdgeAnchor(anchor)?.side,
+				);
+				expect(sides).not.toContain(undefined);
+				expect(sides[0]).not.toBe(sides[1]);
+			});
+
+			it("moves the target when the source is the dragged end", () => {
+				const result = computeEditedEndpoint(
+					{ ...baseConnector(), target: centerSource },
+					"source",
+					{ x: 200, y: 152 },
+					{ id: "roomy-1", object: roomyRectFrame },
+					centerSource,
+				);
+
+				expect(result.target.anchor).toEqual({
+					kind: "connectPoint",
+					id: "bottomCenter",
+				});
+			});
+
+			it("leaves the center alone while the cursor is off the shape", () => {
+				const result = computeEditedEndpoint(
+					centerBase(),
+					"target",
+					{ x: 600, y: 600 },
+					null,
+					centerSource,
+				);
+
+				expect(result.source).toBe(centerSource);
 			});
 		});
 	});

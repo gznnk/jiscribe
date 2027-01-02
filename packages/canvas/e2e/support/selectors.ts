@@ -1,3 +1,8 @@
+import type {
+	NoticeSource,
+	SourcedNotice,
+} from "../../src/controllers/notices/CanvasNotice";
+
 /**
  * Selector constants built on the canvas DOM contract (data-kind / data-id / data-action /
  * data-part, with data-testid for test-only hooks). See "DOM structure and selectors" in e2e/README.md.
@@ -58,6 +63,29 @@ const OBJECT_MENU = 'div[data-kind="menu"][data-id="object-menu"]';
  */
 const TOOLBAR = '[data-kind="menu"][data-id="toolbar"]';
 
+/** Which notices `selectors.notice` matches; what is left out is not narrowed by. */
+export type NoticeFilter = {
+	/** Whether the host showed it (`CanvasHandle.notices`) or the canvas did */
+	source?: NoticeSource;
+	/** The id it was shown under; the canvas's own are ids of its choosing */
+	id?: string;
+	lifetime?: SourcedNotice["lifetime"];
+	/** `status` for one saying nothing is wrong (a timed `info`), `alert` for every other */
+	role?: "status" | "alert";
+};
+
+/**
+ * Writes text as a CSS string. Quotes and backslashes are escaped, and so are the
+ * line breaks, which would end the string: \n, \r and \f, each as its code point.
+ */
+const toCssString = (text: string): string =>
+	`"${text
+		.replace(/["\\]/g, "\\$&")
+		.replace(
+			/[\n\r\f]/g,
+			(lineBreak) => `\\${lineBreak.charCodeAt(0).toString(16)} `,
+		)}"`;
+
 /** Shared by the stencil-bar-scoped selectors below, scoped for the same reason. */
 const STENCIL_BAR = '[data-kind="menu"][data-id="stencil-bar"]';
 
@@ -90,7 +118,8 @@ export const selectors = {
 	 * The toolbar itself: the full-width bar while the chrome is expanded, the
 	 * only element of it carrying data-kind / data-id. While collapsed it is two
 	 * pills instead, each carrying the same pair, so this matches both of them;
-	 * scope to one with `toolbarPill`.
+	 * scope to one with `toolbarPill`. Absent in preview, where only the exit
+	 * (`previewExit`) is drawn.
 	 */
 	toolbar: TOOLBAR,
 
@@ -101,6 +130,13 @@ export const selectors = {
 	 */
 	toolbarPill: (edge: "start" | "end") =>
 		`${TOOLBAR}[data-testid="toolbar-pill:${edge}"]`,
+
+	/**
+	 * The way out of the preview the toolbar's toggle entered, drawn in place of
+	 * every chrome while it lasts: one button carrying its own data-kind /
+	 * data-id / data-action. Absent in the host's `viewOnly` preview.
+	 */
+	previewExit: '[data-kind="menu"][data-id="preview-exit"]',
 
 	/**
 	 * The stencil bar itself. Its own element carries data-kind / data-id, as
@@ -229,6 +265,13 @@ export const selectors = {
 	sidebarsToggle: `${TOOLBAR} [data-action="command:toggleSidebars"]`,
 
 	/**
+	 * Toolbar toggle entering preview, on the bar or in a pill, unpressed
+	 * (aria-pressed="false"). Absent in preview, where the toolbar is not
+	 * drawn; leave through `previewExit`.
+	 */
+	previewToggle: `${TOOLBAR} [data-action="command:togglePreview"]`,
+
+	/**
 	 * Toolbar toggle that opens and closes the properties sidebar, carrying the
 	 * open state on aria-expanded. Scoped to the toolbar so it does not also match
 	 * the panel's own close button, which routes through the same command.
@@ -267,7 +310,7 @@ export const selectors = {
 	propertyPanelDocumentSet: (property: string, value: string) =>
 		`${PROPERTY_PANEL} [data-action="doc:${property}:${value}"]`,
 
-	/** A command button inside the sidebar (the Arrange section's stacking-order and grouping buttons; the Tidy up section's auto layout and redraw buttons). */
+	/** A command button inside the sidebar (the Arrange section's stacking-order, align, distribute and grouping buttons; the Tidy up section's auto layout and redraw buttons). */
 	propertyPanelCommand: (commandId: string) =>
 		`${PROPERTY_PANEL} [data-action="command:${commandId}"]`,
 
@@ -361,7 +404,7 @@ export const selectors = {
 			? `[data-id="transform"][data-action="rotation"]`
 			: `[data-id="transform"][data-action="resize:${handle}"]`,
 
-	/** Connector creation anchor, drawn 20px outside the edge midpoint unless its type declares another distance. */
+	/** Connector creation anchor, drawn 20 screen px out from the outer side of the border at the edge midpoint unless its type declares another distance. */
 	createAnchor: (anchorId: AnchorId) => `[data-action="anchor:${anchorId}"]`,
 
 	/** The floating ObjectMenu container itself, not the buttons inside. */
@@ -402,10 +445,47 @@ export const selectors = {
 	objectMenuColorInput: (sectionId: string) =>
 		`div:has(> [data-action="toggle:${sectionId}"]) ${CSS_COLOR_INPUT}`,
 
+	/** The mark standing in the drawing for the object of that id, which could not be drawn. */
+	undrawnObjectMark: (id: string) =>
+		`[data-undrawn-object]:has([data-id=${toCssString(id)}])`,
+
+	/**
+	 * A notice at the bottom centre of the canvas. A minimized or closed one is not
+	 * in the DOM, so a count of 0 tells neither from one never shown.
+	 */
+	notice: ({ source, id, lifetime, role }: NoticeFilter = {}) =>
+		[
+			'[data-testid="canvas-notice"]',
+			source !== undefined && `[data-notice-source="${source}"]`,
+			id !== undefined && `[data-notice-id=${toCssString(id)}]`,
+			lifetime !== undefined && `[data-notice-lifetime="${lifetime}"]`,
+			role !== undefined && `[role="${role}"]`,
+		]
+			.filter((part) => part !== false)
+			.join(""),
+
+	/** A notice's text alone, without its buttons and details; scope it to one notice. */
+	noticeMessage: '[data-testid="canvas-notice-message"]',
+
+	/** The button that opens and closes a notice's details; scope it to one notice. */
+	noticeDetailsToggle: '[data-testid="canvas-notice-details-toggle"]',
+
+	/** A notice's details, in the DOM only while open; scope it to one notice. */
+	noticeDetails: '[data-testid="canvas-notice-details"]',
+
+	/**
+	 * A notice's ×: minimizes an `untilCleared` one, closes an `untilDismissed` one;
+	 * a `timed` one has none. Scope it to one notice.
+	 */
+	noticeClose: '[data-testid="canvas-notice-close"]',
+
+	/** The mark standing for every minimized notice; pressing it brings them back. */
+	minimizedNotices: '[data-testid="canvas-notices-minimized"]',
+
 	/** The editor shown while editing text; the surface typed into is the contenteditable div inside it. */
 	textEditor: '[data-testid="text-editor"]',
 
-	/** Every context-menu item, command and callback alike; used to test for appearance. */
+	/** The context menu and every item in it, command and callback alike; used to test for appearance. */
 	contextMenuAny:
 		'[data-id="context-menu"], [data-testid^="context-menu-callback:"]',
 

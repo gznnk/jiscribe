@@ -6,6 +6,7 @@ import { CanvasDefs } from "./defs/CanvasDefs";
 import { deriveGridLineColor } from "./layers/background/deriveGridLineColor";
 import { Grid } from "./layers/background/Grid";
 import type { MovePreview } from "./layers/content/MovePreview";
+import type { ReportDrawFailure } from "./layers/content/ObjectRenderBoundary";
 import { ObjectsRenderer } from "./layers/content/ObjectsRenderer";
 import { calcViewportSvgBox } from "./Viewport";
 import type { Viewport } from "./Viewport";
@@ -18,7 +19,12 @@ type CanvasViewProps = {
 	textEditObjectId?: string | null;
 	/** Slot the open editor targets, so only that slot's text is hidden (see ObjectsRenderer). */
 	editingTextSlotId?: string | null;
-	isDrawMode?: boolean;
+	/**
+	 * Lets no press reach a drawn shape, foreignObject HTML included, so every
+	 * one lands on the viewport behind (default false). Set in draw mode and in
+	 * preview.
+	 */
+	isContentPointerInert?: boolean;
 	/**
 	 * Hides the drawn scene while leaving it laid out (default false). Set while
 	 * the document's faces are being fetched, so the first frame anyone sees is
@@ -32,6 +38,8 @@ type CanvasViewProps = {
 	renderedObjectIds?: ReadonlySet<string>;
 	/** The move drag under way, drawn as a shift of its start states (see ObjectsRenderer). */
 	movePreview?: MovePreview;
+	/** Told of each object whose drawing threw (see ObjectsRenderer). Must be referentially stable. */
+	onDrawFailure?: ReportDrawFailure;
 	/** Render the background grid (default false). See {@link Grid}. */
 	showGrid?: boolean;
 	/** Base grid spacing in world units (default 25), passed to Grid. */
@@ -58,10 +66,11 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 	children,
 	textEditObjectId,
 	editingTextSlotId,
-	isDrawMode = false,
+	isContentPointerInert = false,
 	isContentHidden = false,
 	renderedObjectIds,
 	movePreview,
+	onDrawFailure,
 	showGrid = false,
 	gridSize = 25,
 	background,
@@ -111,7 +120,10 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 					height={height / zoom}
 				/>
 			)}
-			<ContentGroup isDrawMode={isDrawMode} isContentHidden={isContentHidden}>
+			<ContentGroup
+				isContentPointerInert={isContentPointerInert}
+				isContentHidden={isContentHidden}
+			>
 				{/* Traverse rootIds (in z-order) and render objects and connectors interleaved */}
 				<ObjectsRenderer
 					objects={objects}
@@ -120,6 +132,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 					editingTextSlotId={editingTextSlotId}
 					renderedObjectIds={renderedObjectIds}
 					movePreview={movePreview}
+					onDrawFailure={onDrawFailure}
 				/>
 				{/* Overlay layers injected from parent. These are control UI
 				    (selection handles, control frames, snap guides, ...), so they

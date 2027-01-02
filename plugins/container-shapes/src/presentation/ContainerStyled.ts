@@ -30,7 +30,6 @@ export const ContainerBody = styled.rect<FillPaintProps>`
 export const ContainerHeader = styled.rect<FillPaintProps>`
 	${fillPaint}
 	pointer-events: all;
-	cursor: grab;
 `;
 
 /**
@@ -53,7 +52,6 @@ export const ContainerOutline = styled.rect<StrokePaintProps>`
 	fill: none;
 	${strokePaint}
 	pointer-events: none;
-	cursor: grab;
 
 	&:focus {
 		outline: none;
@@ -70,5 +68,4 @@ export const ContainerOutlineHitArea = styled.rect`
 	stroke: transparent;
 	stroke-width: ${FRAME_BORDER_HIT_STROKE_WIDTH};
 	pointer-events: stroke;
-	cursor: grab;
 `;

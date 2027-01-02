@@ -7,6 +7,7 @@ import type { TextBaseStyle } from "../../model/objects/types/text/TextBaseStyle
 import { FONT_SIZE_MIN } from "../../model/objects/types/text/TextBaseStyle";
 import type { TextEmphasisStyle } from "../../model/objects/types/text/TextEmphasisStyle";
 import type { TextSlotStyle } from "../../model/objects/types/text/TextSlot";
+import type { TextStyleKeyOf } from "../../model/objects/types/text/TextType";
 import { isTextVerticalBasis } from "../../model/objects/types/text/TextVerticalBasis";
 import { isVerticalAlign } from "../../model/objects/types/text/VerticalAlign";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
@@ -65,28 +66,23 @@ const textSlotStyleValidators = {
 } as const satisfies Record<keyof TextSlotStyle, DocFieldValidator>;
 
 /**
- * The styling a source-language body accepts: the slot's set less the emphasis
- * half the syntax carries itself (`textStyleKeysOf`), in the same order.
+ * The styling a source-language body accepts: the `"source"` row of
+ * `TEXT_STYLE_KEYS_BY_TYPE` (the slot's set less the emphasis half the syntax
+ * carries itself), in the same order.
  */
 const sourceTextStyleValidators = {
 	...textBlockStyleValidators,
 	...textBaseStyleValidators,
-} as const satisfies Record<
-	Exclude<keyof TextSlotStyle, keyof TextEmphasisStyle>,
-	DocFieldValidator
->;
+} as const satisfies Record<TextStyleKeyOf<"source">, DocFieldValidator>;
 
 /**
- * The styling a caption body accepts: the slot's set less `verticalAlign`
- * (`textStyleKeysOf`), in the same order.
+ * The styling a caption body accepts: the `"label"` / `"innerLabel"` row of
+ * `TEXT_STYLE_KEYS_BY_TYPE` (the slot's set less `verticalAlign`), in the same order.
  */
 const captionTextStyleValidators = {
 	textAlign: textBlockStyleValidators.textAlign,
 	...inlineTextStyleValidators,
-} as const satisfies Record<
-	Exclude<keyof TextSlotStyle, "verticalAlign">,
-	DocFieldValidator
->;
+} as const satisfies Record<TextStyleKeyOf<"label">, DocFieldValidator>;
 
 /** The caption's own fields (`LABEL_TEXT_KEYS`), its background held to the rule a shape's `fill` is. */
 const labelTextFieldValidators = {

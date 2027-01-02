@@ -1,4 +1,4 @@
-import type { ObjectTypeDefinition } from "@jiscribe/canvas";
+import type { ObjectTypeDefinition } from "@jiscribe/canvas-sdk";
 import { createFrameObjectDefinition } from "@jiscribe/canvas-sdk";
 
 import { ContainerHeaderHeightControl } from "./controls/ContainerHeaderHeightControl";

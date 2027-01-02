@@ -3,6 +3,39 @@ import type { GroupState } from "../../../states/objects/primitives/group/GroupS
 import type { ObjectBehaviorRegistry } from "../../gestures/registry/ObjectBehaviorRegistry";
 
 /**
+ * Walks a group's descendants, a child before its own children, and writes what
+ * `changeChild` gives for each into `changedObjects`. Every level writes into
+ * that one record, so that no object is copied on the way up.
+ */
+const collectChangedDescendants = (
+	targetGroup: GroupState,
+	allObjects: Record<string, ObjectState>,
+	changeChild: (child: ObjectState) => ObjectState | undefined,
+	changedObjects: Record<string, ObjectState>,
+): void => {
+	for (const childId of targetGroup.childIds) {
+		const child = allObjects[childId];
+		if (!child) {
+			continue;
+		}
+
+		const changedChild = changeChild(child);
+		if (changedChild !== undefined) {
+			changedObjects[childId] = changedChild;
+		}
+
+		if (child.type === "group") {
+			collectChangedDescendants(
+				child as GroupState,
+				allObjects,
+				changeChild,
+				changedObjects,
+			);
+		}
+	}
+};
+
+/**
  * Recursively transforms a group's children.
  * Calls each shape's transformByGroup via the registry.
  *
@@ -21,37 +54,17 @@ export function transformChildren(
 	objectBehavior: ObjectBehaviorRegistry,
 ): Record<string, ObjectState> {
 	const transformed = {} as Record<string, ObjectState>;
-
-	for (const childId of targetGroup.childIds) {
-		const child = allObjects[childId];
-		if (!child) {
-			continue;
-		}
-
-		// Get the per-shape transform function via the registry
-		const transformByGroupFn = objectBehavior.getTransformByGroup(child.type);
-
-		if (transformByGroupFn) {
-			transformed[childId] = transformByGroupFn(
+	collectChangedDescendants(
+		targetGroup,
+		allObjects,
+		(child) =>
+			objectBehavior.getTransformByGroup(child.type)?.(
 				child,
 				rootGroupStart,
 				rootGroupEnd,
-			);
-		}
-
-		// If the child is a Group, recursively transform its children too
-		if (child.type === "group") {
-			const nestedTransformed = transformChildren(
-				rootGroupStart,
-				rootGroupEnd,
-				child as GroupState,
-				allObjects,
-				objectBehavior,
-			);
-			Object.assign(transformed, nestedTransformed);
-		}
-	}
-
+			),
+		transformed,
+	);
 	return transformed;
 }
 
@@ -74,36 +87,16 @@ export function rotateChildren(
 	objectBehavior: ObjectBehaviorRegistry,
 ): Record<string, ObjectState> {
 	const rotated = {} as Record<string, ObjectState>;
-
-	for (const childId of targetGroup.childIds) {
-		const child = allObjects[childId];
-		if (!child) {
-			continue;
-		}
-
-		// Get the per-shape rotate function via the registry
-		const rotateByGroupFn = objectBehavior.getRotateByGroup(child.type);
-
-		if (rotateByGroupFn) {
-			rotated[childId] = rotateByGroupFn(
+	collectChangedDescendants(
+		targetGroup,
+		allObjects,
+		(child) =>
+			objectBehavior.getRotateByGroup(child.type)?.(
 				child,
 				rotationRootGroup,
 				endGroupRotation,
-			);
-		}
-
-		// If the child is a Group, recursively rotate its children too
-		if (child.type === "group") {
-			const nestedRotated = rotateChildren(
-				rotationRootGroup,
-				endGroupRotation,
-				child as GroupState,
-				allObjects,
-				objectBehavior,
-			);
-			Object.assign(rotated, nestedRotated);
-		}
-	}
-
+			),
+		rotated,
+	);
 	return rotated;
 }

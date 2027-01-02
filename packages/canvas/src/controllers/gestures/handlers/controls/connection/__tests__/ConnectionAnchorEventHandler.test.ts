@@ -1,7 +1,9 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
-import { isOrthogonalRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
+import type { CanvasDoc } from "@jiscribe/doc";
+import {
+	ConnectorFeatures,
+	RectFeatures,
+	isOrthogonalRouting,
+} from "@jiscribe/doc";
 import type { BoundingBox, Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
@@ -13,6 +15,7 @@ import { createInitialControllerState } from "../../../../../reducer/createIniti
 import { createTestRegistries } from "../../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../../selection/__tests__/support/selectionOf";
 import { applyStyleIntent } from "../../../../../style/walk/applyStyleIntent";
+import { listObjectBBoxEntries } from "../../../../../utils/extent/listObjectBBoxEntries";
 import type { CanvasEvent } from "../../../../registry/GestureHandlerTypes";
 import { ConnectionAnchorEventHandler } from "../ConnectionAnchorEventHandler";
 
@@ -106,6 +109,10 @@ const withTarget = (state: CanvasControllerState): CanvasControllerState => {
 	if (!drag) {
 		throw new Error("withTarget expects a state with a drag in progress");
 	}
+	const bboxes = {
+		...drag.startSnapshot.bboxes,
+		[centerTarget.id]: centerTargetBox,
+	};
 	return {
 		...state,
 		objects: { ...state.objects, [centerTarget.id]: centerTarget },
@@ -114,10 +121,8 @@ const withTarget = (state: CanvasControllerState): CanvasControllerState => {
 			...drag,
 			startSnapshot: {
 				...drag.startSnapshot,
-				bboxes: {
-					...drag.startSnapshot.bboxes,
-					[centerTarget.id]: centerTargetBox,
-				},
+				bboxes,
+				bboxEntries: listObjectBBoxEntries(bboxes),
 			},
 		},
 	};
@@ -145,13 +150,16 @@ const stateWithConnectors = (
 			snapFeedback: null,
 			axisLockFeedback: null,
 			edgeScrollEnabled: false,
+			objectsBeforeDrag: objects,
 			startSnapshot: {
 				objects,
 				keyPoints: {},
 				bboxes: {},
+				bboxEntries: [],
 				snapCandidates: { x: [], y: [] },
 				selectedIds: [],
 				selectedIdsWithDescendants: new Set(),
+				allowedSelectionTransforms: { turnAndFlip: true },
 				multiSelectGroup: null,
 				viewport: base.viewport,
 			},

@@ -53,18 +53,20 @@ export type StructureValidationResult = {
 	unknownKeyRemovals: UnknownKeyRemoval[];
 };
 
+/** Checks one entry of the tree and everything it holds, adding to `errors` and `unknownKeyRemovals`. */
 function validateObjectNode(
 	obj: unknown,
 	path: string,
 	registry: ObjectDocValidatorRegistry,
+	errors: SemanticDiagnostic[],
 	unknownKeyRemovals: UnknownKeyRemoval[],
-): SemanticDiagnostic[] {
+): void {
 	if (!isObject(obj)) {
-		return [{ path, message: "must be an object", severity: "error" }];
+		errors.push({ path, message: "must be an object", severity: "error" });
+		return;
 	}
 
 	const o = obj as Record<string, unknown>;
-	const errors: SemanticDiagnostic[] = [];
 
 	if (!isString(o.id) || (o.id as string).length === 0) {
 		errors.push({
@@ -88,19 +90,21 @@ function validateObjectNode(
 			message: "must be a string",
 			severity: "error",
 		});
-		return errors;
+		return;
 	}
 
 	// An unregistered type is an opaque object (see OpaqueObjectDoc): held as it is,
 	// so nothing past its id and type is ours to check, and its children — if it has
 	// any — are not walked either. The id was checked above.
 	if (!registry.hasType(o.type as string)) {
-		return errors;
+		return;
 	}
 
 	// A field every type carries, so it is checked here rather than by any one of
 	// them. Reached only for a registered type: an opaque object is never looked into.
-	errors.push(...validateMetaFields(o.meta, `${path}.meta`));
+	for (const error of validateMetaFields(o.meta, `${path}.meta`)) {
+		errors.push(error);
+	}
 
 	// Per-type validation is the registry's; the names the type does not hold are
 	// this stage's own check, held against what the registry built at registration.
@@ -121,8 +125,8 @@ function validateObjectNode(
 				keyPath: diagnostic.unknownKeyPath,
 			});
 		}
+		errors.push(diagnostic);
 	}
-	errors.push(...diagnostics);
 
 	// Children recursion is a structural rule, so handle it here in checkStructure
 	if (isString(o.type) && registry.holdsChildren(o.type)) {
@@ -149,14 +153,16 @@ function validateObjectNode(
 						severity: "error",
 					});
 				}
-				errors.push(
-					...validateObjectNode(child, childPath, registry, unknownKeyRemovals),
+				validateObjectNode(
+					child,
+					childPath,
+					registry,
+					errors,
+					unknownKeyRemovals,
 				);
 			});
 		}
 	}
-
-	return errors;
 }
 
 /**
@@ -267,7 +273,9 @@ export function checkStructure(
 	// Optional display declaration; omitted means "frame it however the host would"
 	// (see CanvasDoc.view).
 	if (d.view !== undefined) {
-		errors.push(...validateViewDoc(d.view, "view"));
+		for (const error of validateViewDoc(d.view, "view")) {
+			errors.push(error);
+		}
 		// Only an object has keys to look at; a value of another type is already an
 		// error from validateViewDoc.
 		if (isObject(d.view)) {
@@ -290,7 +298,9 @@ export function checkStructure(
 
 	// The document's own note: the same record an object carries (see MetaDoc),
 	// open past its named members, so nothing in it is reported as unknown.
-	errors.push(...validateMetaFields(d.meta, "meta"));
+	for (const error of validateMetaFields(d.meta, "meta")) {
+		errors.push(error);
+	}
 
 	if (!isArray(d.root)) {
 		errors.push({
@@ -303,8 +313,12 @@ export function checkStructure(
 		// through validateObjectNode → the registry dispatches by type (connector uses
 		// validateConnectorDoc).
 		(d.root as unknown[]).forEach((obj, i) => {
-			errors.push(
-				...validateObjectNode(obj, `root[${i}]`, registry, unknownKeyRemovals),
+			validateObjectNode(
+				obj,
+				`root[${i}]`,
+				registry,
+				errors,
+				unknownKeyRemovals,
 			);
 		});
 	}

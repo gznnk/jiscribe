@@ -1,4 +1,4 @@
-import type { StencilCategory } from "@jiscribe/canvas";
+import type { StencilCategory } from "@jiscribe/canvas-sdk";
 import { createIconSetStencilIcon } from "@jiscribe/canvas-sdk";
 
 import { AWS_GROUP_STENCIL_IDS } from "./AwsGroupStencils";

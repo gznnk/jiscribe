@@ -1,15 +1,20 @@
-import type { ObjectDocTextRegionCalculator, RichText } from "@jiscribe/doc";
-import { supportsAutoHeight } from "@jiscribe/doc";
-import type { AutoHeightShape, TextMeasureFont } from "@jiscribe/doc/unstable";
+import type {
+	ObjectDocTextRegionCalculator,
+	RichText,
+	AutoHeightShape,
+	TextMeasureFont,
+} from "@jiscribe/doc";
 import {
+	supportsAutoHeight,
 	AUTO_HEIGHT_COMFORT_PADDING_EM,
 	calcAutoShapeHeight,
 	calcTextContentBox,
 	DEFAULT_FONT_FAMILY,
+	isEmptyRichText,
 	layoutVisualLines,
 	offerTextMeasurement,
 	TEXT_STYLE_FALLBACK,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 import { describe, expect, it } from "vitest";
 
@@ -23,7 +28,7 @@ const bodyFont = (fontSize: number): TextMeasureFont => ({
 	fontStyle: TEXT_STYLE_FALLBACK.fontStyle,
 });
 
-/** Texts spanning what decides a break: nothing, one word, wrapping, CJK, authored lines, mixed runs. */
+/** Texts spanning what decides a break: nothing, one word, wrapping, CJK, authored lines, mixed runs, and mixed runs that wrap. */
 const MATRIX_TEXTS: readonly { name: string; text: RichText }[] = [
 	{ name: "empty", text: "" },
 	{ name: "one word", text: "Label" },
@@ -41,6 +46,18 @@ const MATRIX_TEXTS: readonly { name: string; text: RichText }[] = [
 			{ text: "another family", fontFamily: "Noto Serif JP" },
 		],
 	},
+	{
+		// Wraps over several lines with the large runs apart, so a narrower box can
+		// bring them onto one line and come out shorter.
+		name: "mixed sizes wrapping",
+		text: [
+			{ text: "aa bb cc " },
+			{ text: "DD EE ", fontSize: 24 },
+			{ text: "ff gg hh ii jj ", fontWeight: "bold" },
+			{ text: "KK", fontSize: 24 },
+			{ text: " ll mm nn oo" },
+		],
+	},
 ];
 
 /** Every shipped type whose height the text decides: what the matrix runs over. */
@@ -53,14 +70,15 @@ const autoHeightTypes = [...standardObjectDocDefinitions]
 
 /**
  * How far the exhaustive walk is willing to climb. A cap on the test's own cost
- * rather than on what is checked: a type taking its inset off the height turns a
- * narrow box into a very tall one — a delay 160px wide holds a wrapping
- * paragraph at around 2,300px — and laying the text out at every pixel of that
- * with the shipped fonts would cost more than the rest of the suite. Such a case
- * is still checked for holding its text; the "and nothing shorter would have
- * done" half is left to the cases below the cap, which every type has several
- * of, and to `calcAutoShapeHeight.smallest.test.ts`, which walks the same shapes
- * of region against the fallback measurer where the pixels are cheap.
+ * rather than on what is checked: a type whose region is a fraction of its box
+ * turns a narrow box into a tall one — a diamond 120px wide holds the long ascii
+ * paragraph below at 584px — and the walk is a pixel at a time. Such a case is
+ * still checked for holding its text; the "and nothing shorter would have done"
+ * half is left to the cases below the cap, which every type has several of, and
+ * to `calcAutoShapeHeight.smallest.test.ts`, which walks the same shapes of
+ * region against the fallback measurer where the pixels are cheap. A null is
+ * walked up to the cap as well: a delay answers one wherever its region closes
+ * on its width before the text fits.
  */
 const EXHAUSTIVE_WALK_CEILING = 400;
 
@@ -70,7 +88,9 @@ const EXHAUSTIVE_WALK_CEILING = 400;
  * search's own machinery — no bisection, no walk, no rejecting a height against
  * a layout already run — so that agreeing with it says something. The one thing
  * it does borrow is the memo, which is not an assumption but the definition: the
- * text wraps by the width alone.
+ * text wraps by the width alone. So is the other rule it shares with the search:
+ * a text with any character in it fits no region left without width, where an
+ * empty one still fits its one empty line.
  */
 const createFitTest = (
 	text: RichText,
@@ -78,12 +98,16 @@ const createFitTest = (
 	textRegion: ObjectDocTextRegionCalculator,
 ): ((shape: AutoHeightShape, height: number) => boolean) => {
 	const textHeightByWidth = new Map<number, number>();
+	const textHasCharacters = !isEmptyRichText(text);
 	return (shape, height) => {
 		const region = textRegion({ ...shape, height }, "body");
 		if (region === null) {
 			return false;
 		}
 		const box = calcTextContentBox(region);
+		if (box.width <= 0 && textHasCharacters) {
+			return false;
+		}
 		let textHeight = textHeightByWidth.get(box.width);
 		if (textHeight === undefined) {
 			textHeight = layoutVisualLines(text, font, box.width).reduce(
@@ -129,6 +153,17 @@ describe("the derived height of every shipped type that may leave it out", () =>
 							AUTO_HEIGHT_COMFORT_PADDING_EM,
 						);
 						if (height === null) {
+							for (
+								let tried = 1;
+								tried <= EXHAUSTIVE_WALK_CEILING;
+								tried += 1
+							) {
+								if (holdsTextAt(shape, tried)) {
+									expect.fail(
+										`${where}: answered null but ${tried} holds the text`,
+									);
+								}
+							}
 							continue;
 						}
 						expect(holdsTextAt(shape, height), where).toBe(true);

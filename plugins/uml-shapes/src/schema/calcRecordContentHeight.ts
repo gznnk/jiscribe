@@ -3,13 +3,17 @@
 // AI tool fitting the box, the overflow check (diagnoseRecordOverflow) — measure a
 // compartment with the same rule.
 
-import type { TextMeasureFont } from "@jiscribe/canvas-sdk/doc";
+import type {
+	TextMeasureFont,
+	RichText,
+	TextSlot,
+} from "@jiscribe/canvas-sdk/doc";
 import {
 	calcVisualTextHeight,
 	TEXT_LINE_HEIGHT,
+	isRichText,
+	isTextRows,
 } from "@jiscribe/canvas-sdk/doc";
-import { isRichText, isTextRows } from "@jiscribe/doc";
-import type { RichText, TextSlot } from "@jiscribe/doc";
 
 import {
 	RECORD_BAND_PADDING_X,

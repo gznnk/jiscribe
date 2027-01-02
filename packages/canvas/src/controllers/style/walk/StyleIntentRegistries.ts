@@ -1,5 +1,7 @@
-import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
-import type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
+import type {
+	ObjectShapeStyleDefaultsRegistry,
+	ObjectTextStyleDefaultsRegistry,
+} from "@jiscribe/doc";
 
 import type { ObjectPartKindRegistry } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectStyleRegistry } from "../tables/ObjectStyleRegistry";

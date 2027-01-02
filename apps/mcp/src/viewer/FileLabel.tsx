@@ -1,4 +1,5 @@
-// The name of the open file, shown in the toolbar's host slot.
+// The name of the open file, shown in the toolbar's host slot, or in the bar
+// CanvasSurface puts above a view-only canvas, which draws no toolbar.
 //
 // In a browser viewer the AI decides what is open, so this is the one place a
 // person can tell which file the canvas is drawing. A host whose owner offers
@@ -15,7 +16,8 @@ export type FileLabelProps = {
 	isConnected: boolean;
 	/**
 	 * The tokens of the theme the canvas is drawn with. The label sits inside the
-	 * toolbar, so it takes its colors from there rather than from the page
+	 * toolbar, or the view-only bar drawn in its colors, so it takes its colors
+	 * from there rather than from the page
 	 */
 	tokens: CanvasTheme["tokens"];
 };

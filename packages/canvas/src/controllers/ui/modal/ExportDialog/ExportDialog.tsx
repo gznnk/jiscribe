@@ -78,7 +78,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
 }) => {
 	const messages = useCanvasMessages();
 	// A right-click on a shape selects it before the menu opens, so a menu opened
-	// on a shape starts at that shape; one on the background keeps the selection
+	// on a shape starts at that shape; one on the background drops the selection
 	const [scope, setScope] = useState<ExportScope>(
 		canExportSelection ? "selection" : "all",
 	);

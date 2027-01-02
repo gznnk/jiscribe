@@ -72,10 +72,11 @@ export const isOwnEcho = (
  * - `"echo"`: this page's own write coming back; nothing changed for the page
  * - `"back-to-synced"`: the file holds the synced text again after the page was
  *   told it could not be used (unparsable, unreadable, gone), or after a write of
- *   the page's edits failed on the way (the frame a reconnect brings). The same
- *   text as an echo, but the page has seen something else in between, so it is a
- *   recovery: the error has to go and the page's edits, made on that very text,
- *   can be saved
+ *   the page's edits did not land (the frame a reconnect brings, or the file
+ *   opened again after the host was on another) or got no answer, the text being
+ *   that write's when it did land. The same text as an echo, but the page has seen
+ *   something else in between, so it is a recovery: the error has to go and the
+ *   page's edits, the ones that text is without, can be saved
  * - `"new"`: anything else, which is drawn in place of what is on screen
  */
 export type IncomingDocKind = "echo" | "back-to-synced" | "new";
@@ -84,9 +85,11 @@ export type IncomingDocKind = "echo" | "back-to-synced" | "new";
  * Tells what an incoming doc frame is to this page (see IncomingDocKind).
  *
  * @param incoming The frame's document and text
- * @param synced What {@link isOwnEcho} compares against, plus whether the page has
+ * @param synced What {@link isOwnEcho} compares against, its text being that of a
+ *   write that got no answer when the frame holds it, plus whether the page has
  *   been told since that the file could not be used, and whether it holds edits
- *   whose write failed on the way. Either flag only turns an echo into
+ *   whose write failed on the way, got no answer or was refused because the host
+ *   had moved on to another file. Either flag only turns an echo into
  *   `"back-to-synced"`; neither makes a different text or document one
  */
 export const classifyIncomingDoc = (

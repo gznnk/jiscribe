@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { OVER_ARGUMENT_LIMIT } from "./support/overArgumentLimit";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import { DocOperationError } from "../errors";
 import {
@@ -9,6 +10,7 @@ import {
 	expectValid,
 	readObject,
 	rootIds,
+	manyRects,
 } from "./support/docFixtures";
 
 /** Four rects at the root, drawn in the order they were added. */
@@ -166,5 +168,17 @@ describe("getZOrder", () => {
 		expect(() => docOps.getZOrder(doc, "missing")).toThrow(
 			"object not found: missing",
 		);
+	});
+});
+
+describe("reorderObjects among many siblings", () => {
+	it("restacks more siblings than a call can take as arguments", () => {
+		const doc: CanvasDoc = { version: 1, root: manyRects(OVER_ARGUMENT_LIMIT) };
+
+		docOps.reorderObjects(doc, ["rect-1"], "front");
+
+		expect(doc.root).toHaveLength(OVER_ARGUMENT_LIMIT);
+		expect(doc.root[0].id).toBe("rect-2");
+		expect(doc.root[OVER_ARGUMENT_LIMIT - 1].id).toBe("rect-1");
 	});
 });

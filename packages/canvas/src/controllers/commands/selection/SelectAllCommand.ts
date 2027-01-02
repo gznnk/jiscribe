@@ -1,6 +1,6 @@
 import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
-import { closeStencilPopups } from "../../utils/closeStencilPopups";
+import { closeStencilPopups } from "../../utils/uiState/closeStencilPopups";
 import type { ExecutableCommand } from "../CommandTypes";
 
 export const SelectAllCommand: ExecutableCommand = {

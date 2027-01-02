@@ -1,11 +1,9 @@
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import type { TextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
-import type { VerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
+import type { RichText, TextAlign, VerticalAlign } from "@jiscribe/doc";
 import {
 	richTextMaxFontSize,
 	isEmptyRichText,
-} from "@jiscribe/doc/rules/text/rich/richText";
-import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
+	TEXT_STYLE_FALLBACK,
+} from "@jiscribe/doc";
 import type React from "react";
 import { memo } from "react";
 

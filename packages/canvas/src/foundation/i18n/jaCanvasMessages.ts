@@ -8,6 +8,8 @@ export const jaCanvasMessages: CanvasMessages = {
 	toolbarStencilLibrary: "図形ライブラリ",
 	toolbarPropertyPanel: "プロパティ",
 	toolbarSidebars: "サイドバー",
+	toolbarPreview: "プレビュー",
+	previewExit: "プレビューを終了",
 
 	stencilBarOtherShapes: "その他の図形",
 
@@ -37,7 +39,7 @@ export const jaCanvasMessages: CanvasMessages = {
 	propertyPanelSectionText: "テキスト",
 	propertyPanelSectionLabel: "ラベル",
 	propertyPanelSectionLabelBorder: "ラベルの枠線",
-	propertyPanelSectionArrange: "重なりとグループ",
+	propertyPanelSectionArrange: "重なり・整列・グループ",
 	propertyPanelSectionTidyUp: "自動で整える",
 	propertyPanelSectionMeta: "メタ情報",
 	propertyPanelRowBackground: "背景",
@@ -54,6 +56,8 @@ export const jaCanvasMessages: CanvasMessages = {
 	propertyPanelViewOpenFitAll: "全体",
 	propertyPanelViewOpenFitAllTitle: "全体を表示",
 	propertyPanelViewScrollContent: "スクロールを内容の範囲に制限",
+	propertyPanelAlign: "揃える",
+	propertyPanelDistribute: "等間隔",
 	propertyPanelAutoLayout: "図形と線",
 	propertyPanelAutoLayoutTitle: "図形を並べ直し、線も引き直します",
 	propertyPanelAutoLayoutTopToBottom: "上から下",
@@ -110,6 +114,19 @@ export const jaCanvasMessages: CanvasMessages = {
 	clipboardWriteError:
 		"クリップボードへの書き込みに失敗しました。アプリ内での貼り付けは引き続き利用できます。",
 	exportImageError: "画像のエクスポートに失敗しました。",
+	imageUnsupported: "図に表示できる形式の画像ファイルだけを置けます。",
+	imageDropNotInFolder:
+		"図と同じフォルダに画像を入れてから、もう一度ドロップしてください。",
+	imagePlaceError: "画像を置けませんでした。",
+	noticeUndrawnObjects:
+		"描けない図形が {count} 個あります。図形のデータは残っています。",
+
+	noticeShowDetails: "詳細を表示",
+	noticeHideDetails: "詳細を隠す",
+	noticeDismiss: "閉じる",
+	noticeMinimize: "たたむ",
+	noticeRestoreMinimized: "たたんだ通知を表示（{count} 件）",
+	noticeMoreDetails: "ほか {count} 件",
 
 	colorPickerAuto: "自動",
 	colorPickerAutoTitle: "自動（テーマに追従）",

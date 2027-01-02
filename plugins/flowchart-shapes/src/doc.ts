@@ -7,7 +7,10 @@
 // description / summary / defaults are the single source of
 // the generated JSON schema and AI docs (pnpm generate:schema).
 import { createFrameObjectDoc } from "@jiscribe/canvas-sdk/doc";
-import type { CanvasDocPlugin, ObjectDocDefinition } from "@jiscribe/doc";
+import type {
+	CanvasDocPlugin,
+	ObjectDocDefinition,
+} from "@jiscribe/canvas-sdk/doc";
 
 import { CARD_DOC_DEFAULTS, CardFeatures } from "./schema/card/CardDoc";
 import { cardOutline } from "./schema/card/cardOutline";

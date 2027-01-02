@@ -79,9 +79,9 @@ export type BuiltinItem =
 	| {
 			type: "textAlignment";
 			/**
-			 * Whether the vertical row is offered. Omitted = offered. A type whose
-			 * height is measured from its own text has no slack to distribute, so
-			 * every vertical value would draw the same thing.
+			 * Whether the vertical row is offered. Omitted = offered. A single body
+			 * or a caption whose box is measured from its own text has no slack to
+			 * distribute, so every vertical value would draw the same thing.
 			 */
 			vertical?: boolean;
 	  };

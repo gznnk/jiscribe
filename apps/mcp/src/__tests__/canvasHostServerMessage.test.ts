@@ -104,6 +104,45 @@ describe("isCanvasHostServerMessage", () => {
 		expect(isCanvasHostServerMessage(frame)).toBe(false);
 	});
 
+	/** One frame of each of the three doc frames, complete but for viewOnly */
+	const docFrames = [
+		{
+			type: "openCanvas",
+			relPath: "diagram.jis.json",
+			docText: "{}",
+			revision: "a1",
+		},
+		{
+			type: "docChanged",
+			relPath: "diagram.jis.json",
+			docText: "{}",
+			revision: "a1",
+		},
+		{ type: "docError", relPath: "diagram.jis.json", message: "broken" },
+	];
+
+	describe.each(docFrames.map((frame) => [frame.type, frame] as const))(
+		"a %s frame's viewOnly",
+		(_type, frame) => {
+			it.each([true, false])("is taken as %s", (viewOnly) => {
+				expect(isCanvasHostServerMessage({ ...frame, viewOnly })).toBe(true);
+			});
+
+			it("may be left out, as a host from before it sends the frame", () => {
+				expect(isCanvasHostServerMessage(frame)).toBe(true);
+			});
+
+			it.each([
+				["a string", "true"],
+				["a number", 1],
+				["null", null],
+				["an object", {}],
+			])("rejects the frame when it is %s", (_label, viewOnly) => {
+				expect(isCanvasHostServerMessage({ ...frame, viewOnly })).toBe(false);
+			});
+		},
+	);
+
 	it.each([
 		["null", null],
 		["an array", []],

@@ -11,14 +11,14 @@ import {
 } from "../../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
+import { createTextSlotPartKindDefinition } from "../../../../parts/kinds/textSlotPartKind";
+import { createVertexPartKindDefinition } from "../../../../parts/kinds/vertexPartKind";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../../../selection/__tests__/support/vertexPartSelection";
 import type {
 	ObjectPartRange,
 	ObjectPartSelection,
 } from "../../../../selection/CanvasSelection";
-import { createTextSlotPartKindDefinition } from "../../../../selection/partKinds/textSlotPartKind";
-import { createVertexPartKindDefinition } from "../../../../selection/partKinds/vertexPartKind";
 import { togglePartByClick } from "../togglePartByClick";
 
 /** The kind of the 2x2 grid's cells, whose ids spell `<row><column>`. */

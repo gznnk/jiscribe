@@ -1,5 +1,5 @@
 // Relative, never through @jiscribe/canvas-sdk: canvas may not depend on the kit it ships.
-import type { StencilCategory } from "../../src";
+import type { PickedImage, StencilCategory } from "../../src";
 import { basicStencilCategory } from "../../src";
 import {
 	specBrowseStencilCategory,
@@ -29,14 +29,19 @@ const librarySections: StencilCategory[] = [
 ];
 
 // A 1x1 transparent PNG, the smallest file an <image> can actually draw. The
-// page resolves exactly one name and rejects everything else, so a spec can put
-// both halves of the contract — a file that arrives and one that does not — on
-// one canvas.
+// page resolves two names and rejects everything else: one to that PNG, and one
+// to bytes that arrive but are no image. So a spec can put every outcome of the
+// contract — a file that draws, one that arrives undrawable, and one that does
+// not arrive — on one canvas.
 const OK_IMAGE_SRC = "ok.png";
 const OK_IMAGE_BYTES =
 	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4z8AAAAMBAQDuFqDsAAAAAElFTkSuQmCC";
+const BROKEN_IMAGE_SRC = "broken.png";
 
 const resolveHarnessImage = async (src: string): Promise<Blob> => {
+	if (src === BROKEN_IMAGE_SRC) {
+		return new Blob(["not a png"], { type: "image/png" });
+	}
 	if (src !== OK_IMAGE_SRC) {
 		throw new Error(`no such image: ${src}`);
 	}
@@ -44,9 +49,24 @@ const resolveHarnessImage = async (src: string): Promise<Blob> => {
 	return response.blob();
 };
 
+/**
+ * Stands in for a host whose document folder holds the one file `ok.png`: by its
+ * name alone, a page having no folder to compare the bytes with.
+ */
+const findHarnessImageSrc = async (image: File): Promise<string | null> =>
+	image.name === OK_IMAGE_SRC ? OK_IMAGE_SRC : null;
+
+/** Stands in for a user who chooses `ok.png` as soon as the picker opens. */
+const pickHarnessImage = async (): Promise<PickedImage> => ({
+	src: OK_IMAGE_SRC,
+	blob: await resolveHarnessImage(OK_IMAGE_SRC),
+});
+
 mountPluginHarness({
 	plugins: [specShapesPlugin],
 	resolveImage: resolveHarnessImage,
+	findImageSrc: findHarnessImageSrc,
+	pickImage: pickHarnessImage,
 	toolbarItems: [
 		{ type: "stencilCategory", category: specShapesStencilCategory },
 	],

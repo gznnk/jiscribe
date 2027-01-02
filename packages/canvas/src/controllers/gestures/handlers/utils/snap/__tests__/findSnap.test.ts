@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 
+import { OVER_ARGUMENT_LIMIT } from "../../../../../__tests__/support/overArgumentLimit";
 import type { SnapCandidate, SnapCandidates } from "../../../../../CanvasTypes";
 import { buildSnapFeedback, findSnap, SNAP_THRESHOLD_PX } from "../findSnap";
 
@@ -190,5 +191,34 @@ describe("findSnap - binary search (many candidates, tie-breaking)", () => {
 		const result = findSnap(candidates, threshold, [100 + threshold], []);
 
 		expect(result.xResult).toBeNull();
+	});
+});
+
+describe("buildSnapFeedback on a line many objects share", () => {
+	it("spans more candidates than a call can take as arguments", () => {
+		const candidates: SnapCandidates = { x: [], y: [] };
+		for (let index = 0; index < OVER_ARGUMENT_LIMIT; index += 1) {
+			candidates.x.push({
+				...xCandidate(100, "left", `o${index}`),
+				perpendicularMin: index,
+				perpendicularMax: index + 10,
+			});
+		}
+		const { xResult } = findSnap(candidates, SNAP_THRESHOLD_PX, [100], []);
+
+		const feedback = buildSnapFeedback(
+			{ left: 100, right: 100, top: 50, bottom: 60 },
+			xResult,
+			null,
+			candidates,
+		);
+
+		expect(feedback.x).toHaveLength(1);
+		expect(feedback.x[0]).toMatchObject({
+			coordinate: 100,
+			lineStart: 0,
+			lineEnd: OVER_ARGUMENT_LIMIT + 9,
+		});
+		expect(feedback.x[0].sourceObjectIds).toHaveLength(OVER_ARGUMENT_LIMIT);
 	});
 });

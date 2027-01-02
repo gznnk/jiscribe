@@ -29,6 +29,7 @@ import { readConnectorLabelText } from "./utils/textFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
+import { ConnectorFeatures } from "../model/objects/connector/ConnectorDoc";
 import type { ArrowType } from "../model/objects/types/ArrowType";
 import { type ConnectorRouting } from "../model/objects/types/ConnectorRouting";
 import type {
@@ -234,7 +235,7 @@ const buildConnector = (
 				}
 			: {}),
 	};
-	writeDocPoints(connector, params.points ?? []);
+	writeDocPoints(connector, params.points ?? [], ConnectorFeatures);
 	return connector as unknown as ObjectDoc;
 };
 
@@ -321,7 +322,9 @@ export const connectMany = (
 		staged.push(connector);
 	});
 
-	doc.root.push(...staged);
+	for (const connector of staged) {
+		doc.root.push(connector);
+	}
 	return staged.map((connector) => connector.id);
 };
 
@@ -574,7 +577,7 @@ const applyConnectorUpdate = ({
 	}
 
 	if (params.points !== undefined) {
-		writeDocPoints(connector, params.points);
+		writeDocPoints(connector, params.points, ConnectorFeatures);
 	}
 	if (params.startArrow !== undefined) {
 		connector.startArrow = params.startArrow;

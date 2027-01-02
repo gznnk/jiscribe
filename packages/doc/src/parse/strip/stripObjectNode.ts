@@ -55,6 +55,7 @@ export const stripObjectNode = (
 						path: `${path}.type`,
 						message: `Object type "${type}" is not a type this build knows: the object is kept as it is but not drawn.`,
 						severity: "warning",
+						keptOnSave: true,
 						id,
 					},
 				],

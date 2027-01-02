@@ -2,6 +2,7 @@ import { memo, useState } from "react";
 
 import { SelectionStyleReaderContext } from "../SelectionStyleReaderContext";
 import { usePropertyPanelSections } from "./hooks/usePropertyPanelSections";
+import { AlignItem } from "./items/AlignItem";
 import { ArrowHeadsItem } from "./items/ArrowHeadsItem";
 import { AutoLayoutItem } from "./items/AutoLayoutItem";
 import type { BuiltinItemProps } from "./items/BuiltinItemProps";
@@ -117,9 +118,9 @@ const CANVAS_SECTION_ID = "canvas";
 const CANVAS_SECTION_LABEL = "Canvas";
 
 /**
- * Identity and English wording of the Arrange section: the stacking-order and
- * grouping commands, which belong to the selection rather than to any type, so
- * the panel adds the section itself after the per-type ones.
+ * Identity and English wording of the Arrange section: the stacking-order, align
+ * and distribute, and grouping commands, which belong to the selection rather
+ * than to any type, so the panel adds the section itself after the per-type ones.
  */
 const ARRANGE_SECTION_ID = "arrange";
 const ARRANGE_SECTION_LABEL = "Arrange";
@@ -143,19 +144,11 @@ const META_SECTION_ID = "meta";
 const META_SECTION_LABEL = "Meta";
 
 /**
- * The component each built-in item kind draws itself with. Exhaustive over
- * {@link PropertyPanelBuiltinItemKey}: a `custom` row never reaches the lookup,
- * being dispatched on the discriminator first.
+ * The built-in rows that read nothing but the selection's style, which they get
+ * through the reader context. They are not handed the controller state (see
+ * {@link BuiltinItemProps}).
  */
-const ITEM_COMPONENTS: Record<
-	PropertyPanelBuiltinItemKey,
-	React.ComponentType<BuiltinItemProps>
-> = {
-	position: PositionItem,
-	size: SizeItem,
-	rotation: RotationItem,
-	lockAspectRatio: LockAspectRatioItem,
-	autoHeight: AutoHeightItem,
+const STYLE_ITEM_COMPONENTS = {
 	fill: FillItem,
 	fillOpacity: FillOpacityItem,
 	strokeColor: StrokeColorItem,
@@ -171,8 +164,53 @@ const ITEM_COMPONENTS: Record<
 	textAlign: TextAlignItem,
 	verticalAlign: VerticalAlignItem,
 	textVerticalBasis: TextVerticalBasisItem,
+} satisfies Partial<
+	Record<
+		PropertyPanelBuiltinItemKey,
+		React.ComponentType<Pick<BuiltinItemProps, "onStyleIntent">>
+	>
+>;
+
+type StyleItemKey = keyof typeof STYLE_ITEM_COMPONENTS;
+
+const isStyleItemKey = (
+	value: PropertyPanelBuiltinItemKey,
+): value is StyleItemKey => value in STYLE_ITEM_COMPONENTS;
+
+/**
+ * The rest of the built-in rows, which read the controller state. Between them
+ * the two tables hold every {@link PropertyPanelBuiltinItemKey} exactly once.
+ */
+const CANVAS_STATE_ITEM_COMPONENTS: Record<
+	Exclude<PropertyPanelBuiltinItemKey, StyleItemKey>,
+	React.ComponentType<BuiltinItemProps>
+> = {
+	position: PositionItem,
+	size: SizeItem,
+	rotation: RotationItem,
+	lockAspectRatio: LockAspectRatioItem,
+	autoHeight: AutoHeightItem,
 	textLayout: TextLayoutItem,
 	labelBackgroundColor: LabelFillItem,
+};
+
+const renderBuiltinItem = (
+	itemKey: PropertyPanelBuiltinItemKey,
+	{ canvasState, onStyleIntent, onTransformUpdate }: BuiltinItemProps,
+): React.ReactNode => {
+	if (isStyleItemKey(itemKey)) {
+		const StyleItem = STYLE_ITEM_COMPONENTS[itemKey];
+		return <StyleItem key={itemKey} onStyleIntent={onStyleIntent} />;
+	}
+	const CanvasStateItem = CANVAS_STATE_ITEM_COMPONENTS[itemKey];
+	return (
+		<CanvasStateItem
+			key={itemKey}
+			canvasState={canvasState}
+			onStyleIntent={onStyleIntent}
+			onTransformUpdate={onTransformUpdate}
+		/>
+	);
 };
 
 type PropertyPanelAccordionProps = {
@@ -326,8 +364,8 @@ const PropertyPanelComponent: React.FC<PropertyPanelProps> = ({
 										isExpanded={isExpanded}
 									>
 										{section.items.map((item) => {
-											// A plugin row is handed the narrowed props, not the
-											// controller state the built-in rows read.
+											// A plugin row is handed the narrowed props, never the
+											// controller state itself.
 											if (item.type === "custom") {
 												return (
 													<item.component
@@ -340,15 +378,11 @@ const PropertyPanelComponent: React.FC<PropertyPanelProps> = ({
 													/>
 												);
 											}
-											const ItemComponent = ITEM_COMPONENTS[item.type];
-											return (
-												<ItemComponent
-													key={item.type}
-													canvasState={canvasState}
-													onStyleIntent={onStyleIntent}
-													onTransformUpdate={onTransformUpdate}
-												/>
-											);
+											return renderBuiltinItem(item.type, {
+												canvasState,
+												onStyleIntent,
+												onTransformUpdate,
+											});
 										})}
 									</PropertyPanelAccordion>
 								);
@@ -365,6 +399,7 @@ const PropertyPanelComponent: React.FC<PropertyPanelProps> = ({
 								isExpanded={!collapsedSectionIds.includes(ARRANGE_SECTION_ID)}
 							>
 								<StackOrderItem canvasState={canvasState} />
+								<AlignItem canvasState={canvasState} />
 								{showsGroupingItem && (
 									<GroupingItem canvasState={canvasState} />
 								)}

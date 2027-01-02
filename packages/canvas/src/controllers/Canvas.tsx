@@ -1,8 +1,9 @@
-﻿import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+﻿import type { CanvasDoc } from "@jiscribe/doc";
 import {
 	memo,
 	useCallback,
 	useImperativeHandle,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -19,12 +20,17 @@ import {
 	ViewportOverlay,
 	ZoomScaledOverlay,
 } from "./CanvasStyled";
-import type { Camera, CanvasSidebarsState } from "./CanvasTypes";
+import type {
+	Camera,
+	CanvasControllerState,
+	CanvasSidebarsState,
+} from "./CanvasTypes";
 import { isGestureOptedOut } from "./gestures/recognizer/targeting/isGestureOptedOut";
 import type { CanvasHandle } from "./handles/CanvasHandle";
 import { useCanvasHandle } from "./handles/useCanvasHandle";
 import { useBlockBrowserZoom } from "./hooks/useBlockBrowserZoom";
 import { useCanvasFocusScope } from "./hooks/useCanvasFocusScope";
+import { useCanvasNotices } from "./hooks/useCanvasNotices";
 import { useCanvasReducer } from "./hooks/useCanvasReducer";
 import { useCanvasWheel } from "./hooks/useCanvasWheel";
 import { useCanvasZoomStore } from "./hooks/useCanvasZoomStore";
@@ -38,10 +44,16 @@ import { useDevicePixelSnappedViewport } from "./hooks/useDevicePixelSnappedView
 import { useDocFonts } from "./hooks/useDocFonts";
 import type { ResolveImage } from "./hooks/useDocImages";
 import { useDocImages } from "./hooks/useDocImages";
-import { useErrorNotification } from "./hooks/useErrorNotification";
+import { useDragCursorLock } from "./hooks/useDragCursorLock";
+import { useDrawFailureNotice } from "./hooks/useDrawFailureNotice";
+import { useExitPreviewOnEscape } from "./hooks/useExitPreviewOnEscape";
 import type { CanvasExportImagePayload } from "./hooks/useExportDialog";
 import { useExportDialog } from "./hooks/useExportDialog";
 import { useGestureRecognizer } from "./hooks/useGestureRecognizer";
+import type { FindImageSrc } from "./hooks/useImageDrop";
+import { useImageDrop } from "./hooks/useImageDrop";
+import type { PickImage } from "./hooks/useImagePick";
+import { useImagePick } from "./hooks/useImagePick";
 import { useInitialViewOpen } from "./hooks/useInitialViewOpen";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useLabelBackdropStore } from "./hooks/useLabelBackdropStore";
@@ -49,6 +61,7 @@ import { useNotifySaveRequest } from "./hooks/useNotifySaveRequest";
 import { useNotifySelectionChange } from "./hooks/useNotifySelectionChange";
 import { useNotifySidebarsChange } from "./hooks/useNotifySidebarsChange";
 import { useNotifyViewportChange } from "./hooks/useNotifyViewportChange";
+import { usePanKeyHold } from "./hooks/usePanKeyHold";
 import { usePropertyPanelState } from "./hooks/usePropertyPanelState";
 import { usePropertyUpdaters } from "./hooks/usePropertyUpdaters";
 import { useRunPendingCommand } from "./hooks/useRunPendingCommand";
@@ -66,16 +79,18 @@ import type { CanvasTheme } from "../foundation/theme/CanvasTheme";
 import { buildThemeCssVars } from "../foundation/theme/themeCssVars";
 import { darkCanvasTheme } from "../foundation/theme/themePresets";
 import { CanvasView } from "../rendering/CanvasView";
+import { EXPORT_FIT_PADDING } from "./hooks/utils/resolveExportOptions";
 import { CanvasControlLayers } from "./ui/controls/CanvasControlLayers";
 import { TextEditorLayer } from "./ui/editors/TextEditorLayer";
 import { BusyIndicator } from "./ui/feedback/BusyIndicator";
-import { ErrorToast } from "./ui/feedback/ErrorToast";
+import { NoticeStack } from "./ui/feedback/NoticeStack";
 import { ContextMenu } from "./ui/menu/ContextMenu";
 import { ObjectMenu } from "./ui/menu/ObjectMenu";
 import type {
 	OpenReferenceHandler,
 	OpenReferencePayload,
 } from "./ui/menu/ObjectMenu/ObjectMenuTypes";
+import { PreviewExitButton } from "./ui/menu/PreviewExitButton";
 import { PropertyPanel } from "./ui/menu/PropertyPanel/PropertyPanel";
 import {
 	StencilBar,
@@ -92,16 +107,23 @@ import {
 	ToolbarCommandStateContext,
 	type ToolbarSection,
 } from "./ui/menu/Toolbar";
+import { isPreviewToggleInBar } from "./ui/menu/Toolbar/utils/isPreviewToggleInBar";
 import { ExportDialog } from "./ui/modal/ExportDialog";
 import { ShortcutHelpModal } from "./ui/modal/ShortcutHelp/ShortcutHelpModal";
 import type { StencilCategory } from "./ui/objects/StencilCategory";
 import { collectDocFontRequests } from "./utils/collectDocFontRequests";
-import { EXPORT_FIT_PADDING } from "./utils/resolveExportOptions";
 import { resolveRenderedObjectIds } from "./utils/resolveRenderedObjectIds";
+import { isDrawingPath } from "./utils/uiState/isDrawingPath";
 import {
+	isPreviewExitOffered,
+	isPreviewing as isPreviewingState,
+} from "./utils/uiState/previewState";
+import {
+	isFullWidthToolbarShown as isFullWidthToolbarShownState,
 	isPropertyPanelShown,
+	isStencilBarShown,
 	isStencilLibraryPanelShown,
-} from "./utils/sidebarsState";
+} from "./utils/uiState/sidebarsState";
 import { resolveDocumentSurface } from "../rendering/objects/utils/resolveDocumentSurface";
 
 type CanvasProps = {
@@ -131,7 +153,10 @@ type CanvasProps = {
 	syncNonce?: string;
 	/**
 	 * Called on every committable action (drag end, click, …) with the doc to
-	 * persist and a save nonce the host echoes back through `syncNonce`.
+	 * persist and a save nonce the host echoes back through `syncNonce`. The doc
+	 * is read-only: its object nodes are shared with other docs the canvas
+	 * builds, so a write to one shows up in those too. Copy it
+	 * (`structuredClone`) before editing.
 	 */
 	onCommit?: (doc: CanvasDoc, saveNonce: string) => void;
 
@@ -143,8 +168,10 @@ type CanvasProps = {
 	 */
 	onSelectionChange?: (selectedIds: string[]) => void;
 	/**
-	 * Called when the camera changes — on gestures and on
-	 * `ref.current.viewport.setViewport`, not on container resize. Read-only:
+	 * Called when the camera changes — on gestures, on
+	 * `ref.current.viewport.setViewport`, and when the canvas pans to show what
+	 * an edit put off screen (an undo or redo, a picked part, the copies of a
+	 * Duplicate or a repeated Paste); not on container resize. Read-only:
 	 * persist or mirror it, but do not feed it back into `initialConfig.viewport`
 	 * or drive the view from it; the canvas owns the live camera and programmatic
 	 * moves go through `ref.current.viewport`.
@@ -165,7 +192,10 @@ type CanvasProps = {
 	// ── Delegated to the host ──
 	/**
 	 * When provided, Ctrl+Z goes here instead of the internal undo stack (a
-	 * VSCode host forwards it to the editor).
+	 * VSCode host forwards it to the editor), except while a polyline or polygon
+	 * is being placed vertex by vertex, when it takes back the last vertex
+	 * instead (the `removeLastPathPoint` command; a canvas whose
+	 * `initialConfig.commands` leaves that out sends it here throughout).
 	 */
 	onUndo?: () => void;
 	/** When provided, Ctrl+Shift+Z / Ctrl+Y goes here instead of the internal redo stack. */
@@ -186,12 +216,34 @@ type CanvasProps = {
 	/**
 	 * Reads the bytes of the file an `image` object names, its `src` passed
 	 * through untouched. Omit it and every image draws as a placeholder; a
-	 * rejected promise draws the placeholder for that one file. Resolutions are
+	 * rejected promise, or bytes the browser cannot decode as an image, draws
+	 * the placeholder for that one file. Resolutions are
 	 * kept per `src` and the function is read through a ref, so a new function
 	 * each render costs nothing and discards nothing: to fetch a `src` again,
 	 * change the `src`.
 	 */
 	resolveImage?: ResolveImage;
+	/**
+	 * Lets the user place an image by dropping its file on the canvas: called with
+	 * the file, it answers with the `src` the document is to name it by, or null
+	 * when the file is not in the document's directory, and the canvas tells the
+	 * user so. Omit it and the canvas leaves dragged files alone, for the page or
+	 * the browser to handle. A host that puts another document on a mounted canvas
+	 * has to say so through `docLoadId`, or an image still being looked for lands
+	 * in the wrong one. Read through a ref: only adding or removing it matters.
+	 */
+	findImageSrc?: FindImageSrc;
+	/**
+	 * Lets the user add an image from the context menu of the empty canvas ("Add
+	 * Image...", the `addImage` command): called when the item is pressed, it opens
+	 * the host's own picker and answers with the file chosen, which is placed where
+	 * the menu was opened, or null when none was. Omit it, or leave the command out
+	 * of `initialConfig.commands`, and the menu has no such item. What
+	 * `findImageSrc` says of `docLoadId` holds here too. Read through a ref: only
+	 * adding or removing it matters, and removing it lets go of a file still being
+	 * chosen.
+	 */
+	pickImage?: PickImage;
 
 	// ── Appearance & localization (live) ──
 	/**
@@ -230,7 +282,7 @@ type CanvasProps = {
 	locale?: string;
 	/**
 	 * Partial overrides on top of the locale-resolved dictionary (tooltips,
-	 * menus, toasts). Tweaks individual strings; `locale` picks the language.
+	 * menus, notices). Tweaks individual strings; `locale` picks the language.
 	 * They outrank a contributed command's own label as well as the built-ins,
 	 * named by command id under `commandLabels`.
 	 */
@@ -244,8 +296,9 @@ type CanvasProps = {
 	toolbar?: {
 		/**
 		 * Whether to render the toolbar (default `true`). `false` removes the whole
-		 * bar — zoom controls, the help button, the sidebar controls and any host
-		 * `slot` items — and the canvas area takes the full height. Keyboard
+		 * bar — zoom controls, the help button, the sidebar controls, the preview
+		 * toggle and any host `slot` items — and the canvas area takes the full
+		 * height. Keyboard
 		 * shortcuts still work (`?` opens the shortcut help, rendered outside the
 		 * bar). The stencil bar is separate (`stencilBar.show`); with both
 		 * hidden nothing is left to start drawing a new shape from, which suits
@@ -272,7 +325,9 @@ type CanvasProps = {
 		 * sidebar is open; while it is collapsed, two pills floating over its top
 		 * corners, which the canvas then fills to the top. Each section goes on
 		 * the same side as on the full bar unless its `collapsedAlign` says
-		 * otherwise, `"hidden"` hiding it.
+		 * otherwise, `"hidden"` hiding it. In the preview the `previewToggle`
+		 * item enters, the bar is not drawn; while the sections hold that item,
+		 * an exit is drawn in its place (see PreviewExitButton).
 		 */
 		sections?: ToolbarSection[];
 	};
@@ -286,7 +341,7 @@ type CanvasProps = {
 	 * sidebar's search and sections. It covers the canvas rather than shrinking
 	 * it. It shows while the chrome is collapsed and is hidden while it is
 	 * expanded (see `CanvasSidebarsState.isExpanded`), open sidebars or not, the
-	 * shape library then holding the shapes. Omit for the default, shown with
+	 * shape library then holding the shapes, and in preview. Omit for the default, shown with
 	 * `DEFAULT_STENCIL_BAR_PRESET_IDS`; see {@link StencilBarOptions}. An
 	 * inline object literal defeats `<Canvas>`'s memo; `useMemo` it.
 	 */
@@ -327,6 +382,17 @@ type CanvasProps = {
 	 * gestures on an explicit opt-in (a click, an "interact" button).
 	 */
 	gestureHandling?: CanvasGestureHandling;
+	/**
+	 * Forces the view-only preview (default `false`): a drag pans, the wheel,
+	 * pinch and zoom commands zoom, and nothing is edited, selected or opened.
+	 * No chrome is drawn, not even the exit the preview entered from the
+	 * toolbar's toggle shows, and `togglePreview` is refused while it is set,
+	 * so only the host can end it. Live: turning it on mid-drag cancels the
+	 * drag and commits an open text edit; turning it off returns to editing,
+	 * without restoring a preview the user had toggled before. Not persisted (`onSidebarsChange`
+	 * does not report it).
+	 */
+	viewOnly?: boolean;
 
 	// ── Mount-time setup ──
 	/**
@@ -350,11 +416,20 @@ type CanvasProps = {
 	/**
 	 * Receives the imperative handle ({@link CanvasHandle}), grouped by
 	 * subsystem: `viewport` to move pan/zoom, `selection` to select objects,
-	 * `export` to get the exported image, and `measure` / `history` /
-	 * `interaction` to read back how the canvas drew what it was given.
+	 * `export` to get the exported image, `notices` to tell the user something
+	 * over the drawing, and `measure` / `history` / `interaction` to read back how
+	 * the canvas drew what it was given.
 	 */
 	ref?: React.Ref<CanvasHandle>;
 };
+
+/**
+ * Whether a pointer move with no button held reaches the reducer as a hover:
+ * only while a path is being drawn, whose rubber band is the one thing a hover
+ * moves (handlePathDrawGesture).
+ */
+const shouldEmitHover = (state: CanvasControllerState): boolean =>
+	isDrawingPath(state);
 
 const CanvasComponent = ({
 	doc,
@@ -369,6 +444,8 @@ const CanvasComponent = ({
 	onExportImage,
 	onOpenReference,
 	resolveImage,
+	findImageSrc,
+	pickImage,
 	theme = darkCanvasTheme,
 	grid,
 	locale = "en",
@@ -378,6 +455,7 @@ const CanvasComponent = ({
 	stencilLibrary,
 	autoFocus = true,
 	gestureHandling = "greedy",
+	viewOnly = false,
 	initialConfig,
 	ref,
 }: CanvasProps) => {
@@ -415,6 +493,7 @@ const CanvasComponent = ({
 		initialConfig?.viewport,
 		initialConfig?.scrollBounds,
 		initialConfig?.sidebars,
+		viewOnly,
 	);
 
 	const documentSurface = useMemo(
@@ -438,13 +517,12 @@ const CanvasComponent = ({
 	// The files the document names, fetched once each. A shape component is
 	// synchronous, so the awaiting happens here and reaches the rendering layer as
 	// a lookup (see useDocImages).
-	const { lookupResolvedImage, resolveImageBlob } = useDocImages(
+	const { lookupResolvedImage, resolveImageBlob, adoptImage } = useDocImages(
 		state.objects,
 		resolveImage,
 	);
 
-	// Single toast slot shared by every error source (clipboard, export).
-	const { errorNotification, notifyError } = useErrorNotification();
+	const { noticeEntries, dispatchNotices, notifyError } = useCanvasNotices();
 
 	useClipboardWrite(state.internalClipboard, notifyError);
 
@@ -459,6 +537,7 @@ const CanvasComponent = ({
 		svgRef,
 		canvasState: state,
 		gestureHandling,
+		shouldEmitHover,
 	});
 
 	// Shared between the save-delivery and external-sync hooks so overlapping saves that
@@ -489,6 +568,18 @@ const CanvasComponent = ({
 		registries,
 	});
 
+	// The prop can flip mid-drag, so the recognizer lets go of the pointer
+	// first, as for a doc sync. The mount value is already in the state. A
+	// layout effect, so the chrome the flip hides is never painted for a frame.
+	const isHostPreview = state.previewOwner === "host";
+	useLayoutEffect(() => {
+		if (viewOnly === isHostPreview) {
+			return;
+		}
+		resetGestureState();
+		dispatch({ type: "SET_HOST_VIEW_ONLY", isViewOnly: viewOnly });
+	}, [viewOnly, isHostPreview, resetGestureState, dispatch]);
+
 	// Scoped to canvasRef so wheel events outside the canvas are not captured.
 	useCanvasWheel(canvasRef, wheelHandler, gestureHandling);
 
@@ -502,6 +593,17 @@ const CanvasComponent = ({
 		dispatch,
 	);
 
+	useExitPreviewOnEscape(
+		rootRef,
+		isPreviewExitOffered(state) &&
+			state.activeModal === null &&
+			state.drag === null &&
+			!state.isPressHeld,
+		dispatch,
+	);
+
+	useDragCursorLock(rootRef, state.drag?.kind ?? null);
+
 	// Cooperative: a touch starting on a shape stays a shape drag instead of
 	// becoming a page scroll (browsers ignore touch-action on inner SVG elements).
 	useCooperativeTouchClaim(rootRef, gestureHandling);
@@ -514,18 +616,22 @@ const CanvasComponent = ({
 	);
 
 	// The chrome's form decides the toolbar's form, the stencil bar and the
-	// ObjectMenu; a sidebar is drawn only within the expanded form. The form and
-	// both panels are reducer state from the first render on (seeded from
+	// ObjectMenu; a sidebar is drawn only within the expanded form. Preview
+	// hides all of it, drawing only its exit, without touching the form or the
+	// panels, so leaving it brings back what was there. The form and both
+	// panels are reducer state from the first render on (seeded from
 	// `initialConfig.sidebars`), so the first measurement already sees the bar
 	// and the panels a restored state mounts with.
 	const { isChromeExpanded } = state;
+	const isPreviewing = isPreviewingState(state);
+	const isFullWidthToolbarShown = isFullWidthToolbarShownState(state);
 	// Both sidebars take their width out of the viewport, and the full-width
-	// toolbar its height while expanded, so any of them coming or going has to
+	// toolbar its height while shown, so any of them coming or going has to
 	// be re-measured before the next paint.
 	useContainerResize(
 		canvasRef,
 		dispatch,
-		`${isStencilLibraryPanelShown(state)}:${isPropertyPanelShown(state)}:${isChromeExpanded}`,
+		`${isStencilLibraryPanelShown(state)}:${isPropertyPanelShown(state)}:${isFullWidthToolbarShown}`,
 	);
 
 	// The document's own framing intent, applied only where the host expressed
@@ -548,11 +654,36 @@ const CanvasComponent = ({
 		registries,
 	);
 
+	const handleAddImage = useImagePick({
+		rootRef,
+		svgRef,
+		pickImage,
+		objectMapper: registries.objectMapper,
+		canvasState: state,
+		docLoadId,
+		dispatch,
+		adoptImage,
+		notifyError,
+	});
+
 	// Stable so ContextMenu's memo holds.
 	const contextMenuCallbacks = useMemo(
-		() => ({ paste: handlePaste }),
-		[handlePaste],
+		() => ({ paste: handlePaste, addImage: handleAddImage }),
+		[handlePaste, handleAddImage],
 	);
+
+	useImageDrop({
+		rootRef,
+		canvasRef,
+		svgRef,
+		findImageSrc,
+		objectMapper: registries.objectMapper,
+		canvasState: state,
+		docLoadId,
+		dispatch,
+		adoptImage,
+		notifyError,
+	});
 
 	// Scoped to the focusable canvas root, so with several Canvases on a page only the
 	// focused one handles shortcuts.
@@ -564,6 +695,10 @@ const CanvasComponent = ({
 		processPendingGestures,
 		registries,
 	});
+
+	// After useKeyboardShortcuts, so a command bound to Space outranks the pan
+	// (see usePanKeyHold).
+	usePanKeyHold(rootRef, gestureHandling, dispatch, processPendingGestures);
 
 	// Initial focus plus reclaiming it when it silently falls to body because the focused
 	// element unmounted.
@@ -622,6 +757,12 @@ const CanvasComponent = ({
 
 	const movePreview =
 		state.drag?.kind === "move" ? state.drag.movePreview : undefined;
+	const reportDrawFailure = useDrawFailureNotice({
+		objects: draftObjects,
+		movePreview,
+		textEditObjectId,
+		dispatchNotices,
+	});
 	const drawingPresetId =
 		state.mode.kind === "draw" ? state.mode.preset.id : null;
 	// Only objects intersecting the visible world rect are rendered (#212). Export clones
@@ -659,6 +800,7 @@ const CanvasComponent = ({
 
 	const canvasHandle = useCanvasHandle({
 		dispatch,
+		dispatchNotices,
 		canvasState: state,
 		registries,
 		svgRef,
@@ -684,6 +826,25 @@ const CanvasComponent = ({
 	const { minX, minY, zoom } = drawnViewport;
 
 	const toolbarSections = toolbar?.sections ?? DEFAULT_TOOLBAR_SECTIONS;
+	const hasPreviewToggleInBar = useMemo(
+		() => isPreviewToggleInBar(toolbarSections, registries.command),
+		[toolbarSections, registries],
+	);
+	const isPreviewExitShown =
+		isPreviewExitOffered(state) &&
+		toolbar?.show !== false &&
+		hasPreviewToggleInBar;
+
+	// The press-and-hold grabbing of a pan comes from useDragCursorLock. Space
+	// held puts grab over what the viewport holds too, each element's own
+	// cursor included.
+	const isPanKeyGrabShown = state.isPanKeyHeld && state.drag === null;
+	let viewportCursor: string | undefined;
+	if (isPreviewing || isPanKeyGrabShown) {
+		viewportCursor = "grab";
+	} else if (drawingPresetId !== null) {
+		viewportCursor = "crosshair";
+	}
 
 	// What the bar's command buttons read to draw themselves disabled. A plain
 	// closure, not memoized: `state` changes on nearly every dispatch (see
@@ -691,10 +852,11 @@ const CanvasComponent = ({
 	const resolveToolbarCommandState = (commandId: string) =>
 		resolveCommandState(state, registries, commandId);
 
-	// One element for both forms of the bar; where it is mounted depends on the
-	// form (see the two places below).
+	// One element for either form of the bar; where it is mounted depends on the
+	// form (see the two places below). Not in preview, where the only control
+	// is the exit (PreviewExitButton).
 	const toolbarElement =
-		toolbar?.show !== false ? (
+		toolbar?.show !== false && !isPreviewing ? (
 			<ToolbarCommandStateContext value={resolveToolbarCommandState}>
 				<Toolbar
 					activePresetId={drawingPresetId}
@@ -737,7 +899,7 @@ const CanvasComponent = ({
 				{...pointerHandlers}
 			>
 				{/* Expanded, the full-width bar takes its row above the body */}
-				{isChromeExpanded && toolbarElement}
+				{isFullWidthToolbarShown && toolbarElement}
 				<CanvasBody>
 					{isStencilLibraryPanelShown(state) && (
 						<StencilLibraryPanel
@@ -753,7 +915,8 @@ const CanvasComponent = ({
 						data-id="canvas"
 						data-kind="canvas"
 						ref={canvasRef}
-						cursor={drawingPresetId !== null ? "crosshair" : undefined}
+						cursor={viewportCursor}
+						isGrabCursorForced={isPanKeyGrabShown}
 					>
 						<Container>
 							<CanvasView
@@ -764,18 +927,21 @@ const CanvasComponent = ({
 								isContentHidden={isContentHidden}
 								textEditObjectId={textEditObjectId}
 								editingTextSlotId={editingTextSlotId}
-								isDrawMode={drawingPresetId !== null}
+								isContentPointerInert={drawingPresetId !== null || isPreviewing}
 								renderedObjectIds={renderedObjectIds}
 								movePreview={movePreview}
+								onDrawFailure={reportDrawFailure}
 								showGrid={grid?.show}
 								gridSize={grid?.size}
 								background={state.background}
 								surfaceColor={theme.tokens.canvasBg}
 							>
-								<CanvasControlLayers
-									canvasState={state}
-									draftObjects={draftObjects}
-								/>
+								{!isPreviewing && (
+									<CanvasControlLayers
+										canvasState={state}
+										draftObjects={draftObjects}
+									/>
+								)}
 							</CanvasView>
 							{/* HTML that follows scroll and scales with zoom */}
 							<ZoomScaledOverlay
@@ -805,10 +971,10 @@ const CanvasComponent = ({
 						</Container>
 						{/* When it shows: see the `stencilBar` prop. Inside the
 						    viewport, so it covers the canvas rather than shrinking it;
-						    before the overlay, so the context menu and the toast draw over
-						    it. The popover is the bar's sibling, not its child, and
+						    before the overlay, so the context menu and the notices draw
+						    over it. The popover is the bar's sibling, not its child, and
 						    follows it */}
-						{stencilBarPresets !== null && !isChromeExpanded && (
+						{stencilBarPresets !== null && isStencilBarShown(state) && (
 							<StencilBarDock>
 								<StencilBar
 									presets={stencilBarPresets}
@@ -828,8 +994,10 @@ const CanvasComponent = ({
 							</StencilBarDock>
 						)}
 						{/* Collapsed, the bar's two pills float over the top corners,
+						    and in preview the exit over the top-right one's place;
 						    placed here for the same reasons as the stencil bar */}
-						{!isChromeExpanded && toolbarElement}
+						{!isFullWidthToolbarShown && toolbarElement}
+						{isPreviewExitShown && <PreviewExitButton />}
 						<ViewportOverlay>
 							<BusyIndicator
 								busyLabel={
@@ -838,9 +1006,12 @@ const CanvasComponent = ({
 										: (registries.command.get(state.pendingBusyCommandId)
 												?.busyLabel ?? null)
 								}
-								isChromeExpanded={isChromeExpanded}
+								isFullWidthToolbarShown={isFullWidthToolbarShown}
 							/>
-							<ErrorToast notification={errorNotification} />
+							<NoticeStack
+								entries={noticeEntries}
+								dispatchNotices={dispatchNotices}
+							/>
 							<ContextMenu
 								position={state.contextMenuPosition}
 								canvasState={state}

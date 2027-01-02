@@ -1,4 +1,4 @@
-import type { StencilCategoryBrowseGroup } from "@jiscribe/canvas";
+import type { StencilCategoryBrowseGroup } from "@jiscribe/canvas-sdk";
 
 import { toIconStencilId } from "./toIconStencilId";
 import type { IconCategoryId } from "../schema/icon/iconCategories.generated";

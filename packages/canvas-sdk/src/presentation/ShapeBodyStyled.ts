@@ -1,9 +1,6 @@
 import styled from "@emotion/styled";
-import type {
-	FillPaintProps,
-	StrokePaintProps,
-} from "@jiscribe/canvas/unstable";
-import { fillPaint, strokePaint } from "@jiscribe/canvas/unstable";
+import type { FillPaintProps, StrokePaintProps } from "@jiscribe/canvas";
+import { fillPaint, strokePaint } from "@jiscribe/canvas";
 
 type ShapeBodyProps = StrokePaintProps & FillPaintProps;
 
@@ -16,7 +13,6 @@ export const ShapeBodyPolygon = styled.polygon<ShapeBodyProps>`
 	${strokePaint}
 	${fillPaint}
 	pointer-events: auto;
-	cursor: grab;
 
 	&:focus {
 		outline: none;
@@ -28,7 +24,6 @@ export const ShapeBodyPath = styled.path<ShapeBodyProps>`
 	${strokePaint}
 	${fillPaint}
 	pointer-events: auto;
-	cursor: grab;
 
 	&:focus {
 		outline: none;

@@ -1,9 +1,9 @@
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
-import { calcFullBoxTextRegion } from "@jiscribe/doc/rules/text/block/calcFullBoxTextRegion";
+import type { ObjectFeatures } from "@jiscribe/doc";
 import {
+	calcFullBoxTextRegion,
 	calcLabelTextRegion,
 	calcLabelTextVisualBounds,
-} from "@jiscribe/doc/rules/text/label/calcLabelTextRegion";
+} from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
@@ -11,7 +11,7 @@ import { defineObject } from "../../../plugin/ObjectTypeDefinition";
 import type { ObjectTypeDefinition } from "../../../plugin/ObjectTypeDefinition";
 import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { createTextSlotPartKindDefinition } from "../../selection/partKinds/textSlotPartKind";
+import { createTextSlotPartKindDefinition } from "../../parts/kinds/textSlotPartKind";
 import { applyObjectDefinition } from "../applyObjectDefinition";
 import { createTestRegistries } from "../createCanvasRegistries";
 

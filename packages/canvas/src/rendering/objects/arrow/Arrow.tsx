@@ -1,5 +1,4 @@
-import type { ArrowType } from "@jiscribe/doc/model/objects/types/ArrowType";
-import type { ArrowLineEndWedge } from "@jiscribe/doc/rules/arrow/arrowOutlineThinning";
+import type { ArrowType, ArrowLineEndWedge } from "@jiscribe/doc";
 import type React from "react";
 import { memo } from "react";
 

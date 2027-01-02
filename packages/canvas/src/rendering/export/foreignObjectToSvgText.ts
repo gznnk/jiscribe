@@ -16,17 +16,19 @@
  * and border).
  */
 
-import type { TextRun } from "@jiscribe/doc/model/objects/types/text/RichText";
-import type { VerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
-import { VerticalAligns } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
-import { isSpaceCharacter } from "@jiscribe/doc/rules/text/layout/isSpaceCharacter";
-import { layoutVisualLines } from "@jiscribe/doc/rules/text/layout/layoutVisualLines";
-import type { VisualLine } from "@jiscribe/doc/rules/text/layout/VisualLine";
-import type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
+import type {
+	TextRun,
+	VerticalAlign,
+	VisualLine,
+	TextMeasureFont,
+} from "@jiscribe/doc";
 import {
+	VerticalAligns,
+	isSpaceCharacter,
+	layoutVisualLines,
 	richTextToPlain,
 	sliceRichText,
-} from "@jiscribe/doc/rules/text/rich/richText";
+} from "@jiscribe/doc";
 
 import { borderStyleToDasharray } from "./borderStyleToDasharray";
 import { isTransparentColor } from "../../foundation/color/isTransparentColor";

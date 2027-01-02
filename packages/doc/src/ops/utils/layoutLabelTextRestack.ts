@@ -1,5 +1,6 @@
 import type { LayoutGraphEdge, LayoutVisualMargin } from "@jiscribe/layout";
 
+import { replaceSiblingRange } from "./objectAccess";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
@@ -86,7 +87,9 @@ const planLabelTextRestack = (
 		);
 		if (movedIds.length > 0) {
 			restack.orderedIdsBySiblings.set(siblings, orderedIds);
-			restack.movedIds.push(...movedIds);
+			for (const movedId of movedIds) {
+				restack.movedIds.push(movedId);
+			}
 		}
 	}
 	return restack;
@@ -108,10 +111,11 @@ const readRestackedSiblings = (
 /** Move the connectors where `restack` takes them, mutating the doc's parent arrays in place. */
 const applyLabelTextRestack = (restack: LabelTextRestack): void => {
 	for (const siblings of restack.orderedIdsBySiblings.keys()) {
-		siblings.splice(
+		replaceSiblingRange(
+			siblings,
 			0,
 			siblings.length,
-			...readRestackedSiblings(siblings, restack),
+			readRestackedSiblings(siblings, restack),
 		);
 	}
 };

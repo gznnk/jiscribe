@@ -1,30 +1,26 @@
-import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import {
+	CONNECTOR_LABEL_TEXT_SLOT_ID,
 	type OwnedEndpointRef,
 	isOnDeclaredConnectPoint,
-} from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import {
+	BODY_TEXT_SLOT_ID,
 	type EdgeAnchorOutlineShape,
 	calcEdgeAnchorOutlineRanges,
-} from "@jiscribe/doc/rules/connector/calcEdgeAnchorOutlineRange";
-import {
 	calcAnchorRegionBodyRanges,
 	toAnchorRegionSidePosition,
 	toBoxSidePosition,
-} from "@jiscribe/doc/rules/connector/convertEdgeAnchorRatio";
-import { listEdgeAnchoredEnds } from "@jiscribe/doc/rules/connector/listEdgeAnchoredEnds";
-import {
+	listEdgeAnchoredEnds,
 	isLayoutRouteWritten,
 	routingAfterReroute,
-} from "@jiscribe/doc/rules/connector/routingAfterReroute";
-import {
 	type ConnectorUnderLabelText,
 	calcLabelTextLayoutMargin,
 	listConnectorsUnderLabelText,
-} from "@jiscribe/doc/rules/text/label/calcLabelTextLayoutMargin";
-import { isFrame, isTransformedFrame } from "@jiscribe/geometry";
-import type { Frame, Point, Rect, TransformedFrame } from "@jiscribe/geometry";
+} from "@jiscribe/doc";
+import {
+	convertRectToBoundingBox,
+	isFrame,
+	unionBoundingBoxes,
+} from "@jiscribe/geometry";
+import type { BoundingBox, Frame, Point, Rect } from "@jiscribe/geometry";
 import {
 	type LayoutDirection,
 	type LayoutEdgeAnchor,
@@ -51,9 +47,10 @@ import {
 	isConnectorState,
 	readConnectorLabel,
 } from "../../../../states/objects/connector/ConnectorState";
+import { readTransformedFrame } from "../../../../states/objects/utils/readTransformedFrame";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { moveObjectTree } from "../../../utils/moveObjectTree";
+import { moveObjectTree } from "../../../utils/move/moveObjectTree";
 
 const toEdgeEndpoint = (
 	ownerId: string,
@@ -72,7 +69,7 @@ const resolveAnchorShape = (
 	object: ObjectState,
 	registries: ICanvasRegistries,
 ): EdgeAnchorOutlineShape | undefined => {
-	if (!isTransformedFrame(object)) {
+	if (!isFrame(object)) {
 		return undefined;
 	}
 	return {
@@ -89,8 +86,13 @@ const resolveAnchorShape = (
  * the untransformed box, so where its outline falls along a side, or what it draws past
  * it, is no concern of it.
  */
-const isTransformed = (object: TransformedFrame): boolean =>
-	object.rotation % 360 !== 0 || object.scaleX < 0 || object.scaleY < 0;
+const isTransformed = (object: ObjectState): boolean => {
+	const frame = readTransformedFrame(object);
+	return (
+		frame !== null &&
+		(frame.rotation % 360 !== 0 || frame.scaleX < 0 || frame.scaleY < 0)
+	);
+};
 
 /**
  * The stretch of each side the layout may end an edge on (see
@@ -105,7 +107,6 @@ const readAnchorRanges = (
 	if (
 		shape === undefined ||
 		(shape.outline === undefined && shape.anchorRegion === undefined) ||
-		!isTransformedFrame(object) ||
 		isTransformed(object)
 	) {
 		return undefined;
@@ -130,7 +131,7 @@ const readVisualMargin = (
 		bounds,
 		isTextStyleState(object) ? object.text?.[BODY_TEXT_SLOT_ID] : undefined,
 		registries.objectTextStyleDefaults.get(object.type, BODY_TEXT_SLOT_ID),
-		isTransformedFrame(object) && isTransformed(object),
+		isTransformed(object),
 	);
 
 /**
@@ -166,6 +167,12 @@ const clearRoute = (connector: ConnectorState): ConnectorState => {
 			: { ...rest, routing, points: [] }
 	) as ConnectorState;
 };
+
+/** The box around every box given, which must be at least one. */
+const unionOf = (boxes: readonly { bounds: Rect }[]): BoundingBox =>
+	unionBoundingBoxes(
+		boxes.map(({ bounds }) => convertRectToBoundingBox(bounds)),
+	) as BoundingBox;
 
 /**
  * Arrange one graph and write the result into `objects`, in the same whole pixels
@@ -228,13 +235,12 @@ const layOutGraph = (
 		...laidOut.nodes,
 		...laidOut.containers.filter(({ id }) => containerShapeIds.has(id)),
 	];
+	// Neither list is empty: a graph to arrange has at least two nodes.
+	const srcBox = unionOf(boxes);
+	const laidOutBox = unionOf(laidOutBoxes);
 	const origin = {
-		x:
-			Math.min(...boxes.map(({ bounds }) => bounds.x)) -
-			Math.min(...laidOutBoxes.map(({ bounds }) => bounds.x)),
-		y:
-			Math.min(...boxes.map(({ bounds }) => bounds.y)) -
-			Math.min(...laidOutBoxes.map(({ bounds }) => bounds.y)),
+		x: srcBox.left - laidOutBox.left,
+		y: srcBox.top - laidOutBox.top,
 	};
 	const toCanvasPoint = ({ x, y }: Point): Point => ({
 		x: Math.round(origin.x + x),
@@ -492,10 +498,10 @@ export const applyLayoutResult = (
 			registries,
 		),
 	);
-	const writtenIds = laidOutGraphs.flatMap((laidOut) => laidOut.writtenIds);
-	writtenIds.push(
+	const writtenIds = [
+		...laidOutGraphs.flatMap((laidOut) => laidOut.writtenIds),
 		...redrawContainerConnectors(state, graphs, objects, takenEnds, registries),
-	);
+	];
 	const { rootIds, restackedParentIds } = restackUnderLabelTexts(
 		state.rootIds,
 		objects,

@@ -11,14 +11,14 @@ import type {
 /**
  * Canvas event type.
  * Excludes "wheel", "pinch" and "inertialScroll" from GestureType (all three are
- * converted to scroll/zoom), and "inertialScrollEnd", which handleGesture consumes
- * as a state transition without routing it anywhere.
+ * converted to scroll/zoom), and "inertialScrollEnd" and "pressCancel", which
+ * handleGesture consumes as state transitions without routing them anywhere.
  * Adds canvas-specific events like dragOver, dragLeave, scroll, and zoom.
  */
 export type EventType =
 	| Exclude<
 			GestureType,
-			"wheel" | "pinch" | "inertialScroll" | "inertialScrollEnd"
+			"wheel" | "pinch" | "inertialScroll" | "inertialScrollEnd" | "pressCancel"
 	  >
 	| "dragOver"
 	| "dragLeave"

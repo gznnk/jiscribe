@@ -16,7 +16,7 @@ import type * as RecognizerUtils from "../utils";
  *   - click / doubleClick decisions (threshold, triple-tap suppression, target-independence)
  *   - multitouch (ignoring a second non-touch pointerdown; the touch pinch path
  *     is covered by GestureRecognizer.pinch.test.ts)
- *   - pointercancel (dragEnd while dragging / silent when not dragging)
+ *   - pointercancel (dragEnd while dragging / pressCancel when not dragging)
  *   - turning a wheel outside a drag into a wheel gesture
  *   - propagation of mods / button / targetKind
  *   - origin suppression via isGestureOptedOut
@@ -390,7 +390,7 @@ describe("GestureRecognizer pointercancel", () => {
 		expect(dragEnd?.last).toEqual({ x: 160, y: 180 });
 	});
 
-	it("pointercancel without a drag fires nothing (not even a click)", () => {
+	it("pointercancel without a drag fires pressCancel alone (no click)", () => {
 		const { dispatch, types } = setup();
 
 		dispatch(makeEvent("pointerdown", 0, 0, 1000));
@@ -398,7 +398,25 @@ describe("GestureRecognizer pointercancel", () => {
 		dispatch(makeEvent("pointercancel", 0, 0, 1016));
 		flushRaf();
 
-		expect(types()).toEqual(["pressed"]);
+		expect(types()).toEqual(["pressed", "pressCancel"]);
+	});
+
+	it("the pressCancel of a cancel ends at the press's last position, not at the cancel's coordinates", () => {
+		const { dispatch, events } = setup();
+
+		dispatch(makeEvent("pointerdown", 100, 100, 1000));
+		flushRaf();
+		// Short of the drag threshold, so the press is still not a drag
+		dispatch(makeEvent("pointermove", 101, 101, 1016));
+		flushRaf();
+		dispatch(makeEvent("pointercancel", 0, 0, 1032));
+		flushRaf();
+
+		const pressCancel = events.find(
+			(gesture) => gesture.type === "pressCancel",
+		);
+		expect(pressCancel?.clientLast).toEqual({ x: 101, y: 101 });
+		expect(pressCancel?.clientDelta).toEqual({ x: 1, y: 1 });
 	});
 
 	it("after pointercancel, pressed is discarded and the following up is ignored", () => {
@@ -411,7 +429,7 @@ describe("GestureRecognizer pointercancel", () => {
 		dispatch(makeEvent("pointerup", 0, 0, 1032));
 		flushRaf();
 
-		expect(types()).toEqual(["pressed"]);
+		expect(types()).toEqual(["pressed", "pressCancel"]);
 	});
 });
 

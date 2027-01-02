@@ -1,16 +1,15 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { TextMeasurement } from "@jiscribe/doc/rules/text/measure/TextMeasurement";
+import type { CanvasDoc, TextMeasurement } from "@jiscribe/doc";
 import {
 	advanceTextMeasurementGeneration,
 	offerTextMeasurement,
 	resetTextMeasurementForTests,
-} from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
+} from "@jiscribe/doc";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { CanvasControllerState } from "../../../controllers/CanvasTypes";
+import { readCachedSnapshotDoc } from "../../../controllers/history/readCachedSnapshotDoc";
 import { createInitialControllerState } from "../../../controllers/reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../controllers/registries/createCanvasRegistries";
-import { resolveDocSnapshot } from "../../../controllers/utils/resolveDocSnapshot";
 import type { ObjectState } from "../../objects/base/ObjectState";
 import type { GroupState } from "../../objects/primitives/group/GroupState";
 import { canvasToStateReusing } from "../CanvasMapper";
@@ -86,7 +85,7 @@ const createDoc = (
 /** Builds `doc` reusing what `state` holds, as useSyncExternalDoc does. */
 const buildReusing = (state: CanvasControllerState, doc: CanvasDoc) =>
 	canvasToStateReusing(doc, objectMapper, objectContentResizer, {
-		referenceDoc: resolveDocSnapshot(state.history.present, objectMapper),
+		referenceDoc: readCachedSnapshotDoc(state.history.present, objectMapper),
 		committedObjects: state.history.present.source.objects,
 		liveObjects: state.objects,
 		remeasure: false,
@@ -187,7 +186,10 @@ describe("canvasToStateReusing", () => {
 			objectMapper,
 			objectContentResizer,
 			{
-				referenceDoc: resolveDocSnapshot(opened.history.present, objectMapper),
+				referenceDoc: readCachedSnapshotDoc(
+					opened.history.present,
+					objectMapper,
+				),
 				committedObjects: opened.history.present.source.objects,
 				liveObjects: opened.objects,
 				remeasure: true,

@@ -1,7 +1,10 @@
 import { isNumber } from "@jiscribe/basic-validators";
-import type { TextMeasureFont } from "@jiscribe/canvas-sdk/doc";
-import { isTextRows } from "@jiscribe/doc";
-import type { RichText, TextSlot } from "@jiscribe/doc";
+import type {
+	TextMeasureFont,
+	RichText,
+	TextSlot,
+} from "@jiscribe/canvas-sdk/doc";
+import { isTextRows } from "@jiscribe/canvas-sdk/doc";
 
 import {
 	countErEntityColumns,

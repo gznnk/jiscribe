@@ -1,3 +1,4 @@
+import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc";
 import { unionBoundingBoxes } from "@jiscribe/geometry";
 import type { BoundingBox } from "@jiscribe/geometry";
 import {
@@ -10,16 +11,17 @@ import {
 
 import { useLingeringFlag } from "./useLingeringFlag";
 import type { ObjectPartKindRegistry } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { resolveBorderOutset } from "../../../../../rendering/objects/utils/resolveBorderOutset";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
+import { calcPartRegionWorldBounds } from "../../../../parts/utils/calcPartRegionWorldBounds";
 import { useCanvasRegistries } from "../../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../../selection/CanvasSelection";
-import { calcObjectsBoundingBox } from "../../../../utils/calcObjectBoundingBox";
-import { calcPartRegionWorldBounds } from "../../../../utils/calcPartRegionWorldBounds";
-import { readTextEditDraft } from "../../../../utils/readTextEditDraft";
+import { calcObjectsBoundingBox } from "../../../../utils/extent/calcObjectBoundingBox";
+import { readTextEditDraft } from "../../../../utils/uiState/readTextEditDraft";
 import { collectOutlinedPartRegions } from "../../../utils/collectOutlinedPartRegions";
 
-/** Distance between the ObjectMenu and the object (px) */
+/** Distance between the ObjectMenu and the outer side of the object's border, or a picked part's box (px) */
 const DISTANCE_FROM_OBJECT = 40;
 
 /**
@@ -59,6 +61,39 @@ const calcOutlinedPartsBoundingBox = (
 	);
 
 /**
+ * The objects' box moved out on every side by their thickest border, so the menu
+ * keeps clear of the connection anchors, which stand off the border too; null
+ * when there is no box. A group has no border of its own, and its children's are
+ * not looked into.
+ */
+const calcBorderedBoundingBox = (
+	bounds: BoundingBox | null,
+	objectIds: readonly string[],
+	objects: Readonly<Record<string, ObjectState>>,
+	shapeStyleDefaultsRegistry: ObjectShapeStyleDefaultsRegistry,
+): BoundingBox | null => {
+	if (bounds === null) {
+		return null;
+	}
+	const borderOutset = objectIds.reduce(
+		(widest, id) =>
+			id in objects
+				? Math.max(
+						widest,
+						resolveBorderOutset(objects[id], shapeStyleDefaultsRegistry),
+					)
+				: widest,
+		0,
+	);
+	return {
+		left: bounds.left - borderOutset,
+		top: bounds.top - borderOutset,
+		right: bounds.right + borderOutset,
+		bottom: bounds.bottom + borderOutset,
+	};
+};
+
+/**
  * Computes the coordinates for positioning the menu below the selected object(s),
  * or below the picked parts when they are outlined (a text slot).
  *
@@ -87,6 +122,7 @@ export function useObjectMenuPosition(
 		inertialScrolling,
 		objectMenuOpenId,
 		isChromeExpanded,
+		previewOwner,
 	} = state;
 	const isMarqueeDragging = drag?.kind === "marquee";
 	// Whether a session is open, which the menu measurement below keys on: what
@@ -97,7 +133,7 @@ export function useObjectMenuPosition(
 	// The menu sits below the selection's drawn extent, so a shape whose label
 	// hangs outside its geometry box must not have the menu land on the label.
 	const registries = useCanvasRegistries();
-	const { objectPartKind } = registries;
+	const { objectPartKind, objectShapeStyleDefaults } = registries;
 
 	const [menuDimensions, setMenuDimensions] = useState({
 		width: 0,
@@ -158,6 +194,11 @@ export function useObjectMenuPosition(
 		if (isChromeExpanded) {
 			return false;
 		}
+		// Preview edits nothing. Entering it already empties the selection; this
+		// keeps the menu away should one arrive anyway.
+		if (previewOwner !== null) {
+			return false;
+		}
 		return true;
 	}, [
 		selectedIds,
@@ -165,6 +206,7 @@ export function useObjectMenuPosition(
 		isViewUnsettled,
 		isMarqueeDragging,
 		isChromeExpanded,
+		previewOwner,
 	]);
 
 	useLayoutEffect(() => {
@@ -181,9 +223,22 @@ export function useObjectMenuPosition(
 		() =>
 			shouldRender
 				? (calcOutlinedPartsBoundingBox(objects, objectPartKind, selection) ??
-					calcObjectsBoundingBox(selectedIds, objects, registries))
+					calcBorderedBoundingBox(
+						calcObjectsBoundingBox(selectedIds, objects, registries),
+						selectedIds,
+						objects,
+						objectShapeStyleDefaults,
+					))
 				: null,
-		[shouldRender, selection, selectedIds, objects, objectPartKind, registries],
+		[
+			shouldRender,
+			selection,
+			selectedIds,
+			objects,
+			objectPartKind,
+			objectShapeStyleDefaults,
+			registries,
+		],
 	);
 
 	// The menu writes properties that resize what it is anchored to: a font size or

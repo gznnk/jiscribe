@@ -1,5 +1,8 @@
+import {
+	richTextToPlain,
+	TEXT_SLOT_STYLE_KEYS,
+} from "@jiscribe/canvas-sdk/doc";
 import { defineObjectAiTool } from "@jiscribe/canvas-sdk/tools";
-import { richTextToPlain, TEXT_SLOT_STYLE_KEYS } from "@jiscribe/doc";
 
 import {
 	describeTableExtent,

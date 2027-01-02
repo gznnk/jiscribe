@@ -1,11 +1,11 @@
 import type { Point } from "@jiscribe/geometry";
 
 import { elbowCandidates } from "./elbowCandidates";
-import { calcPathSignature } from "./pathSignature";
 import {
 	buildObstacleBoxes,
 	calcRouteCost,
 	compareRouteChoices,
+	countBoxCrossings,
 	type RouteChoice,
 } from "./routeCost";
 import { DEFAULT_CONNECTOR_MARGIN } from "./routingConstants";
@@ -120,15 +120,24 @@ export const routeOrthogonalConnector = (
 		// - simplifiedElbow: excludes the stub legs (crossing detection excludes the stub legs).
 		// - fullPath: includes the stub legs (turn count and length are measured on the line actually drawn).
 		const simplifiedElbow = simplifyPath(elbow);
+		// Crossings outrank every other key, so a candidate with more of them than the best so far has
+		// lost whatever its other keys are.
+		const crossings = countBoxCrossings(
+			simplifiedElbow,
+			obstacles.source,
+			obstacles.target,
+		);
+		if (best && crossings > best.cost.crossings) {
+			continue;
+		}
 		const fullPath = simplifyPath([
 			source.point,
 			...simplifiedElbow,
 			target.point,
 		]);
 		const choice: RouteChoice = {
-			cost: calcRouteCost(fullPath, simplifiedElbow, obstacles),
+			cost: calcRouteCost(fullPath, simplifiedElbow, crossings, obstacles),
 			symmetric,
-			signature: calcPathSignature(fullPath),
 			path: fullPath,
 		};
 		if (!best || compareRouteChoices(choice, best) < 0) {

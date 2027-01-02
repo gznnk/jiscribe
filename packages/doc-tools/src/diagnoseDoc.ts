@@ -1,12 +1,18 @@
 import type {
 	CanvasDoc,
 	EndpointRef,
+	GeometryValueOverMax,
 	ObjectDoc,
 	ObjectDocDefinition,
 	RichText,
 	TextSlotStyle,
+	TextMeasureFont,
+	VisualLine,
 } from "@jiscribe/doc";
 import {
+	collectGeometryExtentKeys,
+	findGeometryValuesOverMax,
+	GEOMETRY_MAGNITUDE_MAX,
 	isEmptyRichText,
 	isMissingBounds,
 	isOwnedEndpointRef,
@@ -16,9 +22,6 @@ import {
 	isCaptionText,
 	richTextToPlain,
 	supportsAutoHeight,
-} from "@jiscribe/doc";
-import type { TextMeasureFont, VisualLine } from "@jiscribe/doc/unstable";
-import {
 	BODY_TEXT_SLOT_ID,
 	calcAutoShapeHeight,
 	DEFAULT_FONT_FAMILY,
@@ -26,7 +29,7 @@ import {
 	resolveAutoHeightPaddingEm,
 	TEXT_LINE_HEIGHT,
 	TEXT_STYLE_FALLBACK,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 import type { Dimensions, Rect } from "@jiscribe/geometry";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 
@@ -183,7 +186,8 @@ type DrawnHeight = {
  * its body on, so a derived height is the one the canvas itself would draw. A
  * type storing no height at all gets the 0 stand-in, marked `heightIsDrawn:
  * false` (see {@link DrawnHeight}). Null when a derivation ran and found no
- * fitting height, there being no drawn shape to check then.
+ * fitting height, which is the finding itself: no drawn height is left to check
+ * the text against.
  *
  * @param boxWidth - The width its text wraps in, as {@link resolveWrapBoxWidth} resolved it rather than the shape's own
  */
@@ -551,7 +555,13 @@ const diagnoseObjectText = (object: ObjectDoc): Diagnostic[] => {
 		font,
 	);
 	if (drawnHeight === null) {
-		return [];
+		return [
+			{
+				severity: "error",
+				objectId: object.id,
+				message: `no height of ${object.type} ${boxWidth}px wide holds its text: however tall the shape is drawn, its text region cannot hold the text (font ${font.fontSize}px), so widen the shape or shorten the text`,
+			},
+		];
 	}
 	const resolution = resolveContentBox({
 		...body,
@@ -636,6 +646,166 @@ const diagnoseObjectBounds = (object: ObjectDoc): Diagnostic[] => {
 			message: `${object.type} stores no size and declares no box of its own, so it has no box at all: it is left out of bounds, alignment, distribution and overlap checks (ObjectDocDefinition.bounds)`,
 		},
 	];
+};
+
+/**
+ * The finding about a shape stored with an extent of 0 on either axis, empty for
+ * every other object. The parser takes 0 as a size, yet such a shape is drawn
+ * as a line or as nothing, and leaves next to no box to select it by. An
+ * absent field (a height autoHeight leaves out) is not a 0.
+ *
+ * A warning rather than an error: the document is sound, and a file someone
+ * made this way still has to open.
+ */
+const diagnoseZeroSize = (object: ObjectDoc): Diagnostic[] => {
+	const definition = standardObjectDocDefinitions.get(object.type);
+	if (definition === undefined) {
+		return [];
+	}
+	const extentFields = collectGeometryExtentKeys(definition.features.geometry);
+	const storedFields = object as Record<string, unknown>;
+	const zeroFields = extentFields.filter((field) => storedFields[field] === 0);
+	if (zeroFields.length === 0) {
+		return [];
+	}
+	const extentText = extentFields
+		.map((field) => `${field} ${String(storedFields[field] ?? "unset")}`)
+		.join(", ");
+	return [
+		{
+			severity: "warning",
+			objectId: object.id,
+			message: `${object.id} (${object.type}) is stored with ${zeroFields.join(" and ")} 0 (${extentText}), so it is drawn as a line or not at all and is hard to select. resize_objects cannot scale it up from 0: ${describeRecreateFix(object, definition, "a size")}`,
+		},
+	];
+};
+
+/**
+ * How to replace a shape no tool can resize: delete it and add it again, or,
+ * for a type add_objects cannot make (an svg, an image), whose deletion would
+ * lose it for good, edit the file.
+ *
+ * @param what - What the shape is to be given, as in "at a size"
+ */
+const describeRecreateFix = (
+	object: ObjectDoc,
+	definition: ObjectDocDefinition,
+	what: string,
+): string =>
+	definition.factory === undefined
+		? `add_objects cannot make a "${object.type}", so do not delete it: give it ${what} by editing the file (read_drawing_guide "json-format")`
+		: `delete it with delete_objects and add it again with add_objects at ${what} (parentGroupId keeps it in its group), then reconnect the connectors attached to it, which are deleted with it`;
+
+/**
+ * Whether the box a shape's stored extents give is finite. Only an ellipse's
+ * can fail to be, its width being twice a radius; resize_objects refuses such a
+ * box (`planResize` in @jiscribe/doc's ops/place.ts).
+ */
+const hasFiniteStoredBox = (
+	object: ObjectDoc,
+	definition: ObjectDocDefinition,
+): boolean => {
+	if (definition.features.geometry !== "ellipse") {
+		return true;
+	}
+	const storedFields = object as Record<string, unknown>;
+	return collectGeometryExtentKeys("ellipse").every((field) => {
+		const radius = storedFields[field];
+		return typeof radius !== "number" || Number.isFinite(radius * 2);
+	});
+};
+
+/** The update_connectors argument that brings one connector value back. */
+const toConnectorFixArg = (value: GeometryValueOverMax): string => {
+	switch (value.kind) {
+		case "freeEnd":
+			return `${value.field.startsWith("source.") ? "sourcePoint" : "targetPoint"} (its free end)`;
+		case "labelOffset":
+			return "labelOffset";
+		default:
+			return "points (its corners)";
+	}
+};
+
+/**
+ * The edits that bring a shape's values back within the bound, each through a
+ * tool that takes it there whatever the shape holds meanwhile: the write-back
+ * check judges a shape already past the bound as a whole, so the steps may pass
+ * through other values past it on the way.
+ */
+const describeOverMaxFix = (
+	object: ObjectDoc,
+	definition: ObjectDocDefinition,
+	values: readonly GeometryValueOverMax[],
+): string => {
+	const { geometry } = definition.features;
+	if (!hasFiniteStoredBox(object, definition)) {
+		return `resize_objects cannot scale a box that is not finite: ${describeRecreateFix(object, definition, "a size and position")}`;
+	}
+	if (geometry === "poly") {
+		return "give it points within the bound with set_points_many (set_positions moves every vertex alike, so it cannot bring one back on its own)";
+	}
+	if (geometry === "route") {
+		const args = [...new Set(values.map(toConnectorFixArg))];
+		return `give it values within the bound with update_connectors: ${args.join(", ")}`;
+	}
+	const extentFields = collectGeometryExtentKeys(geometry);
+	const isSizeOver = values.some(
+		(value) =>
+			extentFields.includes(value.field) ||
+			(geometry === "point" && value.field === "width"),
+	);
+	return isSizeOver
+		? "resize it with resize_objects, then move it with set_positions (a resize keeps the top-left of its box where it was)"
+		: "move it with set_positions";
+};
+
+/**
+ * The finding about a shape holding a coordinate or size past
+ * `GEOMETRY_MAGNITUDE_MAX` either way, empty for every other object. The
+ * parser takes such a value, yet a capture or an export of the whole canvas,
+ * which has to take the shape in, draws the rest too small to read or not at all.
+ *
+ * A warning rather than an error: the document is sound, and a file someone
+ * made this way still has to open. The tools refuse to bring a shape there
+ * (checkCanvasWrite in ./file).
+ *
+ * @param values - What findGeometryValuesOverMax found on this object; empty for none
+ */
+const diagnoseGeometryOverMax = (
+	object: ObjectDoc,
+	values: readonly GeometryValueOverMax[],
+): Diagnostic[] => {
+	const definition = standardObjectDocDefinitions.get(object.type);
+	if (definition === undefined || values.length === 0) {
+		return [];
+	}
+	const valuesText = values
+		.map((value) => `${value.field} ${String(value.value)}`)
+		.join(", ");
+	return [
+		{
+			severity: "warning",
+			objectId: object.id,
+			message: `${object.id} (${object.type}) holds ${valuesText}, past the ${GEOMETRY_MAGNITUDE_MAX} px either way a stored coordinate or size may be, so a capture or an export of the whole canvas, which has to take it in, draws the rest too small to read or not at all: ${describeOverMaxFix(object, definition, values)}`,
+		},
+	];
+};
+
+/** What findGeometryValuesOverMax finds in a document, by the id of the object holding it. */
+const groupGeometryValuesOverMax = (
+	doc: CanvasDoc,
+): ReadonlyMap<string, GeometryValueOverMax[]> => {
+	const valuesById = new Map<string, GeometryValueOverMax[]>();
+	for (const value of findGeometryValuesOverMax(
+		doc.root,
+		standardObjectDocDefinitions,
+	)) {
+		const values = valuesById.get(value.objectId) ?? [];
+		values.push(value);
+		valuesById.set(value.objectId, values);
+	}
+	return valuesById;
 };
 
 /**
@@ -846,6 +1016,11 @@ const readFinding = (
  * type declares, and an end that cannot be resolved from the document alone (an
  * owner missing or outside the shipped set).
  *
+ * A shape stored with a width or height of 0 — an ellipse's rx or ry — is
+ * drawn as a line or not at all, and is a warning ({@link diagnoseZeroSize}).
+ * So is a shape holding a coordinate or size past `GEOMETRY_MAGNITUDE_MAX`
+ * either way ({@link diagnoseGeometryOverMax}).
+ *
  * What a reader cannot see as drawn is a warning too: an svg whose markup
  * refers to an id an svg drawn before it also defines, the two sharing one page
  * ({@link import("./svgIdCollisions").diagnoseSvgIdCollisions}). Whether an
@@ -882,7 +1057,7 @@ const readFinding = (
  *
  * @param doc - A parsed document, as `validateDoc` returns; group children are checked along with the objects at the root
  * @param options - Omitted, every `"source"` body is left unchecked; see {@link DiagnoseDocOptions}
- * @returns One error per overflowing object (a measured `"source"` body included) and per message a type's declared overflow check returns, in document order, plus a warning per text whose lines start where typesetting forbids, per frame-placed body reaching outside its type's declared region, per connector whose label does not fit between its shapes, per connector end naming a connect point its owner does not offer, per arrowhead drawn over its line's first bend, per point-geometry object whose type declares no size, and per svg referring to an id an earlier svg defines — all of these on their object, in document order — then per `"source"` type with text left unmeasured and per font stack measured by estimate (none of these with an `objectId`; the objects are listed in the message); empty when everything fits
+ * @returns One error per overflowing object (a measured `"source"` body included) and per message a type's declared overflow check returns, in document order, plus a warning per text whose lines start where typesetting forbids, per frame-placed body reaching outside its type's declared region, per connector whose label does not fit between its shapes, per connector end naming a connect point its owner does not offer, per arrowhead drawn over its line's first bend, per point-geometry object whose type declares no size, per shape stored with a zero extent, per shape holding a coordinate or size past the bound, and per svg referring to an id an earlier svg defines — all of these on their object, in document order — then per `"source"` type with text left unmeasured and per font stack measured by estimate (none of these with an `objectId`; the objects are listed in the message); empty when everything fits
  */
 export const diagnoseDoc = (
 	doc: CanvasDoc,
@@ -892,12 +1067,18 @@ export const diagnoseDoc = (
 	const objects = flattenObjects(doc.root);
 	const objectsById = indexObjectsById(objects);
 	const svgIdCollisions = diagnoseSvgIdCollisions(objects);
+	const geometryValuesOverMax = groupGeometryValuesOverMax(doc);
 	return [
 		...objects.flatMap((object) => [
 			...diagnoseObjectText(object),
 			...diagnoseMeasuredSourceText(object, measuredSourceText),
 			...diagnoseDeclaredOverflow(object),
 			...diagnoseObjectBounds(object),
+			...diagnoseZeroSize(object),
+			...diagnoseGeometryOverMax(
+				object,
+				geometryValuesOverMax.get(object.id) ?? [],
+			),
 			...diagnoseConnectorLabel(object, objectsById),
 			...diagnoseConnectorLabelLineStarts(object),
 			...diagnoseConnectorConnectPoints(object, objectsById),

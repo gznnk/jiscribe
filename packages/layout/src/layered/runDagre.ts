@@ -186,11 +186,12 @@ export const runDagre = (
 			},
 		};
 	});
-	const everyBox = [...centredNodes, ...centredContainers].map(
-		({ bounds }) => bounds,
-	);
-	const originX = Math.min(...everyBox.map((bounds) => bounds.x));
-	const originY = Math.min(...everyBox.map((bounds) => bounds.y));
+	let originX = Infinity;
+	let originY = Infinity;
+	for (const { bounds } of [...centredNodes, ...centredContainers]) {
+		originX = Math.min(originX, bounds.x);
+		originY = Math.min(originY, bounds.y);
+	}
 	const toOrigin = ({ id, bounds }: LaidOutNode): LaidOutNode => ({
 		id,
 		bounds: { ...bounds, x: bounds.x - originX, y: bounds.y - originY },

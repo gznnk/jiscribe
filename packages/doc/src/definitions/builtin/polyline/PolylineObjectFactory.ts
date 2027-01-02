@@ -1,5 +1,8 @@
 import type { ObjectDoc } from "../../../model/objects/base/ObjectDoc";
-import { POLYLINE_DOC_DEFAULTS } from "../../../model/objects/primitives/PolylineDoc";
+import {
+	POLYLINE_DOC_DEFAULTS,
+	POLYLINE_MIN_POINTS,
+} from "../../../model/objects/primitives/PolylineDoc";
 import type { ObjectFactory } from "../../../plugin/ObjectFactory";
 import { DEFAULT_MIN_DRAW_SIZE } from "../../../rules/geometry/calcDrawBounds";
 
@@ -52,6 +55,20 @@ export const PolylineObjectFactory: ObjectFactory = {
 				{ x: x1, y: y1 },
 				{ x: x2, y: y2 },
 			],
+		} as ObjectDoc);
+	},
+
+	createDocFromPoints(points, overrides) {
+		if (points.length < POLYLINE_MIN_POINTS) {
+			return null;
+		}
+		// Cloned for the same reason as in createDoc; it copies `points` as well.
+		return structuredClone({
+			...POLYLINE_DOC_DEFAULTS,
+			...overrides,
+			// The id and geometry (points) are determined by the factory; overrides cannot replace them.
+			id: crypto.randomUUID(),
+			points,
 		} as ObjectDoc);
 	},
 };

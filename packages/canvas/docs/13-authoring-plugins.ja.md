@@ -56,9 +56,14 @@ headless 半分から先に書く。UI 半分がそれを入力に取るから�
 
 ```ts
 // src/doc.ts
-import { createFrameObjectDoc } from "@jiscribe/canvas-sdk/doc";
-import type { CanvasDocPlugin, ObjectDocDefinition } from "@jiscribe/doc";
-import { calcFullBoxTextRegion } from "@jiscribe/doc";
+import type {
+	CanvasDocPlugin,
+	ObjectDocDefinition,
+} from "@jiscribe/canvas-sdk/doc";
+import {
+	calcFullBoxTextRegion,
+	createFrameObjectDoc,
+} from "@jiscribe/canvas-sdk/doc";
 
 import { STICKY_DOC_DEFAULTS, StickyFeatures } from "./schema/StickyDoc";
 
@@ -84,7 +89,7 @@ export const stickyDocPlugin: CanvasDocPlugin = {
 
 ```ts
 // src/definition.ts
-import type { ObjectTypeDefinition } from "@jiscribe/canvas";
+import type { ObjectTypeDefinition } from "@jiscribe/canvas-sdk";
 import { createFrameObjectDefinition } from "@jiscribe/canvas-sdk";
 // 以下、./doc・./presentation・./stencil などから自パッケージの部品を import する
 
@@ -100,7 +105,7 @@ export const stickyDefinition: ObjectTypeDefinition<StickyDoc, StickyState> =
 
 ```ts
 // src/plugin.ts
-import type { CanvasPlugin } from "@jiscribe/canvas";
+import type { CanvasPlugin } from "@jiscribe/canvas-sdk";
 
 import { stickyDefinition } from "./definition";
 
@@ -117,7 +122,7 @@ export const stickyPlugin: CanvasPlugin = {
 | 層                          | 置くもの                                                                             | 基準                                                                                               |
 | --------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
 | `packages/canvas`           | `createFrame*` ファミリー・`ObjectTypeDefinition` 契約・レジストリ                   | **エンジン内部に触るもの**（State モデル・レジストリ・テーマ・内部バリデータ語彙）。追加は保守的に |
-| `packages/canvas-sdk`       | 量産ヘルパー・プラグイン専用部材・canvas `unstable` 面の再エクスポート               | **canvas の公開 API だけで書けるもの。**2 プラグイン以上で同型が出たら昇格する                     |
+| `packages/canvas-sdk`       | 量産ヘルパー・プラグイン専用部材・プラグインが使う canvas と doc の名前              | **canvas の公開 API だけで書けるもの。**2 プラグイン以上で同型が出たら昇格する                     |
 | プラグインの `<層>/shared/` | 族固有の基盤（`general-shapes` のピクトグラム、`annotation-shapes` の group marker） | **その図形族だけの語彙。**他の族が使い始めたら SDK へ移す                                          |
 
 SDK 向きに見えても `packages/canvas` に残るものが 2 種類ある。非公開のコンテキスト
@@ -127,9 +132,10 @@ canvas に残して SDK が再エクスポートする。物理的に移すと c
 
 ## 量産キットがくれるもの
 
-`@jiscribe/canvas-sdk` は `@jiscribe/canvas/unstable` の全面を再エクスポートする
-（`/doc` は `@jiscribe/doc/unstable` の全面）。つまり上位集合なので、その先へ手を伸ばす必要は無い。
-そのうえで足している主なものが次である（全体は `packages/canvas-sdk/src/` の
+`@jiscribe/canvas-sdk` は `@jiscribe/canvas` のうちプラグインが使ってよい部分を
+名前ごとに再エクスポートする（`/doc` は `@jiscribe/doc` の分）。プラグインはその先の
+2 パッケージへ手を伸ばさない。キットがまだ渡していない名前が要るときは、
+`src/index.ts` か `src/doc.ts` の一覧に足す。そのうえで足している主なものが次である（全体は `packages/canvas-sdk/src/` の
 `index.ts` / `doc.ts` / `testing.ts` の export が正本）。
 
 | export                                                                                                            | 置き換わるもの                                                                            |
@@ -157,7 +163,7 @@ canvas に残して SDK が再エクスポートする。物理的に移すと c
 `LABEL_TEXT_STYLE_DEFAULTS` でなければそれを渡す）。core は自分の置き場所の代わりに
 それを登録する。片方だけ、または何も置かない `"textSlot"` の部分種別は登録時に
 拒否される。そうした図形はラベルの掴み領域を自分で描く。`createFrameObject` を使わずに書いた
-component は、文字と同じく `LabelTextFill`（キットが再エクスポートする unstable 面にある）も自分で文字より前に描き、
+component は、文字と同じく `LabelTextFill`（`@jiscribe/canvas` にある。プラグインで初めて使うときにキットの一覧へ足す）も自分で文字より前に描き、
 `ownerId`（必須）に図形の id を渡す（`"auto"` のラベルはこの id で下にある枠の塗りを引く）。既定のメニューは
 ラベルの背景色を `label-style` セクションに出す。`menu` を自分で書く型もそこに
 `{ type: "labelBackgroundColor" }` を置く。別のラベル型と一緒に選んでも項目が残るように
@@ -397,11 +403,10 @@ import type { CanvasDriver } from "@jiscribe/canvas-sdk/testing/e2e";
 
 `eslint.config.js` が以下をすべてビルドエラーにする。
 
-- プラグインの `src/` 配下からは `@jiscribe/canvas/unstable`・
-  `@jiscribe/doc/unstable` を import できない。`@jiscribe/canvas-sdk`
-  （headless は `@jiscribe/canvas-sdk/doc`）を使う
+- プラグインの `src/`・`e2e/` 配下からは `@jiscribe/canvas`・`@jiscribe/doc` を import
+  できない。`@jiscribe/canvas-sdk`（headless は `@jiscribe/canvas-sdk/doc`）を使う
 - プラグインの `src/schema/`・`src/doc.ts`・`src/tools.ts`（または `src/tools/`）は
-  headless。canvas / doc 系の入口で使えるのは `@jiscribe/doc` と
+  headless。canvas / doc 系の入口で使えるのは
   `@jiscribe/canvas-sdk/doc`（`/tools`）だけで、UI 入口・
   `react` / `react-dom` / `@emotion/*`・自パッケージの UI 側の層（`presentation/`・
   `state/`・`menu/` など。一覧は `eslint.config.js` が正本）へは到達できない
@@ -409,7 +414,7 @@ import type { CanvasDriver } from "@jiscribe/canvas-sdk/testing/e2e";
   `@jiscribe/geometry/src/...` ではない
 - `packages/canvas-sdk` もプラグインと同じく canvas の公開入口だけを見る（内部の
   `src/` へは届かない）。ただしプラグインより許される入口が広い。
-  `@jiscribe/canvas/unstable`・`@jiscribe/canvas/testing*`・`@jiscribe/doc/unstable`
+  `@jiscribe/canvas`・`@jiscribe/canvas/testing*`・`@jiscribe/doc`
   を import でき、それらを再エクスポートするのが SDK の役目である
 
 幾何計算を自分で書く前に `@jiscribe/geometry` を見ること。型・距離と回転の
@@ -420,7 +425,8 @@ import type { CanvasDriver } from "@jiscribe/canvas-sdk/testing/e2e";
 組み込みの図形をプラグインへ移すときの手順。
 
 1. **その図形がエンジンから何を使っているか洗う。**すべて公開済みなら API 変更は
-   不要。足りなければ先に canvas の `unstable` / doc の `unstable` へ足し、別コミットにする
+   不要。足りなければ先に canvas / doc の `index.ts` から export し、SDK の
+   `src/index.ts` / `src/doc.ts` に名指しで足して、別コミットにする
 2. **中身を書き換える前にファイルを移す。**git が rename として追えるようにするため。
    移送先は 1 図形 1 フォルダ（`schema/<id>/`・`state/<id>/`・`presentation/<Pascal>/`）
 3. **エンジンから除去する。**その型を名指ししている箇所をすべて外す。主なものは

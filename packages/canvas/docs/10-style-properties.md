@@ -120,7 +120,7 @@ is built, and nothing reads them again afterwards:
 | `features.stroke`            | `stroke`, `strokeWidth`, `strokeDashType`, `strokeOpacity` |
 | `features.radius`            | `cornerRadius` (stored in `rx`)                            |
 | `features.arrow`             | `startArrow`, `endArrow`, `arrowScale`                     |
-| `features.transform`         | `lockAspectRatio`                                          |
+| `features.transform`         | `lockAspectRatio` (when it gives `aspectLock`)             |
 | `features.text`              | `textStyleTable(features.text)`                            |
 | `features.text: "label"`     | `labelFill` (`labelFillEntry`, stored on the object)       |
 | `features.textVerticalBasis` | `textVerticalBasis`                                        |
@@ -362,7 +362,7 @@ declares `CONTAINER_STYLE_ENTRIES` in `src/style/containerStyleEntries.ts` and h
 `createFrameObjectDefinition` from `@jiscribe/canvas-sdk`.
 
 A row states the value back through `useSelectionStyle`
-(`@jiscribe/canvas/unstable`), which answers what the whole selection says —
+(`@jiscribe/canvas`), which answers what the whole selection says —
 `single` / `mixed` / `none`, folded into something drawable by the
 `selectionValue*` helpers — over exactly the objects a write of the same kind
 would reach. Passing the table ahead of the kind

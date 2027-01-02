@@ -4,7 +4,7 @@ import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ObjectPartRange } from "../../../selection/CanvasSelection";
 import { collectObjectPartIds } from "../../../selection/readers/collectObjectPartIds";
-import { closeStencilPopups } from "../../../utils/closeStencilPopups";
+import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
 
 /** A range naming the one part. */
 const singlePartRange = (partId: string): ObjectPartRange => ({

@@ -123,7 +123,7 @@ describe("applyObjectDefinition: style", () => {
 				createTestRegistries(),
 				"connector",
 				buildFakeDefinition("connector", {
-					features: { type: "connector", geometry: "poly", text: "pathLabel" },
+					features: { type: "connector", geometry: "route", text: "pathLabel" },
 					extraKeys: ["label"],
 					styleEntries: { labelText: writesText },
 				}),

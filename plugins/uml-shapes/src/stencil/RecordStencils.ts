@@ -1,4 +1,4 @@
-import type { Stencil } from "@jiscribe/canvas";
+import type { Stencil } from "@jiscribe/canvas-sdk";
 
 import { AbstractClassIcon } from "./AbstractClassIcon";
 import { ClassIcon } from "./ClassIcon";

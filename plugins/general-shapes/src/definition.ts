@@ -1,4 +1,4 @@
-import type { ObjectTypeDefinition } from "@jiscribe/canvas";
+import type { ObjectTypeDefinition } from "@jiscribe/canvas-sdk";
 import {
 	createFrameObjectDefinition,
 	createTypeStencils,
@@ -301,10 +301,8 @@ export const lockDefinition: ObjectTypeDefinition<LockDoc, LockState> =
 	});
 
 /**
- * `textRegion` keeps the text in the shield's straight-sided upper part, above
- * the shoulders where the flanks start closing in on the tip. The lower part is
- * left empty on purpose: a centered line there would sit in the taper and clip
- * on both sides.
+ * `textRegion` keeps the text clear of the tip, where a line would sit in the
+ * taper and clip on both sides (calcShieldTextRegion).
  */
 export const shieldDefinition: ObjectTypeDefinition<ShieldDoc, ShieldState> =
 	createFrameObjectDefinition<ShieldDoc, ShieldState>({

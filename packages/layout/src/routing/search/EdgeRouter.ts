@@ -201,6 +201,12 @@ export class EdgeRouter {
 	 * searched; Infinity where unreached. Sized for the largest graph so far.
 	 */
 	private bestCost = new Float64Array(0);
+	/**
+	 * The search's estimate of the cost left to a target per state, set when the state
+	 * is first reached; read only where `bestCost` is not Infinity, so never from an
+	 * earlier search (see searchWithin).
+	 */
+	private remainingEstimate = new Float64Array(0);
 	/** The state each reached state was reached from; -1 for a start. */
 	private cameFrom = new Int32Array(0);
 	/** The states one search reached, to set back to Infinity before the next. */
@@ -252,6 +258,7 @@ export class EdgeRouter {
 			if (stateCount > this.bestCost.length) {
 				this.bestCost = new Float64Array(stateCount).fill(Infinity);
 				this.cameFrom = new Int32Array(stateCount);
+				this.remainingEstimate = new Float64Array(stateCount);
 			}
 		} else {
 			this.graphs.delete(key);
@@ -758,7 +765,8 @@ export class EdgeRouter {
 		graph: RouteGraph,
 		window: BoundingBox,
 	): RoutedEdge | undefined {
-		const { lines, reached, queue, bestCost, cameFrom } = this;
+		const { lines, reached, queue, bestCost, cameFrom, remainingEstimate } =
+			this;
 		const { xs, ys } = lines;
 		const ny = ys.length;
 		const { nodeXi, nodeYi, neighbours, linkCosts, drawnCosts } = graph;
@@ -810,17 +818,18 @@ export class EdgeRouter {
 		const toTieKey = (xi: number, yi: number, direction: number): number =>
 			(xi * ny + yi) * 5 + direction;
 		const reach = (state: number, cost: number, from: number): void => {
-			if (bestCost[state] === Infinity) {
-				reached.push(state);
-			}
-			bestCost[state] = cost;
-			cameFrom[state] = from;
 			const node = state >> 2;
 			const direction = (state & 3) as RouteDirection;
 			const xi = nodeXi[node];
 			const yi = nodeYi[node];
+			if (bestCost[state] === Infinity) {
+				reached.push(state);
+				remainingEstimate[state] = estimate(xs[xi], ys[yi], direction);
+			}
+			bestCost[state] = cost;
+			cameFrom[state] = from;
 			queue.push(
-				cost + estimate(xs[xi], ys[yi], direction),
+				cost + remainingEstimate[state],
 				cost,
 				toTieKey(xi, yi, direction),
 				state,

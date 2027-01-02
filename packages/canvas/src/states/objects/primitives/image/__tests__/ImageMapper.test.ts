@@ -1,4 +1,4 @@
-import type { ImageDoc } from "@jiscribe/doc/model/objects/primitives/ImageDoc";
+import type { ImageDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { imageToDoc, imageToState } from "../ImageMapper";

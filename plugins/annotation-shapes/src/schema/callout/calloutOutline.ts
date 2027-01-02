@@ -1,4 +1,4 @@
-import type { ObjectDocOutlineCalculator } from "@jiscribe/doc";
+import type { ObjectDocOutlineCalculator } from "@jiscribe/canvas-sdk/doc";
 
 import type { CalloutDoc } from "./CalloutDoc";
 import { resolveCalloutTail } from "./CalloutDoc";

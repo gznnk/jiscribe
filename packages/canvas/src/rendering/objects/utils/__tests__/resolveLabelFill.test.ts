@@ -1,4 +1,4 @@
-import { AUTO_COLOR } from "@jiscribe/doc/model/objects/utils/autoColor";
+import { AUTO_COLOR } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { resolveLabelFill } from "../resolveLabelFill";

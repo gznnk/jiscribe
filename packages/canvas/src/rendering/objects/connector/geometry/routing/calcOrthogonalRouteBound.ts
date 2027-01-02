@@ -1,12 +1,12 @@
 import {
 	calcFrameBoxFeatures,
-	isTransformedFrame,
 	type BoundingBox,
 	type Point,
 } from "@jiscribe/geometry";
 
 import { DEFAULT_CONNECTOR_MARGIN } from "./routingConstants";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
+import { readTransformedFrame } from "../../../../../states/objects/utils/readTransformedFrame";
 
 /**
  * Slack past the margin for the crossover channel, which elbowCandidates rounds
@@ -47,8 +47,9 @@ export const calcOrthogonalRouteBound = (
 	let right = Math.max(sourcePoint.x, targetPoint.x);
 	let bottom = Math.max(sourcePoint.y, targetPoint.y);
 	for (const owner of [sourceObj, targetObj]) {
-		if (owner && isTransformedFrame(owner)) {
-			const box = calcFrameBoxFeatures(owner);
+		const frame = owner ? readTransformedFrame(owner) : null;
+		if (frame) {
+			const box = calcFrameBoxFeatures(frame);
 			left = Math.min(left, box.left);
 			top = Math.min(top, box.top);
 			right = Math.max(right, box.right);

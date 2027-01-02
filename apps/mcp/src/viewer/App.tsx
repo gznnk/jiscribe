@@ -3,13 +3,17 @@
 //
 // The file is the source of truth, so nothing here owns the doc. Keeping the two in
 // step is ./useDocSync, and holding the connection is ./useCanvasHostSocket; what is
-// left here is the page itself — the canvas, the error bar, the notices — and the
-// wiring between the two.
+// left here is the page itself — the canvas and the notices over it — and the wiring
+// between the two.
 //
-// The error bar holds a state until it is resolved (a broken or missing file, a
-// failed write, a canvas that threw). A notice says that something happened — a
-// save that needed no keystroke, edits that did not make it into the file — and
-// goes on its own, since there is nothing about it left to resolve.
+// What the person is told is drawn by the canvas (CanvasHandle.notices), in one of
+// three ways. A state of the file (a broken or missing one, a failed write) stays up
+// until it is resolved (./fileState). What an edit would lose from the file stays up
+// until the person closes it (./lossyContent). Something that happened — a save that
+// needed no keystroke, edits that did not make it into the file — goes on its own,
+// since there is nothing about it left to resolve. Once the canvas has thrown there is
+// nothing to draw any of them on, and a bar in its place says the first and the last
+// (./canvasFailure); with no canvas there are no more edits to lose anything by.
 //
 // Its other job is answering the queries only the drawn result can answer (capture,
 // camera, selection, measurement, export_image's file). Reading the file does not
@@ -20,6 +24,10 @@
 // the AI looks through (?headless=1). The headless one has nobody to close it, so
 // it is the one page that closes itself when the host stays unreachable, or when
 // the canvas it exists to draw has thrown.
+//
+// It is also the drawer (?headless=1&drawer=1): a headless window the host sends
+// no file and asks only to draw a document into an image, which it does off the
+// screen (./drawDocOffScreen).
 
 import {
 	applyHandleOp,
@@ -30,19 +38,38 @@ import {
 } from "@jiscribe/ai-tools/client";
 import type {
 	CanvasHandle,
+	CanvasNotice,
 	CanvasPngExportOptions,
 	OpenReferencePayload,
 } from "@jiscribe/canvas";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, DragEvent } from "react";
 
 import { CanvasErrorBoundary } from "./CanvasErrorBoundary";
+import {
+	addFailureWarning,
+	createCanvasFailure,
+	formatCanvasFailure,
+	keepShownWarning,
+	type CanvasFailure,
+	type ShownWarning,
+} from "./canvasFailure";
 import { CanvasSurface } from "./CanvasSurface";
 import { DRAG_RELEASE_WAIT_MS } from "./dragReleaseWait";
+import { drawDocOffScreen } from "./drawDocOffScreen";
 import { exportCanvasImage } from "./exportCanvasImage";
 import { requestHostAction } from "./files";
+import { showFileState, type FileState } from "./fileState";
+import { createDroppedImageSrcFinder } from "./findDroppedImageSrc";
 import { isDocEditingDrag } from "./isDocEditingDrag";
-import { noticeDurationsMs, type NoticeKind } from "./noticeDurations";
+import {
+	formatLostContentMessage,
+	isSameDocLossyContent,
+	LOSSY_CONTENT_GONE_MESSAGE,
+	noLossyContent,
+	showLossyContent,
+	type DocLossyContent,
+} from "./lossyContent";
 import { calcDocLoadId } from "./ownEcho";
 import { createDocImageResolver } from "./resolveDocImage";
 import { useCanvasCommitWait } from "./useCanvasCommitWait";
@@ -51,10 +78,12 @@ import {
 	type SendEditsDropped,
 	type ViewerOpOutcome,
 } from "./useCanvasHostSocket";
-import { useDocSync, type WorkInHand } from "./useDocSync";
+import { useDocSync, type DocSyncOptions, type WorkInHand } from "./useDocSync";
 import { viewerTheme } from "./viewerTheme";
+import { createViewOnlySwitch } from "./viewOnlySwitch";
 import {
 	DRAWN_REVISION_WAIT_MS,
+	isDrawerViewerSearch,
 	isHeadlessViewerSearch,
 	type ViewerOp,
 } from "../shared/canvasHostProtocol";
@@ -63,8 +92,8 @@ import type { HostActionName } from "../shared/hostActionsRoute";
 /**
  * The chrome sits outside the Canvas root, where the theme's `--jiscribe-*` do
  * not reach, so its colors are read from the same theme the canvas is drawn with.
- * The root's own ground is what shows once the canvas is gone (an error bar on
- * its own, a canvas that threw)
+ * The root's own ground is what shows under the error bar once the canvas has
+ * thrown
  */
 const rootStyle: CSSProperties = {
 	colorScheme: viewerTheme.colorScheme,
@@ -78,27 +107,12 @@ const errorStyle: CSSProperties = {
 	borderBottomColor: viewerTheme.tokens.borderSubtle,
 };
 
-const noticeStyles: Record<NoticeKind, CSSProperties> = {
-	info: {
-		background: viewerTheme.tokens.surface,
-		color: viewerTheme.tokens.foreground,
-		borderColor: viewerTheme.tokens.border,
-		borderRadius: viewerTheme.tokens.radius,
-		boxShadow: viewerTheme.tokens.shadow,
-		animationDuration: `${noticeDurationsMs.info}ms`,
-	},
-	warning: {
-		background: viewerTheme.tokens.surface,
-		color: viewerTheme.tokens.errorFg,
-		borderColor: viewerTheme.tokens.border,
-		borderRadius: viewerTheme.tokens.radius,
-		boxShadow: viewerTheme.tokens.shadow,
-		animationDuration: `${noticeDurationsMs.warning}ms`,
-	},
-};
-
-/** One notice on screen. The id remounts the element when the same text is said again */
-type Notice = { id: number; kind: NoticeKind; message: string };
+/**
+ * What a notice that goes on its own says: that all is well (`info`), or that
+ * something of the person's went somewhere other than they meant (`warning`: edits
+ * not saved, a reference the viewer cannot open)
+ */
+type NoticeSeverity = Extract<CanvasNotice, { lifetime: "timed" }>["severity"];
 
 /** How often that wait looks, the canvas having nothing to call when a drag ends */
 const DRAG_RELEASE_POLL_MS = 50;
@@ -109,31 +123,59 @@ const DRAWN_REVISION_POLL_MS = 50;
 /** What Ctrl+S is answered with, in place of the browser's save dialog */
 const AUTO_SAVE_NOTICE = "変更は自動で保存されます";
 
+/** What the notice says when view-only was put on over a drag held past the wait */
+const VIEW_ONLY_DRAG_DROPPED_NOTICE =
+	"閲覧専用に切り替わったため、ドラッグ中の操作は取り消されました";
+
 /** What the notice says when the host did not carry an action out, per action */
 const HOST_ACTION_FAILED_NOTICES: Record<HostActionName, string> = {
 	openFile: "ファイルを開くダイアログを出せませんでした",
 	quit: "終了できませんでした",
 };
 
-/** Whether this window is the AI's eye rather than one a person is looking at */
+/**
+ * Whether this window is one nobody looks at: the AI's eye, or the drawer, whose
+ * URL carries the headless query too
+ */
 const isHeadlessWindow = isHeadlessViewerSearch(window.location.search);
+
+/** Whether this window is the drawer rather than a viewer */
+const isDrawerWindow = isDrawerViewerSearch(window.location.search);
 
 const EXTERNAL_URL_PATTERN = /^https?:\/\//i;
 
+/**
+ * Refuses a file dragged over the page that the canvas did not take. Left to the
+ * browser, dropping it would open the file in this tab in the canvas's place
+ */
+const refuseUntakenFileDrag = (event: DragEvent): void => {
+	if (event.defaultPrevented || !event.dataTransfer.types.includes("Files")) {
+		return;
+	}
+	event.preventDefault();
+	event.dataTransfer.dropEffect = "none";
+};
+
 export function App() {
-	const [errorMessage, setErrorMessage] = useState<string | null>(null);
-	// Held apart from the rest: the canvas is not mounted again, so this message
-	// outlives the next incoming frame, which clears the ordinary one
-	const [canvasErrorMessage, setCanvasErrorMessage] = useState<string | null>(
+	const [fileState, setFileState] = useState<FileState | null>(null);
+	// Never cleared: the canvas is not mounted again
+	const [canvasFailure, setCanvasFailure] = useState<CanvasFailure | null>(
 		null,
 	);
-	// Stacked, so that a warning is not pushed out by the next Ctrl+S before it has
-	// been read
-	const [notices, setNotices] = useState<Notice[]>([]);
+	// What the host last asked for once it is on the canvas; see ./viewOnlySwitch
+	// for when that is
+	const [isViewOnly, setIsViewOnly] = useState(false);
+	const [viewOnlySwitch] = useState(createViewOnlySwitch);
+	// The same, as soon as the host asks. Goes for the notice of what an edit would
+	// lose, there being no edits while view-only: the host asks along with the
+	// document, and isViewOnly would leave the notice up until it is put on
+	const [isViewOnlyAsked, setIsViewOnlyAsked] = useState(false);
+	// Replaced only by something different, so that a notice the person closed is not
+	// put up again by a frame that changes nothing about it
+	const [docLossyContent, setDocLossyContent] =
+		useState<DocLossyContent | null>(null);
 
-	// Each notice's own timer, by its id
-	const noticeTimersRef = useRef(new Map<number, number>());
-	const noticeCountRef = useRef(0);
+	const shownWarningsRef = useRef<readonly ShownWarning[]>([]);
 	const canvasHandleRef = useRef<CanvasHandle | null>(null);
 
 	const isPersonInteracting = useCallback(
@@ -173,32 +215,62 @@ export function App() {
 	}, []);
 
 	/**
-	 * Shows a notice for its kind's duration. The same text said again while it is
-	 * up replaces it, replaying the animation, rather than stacking a copy; the
-	 * replaced one's timer then finds nothing left to take down
+	 * Shows a notice that goes on its own. The text is its id, so the same one said
+	 * again while it is up starts over rather than stacking a copy. A warning is kept
+	 * at hand as well, for the bar that takes the canvas's place once it has thrown
+	 * (./canvasFailure); an info is dropped then
 	 */
-	const showNotice = useCallback((message: string, kind: NoticeKind): void => {
-		noticeCountRef.current += 1;
-		const id = noticeCountRef.current;
-		const noticeTimers = noticeTimersRef.current;
-		setNotices((previous) => [
-			...previous.filter((shown) => shown.message !== message),
-			{ id, kind, message },
-		]);
-		noticeTimers.set(
-			id,
-			window.setTimeout(() => {
-				noticeTimers.delete(id);
-				setNotices((previous) => previous.filter((shown) => shown.id !== id));
-			}, noticeDurationsMs[kind]),
-		);
-	}, []);
+	const showNotice = useCallback(
+		(message: string, severity: NoticeSeverity): void => {
+			if (severity === "warning") {
+				shownWarningsRef.current = keepShownWarning(
+					shownWarningsRef.current,
+					message,
+					performance.now(),
+				);
+				setCanvasFailure((failure) =>
+					failure === null ? null : addFailureWarning(failure, message),
+				);
+			}
+			canvasHandleRef.current?.notices.show({
+				id: message,
+				lifetime: "timed",
+				severity,
+				message,
+			});
+		},
+		[],
+	);
 
 	const reportLostEdits = useCallback(
 		(message: string): void => {
 			showNotice(message, "warning");
 		},
 		[showNotice],
+	);
+
+	const reportLossyContent = useCallback<DocSyncOptions["reportLossyContent"]>(
+		(identity, lossyContent, goneContent) => {
+			const reported: DocLossyContent = { identity, lossyContent };
+			setDocLossyContent((previous) =>
+				previous !== null && isSameDocLossyContent(previous, reported)
+					? previous
+					: reported,
+			);
+			if (goneContent === null) {
+				return;
+			}
+			if (goneContent.isLostByOwnWrite) {
+				showNotice(
+					formatLostContentMessage(identity.relPath, goneContent.count),
+					"warning",
+				);
+			} else if (!isViewOnlyAsked) {
+				// Said for the notice that goes with it; hidden, there was none
+				showNotice(LOSSY_CONTENT_GONE_MESSAGE, "info");
+			}
+		},
+		[isViewOnlyAsked, showNotice],
 	);
 
 	// The socket's sender, which useCanvasHostSocket gives back only after
@@ -221,8 +293,9 @@ export function App() {
 		readRevisionStatus,
 		readDocHandOverCount,
 	} = useDocSync({
-		reportError: setErrorMessage,
+		reportFileState: setFileState,
 		reportLostEdits,
+		reportLossyContent,
 		isPersonInteracting,
 		readWorkInHand,
 		reportEditsDropped,
@@ -242,6 +315,34 @@ export function App() {
 		() => (openPath === null ? undefined : createDocImageResolver(openPath)),
 		[openPath],
 	);
+	const openSessionToken = openDoc?.sessionToken ?? null;
+	const findImageSrc = useMemo(
+		() =>
+			openPath === null || openSessionToken === null
+				? undefined
+				: createDroppedImageSrcFinder(openPath, openSessionToken),
+		[openPath, openSessionToken],
+	);
+
+	// Runs after CanvasSurface's own effect has registered the handle, a child's
+	// effects running first
+	useEffect(() => {
+		const notices = canvasHandleRef.current?.notices;
+		if (notices !== undefined) {
+			showFileState(notices, fileState);
+		}
+	}, [fileState]);
+	useEffect(() => {
+		const notices = canvasHandleRef.current?.notices;
+		if (notices !== undefined) {
+			showLossyContent(
+				notices,
+				isViewOnlyAsked || docLossyContent === null
+					? noLossyContent
+					: docLossyContent.lossyContent,
+			);
+		}
+	}, [docLossyContent, isViewOnlyAsked]);
 
 	const registerCanvas = useCallback((handle: CanvasHandle | null) => {
 		canvasHandleRef.current = handle;
@@ -300,7 +401,8 @@ export function App() {
 
 	/**
 	 * Answers the queries about the drawn result. Capture and export carry an
-	 * image rather than text, so each has a path of its own
+	 * image rather than text, so each has a path of its own. A drawDoc has nothing
+	 * to do with the canvas on screen, so it is answered before any wait for it
 	 */
 	const runHandleOp = useCallback(
 		async (
@@ -308,6 +410,9 @@ export function App() {
 			expectedRevision: string | undefined,
 		): Promise<ViewerOpOutcome> => {
 			try {
+				if (op.kind === "drawDoc") {
+					return await drawDocOffScreen(op);
+				}
 				if (expectedRevision !== undefined) {
 					const notDrawnReason = await waitForDrawnRevision(expectedRevision);
 					if (notDrawnReason !== null) {
@@ -369,7 +474,9 @@ export function App() {
 	 * to draw and nobody to notice, so it goes rather than sitting there orphaned
 	 */
 	const handleCanvasError = useCallback((message: string): void => {
-		setCanvasErrorMessage(`キャンバスの描画に失敗しました: ${message}`);
+		setCanvasFailure(
+			createCanvasFailure(message, shownWarningsRef.current, performance.now()),
+		);
 		if (isHeadlessWindow) {
 			window.close();
 		}
@@ -389,10 +496,49 @@ export function App() {
 		[showNotice],
 	);
 
+	/**
+	 * Takes the view-only state a doc frame carried. Turning it on cancels a drag
+	 * under way, so it waits as a flush does for the drag to be let go and
+	 * committed; one held past the wait is cancelled, and said so in a notice
+	 */
+	const handleViewOnly = useCallback(
+		(isViewOnlyReceived: boolean): void => {
+			setIsViewOnlyAsked(isViewOnlyReceived);
+			const step = viewOnlySwitch.receive(isViewOnlyReceived);
+			if (step.kind === "turn-off") {
+				setIsViewOnly(false);
+				return;
+			}
+			if (step.kind === "none") {
+				return;
+			}
+			void (async () => {
+				await waitForDragRelease();
+				await waitForCanvasCommit();
+				if (!viewOnlySwitch.isTurnOnStillWanted(step.waitId)) {
+					return;
+				}
+				if (readWorkInHand() === "drag") {
+					showNotice(VIEW_ONLY_DRAG_DROPPED_NOTICE, "warning");
+				}
+				setIsViewOnly(true);
+			})();
+		},
+		[
+			readWorkInHand,
+			showNotice,
+			viewOnlySwitch,
+			waitForCanvasCommit,
+			waitForDragRelease,
+		],
+	);
+
 	const { isConnected, hostSession, sendEditsDropped } = useCanvasHostSocket({
 		isHeadlessWindow,
+		isDrawerWindow,
 		onDocFrame: applyIncomingDoc,
 		onDocError: applyDocError,
+		onViewOnly: handleViewOnly,
 		onCloseViewer: closeWindow,
 		onFlushEdits: flushEditsForHost,
 		onHandleOp: runHandleOp,
@@ -420,10 +566,15 @@ export function App() {
 		[showNotice],
 	);
 
+	// The AI's eye has to keep selecting for select_objects / capture_canvas, so a
+	// headless window never shows view-only
+	const isCanvasViewOnly = isViewOnly && !isHeadlessWindow;
+
 	// Ctrl+S is a person asking to save what is already saving itself. Left to the
 	// browser it opens the save dialog, which would write a copy of the page rather
 	// than the canvas, so it is taken over: the buffered edits go out now, and the
-	// notice says the edits did not need the keystroke
+	// notice says the edits did not need the keystroke (not said while view-only,
+	// where there is nothing to edit)
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent): void => {
 			if (
@@ -435,11 +586,11 @@ export function App() {
 			}
 			event.preventDefault();
 			void flushPendingSave().then((isSaved) => {
-				// A write that did not land shows up in the error bar, with no file open
+				// A write that did not land has a notice of its own, with no file open
 				// there is nothing to say, and edits waiting for a gesture to end are
 				// saved once it has; saying it is saved on top of any of them would be
 				// the opposite of the truth
-				if (isSaved) {
+				if (isSaved && !isCanvasViewOnly) {
 					showNotice(AUTO_SAVE_NOTICE, "info");
 				}
 			});
@@ -448,16 +599,7 @@ export function App() {
 		return () => {
 			window.removeEventListener("keydown", handleKeyDown);
 		};
-	}, [flushPendingSave, showNotice]);
-
-	useEffect(() => {
-		const noticeTimers = noticeTimersRef.current;
-		return () => {
-			for (const timer of noticeTimers.values()) {
-				window.clearTimeout(timer);
-			}
-		};
-	}, []);
+	}, [flushPendingSave, isCanvasViewOnly, showNotice]);
 
 	// Write out the buffered edits before the tab closes. It is a write from a page
 	// on its way out, so there is no guarantee it arrives; catching what was waiting
@@ -472,15 +614,17 @@ export function App() {
 		};
 	}, [flushPendingSave]);
 
-	// A canvas that threw is the page's whole state, so it is shown over anything
-	// the file itself has to say
-	const bannerMessage = canvasErrorMessage ?? errorMessage;
-
 	return (
-		<div className="viewer-root" style={rootStyle}>
-			{bannerMessage !== null && (
+		<div
+			className="viewer-root"
+			style={rootStyle}
+			onDragEnter={refuseUntakenFileDrag}
+			onDragOver={refuseUntakenFileDrag}
+			onDrop={refuseUntakenFileDrag}
+		>
+			{canvasFailure !== null && (
 				<div className="viewer-error" style={errorStyle}>
-					{bannerMessage}
+					{formatCanvasFailure(canvasFailure, fileState)}
 				</div>
 			)}
 			<CanvasErrorBoundary onError={handleCanvasError}>
@@ -489,28 +633,16 @@ export function App() {
 					relPath={openPath}
 					docLoadId={calcDocLoadId(openDoc)}
 					isConnected={isConnected}
+					isViewOnly={isCanvasViewOnly}
 					hostSession={hostSession}
 					onHostAction={handleHostAction}
 					onCommit={handleCommit}
 					onOpenReference={handleOpenReference}
 					resolveImage={resolveImage}
+					findImageSrc={findImageSrc}
 					onRegisterCanvas={registerCanvas}
 				/>
 			</CanvasErrorBoundary>
-			{notices.length > 0 && (
-				<div className="viewer-notices">
-					{notices.map((notice) => (
-						<div
-							key={notice.id}
-							className="viewer-notice"
-							role={notice.kind === "warning" ? "alert" : "status"}
-							style={noticeStyles[notice.kind]}
-						>
-							{notice.message}
-						</div>
-					))}
-				</div>
-			)}
 		</div>
 	);
 }

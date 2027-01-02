@@ -23,7 +23,7 @@ State に変換して、その State と doc 自身を載せた `SYNC_EXTERNAL` 
 
 外部変更が触れるのはたいてい数個のオブジェクトなので、doc を丸ごと作り直さない。
 `canvasToStateReusing`（`states/canvas/CanvasMapper.ts`）は `canvasToState` と同じ走査で、
-届いた各オブジェクトを present エントリの doc（`resolveDocSnapshot`）の同じ id のノードと
+届いた各オブジェクトを present エントリの doc（`readCachedSnapshotDoc`）の同じ id のノードと
 JSON としてキー順を無視して比べる（`isSameJsonValue`）。上の同一内容の skip もこの走査で判定する。
 
 - **オブジェクト**は、ノードが等しく、親が同じで、ライブの状態がエントリのもののまま
@@ -74,7 +74,7 @@ canvas は `doc` プロップを検証し直さない。外部から入る doc �
 ## 保存通知：useNotifySaveRequest
 
 コミットで履歴を記録するとき（`recordHistoryIfNeeded`）と、undo / redo などで履歴を復元するとき
-（`controllers/utils/restoreHistorySnapshot.ts`）に、state の `saveRequest` が進む（`version` を 1 つ上げ、
+（`controllers/history/restoreHistorySnapshot.ts`）に、state の `saveRequest` が進む（`version` を 1 つ上げ、
 新しい `nonce` を振る）。`useNotifySaveRequest`（`controllers/hooks/useNotifySaveRequest.ts`）はこれを受けて
 親へ `onCommit(doc, saveNonce)` を通知する。
 

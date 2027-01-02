@@ -1,8 +1,8 @@
 import type { CanvasControllerState } from "../../../CanvasTypes";
+import { hasSelectedConnectorLabelToStyle } from "../../../selection/readers/hasSelectedConnectorLabelToStyle";
 import { selectionValueOr } from "../../../style/SelectionValue";
 import type { StyleEntryValueType } from "../../../style/StyleEntry";
 import { CONNECTOR_STYLE_TABLE } from "../../../style/tables/connectorStyleTable";
-import { hasSelectedConnectorLabelToStyle } from "../../../utils/hasSelectedConnectorLabelToStyle";
 import { useSelectionStyle } from "../SelectionStyleReaderContext";
 
 /** What one row of a connector's label sections needs before it draws itself. */

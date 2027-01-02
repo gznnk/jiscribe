@@ -1,10 +1,12 @@
-import type { ObjectPartRange } from "@jiscribe/canvas";
+import type {
+	ObjectPartRange,
+	CanvasControllerState,
+} from "@jiscribe/canvas-sdk";
 import {
 	isTextSlotPart,
 	readActivePartFocusId,
 	TEXT_SLOT_PART_KIND,
 } from "@jiscribe/canvas-sdk";
-import type { CanvasControllerState } from "@jiscribe/canvas-sdk";
 
 import { countTableTracks } from "../grid/tableTrack";
 import {

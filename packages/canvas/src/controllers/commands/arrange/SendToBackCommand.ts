@@ -1,6 +1,6 @@
 import type { ParentState } from "../../../states/objects/base/ParentState";
 import { isArrangeableSelection } from "../../utils/isArrangeableSelection";
-import { sortObjectIdsByZOrder } from "../../utils/sortObjectIdsByZOrder";
+import { sortObjectIdsByZOrder } from "../../utils/tree/sortObjectIdsByZOrder";
 import type { ExecutableCommand } from "../CommandTypes";
 
 export const SendToBackCommand: ExecutableCommand = {
@@ -30,8 +30,10 @@ export const SendToBackCommand: ExecutableCommand = {
 		);
 
 		if (commonParentId == null) {
-			const updatedRootIds = state.rootIds.filter((id) => !selectedSet.has(id));
-			updatedRootIds.unshift(...orderedSelectedIds);
+			const updatedRootIds = [
+				...orderedSelectedIds,
+				...state.rootIds.filter((id) => !selectedSet.has(id)),
+			];
 			return {
 				...state,
 				rootIds: updatedRootIds,
@@ -40,10 +42,10 @@ export const SendToBackCommand: ExecutableCommand = {
 		}
 
 		const parent = state.objects[commonParentId] as ParentState;
-		const updatedChildIds = parent.childIds.filter(
-			(id) => !selectedSet.has(id),
-		);
-		updatedChildIds.unshift(...orderedSelectedIds);
+		const updatedChildIds = [
+			...orderedSelectedIds,
+			...parent.childIds.filter((id) => !selectedSet.has(id)),
+		];
 		return {
 			...state,
 			objects: {
